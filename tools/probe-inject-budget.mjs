@@ -69,6 +69,11 @@ const base = Meow.resolveRuntimeInjectOpts(ws, dir, { injectMaxChars: 4800 }, 'r
 check('B3 没文件时 source=config，首轮/重放按配置', base.injectBudgetSource === 'config' && base.injectMaxChars === 4800, `${base.injectBudgetSource}/${base.injectMaxChars}`)
 const noFilePanel = Budget.readInjectionBudgetPanel({ workspace: ws, dir, config })
 check('B4 面板说清「还没有覆盖文件」与配置值', noFilePanel.body.includes('还没有运行时覆盖文件') && noFilePanel.body.includes('injectMaxChars=4800'), noFilePanel.body.split('\n')[0])
+check(
+  'B4b 没文件时不许说「继承」：数字来自配置或编译默认，标「生效」',
+  !noFilePanel.body.includes('（继承）') && /4800 字（生效）/.test(noFilePanel.body),
+  noFilePanel.body.split('\n').slice(1, 3).join(' / '),
+)
 
 // ── 二、只写显式字段，不污染其它段 ─────────────────────────────────────────────
 const saved = Meow.writeRuntimeInjectBudget(ws, dir, { replay: 3600, project: 1800 }, { reason: '探针：只调重放与项目段', source: 'memory_admin' })

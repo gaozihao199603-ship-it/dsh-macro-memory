@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 15 | 152.2 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 58 | 1001.2 KB |
+| `lib/macro` | 58 | 1001.4 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
@@ -66,7 +66,7 @@
 | `lib/macro/fakesites.js` | 4.9 | `EMPTY_DB_WAL_BYTES:15` `judgeEmptyDb:22` `judgeVersionDrift:45` `judgeConfigStale:65` `judgeMcpWorkspace:85` |
 | `lib/macro/fusion.js` | 10.1 | `RRF_K:10` `graphNodesOf:28` `uidOf:64` `fuseRanked:84` `routeOf:155` `fusedText:172` |
 | `lib/macro/graphfilter.js` | 6.3 | `GRAPH_FILTER_KEYS:20` `GRAPH_LEVELS:23` `graphFiltersOf:38` `projectCoversAny:64` `filterGraphNodes:83` `graphFilterNote:129` |
-| `lib/macro/injectbudget.js` | 9.9 | `readInjectionBudgetPanel:75` `setInjectionBudget:123` `injectBudgetDreamReport:199` |
+| `lib/macro/injectbudget.js` | 10.2 | `readInjectionBudgetPanel:77` `setInjectionBudget:125` `injectBudgetDreamReport:201` |
 | `lib/macro/injectledger.js` | 48.1 | `parseInjectLog:181` `readInjectPanel:315` |
 | `lib/macro/ledgerroute.js` | 5.3 | `installLedgerRoute:73` |
 | `lib/macro/leverage.js` | 10.6 | `LEVERAGE_WINDOW_DEF:27` `leverageRows:46` `readLeveragePanel:120` |
@@ -203,7 +203,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 198.3 |
+| `docs/EVAL-CLAIMS.md` | 198.4 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2081.5 |
 | `docs/INTRO.md` | 9.5 |
