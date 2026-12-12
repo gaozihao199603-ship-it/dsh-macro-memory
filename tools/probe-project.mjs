@@ -196,6 +196,9 @@ ok(byName.get(`${PROJECT}旧名`)?.count === 1 && byName.get(`${PROJECT}旧名`)
 ok(!byName.has('归档项目'), 'P14 archived 不进项目索引')
 const hiddenIndex = Projects.projectIndex({ workspace: WS, dir: DIR, hidden: new Set([secret]) })
 ok(!hiddenIndex.some((one) => one.name === `${PROJECT}旧名`), 'P14 hidden 的那条不进项目索引')
+// [local-patch 2026-12-13 P45] 隐藏账里给 8 位短 id 也必须挡得住。
+const hiddenShortIndex = Projects.projectIndex({ workspace: WS, dir: DIR, hidden: new Set([secret.slice(0, 8)]) })
+ok(!hiddenShortIndex.some((one) => one.name === `${PROJECT}旧名`), 'P14b 8 位短 id 也能挡出项目索引')
 ok(Projects.suggestProjects('探针', index, 5).some((one) => one.name === PROJECT), 'P14 近似名只按 normalize 后的包含关系命中')
 ok(Projects.suggestProjects('探针', index, 5)[0]?.name === PROJECT, 'P14 精确/更短的匹配排在前面')
 ok(Projects.canonicalProjectName('dsh-macro-memory') === Projects.canonicalProjectName('宏记忆'), 'P14 中英近义名归一化到同一段')
@@ -387,6 +390,9 @@ ok(variantOut.includes('变体归并'), 'P29 变体查询自报「引擎没找�
 const repairPlan = G.projectRepairPlan({ workspace: WS, dir: DIR })
 const variantRow = repairPlan.rows.find((one) => one.id === '0mprojvar1')
 ok(variantRow?.before === 'DSH 探针项目' && variantRow?.after === '探针项目', 'P30 修复计划把变体指向已有项目名', JSON.stringify(variantRow))
+// [local-patch 2026-12-13 P45] 批量改名也必须认短 id，否则会改到别人的 private。
+const planShort = G.projectRepairPlan({ workspace: WS, dir: DIR, hidden: new Set(['0mprojva']) })
+ok(!planShort.rows.some((one) => one.id === '0mprojvar1'), 'P30b 8 位短 id 也挡得住批量改名')
 
 // P31 memory_admin 默认 dry-run：给出计划，但一行不改。
 const admin = A.createAdmin({

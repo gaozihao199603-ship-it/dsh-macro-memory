@@ -210,6 +210,9 @@ const base = { workspace, dir, now: NOW }
   const tool = createSearch({ flow: { async flushLinks() {}, async call() { throw new Error('list 模式不该调用检索') }, async tryCall() { throw new Error('list 模式不该调用星图') } }, config: {}, meowDir: () => dir, rerankState: () => null, denseState: () => null })
   const out = await tool.execute({ mode: 'list', project: 'alpha' }, execHidden)
   check('P9c memory_search mode=list 走同一条可见性闸', !out.includes(short(ID.a)) && out.includes('共 2 条'), out.split('\n')[0])
+  // [local-patch 2026-12-13 P45] 隐藏账里给 8 位短 id 也必须挡得住。
+  const textShort = runList({ ...base, project: 'alpha', hidden: new Set([short(ID.a)]) })
+  check('P9d 8 位短 id 也挡得住', textShort.includes('共 2 条') && !textShort.includes(short(ID.a)), textShort.split('\n')[0])
 }
 
 db.close?.()

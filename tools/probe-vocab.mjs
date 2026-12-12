@@ -133,6 +133,9 @@ try {
     ok('V3d stale 的 keyword 不进词表', !terms.has('过时词'))
     const hidden = vocabIndex({ workspace, dir, hidden: new Set([activeId]) })
     ok('V3e hidden 条目整条不进词表', !hidden.some((one) => one.term === '折光率'))
+    // [local-patch 2026-12-13 P45] 隐藏账里给 8 位短 id 也必须挡得住。
+    const hiddenShort = vocabIndex({ workspace, dir, hidden: new Set([activeId.slice(0, 8)]) })
+    ok('V3h 8 位短 id 也挡得住', !hiddenShort.some((one) => one.term === '折光率'))
 
     const toolTerms = new Set(vocabIndex({ workspace, dir, project: '工具' }).map((one) => one.term))
     ok('V3f 项目过滤只收本项目词', toolTerms.has('发光率') && toolTerms.has('工具') && !toolTerms.has('折光率') && !toolTerms.has('宝石'), [...toolTerms].join(','))
