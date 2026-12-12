@@ -220,6 +220,23 @@ check('S8b 前缀撞车不猜', p2.missing === 'ambiguous' && p2.slots === null,
 check('S8c 不存在给空串而不是报错', p3.missing === 'not-found' && p3.slots === null)
 check('S8d 空 id 是 bad-arg', p4.missing === 'bad-arg')
 
+// ── S8e/S8f 前缀里的通配符不许当通配符（% 与 _ 是字面字符）─────────
+slots.saveSlots({ workspace: ws, id: 'w%ld-1', level: 'fact', slots: { subject: '字面', event: '百分号那条' } })
+slots.saveSlots({ workspace: ws, id: 'wXld-2', level: 'fact', slots: { subject: '旁人', event: '不该被读到' } })
+const wild1 = slots.readSlots({ workspace: ws, id: 'w%ld-1' })
+check(
+  'S8e 带 % 的完整 id 只读自己（不许被当通配符扫到旁人）',
+  wild1.missing === '' && wild1.slots?.subject === '字面',
+  JSON.stringify(wild1),
+)
+const wild2 = slots.readSlots({ workspace: ws, id: 'w_ld-2' })
+const wild3 = slots.readSlots({ workspace: ws, id: 'w_ld-9' })
+check(
+  'S8f 库里没有 w_ld-9 时说没找到，不许把 wXld-2 的槽位当成它的',
+  wild2.missing === 'not-found' && wild3.missing === 'not-found',
+  `wild2=${JSON.stringify(wild2)} wild3=${JSON.stringify(wild3)}`,
+)
+
 // ── S9 neighbors=0 也带槽位行 ───────────────────────────────
 slots.saveSlots({ workspace: ws, id: idA, level: 'fact', slots: slots.slotsOf(A) })
 const r3 = text(await run('memory_read', { id: idA, neighbors: 0 }))

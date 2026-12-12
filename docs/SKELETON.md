@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 15 | 152.2 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 58 | 1004.1 KB |
+| `lib/macro` | 58 | 1004.6 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
@@ -90,7 +90,7 @@
 | `lib/macro/secret.js` | 5.5 | `secretKindLabel:45` `recordSecretHits:61` `secretNote:86` `importSecretNote:109` |
 | `lib/macro/shared.js` | 5.2 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `safeJson:28` `pick:37` `countParam:59` `neighborSection:88` `neighborGapNote:102` |
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
-| `lib/macro/slots.js` | 11.8 | `clausesOf:64` `timeOnlyOf:72` `timeInOf:80` `conclusionOf:86` `slotsOf:100` `SLOT_LABELS:152` `slotsLineOf:160` `saveSlots:187` `deleteSlots:216` `readSlots:232` `slotsNote:271` |
+| `lib/macro/slots.js` | 12.3 | `clausesOf:64` `timeOnlyOf:72` `timeInOf:80` `conclusionOf:86` `slotsOf:100` `SLOT_LABELS:152` `slotsLineOf:160` `saveSlots:187` `deleteSlots:216` `readSlots:232` `slotsNote:277` |
 | `lib/macro/snapshot.js` | 44.9 | `sqliteAvailable:70` `sqliteReason:75` `SNAPSHOT_KEEP:88` `SNAPSHOT_GAP_MS:90` `stampOf:97` `snapshotDir:113` `listSnapshots:121` `pruneSnapshots:148` `takeSnapshot:184` `VERSION_KEEP:260` `versionDir:263` `listVersionArchives:268` `pluginVersion:314` `archiveVersion:329` `humanBytes:392` `restoreHint:408` `SNAPSHOT_LEVELS:444` `openReadOnly:447` `withReadOnly:490` `readShape:508` `shapeDiff:537` `pickSnapshot:556` `compareWithLive:585` `pickByStamp:673` `restorePlan:702` `levelTally:781` `compareLines:800` `snapshotScope:843` `humanStamp:852` `readSnapshotPanel:872` `createSnapshotGuard:986` |
 | `lib/macro/spend.js` | 14.1 | `WASTE_MIN_HITS:33` `readSpend:84` `readSpendPanel:161` |
 | `lib/macro/store.js` | 12.2 | `macroHome:30` `dirKeyOf:49` `ledgerPath:66` `pendingPath:71` `neighborSeenPath:85` `neighborSuspectPath:101` `neighborFixesPath:115` `NEIGHBOR_SEEN_MAX_IDS:127` `pruneNeighborSeen:144` `readJsonlDetail:208` `readJsonl:243` `appendJsonlDetail:252` `appendJsonl:263` |
@@ -203,7 +203,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 198.7 |
+| `docs/EVAL-CLAIMS.md` | 198.8 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2082.0 |
 | `docs/INTRO.md` | 9.5 |
