@@ -116,6 +116,42 @@ check(
 const allHiddenPrefix = await readTool.execute({ id: 'ppppppppaaaa0000bbbb1111cccc0001' }, exec([HIDDEN]))
 check('P6 全被 hidden 挡住时也明说 private，而不是「查不到」', allHiddenPrefix?.found === false && String(allHiddenPrefix.note).includes('private 记忆'), JSON.stringify(allHiddenPrefix).slice(0, 160))
 
+// ── P33：写路径的去重/合并、跨层提醒、版本沿革也要过同一本隐藏账 ──
+const rememberTool = tools.get('memory_remember')
+const nearPrivate = '别人的私事：门禁密码后四位 1234 别往外说'
+const wrote = await rememberTool.execute({ level: 'fact', content: nearPrivate, project: '全局', keywords: ['门禁', '密码', '私事', '别人', '相似', '合并', '判据', '写路径', '隐藏'], importance: 2 }, asMe)
+const wroteId = String(wrote?.value?.id ?? wrote?.id ?? '')
+const privateAfter = db.p('SELECT content FROM fact WHERE id = ?').get(HIDDEN)
+check(
+  'P7 与别人 private 相似的新写不许合并进它：另存一条，private 正文一个字没动',
+  wroteId.length > 0 && wroteId !== HIDDEN && privateAfter.content === '别人的私事：门禁密码后四位 1234' && (wrote?.value?.merged ?? wrote?.merged) !== true,
+  JSON.stringify({ id: wroteId.slice(0, 12), merged: wrote?.value?.merged ?? wrote?.merged }).slice(0, 160),
+)
+
+const VPHID = 'vvvvvvvvaaaa0000bbbb1111cccc0011'
+const VPMINE = 'vvvvvvvvaaaa0000bbbb1111cccc0012'
+const vp = db.insert({ level: 'fact', content: '发布流程 0.4.0：先备份再发', project: '版本项目' })
+const vm = db.insert({ level: 'fact', content: '发布流程 0.3.0：先备份再发', project: '版本项目' })
+db.p('UPDATE fact SET id = ? WHERE id = ?').run(VPHID, vp.id)
+db.p('UPDATE fact SET id = ? WHERE id = ?').run(VPMINE, vm.id)
+const versionRead = await readTool.execute({ id: VPMINE }, exec([HIDDEN, VPHID]))
+check(
+  'P8 版本沿革不列别人 private 的版本号与 id',
+  versionRead?.found === true && !String(versionRead.note ?? '').includes('0.4.0') && !JSON.stringify(versionRead).includes(VPHID),
+  JSON.stringify(versionRead?.note ?? '').slice(0, 200),
+)
+
+const CROSSHID = 'ccccccccaaaa0000bbbb1111dddd0021'
+const ch = db.insert({ level: 'lesson', content: '跨层私事：回滚窗口只有十分钟', project: '全局' })
+db.p('UPDATE lesson SET id = ? WHERE id = ?').run(CROSSHID, ch.id)
+const crossWrote = await rememberTool.execute({ level: 'fact', content: '跨层私事：回滚窗口只有十分钟。', project: '全局', keywords: ['跨层', '私事', '回滚', '窗口', '十分钟', '判据', '写路径', '隐藏'], importance: 2 }, exec([HIDDEN, CROSSHID]))
+const crossText = JSON.stringify(crossWrote)
+check(
+  'P9 跨层「另一层已有几乎一样的条目」不点名 private 条目',
+  !crossText.includes(CROSSHID.slice(0, 8)) && !String(crossWrote?.value?.note ?? crossWrote?.note ?? '').includes('跨层私事'),
+  crossText.slice(0, 200),
+)
+
 console.log('---')
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILURE(S)`)
 if (failures === 0) {

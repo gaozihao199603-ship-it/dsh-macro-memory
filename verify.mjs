@@ -6890,10 +6890,10 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
 
   check(
     '跨层重复: 写的时候扫别的层（跳过本层），撞上就说出来而不是闷声写两份',
-    meowSrc.includes('function crossLevelDupe(db, level, content) {') &&
+    meowSrc.includes('function crossLevelDupe(db, level, content, hiddenSet = null) {') &&
       meowSrc.includes('if (lv === level) continue;') &&
       meowSrc.includes('if (sim >= DEDUP_THRESHOLD && (!best || sim > best.sim)) best = { id: r.id, level: lv, sim };') &&
-      meowSrc.includes('const crossNote = crossLevelNote(crossLevelDupe(db, level, content), db);'),
+      meowSrc.includes('const crossNote = crossLevelNote(crossLevelDupe(db, level, content, hiddenSet), db);'),
   )
   check(
     '跨层重复: 点名要带层名、短 id、重复度，并给出两条出路（归档 / 把措辞写开）',
@@ -7141,7 +7141,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     'dream 重复: 跨层回执同样改用不撞前缀的短 id（记忆 update 的歧义拒绝不该被回执带出来）',
     vSrc.includes('function uniqueShortId(db, level, id, min = 8)') &&
       vSrc.includes('const shortId = db === undefined ? hit.id.slice(0, 8) : uniqueShortId(db, hit.level, hit.id);') &&
-      vSrc.includes('const crossNote = crossLevelNote(crossLevelDupe(db, level, content), db);'),
+      vSrc.includes('const crossNote = crossLevelNote(crossLevelDupe(db, level, content, hiddenSet), db);'),
   )
   check(
     'dream 重复: 三语 labels 都有这条文案，占位符按名字填（{n} / {threshold} 都不许漏印）',
@@ -10295,7 +10295,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     'FC 源码: 只改状态不查冲突（没动正文就没有新结论可比）',
-    meowSrc137.indexOf('if (ok && typeof patch.content === "string") {') < meowSrc137.indexOf('const siblings = db.list(found.level, { status: "active" })'),
+    meowSrc137.indexOf('if (ok && typeof patch.content === "string") {') < meowSrc137.indexOf('const siblingsAll = db.list(found.level, { status: "active" })'),
   )
   check(
     'FC 源码: 比对时排除自己（自己跟自己的旧正文当然不一样）',

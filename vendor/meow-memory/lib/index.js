@@ -10835,11 +10835,13 @@ function similarCalibNote(hits, freshHits) {
     calib.push(`其中 ${verbatim.length} 条逐字重复度 ≥${Math.round(DEDUP_THRESHOLD * 100)}%：写侧会判重复，多半是同一句话分别存进了两层，用 memory_update 把其中一条 status 设 archived。`);
   return calib.join(" ");
 }
-function crossLevelDupe(db, level, content) {
+function crossLevelDupe(db, level, content, hiddenSet = null) {
   let best = null;
   for (const lv of LEVELS) {
     if (lv === level) continue;
     for (const r of db.list(lv, { status: "active" })) {
+      // [local-patch 2026-12-13 P33] 跨层提醒只点你能看到的条目：别人的 private 不参与评分、不点名。
+      if (isHidden(hiddenSet, r.id)) continue;
       const sim = similarity(r.content, content);
       if (sim >= DEDUP_THRESHOLD && (!best || sim > best.sim)) best = { id: r.id, level: lv, sim };
     }
@@ -10994,7 +10996,7 @@ function semverTokens(text) {
 // 想回溯的人得先搜到另一条才知道它存在。读路径补一行「版本沿革」：同层、同项目、各自正文各带一个三段式
 // 版本号的条目，按版本号升序排开（含本条），一条都没有就整行不出现。
 // 只在「本条自己带版本号」时才列：读一条普通经验不该被版本列表打扰。
-function versionSiblings(db, row) {
+function versionSiblings(db, row, hiddenSet = null) {
   const project = String(row.project ?? "").trim();
   if (!project) return [];
   let rows;
@@ -11007,6 +11009,8 @@ function versionSiblings(db, row) {
   const out = [];
   for (const r of rows) {
     if (r.status === "archived") continue;
+    // [local-patch 2026-12-13 P33] 版本沿革也是「读」：别人的 private 版本不列 id、不列标题。
+    if (isHidden(hiddenSet, r.id)) continue;
     if (String(r.project ?? "").trim() !== project) continue;
     const vs = [...semverTokens(String(r.content ?? "") + " " + String(r.title ?? ""))];
     if (vs.length !== 1) continue;
@@ -11551,7 +11555,12 @@ function rememberTool(dir) {
         if (Object.keys(docPatch).length > 0) db.update(level, id, docPatch);
       };
       if (project && !isGlobalProject(project) && !project.includes(",")) setCurrentProject(workspace, source_session ?? "unknown", project, dir);
-      const existing = db.list(level, { status: "active" });
+      // [local-patch 2026-12-13 P33] 去重/合并/冲突提醒都只该在「你能看到的范围」里做：
+      // 别人的 private 条目一旦进了 existing，相似度 ≥0.8 就会被合并掉（改的是人家的正文），
+      // 不合并时冲突提醒又会把它的 id 与差异词念出来。写路径的隐藏账与读路径同一本。
+      const hiddenSet = hiddenOf(exec);
+      const existingAll = db.list(level, { status: "active" });
+      const existing = hiddenSet === null ? existingAll : existingAll.filter((r) => !isHidden(hiddenSet, r.id));
       let merged;
       let versionKept = null;
       for (const r of existing) {
@@ -11624,7 +11633,7 @@ function rememberTool(dir) {
         doc_title: docTitle
       });
       markWritten(workspace, source_session ?? "unknown", [row.id], dir);
-      const crossNote = crossLevelNote(crossLevelDupe(db, level, content), db);
+      const crossNote = crossLevelNote(crossLevelDupe(db, level, content, hiddenSet), db);
       const conflictNote = conflictWarn(conflictCandidates(existing, content, project), db);
       const versionNote = versionKept === null
         ? ""
@@ -12786,7 +12795,7 @@ function readTool(dir) {
       // [macro-fusion 0.4.0] 读到正文才记一次 read：这是 unused 体检（hit_count>0 却从没读过）
       // 唯一的记账点，所以只放在这里——检索、注入、面板都不许冒充「读」。
       db.bumpRead(row.level, row.id);
-      const vs = versionSiblings(db, row);
+      const vs = versionSiblings(db, row, hiddenSet);
       const out = {
         found: true,
         id: row.id,
@@ -12927,7 +12936,8 @@ function updateTool(dir) {
       if (ok && typeof patch.content === "string") {
         try {
           const projNow = patch.project !== void 0 ? patch.project : found.row.project;
-          const siblings = db.list(found.level, { status: "active" }).filter((r) => r.id !== found.row.id);
+          const siblingsAll = db.list(found.level, { status: "active" }).filter((r) => r.id !== found.row.id);
+          const siblings = hiddenSet === null ? siblingsAll : siblingsAll.filter((r) => !isHidden(hiddenSet, r.id));
           conflictNote = conflictWarn(conflictCandidates(siblings, patch.content, projNow), db, "update");
         } catch {
           conflictNote = "";
