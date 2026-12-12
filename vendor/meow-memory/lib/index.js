@@ -12643,19 +12643,31 @@ function readTool(dir) {
       //（按 LEVELS 顺序跨表），回执却写成「[fact] 标题（active）」，读起来像「你要的就是这条」。
       // 写路径（memory_update）遇到歧义是直接拒绝的，读路径比写路径松，两边口径就不统一了。
       const matches = typeof db.findByIdAll === "function" ? db.findByIdAll(id) : (db.findById(id) ? [db.findById(id)] : []);
-      if (matches.length > 1) {
-        const shown = matches.slice(0, 5).map((m) => `${m.level} ${m.row.id}${m.row.title ? `「${m.row.title}」` : `「${String(m.row.content).slice(0, 24)}…」`}`);
-        const more = matches.length > shown.length ? `…等 ${matches.length} 条` : "";
+      // [local-patch 2026-12-13 P11] 先按 hidden 过滤再判「短 id 撞车」：原来歧义清单在权限检查之前
+      // 拼出来，别的 agent 的 private 记忆虽然整条读不到，id 与标题却会出现在 candidates 里——
+      // 同一个工具两条路径，一条守权限、一条漏。过滤之后清单里只剩能看的；全被挡住就明说 private。
+      const hiddenSet = hiddenOf(exec);
+      const visibleMatches = matches.filter((m) => !isHidden(hiddenSet, m.row.id));
+      if (matches.length > 0 && visibleMatches.length === 0) {
+        return {
+          found: false,
+          id,
+          note: `这条（${String(matches[0].row.id).slice(0, 8)}）是另一个 agent 的 private 记忆，不给你看。private 只对写它的那个 agent 开放；要看自己写的就 memory_search，想共享就让写它的那个 agent 把 scope 改成 workspace。`
+        };
+      }
+      if (visibleMatches.length > 1) {
+        const shown = visibleMatches.slice(0, 5).map((m) => `${m.level} ${m.row.id}${m.row.title ? `「${m.row.title}」` : `「${String(m.row.content).slice(0, 24)}…」`}`);
+        const more = visibleMatches.length > shown.length ? `…等 ${visibleMatches.length} 条` : "";
         const list = `${shown.join("；")}${more}`;
         return {
           found: false,
           ambiguous: true,
           id,
           candidates: list,
-          note: `这个短 id 不止一条记忆：命中了 ${matches.length} 条（${list}）。所以这次一条都没读——不是我替你挑第一条。把 id 给够位数（至少 8 位，最好整条）再读一次。`
+          note: `这个短 id 不止一条记忆：命中了 ${visibleMatches.length} 条（${list}）。所以这次一条都没读——不是我替你挑第一条。把 id 给够位数（至少 8 位，最好整条）再读一次。`
         };
       }
-      const found = matches[0];
+      const found = visibleMatches[0];
       if (!found) {
         return {
           found: false,
@@ -12664,16 +12676,7 @@ function readTool(dir) {
         };
       }
       const { row } = found;
-      // [macro-memory 0.9.0] 别人的 private：明说「不给你看」，不伪装成「查不到」——
-      // 前者是权限，后者是误导，读者会去别的 cwd 白找一圈。
-      const hiddenSet = hiddenOf(exec);
-      if (isHidden(hiddenSet, row.id)) {
-        return {
-          found: false,
-          id,
-          note: `这条（${String(row.id).slice(0, 8)}）是另一个 agent 的 private 记忆，不给你看。private 只对写它的那个 agent 开放；要看自己写的就 memory_search，想共享就让写它的那个 agent 把 scope 改成 workspace。`
-        };
-      }
+      // 别人的 private 在上面按 hidden 过滤时就已经挡掉（P11）：这里拿到的 row 一定是能看的。
       markAccessed(workspace, sessionIdOf(exec) ?? "unknown", [row.id], dir);
       // [macro-fusion 0.4.0] 读到正文才记一次 read：这是 unused 体检（hit_count>0 却从没读过）
       // 唯一的记账点，所以只放在这里——检索、注入、面板都不许冒充「读」。
@@ -12753,11 +12756,18 @@ function updateTool(dir) {
       const db = getDb(workspace, dir);
       const sessionId = sessionIdOf(exec);
       const matches = db.findByIdAll(id);
-      if (matches.length > 1) {
-        const list = matches.map((m) => `${m.level}:${m.row.id.slice(0, 8)} ${m.row.title || m.row.content.slice(0, 40)}`).join("\uFF1B");
-        throw new Error(`memory_update: \u77ED id "${id}" \u547D\u4E2D ${matches.length} \u6761\uFF08${list}\uFF09\uFF0C\u8BF7\u6539\u7528\u5B8C\u6574 id`);
+      // [local-patch 2026-12-13 P11] 写路径同样要过 hidden：原来只读那条守 private，update 可以按 id
+      // 改别人 private 记忆的正文/状态（把它标 stale 就等于删了），歧义清单还会把标题漏出去。
+      const hiddenSet = hiddenOf(exec);
+      const writable = matches.filter((m) => !isHidden(hiddenSet, m.row.id));
+      if (matches.length > 0 && writable.length === 0) {
+        return { ok: false, id, level: "", changed: [], dropped: [], note: `更新失败：这条（${String(matches[0].row.id).slice(0, 8)}）是另一个 agent 的 private 记忆，不给你改。private 只对写它的那个 agent 开放；确实要共享，让写它的 agent 把 scope 改成 workspace，或者你自己另写一条。` };
       }
-      const found = matches[0];
+      if (writable.length > 1) {
+        const list = writable.map((m) => `${m.level}:${m.row.id.slice(0, 8)} ${m.row.title || m.row.content.slice(0, 40)}`).join("\uFF1B");
+        throw new Error(`memory_update: \u77ED id "${id}" \u547D\u4E2D ${writable.length} \u6761\uFF08${list}\uFF09\uFF0C\u8BF7\u6539\u7528\u5B8C\u6574 id`);
+      }
+      const found = writable[0];
       if (!found) return { ok: false, id, level: "", changed: [], dropped: [], note: "更新失败：没有这个 id（七层表里都找不到）。短 id 给前 8 位就够，但要能唯一命中；请先用 memory_search / memory_read 确认 id。" };
       const patch = {};
       if (typeof parsed.content === "string" && parsed.content.trim()) patch.content = parsed.content.trim();

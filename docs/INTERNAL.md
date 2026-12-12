@@ -8,6 +8,7 @@
 - **白主题对比度**：`--fg3 #5a616b`（画布 5.55 / 白面板 6.26）、`--fg4 #6a717a`（白面板 4.93），均 ≥4.5:1，原值与算法写进 `tokens.css` 注释。
 - **判据**：`probe-regions` 45（+3 同源/遥测）、`probe-nebula` 126（+1 静态对比度）、`probe-mac` 29（+1 任务名）；`check-all` 153/153 通过 + 1 支按设计跳过（`check-market` 等发版后补记；账本 154 支 / 7,336 条，实跑 7,281 条）、exit 0；`verify`、`doctor`、`skeleton --check` 全绿。
 - **未做（留 P3）**：不引入 bearer token（会破坏同源 iframe 面板与深链）；不合并 meow 与 nebula 两份日志。
+- **发版后补记（未发版，随下一版出）**：设计层与权限面继续收口——`tools/probe-p3-sec.mjs` 15 条（CSP 与 `?api=` 收窄到独立引擎端口、断连结算、UNC 拒绝、快照键归一、截断不劈代理对、路径解析、卸载幂等）、`tools/probe-route-prefix.mjs` 6 条（`/api/memory-nebula` 前缀围栏，19 字符假前缀不再命中真路由）、`tools/probe-private.mjs` 7 条（别人的 private 记忆：整条读、短 id 歧义清单、`memory_update` 写路径三处都挡住）；另修跨盘符 `--data-dir`、过期提醒进自动注入、`memory_update` 漏 hidden 三处。逐条改法与红→绿证据见 `reports/FIX-2026-12-12-P1.md` 的 P3–P11 各节。
 
 ## 0.63.0 · 全面审查的 P1/P2 收口（2026-12-13）
 
