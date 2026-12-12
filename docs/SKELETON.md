@@ -23,12 +23,12 @@
 | `lib` | 2 | 310.3 KB |
 | `lib/core` | 15 | 152.2 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 58 | 997.3 KB |
+| `lib/macro` | 58 | 997.8 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
-| `vendor/dsh-memory-nebula` | 48 | 1285.6 KB |
+| `vendor/dsh-memory-nebula` | 48 | 1286.3 KB |
 | `vendor/meow-memory` | 2 | 1163.8 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
@@ -76,7 +76,7 @@
 | `lib/macro/neighbor.js` | 57.5 | `NEIGHBOR_DEFAULT_MAX:22` `NEIGHBOR_DEFAULT_CHARS:24` `NEIGHBOR_MIN_QUERY:26` `NEIGHBOR_SEEN_MAX:28` `NEIGHBOR_SCAN_MAX:30` `NEIGHBOR_OFFTOPIC_KEEP:42` `NEIGHBOR_OFFTOPIC_SCORE:50` `NEIGHBOR_MIN_SCORE:57` `NEIGHBOR_TAIL_RESERVE:70` `NEIGHBOR_UNRELATED_MARK:76` `NEIGHBOR_SUSPECT_TURNS:89` `NEIGHBOR_SUSPECT_MAX:91` `NEIGHBOR_SUSPECT_DECAY:98` `NEIGHBOR_FIX_MAX:104` `NEIGHBOR_FIX_KEEP_DAYS:110` `NEIGHBOR_TURN_MAX_CHARS:120` `NEIGHBOR_TURN_MIN_BLOCK:128` `NEIGHBOR_SOLO_EDGE_SCORE:138` `appendNeighborLog:152` `neighborSourceIdOf:174` `readSuspectLedger:187` `clearSuspectEdge:233` `readNeighborFixLedger:261` `recordNeighborFix:325` `readNeighborFixes:350` `dropNeighborFix:368` `readSuspectPanel:390` `NEIGHBOR_TOOL:457` `NEIGHBOR_SOURCE_KIND:459` `neighborQueryOf:467` `neighborTokens:500` `injectedIdsOf:539` `injectedCharsOf:571` `neighborBlockOf:621` `createNeighborInjector:800` |
 | `lib/macro/panel.js` | 5.0 | `PANEL_BRAND:15` `panelHead:18` `panelText:25` `stripHead:36` `limitOf:56` `CARD_DETAIL_MAX:88` `cardTitle:90` |
 | `lib/macro/platform.js` | 9.1 | `PLATFORMS:27` `currentPlatform:35` `pathFor:44` `isWindows:48` `isMac:53` `isLinux:58` `currentArch:63` `udsMaxPathBytes:71` `normalizePathNFC:80` `browserOpenSpec:88` `macGuiPath:104` `platformName:129` `SAMPLE_HOME:140` `homeFor:150` `defaultDshHome:163` `resolveMacroHome:174` `resolveMemoryHome:186` `HOME_HINT:191` `hostFacts:197` |
-| `lib/macro/portability.js` | 28.8 | `LEVELS:32` `portableDbPath:79` `nebulaDbPath:90` `collectEntries:99` `normalizeEntry:126` `readLinkRows:153` `parseNodeId:188` `workspaceKeyOf:198` `attachLinks:232` `entryToLine:256` `toJsonl:266` `humanTime:273` `toMarkdown:284` `cardIinOk:341` `luhnOk:356` `cnIdOk:374` `scanSensitive:399` `sensitiveReport:429` `importStamp:443` `parseJsonl:451` `importJsonl:547` `restoreLinks:658` `exportMemories:707` `writeExportFile:735` `readImportFile:746` |
+| `lib/macro/portability.js` | 29.3 | `LEVELS:32` `portableDbPath:79` `nebulaDbPath:90` `collectEntries:99` `normalizeEntry:126` `readLinkRows:153` `parseNodeId:188` `workspaceKeyOf:198` `attachLinks:232` `entryToLine:256` `toJsonl:266` `humanTime:273` `toMarkdown:284` `cardIinOk:341` `luhnOk:356` `cnIdOk:374` `scanSensitive:399` `sensitiveReport:429` `importStamp:443` `parseJsonl:451` `importJsonl:547` `restoreLinks:658` `exportMemories:707` `writeExportFile:735` `readImportFile:755` |
 | `lib/macro/precomputed.js` | 9.5 | `precomputedMode:33` `precomputedFile:38` `precomputedKey:82` `precomputedWatermark:114` `precomputedValid:128` `precomputedLookup:157` `precomputedBump:175` `precomputedStore:201` `PRECOMPUTED_HIT_THRESHOLD:244` `PRECOMPUTED_WINDOW_MS:245` |
 | `lib/macro/project-registry.js` | 29.0 | `PROJECT_REGISTRY_FILE:21` `PROJECT_REGISTRY_VERSION:22` `PROJECT_ALIAS_MAX:23` `projectVariantKey:35` `isGlobalProjectName:48` `projectPathBareName:57` `projectRegistryPath:68` `readProjectRegistry:81` `writeProjectRegistry:145` `resolveProjectName:177` `projectGroups:216` `projectRepairPlan:327` `applyProjectRepair:556` `projectRepairText:629` `projectRepairSummary:691` `canonicalizeProjectField:699` `projectCanonicalNote:726` |
 | `lib/macro/projectprofile.js` | 9.9 | `PROFILE_MAX_CHARS:16` `PROFILE_GROUP_ORDER:19` `profileHead:42` `versionsIn:86` `releaseVersions:103` `buildProjectProfile:134` |
@@ -203,7 +203,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 197.9 |
+| `docs/EVAL-CLAIMS.md` | 198.0 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2081.5 |
 | `docs/INTRO.md` | 9.5 |

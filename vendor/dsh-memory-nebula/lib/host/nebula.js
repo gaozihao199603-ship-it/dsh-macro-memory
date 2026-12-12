@@ -7,7 +7,7 @@
  * 没有写操作，没有迁移，没有 mark。
  */
 import { EventEmitter } from 'node:events'
-import { existsSync, readdirSync, statSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readdirSync, statSync, readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { readInventory, nebulaHome, dshHome } from './sources.js'
@@ -149,6 +149,12 @@ export function hubSlots(value, def = 12) {
  * 1 太激进（头一轮空转就被限速），2 是实测的甜点：活跃期 95% 的重建都是空转。
  */
 const WATCH_IDLE_BACKOFF = 2
+
+/**
+ * [local-patch 2026-12-13 P13] nebula.log 的单份上限：超过就把旧的挪成 .1。
+ * 追加写本身没有上限，活跃会话的定时重建会一直加行，日志只增不减。
+ */
+const LOG_MAX_BYTES = 1024 * 1024
 
 /**
  * [macro-fusion 0.28.1] 轮询节流决策（纯逻辑，探针直接钉它）。
@@ -345,7 +351,15 @@ export class Nebula extends EventEmitter {
     try {
       const dir = nebulaHome()
       if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-      writeFileSync(join(dir, 'nebula.log'), text, { flag: 'a' })
+      const file = join(dir, 'nebula.log')
+      // [local-patch 2026-12-13 P13] 追加写没有上限：refresh 定时器每次重建都记一行，
+      // 日志只增不减。超过 1 MiB 就把旧的挪成 .1，只留一代（与 crumb 同一口径）。
+      try {
+        if (statSync(file).size > LOG_MAX_BYTES) renameSync(file, `${file}.1`)
+      } catch {
+        /* 文件还没建或挪不动：照常追加 */
+      }
+      writeFileSync(file, text, { flag: 'a' })
     } catch {
       /* ignore */
     }

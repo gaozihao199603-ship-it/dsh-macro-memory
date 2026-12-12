@@ -14,7 +14,7 @@
  * 全程只碰临时目录。
  */
 import { root } from './_root.mjs'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -207,6 +207,23 @@ const dupRows = P.collectEntries({ workspace: wsD }).entries.filter((e) => Strin
 check('E10 跨层覆盖后同 id 只剩一行', dupRows.length === 1 && dupRows[0].level === 'fact', JSON.stringify(dupRows.map((e) => `${e.level}:${e.content}`)))
 check('E10 旧层的旧正文不许留着', !dupRows.some((e) => String(e.content) === 'OLD-LESSON-CONTENT'), '')
 check('E10 覆盖计一条 replaced', over.replaced === 1, JSON.stringify([over.replaced, over.inserted]))
+
+// ---------- E11 导出件原子落盘（P13）----------
+// 病：writeExportFile 直接 writeFileSync(target)。导出件是用户的备份，写一半断电/写满就把
+// 上一份好备份顶成半截，而返回值还报「写了 N 字节」。改法是同目录临时名 + rename。
+const atomicDir = join(home, 'ws-atomic')
+mkdirSync(atomicDir, { recursive: true })
+const atomicFile = join(atomicDir, 'backup.jsonl')
+P.writeExportFile(atomicFile, 'FIRST\n')
+P.writeExportFile(atomicFile, 'SECOND\n')
+check('E11 覆盖写之后是新的完整内容', readFileSync(atomicFile, 'utf8') === 'SECOND\n', JSON.stringify(readFileSync(atomicFile, 'utf8')))
+check('E11 成功写完不留临时件', readdirSync(atomicDir).filter((n) => n.endsWith('.tmp')).length === 0, JSON.stringify(readdirSync(atomicDir)))
+mkdirSync(join(atomicDir, 'as-dir'), { recursive: true })
+let rejected = false
+try { P.writeExportFile(join(atomicDir, 'as-dir'), 'X') } catch { rejected = true }
+check('E11 写失败抛错且临时件收干净', rejected && readdirSync(atomicDir).filter((n) => n.endsWith('.tmp')).length === 0, JSON.stringify(readdirSync(atomicDir)))
+const p13src = readFileSync(join(root, 'lib', 'macro', 'portability.js'), 'utf8')
+check('E11 落盘走同目录 rename，不再直接写目标', p13src.includes('renameSync(tmp, target)') && !p13src.includes('writeFileSync(target, text'), '')
 
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}

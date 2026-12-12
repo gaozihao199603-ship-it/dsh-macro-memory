@@ -730,6 +730,18 @@ const forceJudge = (s) => {
   }
 }
 
+// ── 5.5 nebula.log 有上限：追加写不许长成无限大（P13）───────────────────────
+{
+  const judge = (src) =>
+    /const LOG_MAX_BYTES = 1024 \* 1024/.test(src) &&
+    src.includes('statSync(file).size > LOG_MAX_BYTES') &&
+    src.includes('renameSync(file, `${file}.1`)')
+  check('nebula.log 超过 1 MiB 就挪成 .1（只留一代）', judge(nebulaSrc), '')
+  const rotLine = 'if (statSync(file).size > LOG_MAX_BYTES) renameSync(file, `${file}.1`)'
+  const broken = nebulaSrc.replace(rotLine, '')
+  check('阴性对照：抽掉轮转这一行会红', broken !== nebulaSrc && !judge(broken), broken === nebulaSrc ? 'mutate-miss' : '')
+}
+
 // ── 汇总 ───────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('---')
