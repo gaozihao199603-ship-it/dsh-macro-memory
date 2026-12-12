@@ -285,6 +285,30 @@ function cleanState({ hygiene = '记忆体检：共 0 项（只诊断，不动�
   check('L7 scope=all 也带密钥域（不再有旧的脏库）', !(jsonOf(all3)?.findings ?? []).some((x) => x.code === 'secret_in_memory'), JSON.stringify(codesOf(all3)))
 }
 
+// ── 九·五、审计的密钥域也要过隐藏账（2026-12-13 P34）─────────────────────────
+// 审计是「读」：别人的 private 条目不该被扫出「这条第几行像密钥」、更不该把 id 与
+// memory_read 建议一起递过来。这一节钉住「有隐藏账就跳过、自己的照常报」。
+{
+  const wsS = join(tmp, 'ws-secret-hidden')
+  mkdirSync(join(wsS, '.dsh-meow'), { recursive: true })
+  const KEY = 'sk-abcdefghijklmnopqrstuvwxyz012345'
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(join(wsS, '.dsh-meow', 'memory.db'))
+  db.exec('CREATE TABLE fact (id TEXT PRIMARY KEY, status TEXT, content TEXT)')
+  db.prepare('INSERT INTO fact (id, status, content) VALUES (?, ?, ?)').run('seen0001aaaa', 'active', `我自己的 key：${KEY}`)
+  db.prepare('INSERT INTO fact (id, status, content) VALUES (?, ?, ?)').run('hid00002bbbb', 'active', `别人的 key：${KEY}`)
+  db.close()
+  const { audit } = cleanState()
+  const openExec = { agent: { session: { header: { cwd: wsS } } } }
+  const blind = { agent: { session: { header: { cwd: wsS } } }, visibility: { hidden: new Set(['hid0000']) } }
+  const outOpen = String(await audit.execute({ scope: 'secret' }, openExec))
+  const outBlind = String(await audit.execute({ scope: 'secret' }, blind))
+  const openHits = (jsonOf(outOpen)?.findings ?? []).filter((x) => x.code === 'secret_in_memory')
+  check('P34a 没有隐藏账时两条都点名（对照）', openHits.length === 2, String(openHits.length))
+  check('P34b 标了 private 的那条不扫、不点名', !outBlind.includes('hid00002bbbb') && !outBlind.includes('hid0000'), outBlind.split('\n')[0])
+  check('P34c 自己的那条照常点名', outBlind.includes('seen0001aaaa'), outBlind.split('\n')[0])
+}
+
 // ── 十、草稿里的密钥（0.59.5）：第二个落点也要盖住 ───────────────────────────
 // 蓝图草稿不在记忆库里（`$DSH_HOME/memory-nebula/nebula.db`），但发布那一刻会写进去；
 // 0.59.4 只扫了 memory.db，这一节钉住「侧车也扫、只扫本工作区、已删不扫、不回显」。
