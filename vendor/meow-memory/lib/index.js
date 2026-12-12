@@ -206,6 +206,42 @@ function switchHomeDir(target, now = (/* @__PURE__ */ new Date()).toISOString())
   }
 }
 
+// [local-patch 2026-12-13 P12] 装配期只「选目录」，不「搬数据」。
+// switchHomeDir() 会把整份全局目录 rename/copy 到新位置：同盘 rename 成功时旧目录直接消失，
+// 另一个引擎（同进程别的会话、或 CLI 传了 --home-dir 的这次调用）手里的连接就悬空了。
+// 选目录这件事不该有这种副作用——搬数据只留给显式动作（memory_home 工具、设置里热切换）。
+function useHomeDir(target, now = (/* @__PURE__ */ new Date()).toISOString()) {
+  const from = active;
+  const to = resolve(target);
+  if (to === from) return { changed: false, migrated: false, mode: "same", files: 0, from, to, leftovers: 0 };
+  let leftovers = 0;
+  try {
+    if (existsSync(from)) leftovers = countFiles(from);
+  } catch {
+  }
+  try {
+    mkdirSync(to, { recursive: true });
+  } catch (e) {
+    return { changed: false, migrated: false, mode: "failed", files: 0, from, to, leftovers, error: e instanceof Error ? e.message : String(e) };
+  }
+  let targetHasData = false;
+  try {
+    targetHasData = readdirSync(to).length > 0;
+  } catch {
+  }
+  active = to;
+  return {
+    changed: true,
+    migrated: false,
+    mode: targetHasData ? "reused-nonempty" : "empty-target",
+    files: 0,
+    from,
+    to,
+    leftovers,
+    at: now
+  };
+}
+
 // src/prompt-loader.ts
 var PROMPTS_DIR = join2(dirname2(fileURLToPath2(import.meta.url)), "prompts");
 function overrideDir() {
@@ -1510,6 +1546,10 @@ var MemoryDb = class {
   }
 };
 var dbCache = /* @__PURE__ */ new Map();
+// [local-patch 2026-12-13 P12] closeAllDbs() 关的是**这个进程里所有工作区**的库。一个进程
+// 里可能同时活着多个插件实例（DSH 每个会话一个），一个会话收摊时关掉别人的库，会让别人
+// 正在写的事务掉在「连接没了」上。用引用计数：最后一个实例退出时才真正收库。
+var dbOwners = 0;
 function getDb(workspace, dir = ".dsh-meow") {
   const key = `${workspace}\0${dir}`;
   let db = dbCache.get(key);
@@ -1525,6 +1565,13 @@ function getDb(workspace, dir = ".dsh-meow") {
 function closeAllDbs() {
   for (const db of dbCache.values()) db.close();
   dbCache.clear();
+}
+function claimDbOwner() {
+  dbOwners += 1;
+}
+function releaseDbOwner() {
+  dbOwners = Math.max(0, dbOwners - 1);
+  if (dbOwners <= 0) closeAllDbs();
 }
 function backupMemoryDb(workspace, dir = ".dsh-meow") {
   try {
@@ -15896,9 +15943,19 @@ function lastTurnEndReason(events) {
   return null;
 }
 async function apply(ctx, config2) {
+  claimDbOwner();
+  let dbOwnerReleased = false;
+  const releaseDbOwnerOnce = () => {
+    if (dbOwnerReleased) return;
+    dbOwnerReleased = true;
+    releaseDbOwner();
+  };
+  // 收库归这个监听器管：applyInner 的 dispose 只管工具/定时器，库要等最后一个实例退出才收。
+  ctx.on("dispose", releaseDbOwnerOnce);
   try {
     return await applyInner(ctx, config2);
   } catch (e) {
+    releaseDbOwnerOnce();
     try {
       const errFile = join9(activeHomeDir(), "apply-error.log");
       mkdirSync6(dirname6(errFile), { recursive: true });
@@ -16022,6 +16079,18 @@ function logHomeDirSwitch(ctx, sw) {
     ctx.logger.warn(`meow-memory: \u5168\u5C40\u76EE\u5F55\u5207\u6362\u5931\u8D25\uFF08${sw.error}\uFF09\uFF0C\u7EE7\u7EED\u4F7F\u7528 ${sw.from}`);
   }
 }
+// 选目录的回执（与「搬数据」分开说）：装配期与设置变更都走这里，只有显式切换才搬。
+function logHomeSelection(ctx, sel) {
+  if (sel.mode === "failed") {
+    ctx.logger.warn(`meow-memory: 全局目录选不到 ${sel.to}（${sel.error}），继续用 ${sel.from}`);
+    return;
+  }
+  if (!sel.changed) return;
+  const tail = sel.leftovers > 0
+    ? `；旧目录 ${sel.from} 里还有 ${sel.leftovers} 项没有搬过来，要搬请显式切换（memory_home 的 target），选目录这一步不动数据`
+    : "";
+  ctx.logger.warn(`meow-memory: 全局目录已选为 ${sel.to}${tail}`);
+}
 function hotSwitchHomeDir(ctx, config2, get) {
   try {
     const merged = mergeConfigLayer(config2, get?.());
@@ -16030,8 +16099,8 @@ function hotSwitchHomeDir(ctx, config2, get) {
     if (target === activeHomeDir()) return;
     void Promise.resolve().then(() => {
       try {
-        const sw = switchHomeDir(target);
-        logHomeDirSwitch(ctx, sw);
+        const sw = useHomeDir(target);
+        logHomeSelection(ctx, sw);
         if (sw.changed) {
           loadWindowIndex(resolved.projectDir ?? ".dsh-meow");
           enableWorkspaceTrust();
@@ -16304,7 +16373,8 @@ ${e.stack ?? ""}` : String(e)}
       return false;
     }
   };
-  logHomeDirSwitch(ctx, switchHomeDir(resolveHomeDir(resolved.homeDir)));
+  // [local-patch 2026-12-13 P12] 装配期只选目录：不搬数据（见 useHomeDir 的注释）。
+  logHomeSelection(ctx, useHomeDir(resolveHomeDir(resolved.homeDir)));
   ctx.logger.info(`meow-memory: config resolved (sourceReady=${settingsGet !== void 0}, enabled=${resolved.enabled}, dream.enabled=${resolved.dream?.enabled ?? "default"}, promptLang=${resolved.promptLang ?? "zh"}, projectDir=${resolved.projectDir ?? ".dsh-meow"})`);
   if (!resolved.enabled) {
     ctx.logger.info("meow-memory: disabled by config");
@@ -17015,10 +17085,6 @@ ${e.stack ?? ""}` : String(e)}
     stopDream();
     disposeDreamHeartbeats();
     broadcast.dispose();
-    try {
-      closeAllDbs();
-    } catch {
-    }
   });
 }
 function writeJson(res, status, body) {
