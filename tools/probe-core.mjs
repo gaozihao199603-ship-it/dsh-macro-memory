@@ -153,6 +153,32 @@ check('C2 search 能命中刚写的那条', found.text.includes('预发库只读
 const read = await eng.call('memory_read', { id, neighbors: 0 }, exec)
 check('C2 read 读回原文（一字不改）', read.text.includes('预发库只读，改数据走主库'), read.text.split('\n')[0])
 
+// ── C17 截断按码点切：半个 emoji 不许出现在回执里 ────────────────────────────
+{
+  // [2026-12-13 P26] content_max=60 时，第 60 个 UTF-16 单元正好是 😀 的高位代理：
+  // 按 s.slice(0,60) 切会留下半个字符，渲染成 \uFFFD。
+  const emojiBody = `${'A'.repeat(59)}😀后面还有尾巴，这条只验截断边界`
+  const wroteEmoji = await eng.call('memory_remember', {
+    content: emojiBody,
+    project: '探针',
+    keywords: ['截断边界', 'emoji'],
+    importance: 1,
+    level: 'fact',
+  }, exec)
+  const searched = await eng.call('memory_search', { query: '截断边界', content_max: 60, expand: false, budget: 0 }, exec)
+  const loneHigh = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(searched.text)
+  const loneLow = /(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(searched.text)
+  check('C17 content_max 截断不劈开代理对（不出现半个 emoji）',
+    wroteEmoji.refused !== true && !loneHigh && !loneLow && !searched.text.includes('\uFFFD'),
+    `high=${loneHigh} low=${loneLow} fffd=${searched.text.includes('\uFFFD')}`)
+  const meowSrc = readFileSync(join(root, 'vendor', 'meow-memory', 'lib', 'index.js'), 'utf8')
+  check('C17b 搜索截断与注入截断都走同一把码点安全的刀',
+    meowSrc.includes('function safeCut(text, cap)')
+    && meowSrc.includes('safeCut(h.content, contentMax)')
+    && !meowSrc.includes('h.content.slice(0, contentMax)'),
+    '')
+}
+
 // ── C3 库位置：与 DSH 同位置，dataDir 只放派生物 ───────────────
 const wsDb = join(wsA, '.dsh-meow', 'memory.db')
 const inDataDir = readdirSync(dataDir).filter((f) => f.endsWith('.db') || f === 'db')

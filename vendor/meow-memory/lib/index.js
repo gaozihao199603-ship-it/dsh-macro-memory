@@ -9666,13 +9666,27 @@ function sentPickScore(sent, terms) {
   return INJECT_HARD_RE.test(sent) ? sc + INJECT_HARD_BONUS : sc
 }
 
+/**
+ * [local-patch 2026-12-13 P26] 按码点切：硬切在 UTF-16 上做，切点正好落在代理对中间
+ * 会留下半个 emoji（渲染成 \uFFFD）。往回让一个字，宁可短一位，也不输出坏字符。
+ */
+function safeCut(text, cap) {
+  const s = String(text ?? '')
+  if (cap <= 0) return ''
+  if (s.length <= cap) return s
+  let cut = s.slice(0, cap)
+  const code = cut.charCodeAt(cut.length - 1)
+  if (code >= 0xd800 && code <= 0xdbff) cut = cut.slice(0, -1)
+  return cut
+}
+
 /** 按字切（找不到句边界时的兜底）：切点尽量落在标点后，切完带省略号。 */
 function clipChars(text, cap) {
   const s = String(text ?? '')
   if (cap <= 0) return ''
   if (s.length <= cap) return s
   const limit = Math.max(1, cap - 1)
-  let cut = s.slice(0, limit)
+  let cut = safeCut(s, limit)
   // [macro-fusion 0.6.56] 硬切不许落在词中间：往回收，最多 INJECT_CLIP_BACK 字。
   const back = Math.min(cut.length - 1, INJECT_CLIP_BACK)
   for (let k = 0; k < back; k += 1) {
@@ -9681,7 +9695,7 @@ function clipChars(text, cap) {
       break
     }
   }
-  if (cut.length === 0) cut = s.slice(0, limit)
+  if (cut.length === 0) cut = safeCut(s, limit)
   return `${cut}…`
 }
 
@@ -12401,7 +12415,7 @@ function searchTool(dir, view) {
             id: h.id,
             level: h.level,
             title: h.title ?? "",
-            content: useAbstract && abstractText.length > 0 ? abstractText : contentMax > 0 ? h.content.slice(0, contentMax) : h.content,
+            content: useAbstract && abstractText.length > 0 ? abstractText : contentMax > 0 ? safeCut(h.content, contentMax) : h.content,
             ...useAbstract && abstractText.length > 0 ? { abstracted: true } : contentMax > 0 && h.content.length > contentMax ? { truncated: true } : {},
             day: dayOfKeywords(row?.keywords) || stampWhen(row?.updated_at),
             ...ctxMap !== null && ctxMap.has(String(h.id)) ? { context: ctxMap.get(String(h.id)) } : {},
@@ -12623,7 +12637,7 @@ function findSimilarTool(dir) {
           id: h.id,
           level: h.level,
           title: h.title ?? "",
-          content: contentMax > 0 ? h.content.slice(0, contentMax) : h.content,
+          content: contentMax > 0 ? safeCut(h.content, contentMax) : h.content,
           similarity: h.similarity,
           repeat: h.repeat
         })),
