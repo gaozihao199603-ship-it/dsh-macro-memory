@@ -10454,7 +10454,7 @@ function buildHitInjection(db, workspace, sessionId, userText, opts = {}, dir = 
   }
   // [macro-fusion 0.6.72] 渲染定稿之后才数得清被挤掉的是谁（modes 的长度就是真进去的条数）。
   pushCapped(rendered);
-  const text = rendered.text;
+  let text = rendered.text;
   // [macro-fusion 0.6.47] 只标「真渲染出来的那几条」：预算把后面几条挤掉时（dropped>0），
   // 旧写法照样把它们写进 seen、还照样 bumpHit——被挤掉的条目下一轮再也不出现，hit_count
   // 却当它被用过，等于「悄悄消失」。modes 是一条一格的，长度正好等于真渲染出来的条数。
@@ -10462,6 +10462,24 @@ function buildHitInjection(db, workspace, sessionId, userText, opts = {}, dir = 
   const ids = shown.map((h) => h.id);
   markInjected(workspace, sessionId, ids, dir);
   for (const h of shown) db.bumpHit(h.level, h.id);
+  // [local-patch 2026-12-13 P10] 过期提醒要跟着自动注入走：宏层的 memory_expiry 原来只有
+  // memory_read / 检索榜会念，注入这条路什么都不说——过了截止日期的条目被当成现状灌进上下文，
+  // 模型看不出「这条已经过期」。这里补一行提示（只报 id 前 8 位，不改排名、不删正文、不动 picks），
+  // 表不在（没装宏层 / 老库）就静默跳过；多一次查询，与注入本身同库，可忽略。
+  try {
+    if (shown.length > 0) {
+      const marks = shown.map(() => "?").join(",");
+      const stale = db.p(`SELECT memory_id FROM memory_expiry WHERE expires_at < ? AND memory_id IN (${marks})`).all(
+        Date.now(),
+        ...shown.map((h) => String(h.id))
+      ) ?? [];
+      if (stale.length > 0) {
+        const list = stale.slice(0, 5).map((r) => String(r.memory_id).slice(0, 8)).join("、");
+        text = `${text}\n\n⏳ 上一段有 ${stale.length} 条已过截止日期：${list}${stale.length > 5 ? ` 等 ${stale.length} 条` : ""}（只提醒、未删除；细节用 memory_read 看）`;
+      }
+    }
+  } catch {
+  }
   // 记账：累计字数 + 这一轮的词面与最高分（下一轮判同话题用）。
   // 写盘失败不影响这一轮的注入——账少了只等于「下一轮判不准」，不该挡内容。
   try {

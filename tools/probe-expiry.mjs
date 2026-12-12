@@ -263,6 +263,28 @@ const demoted = fusion.fuseRanked({ localHits: hits, graphNodes: [], expiredIds:
 check('F2 过期条被压后', demoted.rows[0]?.uid === 'bbbbbbbb-2222', demoted.rows.map((r) => r.uid).join(','))
 check('F3 过期条仍在榜上', demoted.rows.length === 2 && demoted.rows[1]?.expired === true)
 
+// ── G. 自动注入也要带过期提醒（P10） ─────────────────────────────────────────
+{
+  const edb = Meow.getDb(workspace, '.dsh-meow')
+  const old = edb.insert({ level: 'fact', content: '部署截止 2026-12-01 之前完成上线，过期后这条不该被当成现状。', project: '全局' })
+  expiry.saveExpiry({ workspace, dir: '.dsh-meow', id: old.id, at: new Date(2026, 11, 1, 23, 59, 59).getTime(), source: 'explicit' })
+  const inj = Meow.buildHitInjection(edb, workspace, 'sess-expiry-inject', '部署截止上线要怎么安排', { injectBodyMax: 240, injectFloor: 0, injectMarginRatio: 0 }, '.dsh-meow')
+  const body = String(inj?.text ?? '')
+  check(
+    'G1 注入命中过期条目时，末尾补一行「已过截止日期」并点出 id 前 8 位',
+    inj !== null && body.includes('已过截止日期') && body.includes(String(old.id).slice(0, 8)),
+    body.slice(-160),
+  )
+  const fresh = edb.insert({ level: 'fact', content: '打包发布流程要先跑构建再上传产物。', project: '全局' })
+  const inj2 = Meow.buildHitInjection(edb, workspace, 'sess-expiry-inject', '打包发布流程构建上传', { injectBodyMax: 240, injectFloor: 0, injectMarginRatio: 0 }, '.dsh-meow')
+  const body2 = String(inj2?.text ?? '')
+  check(
+    'G2 没有过期条目时不加那句（不能每轮都喊一句空提醒）',
+    inj2 !== null && !body2.includes('已过截止日期') && body2.includes(String(fresh.id).slice(0, 8)),
+    body2.slice(-120),
+  )
+}
+
 console.log('---')
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILURE(S)`)
 console.log(`临时 DSH_HOME：${home}`)

@@ -60,7 +60,7 @@
     "tools/probe-empty.mjs": 14,
     "tools/probe-entity.mjs": 31,
     "tools/probe-evidence.mjs": 32,
-    "tools/probe-expiry.mjs": 63,
+    "tools/probe-expiry.mjs": 65,
     "tools/probe-export.mjs": 34,
     "tools/probe-fence.mjs": 23,
     "tools/probe-fixdebt-real-flow.mjs": 10,
