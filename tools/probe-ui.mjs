@@ -64,7 +64,9 @@ await host.call(
 const hostChars = String(host.injection({})).length
 await host.close()
 
-const ui = await startUi({ dataDir, cwd: ws })
+// [local-patch 2026-12-13 P50] 界面自己的 serve 必须和宿主用同一个 home：P25 起「目录里已有
+// memory.db 但不是本机新建」会被信任门拒，home 不一致时宿主写的标记界面看不见，U6 必红。
+const ui = await startUi({ dataDir, cwd: ws, homeDir: home, projectDir: '.dsh-meow' })
 const addr = ui.server.address()
 check('U1 只听 127.0.0.1（端口由系统挑）', addr && addr.address === '127.0.0.1' && addr.port > 0, `${addr?.address}:${addr?.port}`)
 

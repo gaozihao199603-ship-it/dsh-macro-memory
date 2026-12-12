@@ -55,7 +55,7 @@ V.registerMemoryTools((t) => T.set(t.name, t), '.dsh-meow')
 
 const workspace = join(home, 'ws')
 mkdirSync(workspace, { recursive: true })
-const execOf = (id) => ({ agent: { session: { header: { cwd: workspace, id } } } })
+const execOf = (id, dir = workspace) => ({ agent: { session: { header: { cwd: dir, id } } } })
 const call = (name, args, exec) => T.get(name).execute(args, exec)
 const flat = (v) => String(v ?? '').replace(/\n+/g, ' / ')
 
@@ -86,6 +86,13 @@ const eBase = await call('memory_remember', { content: BASE, level: 'fact', keyw
 const eNear = await call('memory_remember', { content: NEAR, level: 'lesson', keywords: NEAR_KW, importance: 2, project: '全局' }, W)
 const eEmbed = await call('memory_remember', { content: EMBED, level: 'fact', keywords: EMBED_KW, importance: 2, project: '全局' }, W)
 const eTopic = await call('memory_remember', { content: TOPIC, level: 'fact', keywords: TOPIC_KW, importance: 2, project: '全局' }, W)
+
+// [local-patch 2026-12-13 P50] P30 之后空 topic 轮不再无条件进 rounds：判据语料必须真的
+// 挂在会话上，否则 collectDreamRounds 返回空清单，D 段拿到 rounds[0] 就是 undefined。
+const rulerDb = V.getDb(workspace, '.dsh-meow')
+for (const one of [{ id: eBase.id, level: 'fact' }, { id: eNear.id, level: 'lesson' }, { id: eEmbed.id, level: 'fact' }, { id: eTopic.id, level: 'fact' }]) {
+  rulerDb.p(`UPDATE ${one.level} SET source_session = ? WHERE id = ?`).run('sess-ruler-write', one.id)
+}
 
 // ① 记录：EMBED 会不会因为跟 BASE 太像被同层合并？先确认四条都在
 const ids = [eBase, eNear, eEmbed, eTopic]
@@ -988,6 +995,13 @@ const qSeed = async (agent, tag) => {
   await call(
     'memory_remember',
     { content: `收尾方式探针 ${tag}：半路停下的一轮不能算跑完的轮，数字只是扫到那儿的中间值。`, level: 'fact', keywords: ['probe', 'kind', tag, 'groups', 'abort', 'seal', 'recover', 'ledger'], importance: 1, project: '全局' },
+    { agent },
+  )
+  // [local-patch 2026-12-13 P50] P30 起空 topic 轮不再无条件进清单：这里补一条 topic，
+  // 让计划真的有两组（atomic + topic）。否则第一组走完就是 done，L21/L22 的「半路停下」根本到不了。
+  await call(
+    'memory_remember',
+    { content: `收尾方式探针 ${tag}：这一轮是把旧话题收成一条结论，收完才算真的收完。`, level: 'topic', keywords: ['probe', 'kind', tag, 'topic', 'round', 'ledger'], importance: 1, project: '全局' },
     { agent },
   )
 }

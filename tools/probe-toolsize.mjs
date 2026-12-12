@@ -229,7 +229,9 @@ const TOOL_BUDGET = { memory_search: 10400 }
 // execute 里——memory_read 短 id 歧义清单先按 hidden 过滤（+481 B）、memory_update 补
 // writable 集合与拒绝出口（+781 B），合计 +1,262 B，实测 157,505。这是功能，不是描述
 // 膨胀：schema 两段一个字节没动（28,665 ≤ 28,900）。按老规矩只给实测值留 ~0.6%。
-const LITERAL_CEIL = 158500
+// [2026-12-13 P50] 158,500 → 161,500：P40–P45 的写路径持久幂等账、可见性统一与
+// 项目/列表侧门都落在工具闭包里，实测 160,660。schema 仍未动；只按实测留 ~0.5%。
+const LITERAL_CEIL = 161500
 
 
 let failures = 0
