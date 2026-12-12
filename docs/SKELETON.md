@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 15 | 152.2 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 58 | 1002.1 KB |
+| `lib/macro` | 58 | 1003.4 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
@@ -79,7 +79,7 @@
 | `lib/macro/portability.js` | 29.3 | `LEVELS:32` `portableDbPath:79` `nebulaDbPath:90` `collectEntries:99` `normalizeEntry:126` `readLinkRows:153` `parseNodeId:188` `workspaceKeyOf:198` `attachLinks:232` `entryToLine:256` `toJsonl:266` `humanTime:273` `toMarkdown:284` `cardIinOk:341` `luhnOk:356` `cnIdOk:374` `scanSensitive:399` `sensitiveReport:429` `importStamp:443` `parseJsonl:451` `importJsonl:547` `restoreLinks:658` `exportMemories:707` `writeExportFile:735` `readImportFile:755` |
 | `lib/macro/precomputed.js` | 10.9 | `hiddenSignature:36` `precomputedMode:45` `precomputedFile:50` `precomputedKey:94` `precomputedWatermark:128` `precomputedValid:142` `precomputedLookup:177` `precomputedBump:195` `precomputedStore:221` `PRECOMPUTED_HIT_THRESHOLD:264` `PRECOMPUTED_WINDOW_MS:265` |
 | `lib/macro/project-registry.js` | 29.0 | `PROJECT_REGISTRY_FILE:21` `PROJECT_REGISTRY_VERSION:22` `PROJECT_ALIAS_MAX:23` `projectVariantKey:35` `isGlobalProjectName:48` `projectPathBareName:57` `projectRegistryPath:68` `readProjectRegistry:81` `writeProjectRegistry:145` `resolveProjectName:177` `projectGroups:216` `projectRepairPlan:327` `applyProjectRepair:556` `projectRepairText:629` `projectRepairSummary:691` `canonicalizeProjectField:699` `projectCanonicalNote:726` |
-| `lib/macro/projectprofile.js` | 9.9 | `PROFILE_MAX_CHARS:16` `PROFILE_GROUP_ORDER:19` `profileHead:42` `versionsIn:86` `releaseVersions:103` `buildProjectProfile:134` |
+| `lib/macro/projectprofile.js` | 10.3 | `PROFILE_MAX_CHARS:16` `PROFILE_GROUP_ORDER:19` `profileHead:42` `versionsIn:86` `releaseVersions:103` `buildProjectProfile:134` |
 | `lib/macro/projects.js` | 17.7 | `PROJECT_INDEX_LEVELS:22` `PROJECT_INDEX_LIMIT:25` `splitProjectNames:28` `projectAnchor:77` `projectAnchorLine:88` `canonicalProjectName:120` `projectIndex:135` `suggestProjects:219` `projectIndexText:243` `projectAliasNote:295` `projectSuggestionText:324` `projectSearchMissText:349` |
 | `lib/macro/prompt.js` | 8.7 | `GUIDE_NAME:9` `GUIDE_ORDER:10` `GUIDE_MAX_CHARS:20` `GUIDE_MIN_HEADROOM:22` `GUIDE_TAIL_MARK:24` `GUIDE_TEXT:26` `NAV_TEXT:47` `guideBudget:73` `clampGuide:104` `buildFullGuide:121` |
 | `lib/macro/provenance.js` | 6.8 | `provenanceOf:59` `provenanceNote:116` |
@@ -119,7 +119,7 @@
 | `memory_audit` | `lib/macro/defs/audit.js:721` |
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
 | `memory_link` | `lib/macro/defs/link.js:216` |
-| `memory_project` | `lib/macro/defs/project.js:297` |
+| `memory_project` | `lib/macro/defs/project.js:311` |
 | `memory_read` | `lib/macro/defs/read.js:42` |
 | `memory_remember` | `lib/macro/defs/remember.js:391` |
 | `memory_search` | `lib/macro/defs/search.js:1263` |
@@ -203,7 +203,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 198.5 |
+| `docs/EVAL-CLAIMS.md` | 198.6 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2082.0 |
 | `docs/INTRO.md` | 9.5 |

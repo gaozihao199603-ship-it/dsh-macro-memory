@@ -150,6 +150,31 @@ ok(noStop.includes('…'), 'P10 无句末标点时截断加省略号')
 // P11 已完结待办单独一档（与引擎 project.todoDone 同义）。
 ok(/§ 已完结待办 1 条/.test(big) && big.includes('0mprojtod2'), 'P11 已完结待办单独列')
 
+// P11b 已完结超过 DONE_MAX 时，条数必须还是真总数：抽取上限只该限制「列几条」，
+// 不该把「已完结 7 条」说成「已完结 5 条」。另起一个库，免得动上面的夹具。
+{
+  const WS2 = mkdtempSync(join(tmpdir(), 'probe-project-done-'))
+  mkdirSync(join(WS2, '.dsh-meow'), { recursive: true })
+  const db2 = Meow.getDb(WS2, DIR)
+  const put2 = (id, subcategory, status, content) => {
+    db2
+      .p('INSERT INTO project (id, title, content, importance, keywords, status, hit_count, read_count, created_at, updated_at, project, subcategory) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(id, '', content, 2, '["探针"]', status, 0, 0, NOW, NOW, '多待办项目', subcategory)
+    db2.__mutRev = (db2.__mutRev ?? 0) + 1
+  }
+  for (let i = 1; i <= 7; i += 1) put2(`0mprojd${i}`, 'todo', 'stale', `第 ${i} 条已完结待办。`)
+  put2('0mprojopen1', 'todo', 'active', '还没做完的一条。')
+  put2('0mprojov2', 'overview', 'active', '多待办项目的定位。')
+  const exec2 = { agent: { session: { header: { cwd: WS2 } } } }
+  const tool2 = (text) => P.createProject({ flow: flow(text), config: { projectMaxChars: P.PROJECT_MAX_CHARS }, meowDir: () => DIR })
+  const prof2 = String(await tool2(LONG).execute({ project: '多待办项目' }, exec2))
+  ok(prof2.includes('已完结 7 条'), 'P11b 画像报真总数（7 条，不是抽取上限 5 条）', prof2.split('\n').find((one) => one.startsWith('待办')) ?? '(没有待办行)')
+  const dir2 = String(await tool2(LONG).execute({ project: '多待办项目', profile: false }, exec2))
+  ok(/§ 已完结待办 7 条/.test(dir2), 'P11b 目录标题报真总数', dir2.split('\n').find((one) => one.includes('已完结待办')) ?? '(没有该组)')
+  ok(/还有 [12] 条没列/.test(dir2), 'P11b 只列 5 条时明说还有几条没列', dir2.split('\n').filter((one) => one.includes('还有')).join(' | '))
+}
+
+
 // P12 装不下时自报条数，不静默变短。
 const capped = await run(LONG, { budget: 400, profile: false })
 ok(/还有 \d+ 条没列/.test(capped), 'P12 装不下时自报「还有 N 条没列」', capped.split('\n').pop().slice(0, 40))
