@@ -23,6 +23,7 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { PassThrough } from 'node:stream'
 import { pathToFileURL } from 'node:url'
 import { root } from './_root.mjs'
@@ -647,6 +648,57 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   check('C16 槽位跟着 id 一起搬（不留孤儿行）', orphan('memory_slots') === 0, `孤儿 ${orphan('memory_slots')} 行`)
   check('C16 upgrade 的读取次数不随条数增长（60 条 < 20 次 SELECT）', selCalls < 20, `${selCalls} 次`)
   db.close()
+}
+
+// ── C19 config.json 的 agent.id / projectDir 要真的生效（P38） ─────────
+// 修前：config.json 只有 init 读，CLI 每次调用硬写 agentId:'cli'——配置里的 codex
+// 从没生效过，owner 记成 cli，private 也归 cli。这里起真子进程，看库里的 owner 落谁。
+{
+  const writeCfg = (dir, body) => {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'config.json'), `${JSON.stringify({ version: 1, homeDir: '', engines: { meow: {} }, macro: {}, ...body }, null, 2)}\n`, 'utf8')
+  }
+  const runCliCfg = (dataDirP, argv, cwd) => {
+    let stdout = ''
+    try {
+      stdout = execFileSync(process.execPath, [join(root, 'bin', 'macro-memory.mjs'), ...argv, '--data-dir', dataDirP, '--home-dir', home, '--cwd', cwd, '--no-nebula'], {
+        encoding: 'utf8',
+        cwd,
+        env: { ...process.env, MACRO_MEMORY_HOME: home },
+      })
+    } catch (err) {
+      stdout = String(err.stdout ?? '')
+    }
+    return stdout
+  }
+  const ownerOf = (dbFile, needle) => {
+    const db = new DatabaseSync(dbFile, { readOnly: true })
+    try {
+      const row = db.prepare('SELECT o.owner FROM mem_owner o JOIN fact f ON f.id = o.id WHERE f.content LIKE ? LIMIT 1').get(`${needle}%`)
+      return row ? String(row.owner) : ''
+    } finally {
+      db.close()
+    }
+  }
+
+  const cfgCodex = join(tmp, 'data-codex')
+  const wsP = join(tmp, 'ws-p38')
+  mkdirSync(wsP, { recursive: true })
+  writeCfg(cfgCodex, { projectDir: 'mem-x', agent: { id: 'codex', label: 'Codex' } })
+  runCliCfg(cfgCodex, ['remember', 'P38 归属探针：配置里的 agent.id 要写进 owner', '--project', '全局', '--keywords', '探针,归属'], wsP)
+  const memX = join(wsP, 'mem-x', 'memory.db')
+  const ownerCodex = existsSync(memX) ? ownerOf(memX, 'P38 归属探针') : ''
+  check('C19a config.json 的 agent.id 生效：CLI 写库的 owner 是 codex', ownerCodex === 'codex', ownerCodex || '（库里没有这条）')
+  check('C19b config.json 的 projectDir 生效：库落在 mem-x，工作区根上没有 .dsh-meow', existsSync(memX) && !existsSync(join(wsP, '.dsh-meow', 'memory.db')), memX)
+
+  const cfgPlain = join(tmp, 'data-plain')
+  const wsQ = join(tmp, 'ws-p38b')
+  mkdirSync(wsQ, { recursive: true })
+  writeCfg(cfgPlain, { projectDir: '.dsh-meow' })
+  runCliCfg(cfgPlain, ['remember', 'P38 旧默认探针：没配置 agent.id 时仍归 cli', '--project', '全局', '--keywords', '探针,归属'], wsQ)
+  const plainDb = join(wsQ, '.dsh-meow', 'memory.db')
+  const ownerPlain = existsSync(plainDb) ? ownerOf(plainDb, 'P38 旧默认探针') : ''
+  check('C19c 没配置 agent.id 时沿用旧默认 cli（老库归属不换人）', ownerPlain === 'cli', ownerPlain || '（库里没有这条）')
 }
 
 await eng.close().catch(() => {})

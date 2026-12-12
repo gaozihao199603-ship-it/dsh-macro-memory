@@ -35,6 +35,7 @@ import { fileURLToPath } from 'node:url'
 import { browserOpenSpec, isMac } from '../lib/macro/platform.js'
 // 回执认字与库里同一份判据：`这次没改：…` 必须退非 0，否则脚本以为改成了（0.53.1）
 import { projectAnswerKind, readAnswerKind, updateAnswerKind } from '../lib/macro/contract.js'
+import { loadConfig } from '../lib/core/config.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = path.resolve(HERE, '..')
@@ -395,8 +396,19 @@ function parseArgv(argv) {
 function engineOptions(args) {
   const opts = {}
   if (typeof args['data-dir'] === 'string') opts.dataDir = args['data-dir']
-  if (typeof args['project-dir'] === 'string') opts.projectDir = args['project-dir']
-  if (typeof args['home-dir'] === 'string') opts.homeDir = args['home-dir']
+  // [local-patch 2026-12-13 P38] config.json 原来只有 init 读：projectDir / homeDir / agent.id /
+  // engines.meow / macro 写进文件也不生效，CLI 每次调用还硬写 agentId:'cli'。这里按
+  // 「旗标 > 配置 > 默认」合并；配置坏了让它抛（报错带文件名与键名，见 P37）。
+  const { config } = loadConfig({ dir: typeof args['data-dir'] === 'string' ? args['data-dir'] : undefined })
+  const projectDir = typeof args['project-dir'] === 'string' ? args['project-dir'] : config.projectDir
+  if (typeof projectDir === 'string' && projectDir.length > 0) opts.projectDir = projectDir
+  const homeDir = typeof args['home-dir'] === 'string' ? args['home-dir'] : config.homeDir
+  if (typeof homeDir === 'string' && homeDir.length > 0) opts.homeDir = homeDir
+  // 配置了 agent.id 就以它为准；没配置的沿用旧默认 cli，老库里记在 cli 名下的条目不会平白换人。
+  const configuredAgent = config.agent && typeof config.agent.id === 'string' ? config.agent.id.trim() : ''
+  opts.agentId = configuredAgent !== '' ? configuredAgent : 'cli'
+  if (config.engines && config.engines.meow && typeof config.engines.meow === 'object') opts.meow = { ...config.engines.meow }
+  if (config.macro && typeof config.macro === 'object') opts.macro = { ...config.macro }
   if (args['no-nebula'] === true) opts.withNebula = false
   if (args.verbose === true) opts.verbose = true
   return opts
@@ -666,7 +678,7 @@ async function cmdRemember(args) {
     project,
     keywords,
   }
-  const res = await eng.call('memory_remember', payload, { cwd: cwdOf(args), agentId: 'cli' })
+  const res = await eng.call('memory_remember', payload, { cwd: cwdOf(args) })
   out(args.json === true ? JSON.stringify(res) : res.text)
   await eng.close()
   process.exit(res.refused === true ? 2 : 0)
@@ -766,7 +778,7 @@ async function cmdSearch(args) {
     put(name.replace('-', '_'), cliBool(args, name))
   }
   const eng = await loadEngine(args)
-  const res = await eng.call('memory_search', payload, { cwd: cwdOf(args), agentId: 'cli' })
+  const res = await eng.call('memory_search', payload, { cwd: cwdOf(args) })
   out(args.json === true ? JSON.stringify(res) : wrap(res.text))
   await eng.close()
 }
@@ -780,7 +792,7 @@ async function cmdRead(args) {
   const neighbors = cliNumber(args, 'neighbors', 'neighbors', { integer: true, min: 0, max: 40 })
   const budget = cliNumber(args, 'budget', 'budget', { integer: true, min: 0 })
   const eng = await loadEngine(args)
-  const res = await eng.call('memory_read', { id, neighbors, budget }, { cwd: cwdOf(args), agentId: 'cli' })
+  const res = await eng.call('memory_read', { id, neighbors, budget }, { cwd: cwdOf(args) })
   out(args.json === true ? JSON.stringify(res) : wrap(res.text))
   await eng.close()
   // 「一条都没有 / 短 id 撞车 / 没有回执」都是没读到：脚本不能把退出码 0 当成读到了。
@@ -855,7 +867,7 @@ async function cmdUpdate(args) {
   }
 
   const eng = await loadEngine(args)
-  const res = await eng.call('memory_update', payload, { cwd: cwdOf(args), agentId: 'cli' })
+  const res = await eng.call('memory_update', payload, { cwd: cwdOf(args) })
   out(args.json === true ? JSON.stringify(res) : wrap(res.text))
   await eng.close()
   // 只有真落库才退 0：「这次没改：…」「找不到这条记忆」都是一个字没写，脚本要能看出来。
@@ -879,7 +891,7 @@ async function cmdForget(args) {
   const stale = cliBool(args, 'stale') === true
   const status = stale ? 'stale' : 'archived'
   const eng = await loadEngine(args)
-  const res = await eng.call('memory_update', { id, status }, { cwd: cwdOf(args), agentId: 'cli' })
+  const res = await eng.call('memory_update', { id, status }, { cwd: cwdOf(args) })
   // 只有真落库才说「已作废」；没写成（没库 / 找不到 id / 拒收）就只退码，不补一句假安慰。
   const kind = updateAnswerKind(res.text)
   const wrote = res.refused !== true && kind !== 'nothing' && kind !== 'notFound'
@@ -912,7 +924,7 @@ async function cmdProject(args) {
   const profile = cliBool(args, 'profile')
   if (profile !== undefined) payload.profile = profile
   const eng = await loadEngine(args)
-  const res = await eng.call('memory_project', payload, { cwd: cwdOf(args), agentId: 'cli' })
+  const res = await eng.call('memory_project', payload, { cwd: cwdOf(args) })
   out(args.json === true ? JSON.stringify(res) : wrap(res.text))
   await eng.close()
   // 名字一条都对不上是查错名字，不是「这个项目没有记忆」：退 2，让脚本能分开。
@@ -1425,7 +1437,7 @@ async function cmdStats(args) {
     panelNote = '这次没挂星图（--no-nebula，或星图插件没装），只看库账。'
   } else {
     try {
-      const res = await eng.call('memory_admin', { action: 'stats' }, { cwd, agentId: 'cli' })
+      const res = await eng.call('memory_admin', { action: 'stats' }, { cwd })
       panel = String(res.text ?? '')
     } catch (err) {
       panelNote = `星图这次没取到：${String(err?.message ?? err)}`
