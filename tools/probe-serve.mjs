@@ -259,6 +259,16 @@ check(
   `flushed ${back.share?.flushed} / pending ${pendingCount(dataDir)}`,
 )
 
+// V7b [2026-12-13 P40] 幂等账要活过 serve 重启：V3 那次 `dupId` 写在旧进程里，srv2 是新进程，
+// 内存 memo 已经没了；只靠内存时这里会再写一条，落盘的 requestId 账才挡得住补交重发。
+const beforeReplay = factCount()
+const replay = await request(srv2.info, 'POST', '/call', body)
+check(
+  'V7b serve 重启后同一 requestId 仍只算一次写',
+  replay.status === 200 && replay.json?.deduped === true && factCount() === beforeReplay,
+  `deduped=${replay.json?.deduped} / 库里 ${beforeReplay}→${factCount()} 条`,
+)
+
 // V9：noServe 不被自己的服务截走（serve 内部就是这么调的，否则递归）
 const direct = await eng.call('memory_remember', { content: 'noServe 直连', level: 'fact', keywords: ['serve'], importance: 1, project: 'serve' }, { ...as('codex'), noServe: true })
 check('V9 noServe 时即使服务在也直连', direct.share === undefined && !direct.refused, `share=${String(direct.share)}`)
