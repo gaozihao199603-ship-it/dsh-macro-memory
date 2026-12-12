@@ -259,6 +259,14 @@ check(
   `flushed ${back.share?.flushed} / pending ${pendingCount(dataDir)}`,
 )
 
+// V7c [2026-12-13 P41] 补交成功要写进回执：上一笔的回执停在「这次没写进库」，
+// 用户不该自己去猜队列清空了没有。
+check(
+  'V7c 补交成功后回执明说补了几条',
+  /补上了/.test(String(back.text)) && /1 条/.test(String(back.text)),
+  String(back.text).split('\n').slice(-2).join(' / '),
+)
+
 // V7b [2026-12-13 P40] 幂等账要活过 serve 重启：V3 那次 `dupId` 写在旧进程里，srv2 是新进程，
 // 内存 memo 已经没了；只靠内存时这里会再写一条，落盘的 requestId 账才挡得住补交重发。
 const beforeReplay = factCount()
