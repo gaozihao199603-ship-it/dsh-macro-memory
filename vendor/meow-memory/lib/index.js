@@ -13303,7 +13303,11 @@ function collectDreamRounds(db, sessionId, workspace, dir = ".dsh-meow", rulesRe
   }
   const rounds = [];
   if (atomic.length > 0) rounds.push({ kind: "atomic", groups: groupByProject(atomic) });
-  rounds.push({ kind: "topic", groups: groupByProject(topic) });
+  // [local-patch 2026-12-13 P30] 空 topic 轮原来无条件进清单，于是 rounds 永远 ≥ 1，
+  // startWindowDream 的 `rounds.length === 0`（noRounds）成了死代码：一条记忆都没有的新窗口
+  // 也会 claim 租约、把一整轮 dream 指令塞进会话，烧一次模型轮次还说「已触发」。
+  // 只在真有 topic 时才加这一轮；真没有就回空清单，让上层走「盘点过为空」。
+  if (topic.length > 0) rounds.push({ kind: "topic", groups: groupByProject(topic) });
   const projects = /* @__PURE__ */ new Set();
   for (const r of [...atomic, ...topic]) for (const p of projectList(r.project)) projects.add(p);
   if (projects.size > 0) rounds.push({ kind: "project-summary", groups: [], projects: [...projects].sort() });

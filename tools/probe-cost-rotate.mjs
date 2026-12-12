@@ -61,6 +61,19 @@ check('R2 口径说明仍按两代的真行数算（不是只算当前文件）'
 check('R4 面板正文说明更早的账在 cost.jsonl.1，且说清两代一起算', report.body.includes('cost.jsonl.1') && report.body.includes('两代一起算'),
   report.body.split('\n').filter((l) => l.includes('更早的账')).join(' / ').slice(0, 120))
 
+// ── R5 读不出来 vs 没记过账：.1 不存在时也要说实话 ─────────────────────
+// 收口 P29 时 fusion AL3 抓到过一次：两代「读不出来」用 && 合并，缺一份 .1 就把
+// EISDIR 降级成「还没记过账」。这里把账本位置做成目录（读是 EISDIR），.1 故意不存在。
+rmSync(archive, { force: true })
+rmSync(file, { force: true })
+mkdirSync(file)
+{
+  const broken = cost.readCost(10)
+  check('R5 一代读不出来就算读不出来（不被另一代的「不存在」抹掉）',
+    broken.body.includes('这次读不出来') && broken.body.includes('不是账本是空的') && !broken.body.includes('还没记过账'),
+    broken.body.split('\n')[0].slice(0, 90))
+}
+
 console.log('---')
 console.log(fail === 0 ? `ALL PASS（${pass} 条）` : `${pass} 通过 / ${fail} 失败`)
 try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }) } catch {}
