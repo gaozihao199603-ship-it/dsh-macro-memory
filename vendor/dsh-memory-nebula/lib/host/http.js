@@ -77,6 +77,17 @@ export const CAPABILITIES = Object.freeze([
 const PREFIX = '/api/memory-nebula'
 
 /**
+ * 前缀围栏（2026-12-13）：以前 handler 里直接 `pathname.slice(PREFIX.length)`，
+ * 于是任意长度 ≥ 前缀的路径都会被切片后命中路由（/xxxxxxxxxxxxxxxxxxx/graph 就是 /graph），
+ * 反代按前缀做的白名单/审计全被绕开。只认 PREFIX 本身与 PREFIX + '/' 开头。
+ * 返回 null 表示「不是本插件的路径」，由调用方回 404。
+ */
+export function routeOf(pathname) {
+  if (pathname !== PREFIX && !pathname.startsWith(PREFIX + '/')) return null
+  return pathname.slice(PREFIX.length) || '/'
+}
+
+/**
  * ETag 里只能出现可见 ASCII（RFC 7232 的 opaque-tag，Node 还会更严格：
  * 非 ASCII 直接抛 ERR_INVALID_CHAR）。签名里可能有中文（来源标题、工作区目录名），
  * 所以非 ASCII 一律哈希成十六进制——语义仍是「同一个签名 → 同一个标签」。
@@ -694,7 +705,8 @@ export function registerRoutes(webServer, nebula, log = () => {}, info = {}) {
   const gapLastHit = new Map()
   const handler = async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost')
-    const route = url.pathname.slice(PREFIX.length) || '/'
+    const route = routeOf(url.pathname)
+    if (route === null) return sendJson(req, res, 404, { error: '未知接口 ' + url.pathname })
     // HEAD 按 GET 处理：同一套路由、同样的头与 content-length，只是不出 body。
     // 探活脚本、CDN 预检、`curl -I` 都走这条路，之前 HEAD /app 会掉进 404。
     const method = (req.method || 'GET').toUpperCase() === 'HEAD' ? 'GET' : (req.method || 'GET').toUpperCase()

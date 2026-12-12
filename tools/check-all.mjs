@@ -142,6 +142,7 @@ const STEPS = [
   ['tools/probe-load.mjs', 'DSH 自己的加载器判据说能不能加载（含装配后的条目）'],
   ['tools/probe-nebula.mjs', '星图面板层：引力换算、局部图 N 跳、标签淡出与面板接线'],
   ['tools/probe-nebula-routes.mjs', '星图前后端路由对齐：面板每个调用在后端都有落点（点了不会 404）'],
+  ['tools/probe-route-prefix.mjs', '路由前缀围栏：只认 /api/memory-nebula 本身与 PREFIX/ 开头，假前缀与无关路径一律 null（2026-12-13 修 slice 越界命中）'],
   ['tools/probe-reinject.mjs', '压缩后重放账：lean 默认只展开当前项目、其余项目给目录；written 最近 5 条全文 + 旧条目指针；full 逐位回退；injectedIds 记全'],
   ['tools/probe-edge-review.mjs', '轻量连接审查：提示词入口与 dream 首轮注入都在位，不启动 DSH、不碰真实库'],
   ['tools/probe-budget.mjs', '注入预算账：默认不限与旧拼法逐位相同、设上限后九档一律不超、压缩留查询句与首句、条目头不丢、压了必自述、极小上限只给骨架、段级预算保头尾、两档省 55%/65% 钉基线'],
@@ -372,6 +373,7 @@ const GROUPS = {
     "tools/probe-regions.mjs",
     "tools/probe-nebula.mjs",
     "tools/probe-nebula-routes.mjs",
+    "tools/probe-route-prefix.mjs",
     "tools/probe-graphfilter.mjs",
     "tools/probe-evidence.mjs",
     "tools/probe-delete.mjs"
