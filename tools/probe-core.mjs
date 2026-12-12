@@ -701,6 +701,31 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   check('C19c 没配置 agent.id 时沿用旧默认 cli（老库归属不换人）', ownerPlain === 'cli', ownerPlain || '（库里没有这条）')
 }
 
+// ── C20 全局目录不接受「含糊的路径」：相对路径当场拒绝，被拒的绝对路径要报实况（P39） ──
+{
+  let thrown = ''
+  try {
+    const bad = await createMacroEngine({ dataDir: join(tmp, 'data-bad-home'), homeDir: 'relative-home', withNebula: false, meow: { autoMigrate: false } })
+    await bad.close().catch(() => {})
+  } catch (err) {
+    thrown = String(err?.message ?? err)
+  }
+  check('C20a 相对路径的 homeDir 当场拒绝（不静默退回默认目录）', thrown.includes('绝对路径') && thrown.includes('relative-home'), thrown.slice(0, 90) || '（没抛）')
+
+  const Meow = await mod('vendor/meow-memory/lib/index.js')
+  const activeNow = String(Meow.activeHomeDir() ?? '')
+  check('C20b 引擎报的 homeDir 是实际在用的那一个（不是请求值）', eng.homeDir === activeNow && activeNow !== '', `${eng.homeDir} / ${activeNow}`)
+
+  if (process.platform === 'win32') {
+    const blockedHome = process.env.SystemRoot ?? 'C:\\Windows'
+    const g = await createMacroEngine({ dataDir: join(tmp, 'data-win-home'), homeDir: blockedHome, withNebula: false, meow: { autoMigrate: false } })
+    check('C20c 系统目录被引擎拒绝时如实标记 homeDirIgnored，并给出实况目录', g.homeDirIgnored === true && g.homeDir !== blockedHome && g.homeDir === String(Meow.activeHomeDir() ?? ''), `${g.homeDirIgnored} / ${g.homeDir}`)
+    await g.close().catch(() => {})
+  } else {
+    check('C20c 系统目录被引擎拒绝时如实标记 homeDirIgnored（非 Windows 跳过真实目录）', true, 'skip')
+  }
+}
+
 await eng.close().catch(() => {})
 try {
   rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
