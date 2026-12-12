@@ -85,6 +85,23 @@ check('V2 serve.json 落在数据目录', info !== null && info.pid === srv.pid 
 const statsRes = await request(info, 'GET', '/stats', undefined, { timeout: 2000 })
 check('V2b /stats 带对令牌能读', statsRes.status === 200 && statsRes.json?.pid === srv.pid, `status ${statsRes.status}`)
 
+// V2c [2026-12-13 P36] 已经有活着的 serve 时不许再起第二个：两份写连接正是这套设计要避免的坏。
+let secondErr = null
+try {
+  await startServe({ ...engineOpts, cwd: ws })
+} catch (err) {
+  secondErr = err
+}
+const stillSame = await request(info, 'GET', '/stats', undefined, { timeout: 2000 })
+check(
+  'V2c 第二个 serve 被拒绝，原服务不受影响',
+  secondErr !== null &&
+    /已经有一个 serve 在跑/.test(String(secondErr.message)) &&
+    stillSame.status === 200 &&
+    stillSame.json?.pid === srv.pid,
+  secondErr ? String(secondErr.message).slice(0, 60) : '第二个居然起来了',
+)
+
 // V3：经服务写 + requestId 幂等
 const w = await remember(eng, '经服务写的一条')
 check('V3 经服务写真的进库', w.share?.mode === 'shared' && factCount() === 2, `mode ${w.share?.mode} / 库里 ${factCount()} 条`)

@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 311.1 KB |
-| `lib/core` | 15 | 153.6 KB |
+| `lib/core` | 15 | 154.8 KB |
 | `lib/dense` | 1 | 5.5 KB |
 | `lib/macro` | 58 | 1008.5 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -49,7 +49,7 @@
 | `lib/core/mini-host.js` | 10.3 | `createMiniHost:62` |
 | `lib/core/owner.js` | 15.7 | `SCOPES:17` `DEFAULT_SCOPE_BY_LEVEL:20` `defaultScopeOf:51` `normalizeScope:56` `createOwnerStore:65` `tagOwners:284` `labelOf:326` `buildVisibility:347` |
 | `lib/core/paths.js` | 5.0 | `APP_DIR_NAME:21` `defaultDataDir:33` `resolveDataDir:58` `dbDirOf:75` `detectHomeDir:96` `CONFIG_FILE:109` |
-| `lib/core/serve.js` | 17.3 | `startServe:75` `serveStats:441` |
+| `lib/core/serve.js` | 18.5 | `startServe:75` `serveStats:463` |
 | `lib/core/trust.js` | 9.7 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:134` `listTrusted:144` `ensureTrust:187` |
 | `lib/dense/provision.js` | 5.5 | `DENSE_REPO:24` `DENSE_FILES:31` `denseModelReady:40` `pickDenseDir:58` `provisionDense:95` |
 | `lib/index.js` | 50.8 | `name:46` `version:47` `inject:48` `parseCjkWeight:51` `MACRO_DEFAULTS:60` `isVolatileRef:310` `readConfigRoot:318` `Config:341` `resolveConfig:432` `apply:459` |
@@ -203,7 +203,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 200.1 |
+| `docs/EVAL-CLAIMS.md` | 200.2 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2082.7 |
 | `docs/INTRO.md` | 9.5 |

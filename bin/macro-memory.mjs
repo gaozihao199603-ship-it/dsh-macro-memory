@@ -168,7 +168,7 @@ update / forget 选项：
   --open              ui：打开系统默认浏览器
   --agent <名字>      attach 时自报的名字（同一份库靠它区分谁写的）
   --label <名字>      init / trust 时写进配置的 agent 标签
-  --force             snapshot now：库没变也打一份
+  --force             snapshot now：库没变也打一份；serve：明知上一个 serve 还答得动也要接管（危险）
   --version           只打版本号就退出（脚本里判断装的是哪一版）
   -h, --help          看这个
 
@@ -1577,6 +1577,7 @@ async function cmdServe(args) {
     cwd: cwdOf(args),
     port,
     verbose: args.verbose === true,
+    force: args.force === true,
   })
   if (args.json === true) {
     out(JSON.stringify({ url: srv.url, pid: srv.pid, token: srv.token, serveFile: srv.info.file, dataDir: srv.dataDir }))
