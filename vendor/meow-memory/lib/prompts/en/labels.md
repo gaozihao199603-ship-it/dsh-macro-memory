@@ -69,6 +69,7 @@
 - project.unlabeled: unlabeled
 - project.header: [project: {name}]
 - project.empty: [project: {name}] No memory entries for this project yet.
+- project.profileEmpty: [project: {name}] The six profile sections (overview/structure/decisions/quotes/ops/todo) and project rules have no active entries yet.
 - project.section.overview: Overview
 - project.section.structure: Structure
 - project.section.decisions: Technical decisions

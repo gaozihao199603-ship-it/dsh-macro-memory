@@ -69,6 +69,7 @@
 - project.unlabeled: 未标记
 - project.header: 【项目：{name}】
 - project.empty: 【项目：{name}】该项目暂无记忆条目。
+- project.profileEmpty: 【项目：{name}】画像六类（overview/structure/decisions/quotes/ops/todo）与项目准则还没有 active 条目。
 - project.section.overview: 项目概述
 - project.section.structure: 项目结构
 - project.section.decisions: 技术决策

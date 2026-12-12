@@ -86,9 +86,9 @@ const HELP = `macro-memory —— 一套记忆，所有 agent
 
 通用参数：
   --cwd <目录>        按哪个工作区算（默认当前目录）
-  --data-dir <目录>   配置/日志放哪（默认按平台）
+  --data-dir <目录>   配置/日志放哪（默认按平台；快照与版本库仍跟 --home-dir 走，不在这里）
   --project-dir <名>  工作区内的库目录名（默认 .dsh-meow，与 DSH 共用）
-  --home-dir <目录>   全局库目录（默认跟随 meow：装了 DSH 就是 DSH 的 storages）
+  --home-dir <目录>   全局库目录（默认跟随 meow：装了 DSH 就是 DSH 的 storages）；快照/版本库也落在这下面
   --json              机器可读输出
   --no-nebula         不挂星图引擎（更快、更省内存）
   --verbose           打印引擎诊断：哪一步慢、为什么降级

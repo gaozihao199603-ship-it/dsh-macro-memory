@@ -3274,7 +3274,8 @@ try {
   const saidHalf = text(await run('memory_project', { project: 'AD探针项目0247' }))
   check(
     'AD2 只有 fact 层有东西时，说清「别的层还有 N 条」，不是「暂无记忆条目」了事',
-    saidHalf.includes('在别的层还有') && saidHalf.includes('fact 1') && saidHalf.includes('memory_search(project='),
+    saidHalf.includes('画像六类') && !saidHalf.includes('该项目暂无记忆条目') &&
+      saidHalf.includes('在别的层还有') && saidHalf.includes('fact 1') && saidHalf.includes('memory_search(project='),
     saidHalf.split('\n')[1]?.slice(0, 70) ?? saidHalf.slice(0, 70),
   )
   check(

@@ -428,6 +428,8 @@ export function contractChecklist({
         meowIndexSrc.includes('在别的层还有') &&
         meowIndexSrc.includes('这次是真没有') &&
         meowIndexSrc.includes('这不是「这个项目没有记忆」') &&
+        meowIndexSrc.includes('project.profileEmpty') &&
+        /L\("project\.profileEmpty", \{ name: project \}\)/.test(meowIndexSrc) &&
         /if \(text === null\) \{\n\s+\/\/ \[macro-fusion 0\.2\.47\]/.test(meowIndexSrc),
       detail: meowIndexSrc.includes('这个名字在库里一条都对不上')
         ? 'ok'

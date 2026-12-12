@@ -69,6 +69,7 @@
 - project.unlabeled: sem rótulo
 - project.header: [project: {name}]
 - project.empty: [project: {name}] Ainda não há entradas de memória para este projeto.
+- project.profileEmpty: [projeto: {name}] As seis seções de perfil (overview/structure/decisions/quotes/ops/todo) e as regras do projeto ainda não têm entradas ativas.
 - project.section.overview: Visão geral
 - project.section.structure: Estrutura
 - project.section.decisions: Decisões técnicas

@@ -12849,9 +12849,8 @@ function projectTool(dir) {
           return {
             project,
             text: [
-              L("project.empty", { name: project }),
-              `上面这句只说了一半：overview/structure/decisions/quotes/ops/todo 六类与项目准则都没有 active 条目，` +
-                `但这个项目在别的层还有 ${total} 条记忆（${brief}）。`,
+              L("project.profileEmpty", { name: project }),
+              `但这个项目在别的层还有 ${total} 条记忆（${brief}）。`,
               `这不是「这个项目没有记忆」——用 memory_search(project="${project}", query=…) 能把它们捞出来；` +
                 `想让全景段落有内容，可以用 memory_remember 往 project 层的子类里补。`
             ].join('\n')
