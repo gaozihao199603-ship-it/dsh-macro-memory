@@ -28,7 +28,7 @@
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
-| `vendor/dsh-memory-nebula` | 48 | 1284.8 KB |
+| `vendor/dsh-memory-nebula` | 48 | 1285.0 KB |
 | `vendor/meow-memory` | 2 | 1157.6 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
