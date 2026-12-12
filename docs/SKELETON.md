@@ -23,7 +23,7 @@
 | `lib` | 2 | 310.3 KB |
 | `lib/core` | 15 | 151.4 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 58 | 997.0 KB |
+| `lib/macro` | 58 | 997.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
@@ -92,7 +92,7 @@
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
 | `lib/macro/slots.js` | 11.8 | `clausesOf:64` `timeOnlyOf:72` `timeInOf:80` `conclusionOf:86` `slotsOf:100` `SLOT_LABELS:152` `slotsLineOf:160` `saveSlots:187` `deleteSlots:216` `readSlots:232` `slotsNote:271` |
 | `lib/macro/snapshot.js` | 44.9 | `sqliteAvailable:70` `sqliteReason:75` `SNAPSHOT_KEEP:88` `SNAPSHOT_GAP_MS:90` `stampOf:97` `snapshotDir:113` `listSnapshots:121` `pruneSnapshots:148` `takeSnapshot:184` `VERSION_KEEP:260` `versionDir:263` `listVersionArchives:268` `pluginVersion:314` `archiveVersion:329` `humanBytes:392` `restoreHint:408` `SNAPSHOT_LEVELS:444` `openReadOnly:447` `withReadOnly:490` `readShape:508` `shapeDiff:537` `pickSnapshot:556` `compareWithLive:585` `pickByStamp:673` `restorePlan:702` `levelTally:781` `compareLines:800` `snapshotScope:843` `humanStamp:852` `readSnapshotPanel:872` `createSnapshotGuard:986` |
-| `lib/macro/spend.js` | 13.9 | `WASTE_MIN_HITS:33` `readSpend:84` `readSpendPanel:159` |
+| `lib/macro/spend.js` | 14.1 | `WASTE_MIN_HITS:33` `readSpend:84` `readSpendPanel:161` |
 | `lib/macro/store.js` | 12.2 | `macroHome:30` `dirKeyOf:49` `ledgerPath:66` `pendingPath:71` `neighborSeenPath:85` `neighborSuspectPath:101` `neighborFixesPath:115` `NEIGHBOR_SEEN_MAX_IDS:127` `pruneNeighborSeen:144` `readJsonlDetail:208` `readJsonl:243` `appendJsonlDetail:252` `appendJsonl:263` |
 | `lib/macro/supersede.js` | 18.1 | `SUPERSEDE_ROWS:15` `SUPERSEDE_MAX:16` `SUPERSEDE_SIM:17` `SUPERSEDE_REPEAT:18` `tokensOf:40` `conflictOf:186` `supersedeMode:230` `conflictCandidatesOf:238` `supersedeSuggestNote:279` `supersedeApplyLead:290` `DUP_HEAD:307` `DUP_TITLE:310` `duplicateCandidatesOf:320` `supersedeAdvice:358` |
 | `lib/macro/tokencost.js` | 4.5 | `COST_SHOW_MIN:22` `COST_HINT_MIN:25` `BUDGET_MIN:28` `estTokens:31` `fmtTokens:39` `budgetOf:54` `costSentence:75` `readCostTail:84` |
@@ -203,7 +203,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 197.8 |
+| `docs/EVAL-CLAIMS.md` | 197.9 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2080.7 |
 | `docs/INTRO.md` | 9.5 |

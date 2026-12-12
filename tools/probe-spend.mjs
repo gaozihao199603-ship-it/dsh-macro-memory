@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 探针：注入额度账（0.6.70）。
  *
  * 问的是同一件事的三个面：
@@ -146,6 +146,18 @@ ok(
   'K12 归档条目不进榜、不进「没读过」名单（正文里「归档掉的 / 也归档了」一句都不出现）',
   !p.body.includes('归档掉的') && !p.body.includes('也归档了') && p.body.includes('另有 2 条已归档'),
 )
+// ── K12b 按层合计必须等于正文合计（归档既不进榜也不进层账） ────────────────
+{
+  const raw = S.readSpend(db.db)
+  const sumCount = raw.byLevel.reduce((a, b) => a + b.count, 0)
+  const sumChars = raw.byLevel.reduce((a, b) => a + b.chars, 0)
+  const rowChars = raw.rows.reduce((a, r) => a + r.chars, 0)
+  ok(
+    'K12b 按层「几条 / 多少字」与正文合计同口径：归档的 2 条两面都不算',
+    sumCount === raw.rows.length && sumChars === rowChars && raw.archived === 2,
+    `层 ${sumCount} 条/${sumChars} 字 vs 正文 ${raw.rows.length} 条/${rowChars} 字，归档 ${raw.archived}`,
+  )
+}
 // ── K13 两个口子的数与占比自洽 ──────────────────────────────────────────
 {
   const waste = /注入了却没人读：(\d+) 条，估 ([\d,]+) 字（占 (\d+)%）/.exec(p.body)

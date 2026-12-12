@@ -135,7 +135,7 @@
     "tools/probe-slots.mjs": 29,
     "tools/probe-snapshot-cli.mjs": 30,
     "tools/probe-snapshot.mjs": 41,
-    "tools/probe-spend.mjs": 24,
+    "tools/probe-spend.mjs": 25,
     "tools/probe-stats-cli.mjs": 21,
     "tools/probe-supersede.mjs": 31,
     "tools/probe-terms.mjs": 22,
