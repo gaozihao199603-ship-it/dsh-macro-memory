@@ -315,6 +315,11 @@ const hiddenOut = String(await tool(LONG).execute({ project: PROJECT }, hiddenEx
 ok(!hiddenOut.includes('0mprojver1') && !hiddenOut.includes('0.50.0'), 'P21 hidden 条目不在画像或明细里出现')
 ok(hiddenOut.includes('0.51.0'), 'P21 hidden 只挡指定条目，其他版本线仍在')
 
+// P21b [local-patch 2026-12-13 P44] 隐藏账里给的是 8 位短 id，也必须挡得住。
+const shortHiddenExec = { agent: { session: { header: { cwd: WS } } }, visibility: { hidden: new Set(['0mprojve']) } }
+const shortHiddenOut = String(await tool(LONG).execute({ project: PROJECT }, shortHiddenExec))
+ok(!shortHiddenOut.includes('0.50.0'), 'P21b 8 位短 id 也挡得住（画像侧门不许漏 private）')
+
 // P22 小预算：先保画像六段，明细明确说被收掉。
 const small = await run(LONG, { budget: 400 })
 ok(small.startsWith('【项目画像：探针项目】') && small.includes('明细被预算收掉'), 'P22 小预算保留画像并明说明细被收掉')
