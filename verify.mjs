@@ -3021,7 +3021,10 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     /const matches = typeof db\.findByIdAll === "function"/.test(meowIndex49) &&
       // 必须锚在 read 这一处：`matches.length > 1` 在别的分支里也出现过，
       // 只判「这句话在不在」会被别处的同款 if 蒙过（0.2.52 阴性对照踩到的）。
-      /if \(matches\.length > 1\) \{\s*\n\s*const shown = matches\.slice\(0, 5\)/.test(meowIndex49) &&
+      // read 这一处（P11）已经在 visibleMatches 上做歧义判定：先过隐藏集，再数条数。
+      /if \(visibleMatches\.length > 1\) \{\s*\n\s*const shown = visibleMatches\.slice\(0, 5\)[\s\S]{0,600}?这个短 id 不止一条记忆/.test(
+        meowIndex49,
+      ) &&
       /ambiguous: true/.test(meowIndex49) &&
       !/const found = getDb\(workspace, dir\)\.findById\(id\);/.test(meowIndex49),
     'findByIdAll + matches.length > 1',
@@ -3147,7 +3150,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     /const matches = typeof db\.findByIdAll === "function"/.test(meowIndex50) &&
       // 必须锚到 find_similar 这一处：read 那边同一个 if 块长得几乎一样，
       // 只判「if (matches.length > 1)」会被 read 的补丁蒙过（0.2.52 阴性对照踩到的）。
-      /if \(matches\.length > 1\) \{\s*\n\s*const shown = matches\.slice\(0, 5\)[\s\S]{0,400}?memory_find_similar: 相似检索这次一条都没比/.test(
+      /if \(visibleMatches\.length > 1\) \{\s*\n\s*const shown = visibleMatches\.slice\(0, 5\)[\s\S]{0,400}?memory_find_similar: 相似检索这次一条都没比/.test(
         meowIndex50,
       ) &&
       !/const found = db\.findById\(id\);\s*\n\s*if \(!found\) throw new Error\(`memory_find_similar: 未找到记忆/.test(meowIndex50),
@@ -6958,7 +6961,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     '相似检索: 候选不再按会话身份整批排掉（seen 仍然排除——「别重复端」是 seen 的活）',
-    meowSrc.includes('const candidates = rows.filter((r) => r.id !== found.row.id && !seen.has(r.id));') &&
+    meowSrc.includes('const candidates = rows.filter((r) => r.id !== found.row.id && !seen.has(r.id) && !isHidden(hiddenSet, r.id));') &&
       !meowSrc.includes('r.source_session !== sessionId);'),
   )
   check(

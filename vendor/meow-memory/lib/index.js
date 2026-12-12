@@ -12593,14 +12593,24 @@ function findSimilarTool(dir) {
       // 去算相似度——比出来的分数全是错的，而结果看起来完全正常（0.2.52 只修了 memory_read，
       // 这条读路径同样吃短 id，口径必须一起收紧）。
       const matches = typeof db.findByIdAll === "function" ? db.findByIdAll(id) : db.findById(id) ? [db.findById(id)] : [];
-      if (matches.length > 1) {
-        const shown = matches.slice(0, 5).map((m) => `${m.level} ${m.row.id}${m.row.title ? `「${m.row.title}」` : `「${String(m.row.content).slice(0, 24)}…」`}`);
-        const more = matches.length > shown.length ? `…等 ${matches.length} 条` : "";
+      // [local-patch 2026-12-13 P31] 相似检索也是「读」：基准不能拿别人的 private（短 id 撞车的
+      // 清单还会念它的标题与正文前 24 字），候选里也不能出现别人的 private。与 memory_read /
+      // memory_update（P11）同一本隐藏账，口径一致。
+      const hiddenSet = hiddenOf(exec);
+      const visibleMatches = matches.filter((m) => !isHidden(hiddenSet, m.row.id));
+      if (matches.length > 0 && visibleMatches.length === 0) {
         throw new Error(
-          `memory_find_similar: 相似检索这次一条都没比：这个短 id 命中了 ${matches.length} 条（${shown.join("；")}${more}）。不是我替你挑第一条——基准挑错，比出来的相似度全是错的。把 id 给够位数（至少 8 位，最好整条）再试。`,
+          `memory_find_similar: 不给你拿别人的 private 当基准——这条记忆藏在另一个 agent 的 private 范围里，你既看不到它，也不能拿它做比较。换一条你自己能看到的记忆再问。`
         );
       }
-      const found = matches[0];
+      if (visibleMatches.length > 1) {
+        const shown = visibleMatches.slice(0, 5).map((m) => `${m.level} ${m.row.id}${m.row.title ? `「${m.row.title}」` : `「${String(m.row.content).slice(0, 24)}…」`}`);
+        const more = visibleMatches.length > shown.length ? `…等 ${visibleMatches.length} 条` : "";
+        throw new Error(
+          `memory_find_similar: 相似检索这次一条都没比：这个短 id 命中了 ${visibleMatches.length} 条（${shown.join("；")}${more}）。不是我替你挑第一条——基准挑错，比出来的相似度全是错的。把 id 给够位数（至少 8 位，最好整条）再试。`,
+        );
+      }
+      const found = visibleMatches[0];
       if (!found) {
         throw new Error(
           `memory_find_similar: 相似检索没起点——这个工作区里一条都没有：id「${id}」在七层表里都查不到（记忆库按工作区分开存，当前工作区 ${workspace}）。可能是拼错了、位数不够（至少 8 位），或这条建在别的 cwd 会话里——先用 memory_search 反查 id。`,
@@ -12622,7 +12632,8 @@ function findSimilarTool(dir) {
       //    同一把尺子两边量的字不一样：keywords 写在候选身上算分，写在基准身上被整块丢掉——
       //    实测「只沾基准 keywords」的候选在正文口径下 0.000 分（完全看不见），
       //    基准也走 docText 才 0.241。基准短、信息在 keywords 的条目（本库的常态）就这么漏邻居。
-      const candidates = rows.filter((r) => r.id !== found.row.id && !seen.has(r.id));
+      // [local-patch 2026-12-13 P31] 候选也要过隐藏账：不然别人的 private 会带着正文进 hits。
+      const candidates = rows.filter((r) => r.id !== found.row.id && !seen.has(r.id) && !isHidden(hiddenSet, r.id));
       const docs = candidates.map((r) => ({
         id: r.id,
         level: r.level,
