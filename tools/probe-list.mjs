@@ -197,6 +197,21 @@ const base = { workspace, dir, now: NOW }
   check('P8d CLI 的非法 sort 非零退出且说清取值', badSort.status !== 0 && badSort.stderr.includes('recent / created / importance'), `exit=${badSort.status}`)
 }
 
+// ── P9 可见性：mode=list 也是「读」，别人的 private 不能从这里整页翻出来 ─────────
+{
+  const hidden = new Set([ID.a])
+  const text = runList({ ...base, project: 'alpha', hidden })
+  check('P9a runList 接受隐藏集：被隐藏的条目既不列也不计数', text.includes('共 2 条') && !text.includes(short(ID.a)), text.split('\n')[0])
+  check('P9b 其余条目照常列出', text.includes(short(ID.b)) && text.includes(short(ID.f)))
+  const execHidden = {
+    agent: { session: { header: { cwd: workspace } } },
+    visibility: { hidden },
+  }
+  const tool = createSearch({ flow: { async flushLinks() {}, async call() { throw new Error('list 模式不该调用检索') }, async tryCall() { throw new Error('list 模式不该调用星图') } }, config: {}, meowDir: () => dir, rerankState: () => null, denseState: () => null })
+  const out = await tool.execute({ mode: 'list', project: 'alpha' }, execHidden)
+  check('P9c memory_search mode=list 走同一条可见性闸', !out.includes(short(ID.a)) && out.includes('共 2 条'), out.split('\n')[0])
+}
+
 db.close?.()
 rmSync(sandboxHome, { recursive: true, force: true })
 console.log(`\n${pass} passed, ${fail} failed`)
