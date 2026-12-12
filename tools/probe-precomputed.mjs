@@ -219,6 +219,42 @@ async function ask(tool, extra = {}) {
   )
 }
 
+// ── F16 缓存不跨 agent 泄露 private（2026-12-13 P16） ─────────────────────
+{
+  const P = await import(pathToFileURL(join(root, 'lib', 'macro', 'precomputed.js')).href)
+  const execOpen = { agent: { session: { header: { cwd: workspace } } }, visibility: { hidden: null } }
+  const execBlind = {
+    agent: { session: { header: { cwd: workspace } } },
+    visibility: { hidden: new Set([ID1.slice(0, 8)]) },
+  }
+  const row1 = db.findById(ID1)?.row ?? {}
+  const rec = {
+    at: Date.now(),
+    workspace,
+    // 前面几段跑过 dream：水位要取当前值，否则这里是 0，合法记录也会被判「整理跑过了」。
+    dream_at: P.precomputedWatermark(execOpen, () => meowDir),
+    hits: [{ id: ID1, updated_at: Number(row1.updated_at ?? 0) }],
+    body: 'BODY1',
+  }
+  check(
+    'F16 可见集不同 → 同一问句的缓存键不同（隐藏集进键，不共用一份回执）',
+    P.precomputedKey({ query: '缓存 预计算' }, workspace, P.hiddenSignature(execOpen)).key !==
+      P.precomputedKey({ query: '缓存 预计算' }, workspace, P.hiddenSignature(execBlind)).key,
+    `open=${P.hiddenSignature(execOpen) || '空'} blind=${P.hiddenSignature(execBlind) || '空'}`
+  )
+  check(
+    'F16 同可见集 → 键稳定（缓存还能复用）',
+    P.precomputedKey({ query: '缓存 预计算' }, workspace, P.hiddenSignature(execOpen)).key ===
+      P.precomputedKey({ query: '缓存 预计算' }, workspace, P.hiddenSignature(execOpen)).key
+  )
+  check(
+    'F16 纵深：命中的 id 在隐藏集里（短 id 前缀也算）时整条缓存判失效',
+    P.precomputedValid(rec, execOpen, () => meowDir) === true &&
+      P.precomputedValid(rec, execBlind, () => meowDir) === false,
+    `open=${P.precomputedValid(rec, execOpen, () => meowDir)} blind=${P.precomputedValid(rec, execBlind, () => meowDir)}`
+  )
+}
+
 try {
   db.close()
 } catch {}
