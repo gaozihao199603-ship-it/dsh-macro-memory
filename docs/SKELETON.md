@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 311.1 KB |
-| `lib/core` | 15 | 162.4 KB |
+| `lib/core` | 15 | 162.9 KB |
 | `lib/dense` | 1 | 5.5 KB |
 | `lib/macro` | 58 | 1008.5 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -43,7 +43,7 @@
 | `lib/core/config.js` | 8.2 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:133` `saveConfig:157` |
 | `lib/core/daemon.js` | 15.7 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:314` `daemonStatus:392` |
 | `lib/core/engine.js` | 28.8 | `DEFAULT_TOOL_WAIT_MS:36` `CORE_NAME:39` `makeExec:48` `createMacroEngine:107` |
-| `lib/core/fence.js` | 7.8 | `FENCE_BEGIN:14` `FENCE_END:15` `FENCE_VERSION:16` `detectEol:29` `renderBlock:38` `locateAll:57` `locate:84` `spliceBlock:93` `stripBlock:152` `looksEmpty:163` |
+| `lib/core/fence.js` | 8.3 | `FENCE_BEGIN:14` `FENCE_END:15` `FENCE_VERSION:16` `detectEol:38` `renderBlock:47` `locateAll:66` `locate:93` `spliceBlock:102` `stripBlock:161` `looksEmpty:172` |
 | `lib/core/index.js` | 2.6 | — |
 | `lib/core/migrate.js` | 3.3 | `SCHEMA_VERSION:16` `readSchemaVersion:26` `stampSchema:40` `checkSchema:53` `schemaRefusalText:62` |
 | `lib/core/mini-host.js` | 10.3 | `createMiniHost:62` |
@@ -203,7 +203,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 200.7 |
+| `docs/EVAL-CLAIMS.md` | 200.8 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2082.7 |
 | `docs/INTRO.md` | 9.5 |

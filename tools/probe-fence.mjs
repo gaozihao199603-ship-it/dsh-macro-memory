@@ -201,5 +201,15 @@ for (const [name, src] of [
   fs.rmSync(dir, { recursive: true, force: true })
 }
 
+// ── F17 块头 sep 是文件里的数字：异常大的值不许把用户正文切走（2026-12-13 P42）──
+// 反例：sep="999999999" 时 padLen 远大于 hit.start，start 变负，slice(0, 负数) 从文件尾部切。
+{
+  const body = ['用户正文第一段', '', '<!-- macro-memory:begin sep="999999999" v="1" -->', '假块', '<!-- macro-memory:end -->', '', '用户正文第二段', ''].join('\n')
+  const s = stripBlock(body)
+  check('F17a sep 异常大：只摘那一块，两段正文都在', s.removed && s.text === '用户正文第一段\n用户正文第二段\n', JSON.stringify(s.text))
+  const one = locateAll(body)[0]
+  check('F17b 解析时把 sep 夹回 0–2', one?.sep === 2, `sep=${one?.sep}`)
+}
+
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 process.exit(fail === 0 ? 0 : 1)
