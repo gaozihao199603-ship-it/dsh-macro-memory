@@ -499,6 +499,47 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   await new Promise((resolve) => srv.close(resolve))
 }
 
+// ── C16 老 id 迁移：引用表一起搬，且不再按条数逐行查 ──────────
+{
+  const { MemoryDb } = await mod('vendor/meow-memory/lib/index.js')
+  const ldir = join(tmp, 'legacy')
+  mkdirSync(ldir, { recursive: true })
+  const db = new MemoryDb(join(ldir, 'memory.db'))
+  const N = 60
+  db.insertMany(Array.from({ length: N }, (_, i) => ({
+    level: 'fact',
+    content: `老 id 迁移探针 ${i}`,
+    keywords: ['迁移'],
+    importance: 2,
+  })))
+  db.db.exec("CREATE TABLE IF NOT EXISTS memory_expiry (memory_id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, hint TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'explicit', saved_at INTEGER NOT NULL)")
+  db.db.exec("CREATE TABLE IF NOT EXISTS memory_slots (memory_id TEXT PRIMARY KEY, level TEXT, subject TEXT, event TEXT, time TEXT, conclusion TEXT, saved_at INTEGER NOT NULL)")
+  const stamp = Date.now()
+  for (let i = 0; i < N; i += 1) {
+    const legacyId = `aaaaaaaa-bbbb-cccc-dddd-${String(i).padStart(12, '0')}`
+    db.db.prepare('UPDATE fact SET id = ? WHERE content = ?').run(legacyId, `老 id 迁移探针 ${i}`)
+    db.db.prepare('INSERT INTO memory_expiry (memory_id, expires_at, saved_at) VALUES (?,?,?)').run(legacyId, stamp + 86400000, stamp)
+    db.db.prepare('INSERT INTO memory_slots (memory_id, level, saved_at) VALUES (?,?,?)').run(legacyId, 'fact', stamp)
+  }
+  // 非 UUID 的短 id（导入/第三方 fixture）不在迁移范围：改它会和 nebula 的 links、导出的 id 脱钩。
+  db.insert({ level: 'fact', id: 'dup0001abc', content: '导入短 id 不该被改名', keywords: ['迁移'], importance: 2 })
+  // 记一次 upgrade() 里 SELECT 的条数：老实现是「整表取 id + 每行再查 created_at」，
+  // 60 条要多付 60 次读；新实现固定成本（每层一条 + 一次引用表探查）。写语句本来就要逐行搬，不算。
+  const origP = db.p.bind(db)
+  let selCalls = 0
+  db.p = (sql) => { if (/^\s*SELECT/i.test(String(sql))) selCalls += 1; return origP(sql) }
+  db.upgrade()
+  db.p = origP
+  const ids = db.db.prepare('SELECT id FROM fact').all().map((r) => String(r.id))
+  const renamedOk = ids.filter((id) => /^[0-9a-z]{9}-/.test(id)).length === N
+  check('C16 老 UUID id 全部改写成时间前缀，导入的短 id 保持原样', renamedOk && ids.includes('dup0001abc'), `${renamedOk}/${ids.includes('dup0001abc')}`)
+  const orphan = (table) => Number(db.db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE memory_id NOT IN (SELECT id FROM fact)`).get().n)
+  check('C16 到期提醒跟着 id 一起搬（不留孤儿行）', orphan('memory_expiry') === 0, `孤儿 ${orphan('memory_expiry')} 行`)
+  check('C16 槽位跟着 id 一起搬（不留孤儿行）', orphan('memory_slots') === 0, `孤儿 ${orphan('memory_slots')} 行`)
+  check('C16 upgrade 的读取次数不随条数增长（60 条 < 20 次 SELECT）', selCalls < 20, `${selCalls} 次`)
+  db.close()
+}
+
 await eng.close().catch(() => {})
 try {
   rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })

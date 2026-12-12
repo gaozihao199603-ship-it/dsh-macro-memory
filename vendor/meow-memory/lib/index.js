@@ -684,6 +684,20 @@ var MemoryDb = class {
   /** 幂等升级：缺列补列；旧 UUID id 按 created_at 重排为时间前缀 id；
    *  v0.7.0：dream_at 列并入 updated_at（记忆时间戳=最后更新时间）后删除。 */
   upgrade() {
+    // 引用记忆 id 的表（memory_validity / memory_revisions / memory_expiry / memory_slots /
+    // memory_tree …）在这里一次探明：改名时同一批搬走，不留下指向旧 id 的孤儿行。
+    const refTables = this.p("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+      .all()
+      .map((one) => String(one.name))
+      .filter((name) => !LEVELS.includes(name))
+      .map((name) => ({
+        name,
+        cols: this.p(`PRAGMA table_info("${name.replace(/"/g, '""')}")`)
+          .all()
+          .map((c) => String(c.name))
+          .filter((c) => c === 'memory_id' || c === 'child_id' || c === 'parent_id'),
+      }))
+      .filter((one) => one.cols.length > 0);
     for (const level of LEVELS) {
       const cols = new Set(
         this.p(`PRAGMA table_info(${level})`).all().map((c) => c.name)
@@ -711,24 +725,29 @@ var MemoryDb = class {
       if (!cols.has("doc_title")) {
         this.db.exec(`ALTER TABLE ${level} ADD COLUMN doc_title TEXT`);
       }
-      const legacy = this.p(`SELECT id FROM ${level}`).all();
-      const renames = [];
-      for (const { id } of legacy) {
-        if (/^[0-9a-z]{9}-/.test(id)) continue;
-        const row = this.p(`SELECT created_at FROM ${level} WHERE id = ?`).get(id);
-        if (row) renames.push([id, newId(row.created_at)]);
-      }
+      // [local-patch 2026-12-13 P7] 一次 SQL 找出所有 UUID 形状的老 id：原来是「整表 SELECT + 每行
+      // 再 SELECT created_at」，每次 open 都要按条数付一遍（2,500 条的库就是 2,500 次查询）。
+      // 只认 UUID：旧版本用 randomUUID 生成 id；导入进来的短 id（跨库导出、第三方 fixture）不是
+      // UUID，绝不能顺手改名——改名会让 nebula 的 links/mutes 与导出的 id 对不上。
+      const legacy = this.p(
+        `SELECT id, created_at FROM ${level} WHERE id GLOB '????????-????-????-????-????????????'`
+      ).all().filter(({ id }) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id)));
+      const renames = legacy.map(({ id, created_at }) => [id, newId(created_at)]);
       if (renames.length === 0) continue;
       // [local-patch 2026-12-11 P2-5] 老 id 改名原来逐行执行、没有事务，而且只改 level 表，
       // memory_validity / memory_revisions 里指向旧 id 的行留在原地 —— 版本账和留底从此对不上。
-      // 现在整批包一个事务，并把两张引用表一起搬；两表可能还没建（老库），先探一次再搬。
-      const hasValidity = !!this.p("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'memory_validity'").get();
-      const hasRevisions = !!this.p("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'memory_revisions'").get();
+      // 现在整批包一个事务，并把所有带 memory_id / child_id / parent_id 的表一起搬。
+      // [local-patch 2026-12-13 P7] 除这两张表外还漏了 memory_expiry 与 memory_slots（主键就是
+      // memory_id）—— 老库一升级，到期提醒和槽位就变成指向不存在条目的孤儿行。改成按列名自动
+      // 发现引用表，以后再加引用表也不用回来改这里。
       this.tx(() => {
         for (const [oldId, nextId] of renames) {
           this.p(`UPDATE ${level} SET id = ? WHERE id = ?`).run(nextId, oldId);
-          if (hasValidity) this.p("UPDATE memory_validity SET memory_id = ? WHERE memory_id = ?").run(nextId, oldId);
-          if (hasRevisions) this.p("UPDATE memory_revisions SET memory_id = ? WHERE memory_id = ?").run(nextId, oldId);
+          for (const ref of refTables) {
+            for (const col of ref.cols) {
+              this.p(`UPDATE ${ref.name} SET ${col} = ? WHERE ${col} = ?`).run(nextId, oldId);
+            }
+          }
         }
       });
     }
