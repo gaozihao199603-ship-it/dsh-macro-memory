@@ -179,6 +179,57 @@ check('C2 read 读回原文（一字不改）', read.text.includes('预发库只
     '')
 }
 
+// ── C18 importance 与关键词的边界：越界夹住、并且回执要交代 ─────────────────
+{
+  // [2026-12-13 P28] 真库里 importance 一直只有 1–4、关键词十几条；写入侧却既不夹范围也不设条数上限，
+  // 一条 importance=99 会长期压住整个榜。这里验「夹住了」和「夹过的地方说了」。
+  const many = Array.from({ length: 30 }, (_, i) => `边界词${i}`)
+  const big = await eng.call('memory_remember', {
+    content: '探针：重要度给 99、关键词给 30 个，看落库是不是按 1–4 与 24 条上限收',
+    project: '探针',
+    keywords: many,
+    importance: 99,
+    level: 'fact',
+  }, exec)
+  const bigId = /id=([0-9a-z][0-9a-z-]{5,})/.exec(big.text)?.[1] ?? ''
+  const { MemoryDb } = await mod('vendor/meow-memory/lib/index.js')
+  const ldb = new MemoryDb(join(wsA, '.dsh-meow', 'memory.db'))
+  const row = ldb.findById(bigId)?.row
+  const kws = String(row?.keywords ?? '').split(',').filter(Boolean)
+  check('C18 importance 越界夹到 1–4（给 99 落库是 4）', row?.importance === 4, `importance=${row?.importance}`)
+  check('C18 关键词给 30 个只留前 24 个（与合并侧同一上限）',
+    kws.length === 24 && kws[0] === '边界词0' && kws[23] === '边界词23',
+    `${kws.length} 条：${kws[0]}…${kws[kws.length - 1]}`)
+  check('C18 两处被夹都在回执里交代（不说等于偷改）',
+    big.text.includes('超出 1–4') && big.text.includes('只留前 24 个'),
+    big.text.split('\n').filter((l) => l.includes('importance') || l.includes('keywords')).join(' / ').slice(0, 160))
+  const low = await eng.call('memory_update', { id: bigId, importance: -5, keywords: many.slice(0, 26) }, exec)
+  const after = ldb.findById(bigId)?.row
+  const kws2 = String(after?.keywords ?? '').split(',').filter(Boolean)
+  check('C18 update 也夹：-5 落库 1、26 个关键词落库 24 个', after?.importance === 1 && kws2.length === 24,
+    `importance=${after?.importance} kw=${kws2.length}`)
+  check('C18b update 的夹法同样在回执里说清', low.text.includes('超出 1–4') && low.text.includes('只留前 24 个'), low.text.slice(0, 120))
+  // 历史行 / 导入行可能带着越界值落库；打分侧必须兜住，否则一条 99 就能长期压住整个榜。
+  ldb.db.prepare(`INSERT INTO fact (id, content, title, keywords, project, importance, status, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?)`).run('legacy99x', '探针：算分时夹住越界重要度，这条故意用 99 直接入表', '', '越界,算分', '探针', 99, 'active', Date.now(), Date.now())
+  const scored = await eng.call('memory_search', { query: '越界重要度 算分', k: 3, explain: true, budget: 0, expand: false }, exec)
+  check('C18c 历史越界值照样能被搜到（检索这条路不炸）', /legacy99x|越界重要度/.test(scored.text), scored.text.split('\n')[0].slice(0, 80))
+  // 注入用的 keywordHitScore 直接拿 importance 算权重：旧的 1+(imp-1)*0.25 会让 99 变成 25.5。
+  const Meow = await mod('vendor/meow-memory/lib/index.js')
+  const khsDoc = (imp) => ({ id: `x${imp}`, level: 'fact', title: '', content: '部署 迁移 步骤', keywords: '部署,迁移', project: '探针', importance: imp, status: 'active', created_at: 1, updated_at: 1 })
+  const hi = Meow.keywordHitScore('部署 迁移', [khsDoc(99)], { k: 1 })[0]?.score ?? NaN
+  const lo = Meow.keywordHitScore('部署 迁移', [khsDoc(4)], { k: 1 })[0]?.score ?? NaN
+  check('C18c2 打分侧把越界重要度夹到 4：99 与 4 的分数一模一样（旧口径相差约 14.6 倍）',
+    Number.isFinite(hi) && Math.abs(hi - lo) < 1e-9,
+    `99→${hi.toFixed(4)} / 4→${lo.toFixed(4)}`)
+  const p28Src = readFileSync(join(root, 'vendor', 'meow-memory', 'lib', 'index.js'), 'utf8')
+  check('C18d 写入与打分两处都夹 1–4（源码形状）',
+    p28Src.includes('var IMPORTANCE_MIN = 1;')
+    && (p28Src.match(/Math\.max\(IMPORTANCE_MIN, Math\.min\(IMPORTANCE_MAX/g) ?? []).length >= 3,
+    '')
+  ldb.close?.()
+}
+
 // ── C3 库位置：与 DSH 同位置，dataDir 只放派生物 ───────────────
 const wsDb = join(wsA, '.dsh-meow', 'memory.db')
 const inDataDir = readdirSync(dataDir).filter((f) => f.endsWith('.db') || f === 'db')

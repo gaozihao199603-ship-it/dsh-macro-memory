@@ -8185,7 +8185,9 @@ function keywordHitScore(query, docs, opts = {}) {
     } else if (!anchored && now !== null && docs[di].importance < 3 && !(raw[di] >= impBandMax)) {
       w = Math.max(RECENCY_FLOOR, recencyWeight(now - (docs[di].last_accessed_at ?? docs[di].updated_at)));
     }
-    const impW = 1 + (docs[di].importance - 1) * 0.25;
+    // [local-patch 2026-12-13 P28] 打分侧也夹 1–4：写入侧的夹只管新条目，历史库或导入文件里的
+    // importance=99 仍会让这一条的权重变成 25.5（1 + 98×0.25），把整个榜压住。
+    const impW = 1 + (Math.max(IMPORTANCE_MIN, Math.min(IMPORTANCE_MAX, Math.round(Number(docs[di].importance) || IMPORTANCE_MIN))) - 1) * 0.25;
     const stW = anchored || earlyQ ? 1 : statusWeight(docs[di].status);
     const titleHit = tokenize(docs[di].title ?? "").some((t) => qTf.has(t));
     out.push({
@@ -10806,6 +10808,10 @@ var DEDUP_THRESHOLD = 0.8;
 // [local-patch 2026-12-13 P24] 合并只并关键词、没有上限时，同一句话被反复改写会把词表堆到几十上百条
 // （实测 40 次合并 → 49 条），之后每条回执、每次注入都跟着变长，检索也更容易被这一条吸走。到上限丢最旧的。
 var KEYWORD_CAP = 24;
+// [local-patch 2026-12-13 P28] 重要度原来只取整、不夹范围：importance=99 会被原样写进库，之后任何检索
+// 都被这一条压住（打分是 bm25 × 重要度），importance=-5 又会把它埋到底。真库里 1–4 才是实际契约。
+var IMPORTANCE_MIN = 1;
+var IMPORTANCE_MAX = 4;
 // [macro-fusion 0.2.88] 「同一句话存两层」：写去重只在同一层里比（db.list(level)），所以同一句
 // 既写 fact 又写 lesson 会真的落下两份——实测两条分数一模一样（1.280 / 1.280）、检索时并排端出来，
 // 白占一个 k 名额、同一段字要让模型读两遍。层不同不等于内容不同，这里补两处：
@@ -10895,9 +10901,16 @@ function tokenDiff(a, b) {
 // 判据只认硬事实：两边都写了版本号、且不是同一组 → 不合并，各存一条（旧条目继续 active）。
 // [macro-fusion 0.2.49] 被流水线静默丢掉的字段必须点名。文案放在工具字面量外面：这些字每轮都随
 // schema 发给模型，probe-toolsize 量的正是这份字节，不是「代码总行数」。
-function updateDropped(parsed, found, importanceRaw) {
+function updateDropped(parsed, found, importanceRaw, importanceKept, keywordsGave) {
   const has = (k) => parsed[k] !== void 0 && parsed[k] !== null;
   const dropped = [];
+  // [local-patch 2026-12-13 P28] 越界的 importance 会被夹到 1–4（P28），夹过就得说，不能当没发生。
+  if (has("importance") && importanceRaw !== void 0 && importanceKept !== void 0 && importanceKept !== Math.round(importanceRaw)) {
+    dropped.push(`importance（${Math.round(importanceRaw)} 超出 1–4，按 ${importanceKept} 写进去了）`);
+  }
+  if (has("keywords") && Array.isArray(keywordsGave) && keywordsGave.length > KEYWORD_CAP) {
+    dropped.push(`keywords（给了 ${keywordsGave.length} 个，只留前 ${KEYWORD_CAP} 个）`);
+  }
   if (has("content") && !(typeof parsed.content === "string" && parsed.content.trim())) {
     dropped.push("content（给的是空串——整段替换会把它清空，所以这次没动它）");
   }
@@ -11296,7 +11309,8 @@ function applyMerge(db, level, merged, asked) {
   }
   const kwAdded = kwUnion.filter((k) => !kwOld.includes(k));
   const impOld = Number(merged.importance) || 1;
-  const impNext = Math.max(impOld, asked.importance);
+  // [local-patch 2026-12-13 P28] 合并取两者较大值，但老行可能是 99：顺手夹回 1–4，别把越界值续命。
+  const impNext = Math.max(IMPORTANCE_MIN, Math.min(IMPORTANCE_MAX, Math.max(impOld, asked.importance)));
   const oldContent = String(merged.content ?? "");
   const projOld = typeof merged.project === "string" && merged.project.trim() ? merged.project.trim() : "";
   const projKept = projOld.length > 0 && asked.project !== projOld;
@@ -11463,7 +11477,10 @@ function rememberTool(dir) {
       if (content.length === 0) throw new Error(L("remember.error.content"));
       const project = typeof parsed.project === "string" && parsed.project.trim() ? parsed.project.trim() : null;
       if (project === null) throw new Error(L("remember.error.project", { global: globalProjectMarker() }));
-      const keywords = normalizeKeywords(parsed.keywords);
+      const keywordsGave = normalizeKeywords(parsed.keywords);
+      // [local-patch 2026-12-13 P28] 合并侧有 24 条上限（P24），新建侧没有：一次给 200 个词就原样落库，
+      // 同一份账两种口径。这里截到同一上限，并在 dropped 里说清楚丢了几条（不静默）。
+      const keywords = keywordsGave.length > KEYWORD_CAP ? keywordsGave.slice(0, KEYWORD_CAP) : keywordsGave;
       if (keywords.length === 0) {
         const missing = parsed.keywords === void 0 || parsed.keywords === null || typeof parsed.keywords === "string" && parsed.keywords.trim() === "" || Array.isArray(parsed.keywords) && parsed.keywords.length === 0;
         throw new Error(missing ? L("remember.error.keywords") : L("remember.error.keywordsEmpty", { received: describeArg(parsed.keywords) }));
@@ -11476,7 +11493,9 @@ function rememberTool(dir) {
       const levelAsked = typeof parsed.level === "string" ? parsed.level.trim() : "";
       const levelBad = levelAsked.length > 0 && !LEVELS.includes(levelAsked);
       const level = LEVELS.includes(levelAsked) ? levelAsked : "fact";
-      const importance = Math.round(importanceRaw);
+      const importanceAsked = Math.round(importanceRaw);
+      // [local-patch 2026-12-13 P28] 夹到 1–4（真库契约），越界在 dropped 里交代，不悄悄改写。
+      const importance = Math.max(IMPORTANCE_MIN, Math.min(IMPORTANCE_MAX, importanceAsked));
       const subcategoryAsked = typeof parsed.subcategory === "string" ? parsed.subcategory.trim() : "";
       const subcategory = level === "project" && PROJECT_SUBCATEGORIES.includes(subcategoryAsked) ? subcategoryAsked : null;
       const goal = typeof parsed.goal === "string" && parsed.goal.trim() ? parsed.goal.trim() : null;
@@ -11506,6 +11525,12 @@ function rememberTool(dir) {
       }
       if (!Number.isInteger(importanceRaw)) {
         dropped.push(`importance（${describeArg(parsed.importance)} 不是整数，按 ${importance} 写进去了）`);
+      }
+      if (importance !== importanceAsked) {
+        dropped.push(`importance（${importanceAsked} 超出 ${IMPORTANCE_MIN}–${IMPORTANCE_MAX}，按 ${importance} 写进去了）`);
+      }
+      if (keywordsGave.length > KEYWORD_CAP) {
+        dropped.push(`keywords（给了 ${keywordsGave.length} 个，只留前 ${KEYWORD_CAP} 个）`);
       }
       const levelNote = levelBad
         ? `写成 ${level} 了：你给的层名「${levelAsked}」不在七层里（${LEVELS.join(" / ")}），这条记忆被记进了 ${level}——这不是「按你说的层写好了」。要放进正确的层，得在那一层重新 remember 一次，再把这条归档（memory_update 不改层）。`
@@ -12842,21 +12867,27 @@ function updateTool(dir) {
       if (typeof parsed.content === "string" && parsed.content.trim()) patch.content = parsed.content.trim();
       if (typeof parsed.status === "string" && ["active", "archived", "stale"].includes(parsed.status)) patch.status = parsed.status;
       const importanceRaw = coerceNumber(parsed.importance);
-      if (importanceRaw !== void 0) patch.importance = Math.round(importanceRaw);
+      const importanceAsked = importanceRaw === void 0 ? void 0 : Math.round(importanceRaw);
+      // [local-patch 2026-12-13 P28] 同 remember：夹到 1–4，越界在 dropped 里交代，不悄悄改写。
+      const importanceKept = importanceAsked === void 0 ? void 0 : Math.max(IMPORTANCE_MIN, Math.min(IMPORTANCE_MAX, importanceAsked));
+      if (importanceKept !== void 0) patch.importance = importanceKept;
       if (typeof parsed.goal === "string" && parsed.goal.trim() && found.level === "topic") patch.goal = parsed.goal.trim();
       if (typeof parsed.project === "string" && (found.level === "project" || found.level === "fact" || found.level === "lesson" || found.level === "rules" || found.level === "topic")) {
         const cleared = parsed.project.trim() === "";
         patch.project = cleared ? null : parsed.project.trim();
         if (!cleared && !isGlobalProject(String(patch.project)) && !String(patch.project).includes(",")) setCurrentProject(workspace, sessionId ?? "unknown", patch.project, dir);
       }
+      let keywordsGave = null;
       {
         const kw = normalizeKeywords(parsed.keywords);
-        if (kw.length > 0) patch.keywords = kw;
+        keywordsGave = kw;
+        // [local-patch 2026-12-13 P28] 与 remember 同一上限：给了 30 个只留前 24 个，丢的写进 dropped。
+        if (kw.length > 0) patch.keywords = kw.length > KEYWORD_CAP ? kw.slice(0, KEYWORD_CAP) : kw;
       }
       // [macro-fusion 0.2.49] 这一段原来只回一个 ok 布尔：字段被这条流水线静默丢掉时，
       // patch 是空的，ok 仍然是 true，于是「一个字段都没写进去」被说成「✅ 已更新」。
       const changed = Object.keys(patch);
-      const dropped = updateDropped(parsed, found, importanceRaw);
+      const dropped = updateDropped(parsed, found, importanceRaw, importanceKept, keywordsGave);
       // [macro-fusion 0.19.0 · F44] 版本不同 → 不覆盖，另存一条（判定与文案都在 versionSplitUpdate）
       const split = versionSplitUpdate(db, found, patch, sessionId);
       if (split) {
