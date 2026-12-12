@@ -15,6 +15,8 @@ function asNode(body) {
   const d = doc()
   if (!d) return null
   if (!body) return null
+  // body 是字符串时按 HTML 注入：只能传静态模板，任何记忆正文/用户输入必须先经 esc()，
+  // 或者直接传 node。调用方见 blueprint.js 三处，都是模板 + esc。
   if (typeof body === 'string') {
     const wrap = d.createElement('div')
     wrap.className = 'ui-modal-copy'
