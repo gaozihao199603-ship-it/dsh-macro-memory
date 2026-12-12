@@ -100,6 +100,14 @@ const idGlob = glob.value?.id ?? /id\s*=\s*([0-9a-z][0-9a-z-]{5,})/.exec(glob.te
 const fullId = /id\s*=\s*([0-9a-z][0-9a-z-]{5,})/.exec(soul.text)?.[1] ?? ''
 check('S12 回执印的是完整 id，不是 8 位前缀', fullId.includes('-') && fullId.length >= 16, fullId || '(回执里没找到 id=)')
 
+// ── P22 前缀里的 % 与 _ 是字面字符，不许当通配符 ───────────────
+store.record('w%ld-1', { owner: 'alice', scope: 'workspace' })
+store.record('wXld-2', { owner: 'bob', scope: 'workspace' })
+const ownLit = store.ownersOf(['w%ld-1'])
+const ownFake = store.ownersOf(['w_ld-2'])
+check('P22 带 % 的完整 id 只命中自己', ownLit.has('w%ld-1'), JSON.stringify([...ownLit.keys()]))
+check('P22 库里没有 w_ld-2 就不许拿 wXld-2 顶上', ownFake.size === 0, JSON.stringify([...ownFake.keys()]))
+
 const rows = store.ownersOf([idSoul, idRules, idGlob])
 check('S5 soul 默认 private', rows.get(idSoul)?.scope === 'private', String(rows.get(idSoul)?.scope))
 check('S5 rules 默认 workspace', rows.get(idRules)?.scope === 'workspace', String(rows.get(idRules)?.scope))

@@ -21,9 +21,9 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 311.1 KB |
-| `lib/core` | 15 | 152.2 KB |
+| `lib/core` | 15 | 152.3 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 58 | 1004.6 KB |
+| `lib/macro` | 58 | 1004.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
@@ -47,7 +47,7 @@
 | `lib/core/index.js` | 2.6 | — |
 | `lib/core/migrate.js` | 3.3 | `SCHEMA_VERSION:16` `readSchemaVersion:26` `stampSchema:40` `checkSchema:53` `schemaRefusalText:62` |
 | `lib/core/mini-host.js` | 10.3 | `createMiniHost:62` |
-| `lib/core/owner.js` | 15.6 | `SCOPES:17` `DEFAULT_SCOPE_BY_LEVEL:20` `defaultScopeOf:51` `normalizeScope:56` `createOwnerStore:65` `tagOwners:284` `labelOf:326` `buildVisibility:347` |
+| `lib/core/owner.js` | 15.7 | `SCOPES:17` `DEFAULT_SCOPE_BY_LEVEL:20` `defaultScopeOf:51` `normalizeScope:56` `createOwnerStore:65` `tagOwners:284` `labelOf:326` `buildVisibility:347` |
 | `lib/core/paths.js` | 5.0 | `APP_DIR_NAME:21` `defaultDataDir:33` `resolveDataDir:58` `dbDirOf:75` `detectHomeDir:96` `CONFIG_FILE:109` |
 | `lib/core/serve.js` | 17.3 | `startServe:75` `serveStats:441` |
 | `lib/core/trust.js` | 8.8 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:134` `listTrusted:144` `ensureTrust:176` |
@@ -61,7 +61,7 @@
 | `lib/macro/cost.js` | 8.5 | `recordCall:19` `costScope:67` `readCost:99` `costReport:191` `withCost:196` |
 | `lib/macro/dreamledger.js` | 76.8 | `workspaceOfExec:19` `readDreamPanel:1165` |
 | `lib/macro/evidence.js` | 4.3 | `evidenceOn:17` `degreesOf:25` `degreeFor:48` `fetchDegrees:71` |
-| `lib/macro/expiry.js` | 15.2 | `expiryOn:23` `parseExpiryHint:140` `inferExpiry:201` `expiryOf:220` `expiryStateOf:231` `expiryDateOf:245` `expiryNote:256` `saveExpiry:283` `clearExpiry:301` `readExpiry:316` `readExpiries:358` `expiryNoteFor:382` `expiryAfterWrite:390` |
+| `lib/macro/expiry.js` | 15.5 | `expiryOn:23` `parseExpiryHint:140` `inferExpiry:201` `expiryOf:220` `expiryStateOf:231` `expiryDateOf:245` `expiryNote:256` `saveExpiry:283` `clearExpiry:301` `readExpiry:316` `readExpiries:363` `expiryNoteFor:387` `expiryAfterWrite:395` |
 | `lib/macro/facade.js` | 4.2 | `createFacade:15` `wrapPlugin:127` |
 | `lib/macro/fakesites.js` | 4.9 | `EMPTY_DB_WAL_BYTES:15` `judgeEmptyDb:22` `judgeVersionDrift:45` `judgeConfigStale:65` `judgeMcpWorkspace:85` |
 | `lib/macro/fusion.js` | 10.1 | `RRF_K:10` `graphNodesOf:28` `uidOf:64` `fuseRanked:84` `routeOf:155` `fusedText:172` |
@@ -203,7 +203,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 198.8 |
+| `docs/EVAL-CLAIMS.md` | 198.9 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2082.0 |
 | `docs/INTRO.md` | 9.5 |

@@ -169,6 +169,14 @@ expiry.saveExpiry({ workspace: ws, dir, id: 'exp-b', at: dayEnd(2026, 12, 30), h
 check('D4 短 id 命中多条不猜', expiry.readExpiry({ workspace: ws, dir, id: 'exp-' }).missing === 'ambiguous')
 const map = expiry.readExpiries({ workspace: ws, dir, ids: ['exp-a', 'exp-b', 'exp-none'] })
 check('D5 批量读出', map.size === 2 && map.has('exp-a') && map.has('exp-b'), String(map.size))
+// ── D8 % 与 _ 是字面字符，不许当通配符（P22）────────────────
+expiry.saveExpiry({ workspace: ws, dir, id: 'wild%1', at: dayEnd(2026, 12, 29), hint: '2026-12-29', source: 'explicit' })
+expiry.saveExpiry({ workspace: ws, dir, id: 'wildX1', at: dayEnd(2026, 12, 28), hint: '2026-12-28', source: 'explicit' })
+const wlit = expiry.readExpiry({ workspace: ws, dir, id: 'wild%1' })
+const wfake = expiry.readExpiry({ workspace: ws, dir, id: 'wild_1' })
+check('D8 带 % 的完整 id 读自己', wlit.expiry?.id === 'wild%1', JSON.stringify(wlit))
+check('D8b 不存在的 wild_1 说没找到，不许读成 wildX1', wfake.missing === 'not-found' && wfake.expiry === null, JSON.stringify(wfake))
+
 check('D6 清除到期', expiry.clearExpiry({ workspace: ws, dir, id: 'exp-b' }) === true && expiry.readExpiry({ workspace: ws, dir, id: 'exp-b' }).missing === 'not-found')
 // D7：正文里日期被改掉之后，旁表那行必须跟着清，否则读侧还在念「已过期」
 expiry.saveExpiry({ workspace: ws, dir, id: 'exp-c', at: dayEnd(2026, 11, 30), hint: '2026-11-30', source: 'explicit' })
