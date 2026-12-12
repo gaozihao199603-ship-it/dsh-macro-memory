@@ -143,6 +143,7 @@ const STEPS = [
   ['tools/probe-nebula.mjs', '星图面板层：引力换算、局部图 N 跳、标签淡出与面板接线'],
   ['tools/probe-nebula-routes.mjs', '星图前后端路由对齐：面板每个调用在后端都有落点（点了不会 404）'],
   ['tools/probe-route-prefix.mjs', '路由前缀围栏：只认 /api/memory-nebula 本身与 PREFIX/ 开头，假前缀与无关路径一律 null（2026-12-13 修 slice 越界命中）'],
+  ['tools/probe-p3-sec.mjs', '外壳与边界（P3 批）：CSP 与 ?api= 收窄、断连结算、UNC 拒绝、快照 key 归一、口令命中文件轮转、注入截断不劈代理对、路径解析、服务卸载幂等——纯函数与临时目录，不装引擎不联网'],
   ['tools/probe-reinject.mjs', '压缩后重放账：lean 默认只展开当前项目、其余项目给目录；written 最近 5 条全文 + 旧条目指针；full 逐位回退；injectedIds 记全'],
   ['tools/probe-edge-review.mjs', '轻量连接审查：提示词入口与 dream 首轮注入都在位，不启动 DSH、不碰真实库'],
   ['tools/probe-budget.mjs', '注入预算账：默认不限与旧拼法逐位相同、设上限后九档一律不超、压缩留查询句与首句、条目头不丢、压了必自述、极小上限只给骨架、段级预算保头尾、两档省 55%/65% 钉基线'],
@@ -252,6 +253,8 @@ const GROUPS = {
     "tools/probe-ui.mjs",
     "tools/probe-mcp.mjs",
     "tools/probe-share.mjs",
+    "tools/probe-p3-sec.mjs",
+    "tools/probe-route-prefix.mjs",
     "tools/probe-fusion.mjs"
   ],
   "recall": [

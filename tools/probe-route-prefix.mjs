@@ -2,7 +2,12 @@
 // 任意长度 ≥ 前缀的路径都会被切片命中路由（/xxxxxxxxxxxxxxxxxxx/graph → /graph），
 // 前缀白名单形同虚设。修法：routeOf() 只认 PREFIX 本身与 PREFIX + '/' 开头，其余返回 null。
 // 本探针先红后绿：routeOf 不存在或旧语义回流都会红。
-import { PREFIX, routeOf } from '../vendor/dsh-memory-nebula/lib/host/http.js'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { root } from './_root.mjs'
+
+const httpMod = await import(pathToFileURL(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'host', 'http.js')).href)
+const { PREFIX, routeOf } = httpMod
 
 let pass = 0
 let total = 0
