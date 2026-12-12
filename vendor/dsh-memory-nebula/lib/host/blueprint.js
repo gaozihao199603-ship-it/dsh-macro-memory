@@ -1434,7 +1434,16 @@ function systemDirBlocked(abs) {
 function assertUsableWorkspace(workspace) {
   const raw = String(workspace || '').trim()
   if (!raw) throw bad('蓝图没有指定工作区：先在设置里选一个')
+  // [local-patch 2026-12-13 P3-12] UNC 与设备路径在 resolve() 后仍保持原形，
+  // 紧接着的 existsSync() 就会发起 SMB 连接（Windows 会带上当前用户的 NTLM
+  // 凭据）。工作区只能是本机路径，\\\\host\\share 与 \\\\?\\C:… 一律拒绝。
+  if (/^[\\/]{2}/.test(raw)) {
+    throw bad('记忆库不能用网络路径或设备路径：请选本机磁盘上的工作区', 400)
+  }
   const abs = resolve(raw)
+  if (/^[\\/]{2}/.test(abs)) {
+    throw bad('记忆库不能用网络路径或设备路径：请选本机磁盘上的工作区', 400)
+  }
   if (abs === parse(abs).root) throw bad('记忆库不能直接放在盘根：请选一个具体工作区', 400)
   if (systemDirBlocked(abs)) throw bad(`记忆库不能放在系统目录：${abs}`, 400)
   return abs

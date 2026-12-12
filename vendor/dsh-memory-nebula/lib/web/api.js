@@ -30,9 +30,16 @@
   // 示例星系：数据在服务器内存里（不读盘、不写盘），每个请求带 demo=1。
   let DEMO = false
 
-  // 允许 ?api=http://127.0.0.1:7890 手动指定
+  // [local-patch 2026-12-13 P3-15] `?api=` 不再接受任意地址：CSP 的 connect-src 只
+  // 放行同源与独立引擎 7890（http.js 的 STANDALONE_ENGINE_ORIGIN）。这里必须用同一份
+  // 白名单，否则本机任意端口的服务（任何 dev server）都能被指成后端，冒充数据源。
+  const STANDALONE_BASE = 'http://127.0.0.1:7890'
   const forced = new URL(location.href).searchParams.get('api')
-  if (forced) BASE = forced.replace(/\/$/, '')
+  if (forced) {
+    const candidate = String(forced).replace(/\/$/, '')
+    if (candidate === STANDALONE_BASE) BASE = candidate
+    else if (typeof console !== 'undefined') console.warn('忽略 ?api=：只允许 ' + STANDALONE_BASE)
+  }
 
   function url(path, params) {
     const u = /^https?:/.test(BASE)
@@ -77,7 +84,14 @@
         err.body = detail
         throw err
       }
-      return await res.json()
+      // [local-patch 2026-12-13 P3-17] 2xx 但响应体不是 JSON（反向代理的 HTML 错误页、
+      // 被网关改写的空体）时，以前直接抛出裸 SyntaxError，界面只显示
+      //「Unexpected token '<'」。改成带路径与状态码的可读错误。
+      try {
+        return await res.json()
+      } catch {
+        throw new Error(T('返回的不是 JSON（HTTP ') + res.status + '）：' + u.pathname)
+      }
     } catch (err) {
       if (err && (err.name === 'AbortError' || err.code === 20)) {
         throw new Error(T('请求超时（') + timeoutMs / 1000 + 's）：' + u.pathname)

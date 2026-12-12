@@ -3809,7 +3809,10 @@
     const html = esc(text)
     // 一遍扫完：先插 <mark> 再拿后续关键词去 replace，会把标签本身也标亮，
     // 关键词含 mark 时还会生成嵌套标签，所以合成一个 alternation 一次替换。
-    const words = [...new Set((keywords || []).filter((k) => k && k.length >= 2 && k.length <= 24))]
+    // [local-patch 2026-12-13 P3-18] keywords 可能是字符串或 null（导入的库不守约定），
+    // 直接 .filter 会抛 TypeError 把整个详情面板打空。
+    const kw = Array.isArray(keywords) ? keywords : []
+    const words = [...new Set(kw.filter((k) => k && k.length >= 2 && k.length <= 24))]
       .filter((k) => !/^(amp|lt|gt|quot|#39)$/i.test(k))
       .slice(0, 40)
       .sort((a, b) => b.length - a.length)
@@ -4088,14 +4091,17 @@
         if (p && p.building && p.progress) {
           const pr = p.progress
           const secs = Math.round((pr.ms || 0) / 100) / 10
-          const line = T('正在建图') + '：' + (pr.label || pr.stage) + ' · ' + (pr.step + 1) + ' / ' + pr.total + ' · ' + secs + 's' + (pr.nodes ? ' · ' + pr.nodes + T(' 条记忆') : '')
+          // [local-patch 2026-12-13 P3-14] label/stage 来自服务端的进度表，
+          // 但它们是字符串直拼 innerHTML 的最后一个口子：全仓其它拼接点都过 esc()。
+          const stepLabel = esc(T(String(pr.label || pr.stage || '')))
+          const line = T('正在建图') + '：' + stepLabel + ' · ' + (pr.step + 1) + ' / ' + pr.total + ' · ' + secs + 's' + (pr.nodes ? ' · ' + pr.nodes + T(' 条记忆') : '')
           if (line !== lastLabel) {
             lastLabel = line
             const pct = Math.round(((pr.step + 1) / Math.max(pr.total, 1)) * 100)
             boot.innerHTML =
               '<div class="boot-line">' + line + '</div>' +
               '<div class="boot-bar"><i style="width:' + pct + '%"></i></div>' +
-              '<div class="boot-num">' + (pr.label || pr.stage) + ' · ' + pct + '%</div>'
+              '<div class="boot-num">' + stepLabel + ' · ' + pct + '%</div>'
           }
         }
       } catch {}

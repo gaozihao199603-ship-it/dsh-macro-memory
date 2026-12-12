@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+/**
+ * P3 组（2026-12-13 全量审查第三批）：外壳与边界。
+ *
+ * 这一支测的是「进程边界上的小事」：CSP 与 ?api= 收窄、断连结算、UNC 拒绝、
+ * 快照 key 归一、口令命中文件轮转、注入截断不劈代理对、路径解析、服务卸载幂等。
+ * 全部走纯函数或临时目录，不装引擎、不联网。
+ */
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { root } from './_root.mjs'
+import { dirKeyOf } from '../lib/macro/store.js'
+import { recordSecretHits } from '../lib/macro/secret.js'
+import { normalizeWorkspacePath } from '../lib/core/trust.js'
+import { defaultDataDir, resolveDataDir } from '../lib/core/paths.js'
+
+let pass = 0
+let fail = 0
+function check(name, cond, detail = '') {
+  if (cond) {
+    pass++
+    console.log(`PASS  ${name}${detail ? `  ${detail}` : ''}`)
+  } else {
+    fail++
+    console.log(`FAIL  ${name}  ${detail}`)
+  }
+}
+
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8')
+const httpSrc = read('vendor/dsh-memory-nebula/lib/host/http.js')
+const apiSrc = read('vendor/dsh-memory-nebula/lib/web/api.js')
+const bpSrc = read('vendor/dsh-memory-nebula/lib/host/blueprint.js')
+
+// ── P3-1 CSP 不再放行本机任意端口 ───────────────────────────────
+check(
+  'P3-1a CSP 的 script-src/connect-src 不再有 127.0.0.1:*',
+  !httpSrc.includes('http://127.0.0.1:*'),
+  '任意本机端口 = 任意 dev server 都能被当成后端',
+)
+check(
+  'P3-1b CSP 只额外放行独立引擎 7890',
+  /const STANDALONE_ENGINE_ORIGIN = 'http:\/\/127\.0\.0\.1:7890'/.test(httpSrc) &&
+    (httpSrc.match(/\$\{STANDALONE_ENGINE_ORIGIN\}/g) || []).length >= 2,
+)
+
+// ── P3-15 ?api= 白名单与 CSP 同口径 ─────────────────────────────
+check(
+  'P3-15 api.js 的 ?api= 只接受独立引擎地址，其它值警告后忽略',
+  apiSrc.includes("const STANDALONE_BASE = 'http://127.0.0.1:7890'") &&
+    apiSrc.includes('忽略 ?api='),
+)
+
+// ── P3-17 2xx 非 JSON 给可读错误，而不是裸 SyntaxError ───────────
+check(
+  'P3-17 非 JSON 响应体的错误带路径与状态码',
+  apiSrc.includes("'返回的不是 JSON（HTTP '") && apiSrc.includes('u.pathname'),
+)
+
+// ── P3-3 请求体读取在客户端断开时也要结算 ───────────────────────
+{
+  const abortCount = (httpSrc.match(/req\.on\('aborted'/g) || []).length
+  const closeCount = (httpSrc.match(/req\.on\('close'/g) || []).length
+  check('P3-3 readBody/readForm 都监听 aborted 与 close', abortCount >= 2 && closeCount >= 2, `aborted=${abortCount} close=${closeCount}`)
+}
+
+// ── P3-12 UNC / 设备路径在 existsSync 之前被拒 ──────────────────
+check(
+  'P3-12 工作区校验在 resolve 前后各拦一次 \\\\host 与 \\\\?\\',
+  (bpSrc.match(/if \(\/\^\[\\\\\/\]\{2\}\/\.test\(/g) || []).length >= 2,
+)
+
+// ── P3-21 快照 key 对分隔符与盘符大小写不敏感 ───────────────────
+{
+  const a = dirKeyOf('E:\\proj\\sub')
+  const b = dirKeyOf('e:/proj/sub')
+  check('P3-21 E:\\proj\\sub 与 e:/proj/sub 是同一个快照目录', a === b, `${a} vs ${b}`)
+}
+
+// ── P3-22 已核对：不是缺陷 ──────────────────────────────────────
+// 原判据说 `renameSync(file, file+'.1')` 在 Windows 上会因目标已存在而失败。
+// 实测 Node 24 的 renameSync 走 MoveFileExW(MOVEFILE_REPLACE_EXISTING)，会覆盖，
+// 轮转本来就成功；原来的写法没有 bug，改动已撤回。这里留一个行为回归：轮转后
+// `.1` 就是上一代文件、新文件是新的一代。它测的是既有行为，不是新修的东西。
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-p3-'))
+  try {
+    fs.writeFileSync(path.join(dir, 'memory.db'), '')
+    const file = path.join(dir, 'secret-hits.jsonl')
+    fs.writeFileSync(file, 'x'.repeat(300 * 1024), 'utf8')
+    fs.writeFileSync(`${file}.1`, 'old', 'utf8')
+    const res = recordSecretHits({ workspace: dir, dir: '.', id: 'm1', hits: [{ line: 3 }], kinds: ['api_key'] })
+    const rotated = fs.existsSync(`${file}.1`) && fs.statSync(`${file}.1`).size >= 300 * 1024
+    const fresh = fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('"m1"')
+    check('P3-22 命中文件超限轮转后 .1 是上一代、新文件写进本次记录', Boolean(res) && rotated && fresh, `res=${Boolean(res)} rotated=${rotated} fresh=${fresh}`)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// ── P3-25 注入截断按码点，不劈代理对 ────────────────────────────
+{
+  const ambientSrc = read('lib/macro/ambient.js')
+  check('P3-25 clip 按码点切片（Array.from）', /const chars = Array\.from\(t\)/.test(ambientSrc))
+}
+
+// ── P3-28 信任键折叠 . 与 .. ────────────────────────────────────
+{
+  check(
+    'P3-28 D:/a/../b/./c 与 D:/b/c 同一信任键',
+    normalizeWorkspacePath('D:/a/../b/./c') === normalizeWorkspacePath('D:/b/c'),
+    normalizeWorkspacePath('D:/a/../b/./c'),
+  )
+  check(
+    'P3-28 相对路径的 .. 按 POSIX 折叠（a/../../b → ../b）',
+    normalizeWorkspacePath('a/../../b') === '../b',
+    normalizeWorkspacePath('a/../../b'),
+  )
+}
+
+// ── P3-27 数据目录解析成绝对路径 ────────────────────────────────
+{
+  const rel = defaultDataDir({ platform: 'win32', env: { MACRO_MEMORY_HOME: 'relative-data' }, home: 'C:/Users/x' })
+  check('P3-27 相对 MACRO_MEMORY_HOME 解析成绝对路径', path.isAbsolute(rel), rel)
+  const explicit = resolveDataDir({ platform: 'win32', dir: 'rel/dir', env: {}, home: 'C:/Users/x' })
+  check('P3-27 显式 dir 也解析成绝对路径', path.isAbsolute(explicit), explicit)
+}
+
+// ── P3-32 服务安装结果与卸载幂等 ────────────────────────────────
+{
+  const binSrc = read('bin/macro-memory.mjs')
+  check('P3-32 卸载没装过的服务也返回 0（可重复执行）', binSrc.includes('没有可卸载的'))
+  const daemonSrc = read('lib/core/daemon.js')
+  check('P3-32 installDaemon 的 ok 跟随 activated，不再恒为 true', /ok: activated, dryRun: false/.test(daemonSrc))
+}
+
+console.log(`\n${pass} PASS / ${fail} FAIL`)
+process.exit(fail === 0 ? 0 : 1)

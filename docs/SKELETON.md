@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.64.0`
 - 入口：`lib/index.js`
-- 规模：lib 84 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 151 支
+- 规模：lib 84 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 152 支
 
 ## 1. 发布面
 
@@ -21,14 +21,14 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 310.3 KB |
-| `lib/core` | 15 | 149.3 KB |
+| `lib/core` | 15 | 150.8 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 58 | 995.9 KB |
-| `lib/mcp` | 2 | 13.1 KB |
+| `lib/macro` | 58 | 996.6 KB |
+| `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
-| `vendor/dsh-memory-nebula` | 48 | 1281.7 KB |
+| `vendor/dsh-memory-nebula` | 48 | 1284.8 KB |
 | `vendor/meow-memory` | 2 | 1157.6 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
@@ -41,19 +41,19 @@
 | `lib/core/breadcrumb.js` | 6.6 | `BREADCRUMB_REL:25` `BREADCRUMB_CAP:26` `HEARTBEAT_MS:27` `breadcrumbFile:36` `makeBreadcrumbs:55` |
 | `lib/core/client.js` | 20.8 | `SERVE_FILE:26` `PENDING_FILE:28` `DEDUP_WINDOW:34` `DEAD_FILE:38` `serveFilePath:45` `pendingFilePath:49` `readServeInfo:54` `writeServeInfo:67` `removeServeInfo:97` `makeRequestId:109` `request:146` `discover:180` `enqueuePending:215` `readPending:230` `rewritePending:239` `pendingCount:254` `appendDeadLetter:262` `readOnlyOfflineText:276` `flushPending:294` `modeNote:357` `offlineText:362` `backlogText:376` `sharedCall:390` |
 | `lib/core/config.js` | 6.1 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:64` `mergeConfig:84` `writeConfigFile:103` `saveConfig:126` |
-| `lib/core/daemon.js` | 15.4 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:311` `daemonStatus:389` |
+| `lib/core/daemon.js` | 15.7 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:314` `daemonStatus:392` |
 | `lib/core/engine.js` | 24.3 | `DEFAULT_TOOL_WAIT_MS:36` `CORE_NAME:39` `makeExec:48` `createMacroEngine:99` |
 | `lib/core/fence.js` | 7.8 | `FENCE_BEGIN:14` `FENCE_END:15` `FENCE_VERSION:16` `detectEol:29` `renderBlock:38` `locateAll:57` `locate:84` `spliceBlock:93` `stripBlock:152` `looksEmpty:163` |
 | `lib/core/index.js` | 2.6 | — |
 | `lib/core/migrate.js` | 3.3 | `SCHEMA_VERSION:16` `readSchemaVersion:26` `stampSchema:40` `checkSchema:53` `schemaRefusalText:62` |
 | `lib/core/mini-host.js` | 10.3 | `createMiniHost:62` |
 | `lib/core/owner.js` | 15.6 | `SCOPES:17` `DEFAULT_SCOPE_BY_LEVEL:20` `defaultScopeOf:51` `normalizeScope:56` `createOwnerStore:65` `tagOwners:284` `labelOf:326` `buildVisibility:347` |
-| `lib/core/paths.js` | 3.9 | `APP_DIR_NAME:20` `defaultDataDir:32` `resolveDataDir:54` `dbDirOf:61` `detectHomeDir:82` `CONFIG_FILE:95` |
+| `lib/core/paths.js` | 4.4 | `APP_DIR_NAME:20` `defaultDataDir:32` `resolveDataDir:57` `dbDirOf:65` `detectHomeDir:86` `CONFIG_FILE:99` |
 | `lib/core/serve.js` | 17.3 | `startServe:75` `serveStats:441` |
-| `lib/core/trust.js` | 8.1 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:74` `markerPathOf:78` `readTrustMarker:84` `isTrusted:94` `trustWorkspace:100` `untrustWorkspace:114` `listTrusted:124` `ensureTrust:156` |
+| `lib/core/trust.js` | 8.8 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:134` `listTrusted:144` `ensureTrust:176` |
 | `lib/dense/provision.js` | 5.5 | `DENSE_REPO:24` `DENSE_FILES:31` `denseModelReady:40` `pickDenseDir:58` `provisionDense:95` |
 | `lib/index.js` | 50.0 | `name:46` `version:47` `inject:48` `parseCjkWeight:51` `MACRO_DEFAULTS:60` `isVolatileRef:310` `readConfigRoot:318` `Config:341` `resolveConfig:432` `apply:459` |
-| `lib/macro/ambient.js` | 14.6 | `AMBIENT_NAME:27` `AMBIENT_ORDER:29` `AMBIENT_MAX_CHARS:31` `AMBIENT_MAX_CHARS_HARD:38` `AMBIENT_TTL_MS:40` `AMBIENT_RULE_MAX:42` `AMBIENT_RULE_CHARS:44` `AMBIENT_PROJECT_MAX:46` `AMBIENT_TODO_MAX:48` `AMBIENT_TODO_CHARS:49` `AMBIENT_TODO_FRESH_DAYS:51` `AMBIENT_TAIL_MARK:53` `AMBIENT_WIDE_CHARS:61` `ambientAllowed:73` `ambientEnabledOf:114` `ambientCharsOf:119` `buildAmbient:154` `createAmbient:250` |
+| `lib/macro/ambient.js` | 14.8 | `AMBIENT_NAME:27` `AMBIENT_ORDER:29` `AMBIENT_MAX_CHARS:31` `AMBIENT_MAX_CHARS_HARD:38` `AMBIENT_TTL_MS:40` `AMBIENT_RULE_MAX:42` `AMBIENT_RULE_CHARS:44` `AMBIENT_PROJECT_MAX:46` `AMBIENT_TODO_MAX:48` `AMBIENT_TODO_CHARS:49` `AMBIENT_TODO_FRESH_DAYS:51` `AMBIENT_TAIL_MARK:53` `AMBIENT_WIDE_CHARS:61` `ambientAllowed:73` `ambientEnabledOf:114` `ambientCharsOf:119` `buildAmbient:158` `createAmbient:254` |
 | `lib/macro/brand.js` | 4.0 | `BRAND_MAP:13` `brandText:33` `nameHints:44` `ORIGINAL_MARK:50` `withNameHints:61` `brandDeep:73` |
 | `lib/macro/bridge.js` | 7.1 | `DEFAULT_TOOL_WAIT_MS:28` `CONTENT_TOOLS:31` `createBridge:43` |
 | `lib/macro/chain.js` | 10.9 | `SUPERSEDE_MARK:35` `shortId:57` `prefixState:65` `headMatch:85` `supersededBy:97` `successionOf:114` `successionNote:182` |
@@ -93,7 +93,7 @@
 | `lib/macro/slots.js` | 11.8 | `clausesOf:64` `timeOnlyOf:72` `timeInOf:80` `conclusionOf:86` `slotsOf:100` `SLOT_LABELS:152` `slotsLineOf:160` `saveSlots:187` `deleteSlots:216` `readSlots:232` `slotsNote:271` |
 | `lib/macro/snapshot.js` | 44.9 | `sqliteAvailable:70` `sqliteReason:75` `SNAPSHOT_KEEP:88` `SNAPSHOT_GAP_MS:90` `stampOf:97` `snapshotDir:113` `listSnapshots:121` `pruneSnapshots:148` `takeSnapshot:184` `VERSION_KEEP:260` `versionDir:263` `listVersionArchives:268` `pluginVersion:314` `archiveVersion:329` `humanBytes:392` `restoreHint:408` `SNAPSHOT_LEVELS:444` `openReadOnly:447` `withReadOnly:490` `readShape:508` `shapeDiff:537` `pickSnapshot:556` `compareWithLive:585` `pickByStamp:673` `restorePlan:702` `levelTally:781` `compareLines:800` `snapshotScope:843` `humanStamp:852` `readSnapshotPanel:872` `createSnapshotGuard:986` |
 | `lib/macro/spend.js` | 13.9 | `WASTE_MIN_HITS:33` `readSpend:84` `readSpendPanel:159` |
-| `lib/macro/store.js` | 11.8 | `macroHome:30` `dirKeyOf:49` `ledgerPath:60` `pendingPath:65` `neighborSeenPath:79` `neighborSuspectPath:95` `neighborFixesPath:109` `NEIGHBOR_SEEN_MAX_IDS:121` `pruneNeighborSeen:138` `readJsonlDetail:202` `readJsonl:237` `appendJsonlDetail:246` `appendJsonl:257` |
+| `lib/macro/store.js` | 12.2 | `macroHome:30` `dirKeyOf:49` `ledgerPath:66` `pendingPath:71` `neighborSeenPath:85` `neighborSuspectPath:101` `neighborFixesPath:115` `NEIGHBOR_SEEN_MAX_IDS:127` `pruneNeighborSeen:144` `readJsonlDetail:208` `readJsonl:243` `appendJsonlDetail:252` `appendJsonl:263` |
 | `lib/macro/supersede.js` | 18.1 | `SUPERSEDE_ROWS:15` `SUPERSEDE_MAX:16` `SUPERSEDE_SIM:17` `SUPERSEDE_REPEAT:18` `tokensOf:40` `conflictOf:186` `supersedeMode:230` `conflictCandidatesOf:238` `supersedeSuggestNote:279` `supersedeApplyLead:290` `DUP_HEAD:307` `DUP_TITLE:310` `duplicateCandidatesOf:320` `supersedeAdvice:358` |
 | `lib/macro/tokencost.js` | 4.5 | `COST_SHOW_MIN:22` `COST_HINT_MIN:25` `BUDGET_MIN:28` `estTokens:31` `fmtTokens:39` `budgetOf:54` `costSentence:75` `readCostTail:84` |
 | `lib/macro/tools.js` | 4.8 | `createUnifiedTools:71` `createAliasTools:91` |
@@ -102,7 +102,7 @@
 | `lib/macro/visibility.js` | 4.5 | `ownerStoreFor:57` `recordOwnerFor:74` `touchOwnerFor:93` `visibilityFor:109` `withVisibility:131` |
 | `lib/macro/vocab.js` | 10.8 | `VOCAB_LEVELS:19` `VOCAB_INDEX_LIMIT:22` `MIN_SUGGEST_SCORE:29` `keywordsOf:42` `cleanTerm:60` `termScore:129` `vocabIndex:163` `suggestTerms:241` `termMissText:267` |
 | `lib/macro/why.js` | 11.0 | `buildWhy:152` |
-| `lib/mcp/server.js` | 7.5 | `serveStdio:43` |
+| `lib/mcp/server.js` | 8.2 | `serveStdio:43` |
 | `lib/mcp/stdio.js` | 5.5 | `versionOf:27` `workspaceOf:37` `startMcp:62` `main:119` |
 | `lib/rerank/download.js` | 3.3 | `FILES:19` `CJK_REPO:28` `CJK_FILES:29` `downloadModel:57` |
 | `lib/rerank/provider.js` | 29.5 | `defaultModelDir:29` `sharedModelRoot:46` `modelCandidates:58` `resolveModelDir:70` `defaultCjkModelDir:81` `cjkModelCandidates:90` `resolveCjkModelDir:100` `textModeOf:113` `pairText:121` `skipReasonOf:162` `pickRerankLang:180` `createRerank:186` `RERANK_DEPTH_FACTOR:554` `capRerankHits:555` |
@@ -129,46 +129,46 @@
 
 | 提供方 | 方法 | 路由 | 注册点 |
 | --- | --- | --- | --- |
-| nebula | POST | `/unlock` | `vendor/dsh-memory-nebula/lib/host/http.js:701` |
-| nebula | GET | `/diagnostics` | `vendor/dsh-memory-nebula/lib/host/http.js:806` |
-| nebula | GET | `/progress` | `vendor/dsh-memory-nebula/lib/host/http.js:839` |
-| nebula | GET | `/ping` | `vendor/dsh-memory-nebula/lib/host/http.js:853` |
-| nebula | GET | `/graph` | `vendor/dsh-memory-nebula/lib/host/http.js:873` |
-| nebula | GET | `/node` | `vendor/dsh-memory-nebula/lib/host/http.js:916` |
-| nebula | GET | `/recall` | `vendor/dsh-memory-nebula/lib/host/http.js:930` |
-| nebula | GET | `/path` | `vendor/dsh-memory-nebula/lib/host/http.js:949` |
-| nebula | GET | `/overview` | `vendor/dsh-memory-nebula/lib/host/http.js:963` |
-| nebula | GET | `/project` | `vendor/dsh-memory-nebula/lib/host/http.js:971` |
-| nebula | GET | `/hygiene` | `vendor/dsh-memory-nebula/lib/host/http.js:979` |
-| nebula | GET | `/mutes` | `vendor/dsh-memory-nebula/lib/host/http.js:986` |
-| nebula | GET | `/star/regions` | `vendor/dsh-memory-nebula/lib/host/http.js:992` |
-| nebula | GET | `/events` | `vendor/dsh-memory-nebula/lib/host/http.js:998` |
-| nebula | POST | `/link` | `vendor/dsh-memory-nebula/lib/host/http.js:1019` |
-| nebula | POST | `/unlink` | `vendor/dsh-memory-nebula/lib/host/http.js:1028` |
-| nebula | POST | `/mute` | `vendor/dsh-memory-nebula/lib/host/http.js:1036` |
-| nebula | POST | `/unmute` | `vendor/dsh-memory-nebula/lib/host/http.js:1045` |
-| nebula | GET | `/bridge` | `vendor/dsh-memory-nebula/lib/host/http.js:1056` |
-| nebula | GET | `/sources` | `vendor/dsh-memory-nebula/lib/host/http.js:1088` |
-| nebula | POST | `/ingest` | `vendor/dsh-memory-nebula/lib/host/http.js:1092` |
-| nebula | GET | `/ledger` | `vendor/dsh-memory-nebula/lib/host/http.js:1113` |
-| nebula | GET | `/export` | `vendor/dsh-memory-nebula/lib/host/http.js:1120` |
-| nebula | GET | `/share` | `vendor/dsh-memory-nebula/lib/host/http.js:1132` |
-| nebula | POST | `/refresh` | `vendor/dsh-memory-nebula/lib/host/http.js:1162` |
-| nebula | GET | `/blueprint/templates` | `vendor/dsh-memory-nebula/lib/host/http.js:1199` |
-| nebula | POST | `/blueprint/from-template` | `vendor/dsh-memory-nebula/lib/host/http.js:1203` |
-| nebula | GET | `/blueprint/trash` | `vendor/dsh-memory-nebula/lib/host/http.js:1210` |
-| nebula | POST | `/blueprint/node` | `vendor/dsh-memory-nebula/lib/host/http.js:1238` |
-| nebula | POST | `/blueprint/restore` | `vendor/dsh-memory-nebula/lib/host/http.js:1250` |
-| nebula | GET | `/blueprint/preview` | `vendor/dsh-memory-nebula/lib/host/http.js:1258` |
-| nebula | GET | `/blueprint/export` | `vendor/dsh-memory-nebula/lib/host/http.js:1264` |
-| nebula | POST | `/blueprint/import` | `vendor/dsh-memory-nebula/lib/host/http.js:1270` |
-| nebula | POST | `/blueprint/duplicate` | `vendor/dsh-memory-nebula/lib/host/http.js:1277` |
-| nebula | POST | `/blueprint/reorder` | `vendor/dsh-memory-nebula/lib/host/http.js:1285` |
-| nebula | GET | `/blueprint/candidates` | `vendor/dsh-memory-nebula/lib/host/http.js:1294` |
-| nebula | POST | `/blueprint/adopt` | `vendor/dsh-memory-nebula/lib/host/http.js:1308` |
-| nebula | GET | `/blueprint/publishes` | `vendor/dsh-memory-nebula/lib/host/http.js:1316` |
-| nebula | POST | `/blueprint/rollback` | `vendor/dsh-memory-nebula/lib/host/http.js:1324` |
-| nebula | POST | `/blueprint/publish` | `vendor/dsh-memory-nebula/lib/host/http.js:1336` |
+| nebula | POST | `/unlock` | `vendor/dsh-memory-nebula/lib/host/http.js:716` |
+| nebula | GET | `/diagnostics` | `vendor/dsh-memory-nebula/lib/host/http.js:821` |
+| nebula | GET | `/progress` | `vendor/dsh-memory-nebula/lib/host/http.js:854` |
+| nebula | GET | `/ping` | `vendor/dsh-memory-nebula/lib/host/http.js:868` |
+| nebula | GET | `/graph` | `vendor/dsh-memory-nebula/lib/host/http.js:888` |
+| nebula | GET | `/node` | `vendor/dsh-memory-nebula/lib/host/http.js:931` |
+| nebula | GET | `/recall` | `vendor/dsh-memory-nebula/lib/host/http.js:945` |
+| nebula | GET | `/path` | `vendor/dsh-memory-nebula/lib/host/http.js:964` |
+| nebula | GET | `/overview` | `vendor/dsh-memory-nebula/lib/host/http.js:978` |
+| nebula | GET | `/project` | `vendor/dsh-memory-nebula/lib/host/http.js:986` |
+| nebula | GET | `/hygiene` | `vendor/dsh-memory-nebula/lib/host/http.js:994` |
+| nebula | GET | `/mutes` | `vendor/dsh-memory-nebula/lib/host/http.js:1001` |
+| nebula | GET | `/star/regions` | `vendor/dsh-memory-nebula/lib/host/http.js:1007` |
+| nebula | GET | `/events` | `vendor/dsh-memory-nebula/lib/host/http.js:1013` |
+| nebula | POST | `/link` | `vendor/dsh-memory-nebula/lib/host/http.js:1034` |
+| nebula | POST | `/unlink` | `vendor/dsh-memory-nebula/lib/host/http.js:1043` |
+| nebula | POST | `/mute` | `vendor/dsh-memory-nebula/lib/host/http.js:1051` |
+| nebula | POST | `/unmute` | `vendor/dsh-memory-nebula/lib/host/http.js:1060` |
+| nebula | GET | `/bridge` | `vendor/dsh-memory-nebula/lib/host/http.js:1071` |
+| nebula | GET | `/sources` | `vendor/dsh-memory-nebula/lib/host/http.js:1103` |
+| nebula | POST | `/ingest` | `vendor/dsh-memory-nebula/lib/host/http.js:1107` |
+| nebula | GET | `/ledger` | `vendor/dsh-memory-nebula/lib/host/http.js:1128` |
+| nebula | GET | `/export` | `vendor/dsh-memory-nebula/lib/host/http.js:1135` |
+| nebula | GET | `/share` | `vendor/dsh-memory-nebula/lib/host/http.js:1147` |
+| nebula | POST | `/refresh` | `vendor/dsh-memory-nebula/lib/host/http.js:1177` |
+| nebula | GET | `/blueprint/templates` | `vendor/dsh-memory-nebula/lib/host/http.js:1214` |
+| nebula | POST | `/blueprint/from-template` | `vendor/dsh-memory-nebula/lib/host/http.js:1218` |
+| nebula | GET | `/blueprint/trash` | `vendor/dsh-memory-nebula/lib/host/http.js:1225` |
+| nebula | POST | `/blueprint/node` | `vendor/dsh-memory-nebula/lib/host/http.js:1253` |
+| nebula | POST | `/blueprint/restore` | `vendor/dsh-memory-nebula/lib/host/http.js:1265` |
+| nebula | GET | `/blueprint/preview` | `vendor/dsh-memory-nebula/lib/host/http.js:1273` |
+| nebula | GET | `/blueprint/export` | `vendor/dsh-memory-nebula/lib/host/http.js:1279` |
+| nebula | POST | `/blueprint/import` | `vendor/dsh-memory-nebula/lib/host/http.js:1285` |
+| nebula | POST | `/blueprint/duplicate` | `vendor/dsh-memory-nebula/lib/host/http.js:1292` |
+| nebula | POST | `/blueprint/reorder` | `vendor/dsh-memory-nebula/lib/host/http.js:1300` |
+| nebula | GET | `/blueprint/candidates` | `vendor/dsh-memory-nebula/lib/host/http.js:1309` |
+| nebula | POST | `/blueprint/adopt` | `vendor/dsh-memory-nebula/lib/host/http.js:1323` |
+| nebula | GET | `/blueprint/publishes` | `vendor/dsh-memory-nebula/lib/host/http.js:1331` |
+| nebula | POST | `/blueprint/rollback` | `vendor/dsh-memory-nebula/lib/host/http.js:1339` |
+| nebula | POST | `/blueprint/publish` | `vendor/dsh-memory-nebula/lib/host/http.js:1351` |
 
 ## 6. 数据模型（CREATE TABLE 事实）
 
@@ -182,12 +182,12 @@
 | 文件 | KB | 说明 |
 | --- | --- | --- |
 | `lib/client.js` | 260.3 | 由 `build.mjs` 拼接生成，禁止手改 |
-| `vendor/dsh-memory-nebula/lib/web/app.js` | 219.2 | 星图单页应用（同源 iframe） |
-| `vendor/dsh-memory-nebula/lib/web/api.js` | 17.7 | 前端 API 封装（写操作受 snapshotNo 拦截） |
+| `vendor/dsh-memory-nebula/lib/web/app.js` | 219.6 | 星图单页应用（同源 iframe） |
+| `vendor/dsh-memory-nebula/lib/web/api.js` | 18.6 | 前端 API 封装（写操作受 snapshotNo 拦截） |
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 151 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 152 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -198,14 +198,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 789.6 |
+| `docs/CHANGELOG.md` | 789.8 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
 | `docs/EVAL-CLAIMS.md` | 197.7 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2080.3 |
+| `docs/INTERNAL.md` | 2080.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

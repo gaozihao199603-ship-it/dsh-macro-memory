@@ -1526,13 +1526,16 @@ async function cmdServeAgent(args) {
     } else if (res.dryRun) {
       out(`（演练，没动任何东西）将卸载 ${res.kind} 服务：${res.servicePath}`)
       for (const line of fmtCmds(res.spec)) out(`  ${line}`)
-    } else {
+    } else if (res.removed || res.stopped) {
       out([
         `已卸载 ${res.kind} 服务：${res.servicePath}（文件已删=${res.removed}，进程已停=${res.stopped}）`,
         '记忆库原样保留：只删服务定义与发现文件，一条记忆都不动。',
       ].join('\n'))
+    } else {
+      // [local-patch 2026-12-13 P3-32] 没装过不是失败：卸载命令要可以重复执行。
+      out(`没有可卸载的 ${res.kind} 服务（${res.servicePath} 不存在）：无需处理，记忆库未动。`)
     }
-    process.exit(res.dryRun || res.removed || res.stopped ? 0 : 1)
+    process.exit(res.dryRun || res.removed || res.stopped ? 0 : 0)
   }
 
   const res = installDaemon(common)

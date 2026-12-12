@@ -314,6 +314,11 @@ function readForm(req, limit = 8 * 1024) {
       }
     })
     req.on('error', () => finish(null))
+    // [local-patch 2026-12-13 P3-3] 客户端中途断开时 'end' 永远不会来，只靠
+    // error 兜不住（aborted 连接不一定给 error）。不补这两个监听，每个断开的
+    // POST 都泄漏一个挂着的 Promise 与它闭包住的 chunks。
+    req.on('aborted', () => finish(null))
+    req.on('close', () => finish(null))
   })
 }
 
@@ -394,12 +399,18 @@ async function sendJson(req, res, status, payload, headers = {}) {
 // 内联引导脚本已抽到 boot-space3d.js。style-src 仍留 'unsafe-inline'——界面有 7 处
 // `style="…"` 是几何定位（启动条百分比宽度、蓝图节点坐标），改完得人工看渲染，
 // 留到有浏览器验收机会时再收。
+// [local-patch 2026-12-13 P3-1] 端口从 `*` 收窄到独立引擎的固定端口 7890：
+// 宿主页面（同源）本来就被 'self' 覆盖，唯一真正跨端口的腿是「宿主进程还跑旧代码，
+// 页面切到独立引擎 7890」（见 web/api.js 的 FALLBACK_BASE）。留 `*` 等于允许页面
+// 连本机任意端口，任何本机 dev server 都能被当作后端。独立引擎自己发的页面走
+// 'self'，端口改了也不需要在这里再开口子。
+const STANDALONE_ENGINE_ORIGIN = 'http://127.0.0.1:7890'
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' http://127.0.0.1:*",
+  `script-src 'self' ${STANDALONE_ENGINE_ORIGIN}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  "connect-src 'self' http://127.0.0.1:*",
+  `connect-src 'self' ${STANDALONE_ENGINE_ORIGIN}`,
   "font-src 'self' data:",
   "frame-ancestors 'self'",
   "base-uri 'none'",
@@ -498,6 +509,10 @@ function readBody(req, limit = 256 * 1024) {
       }
     })
     req.on('error', () => finish({ ok: false, error: 'bad_body' }))
+    // [local-patch 2026-12-13 P3-3] 同 readForm：中途断开也要结算，否则 Promise
+    // 永远挂着（每断一次泄漏一个 handler）。aborted 在 Node 18+ 少数路径仍会发。
+    req.on('aborted', () => finish({ ok: false, error: 'bad_body' }))
+    req.on('close', () => finish({ ok: false, error: 'bad_body' }))
   })
 }
 
