@@ -225,6 +225,24 @@ check('E11 写失败抛错且临时件收干净', rejected && readdirSync(atomic
 const p13src = readFileSync(join(root, 'lib', 'macro', 'portability.js'), 'utf8')
 check('E11 落盘走同目录 rename，不再直接写目标', p13src.includes('renameSync(tmp, target)') && !p13src.includes('writeFileSync(target, text'), '')
 
+// ---------- E12 覆盖导入把旧正文的旁表一起清掉（P27）----------
+// 病：id 换了另一条记忆，七层那行删了，memory_slots / memory_expiry 还按 id 挂着旧主体、
+// 旧事件、旧截止日。读槽位念旧主体，到期提醒按旧截止日说新正文「已过期」。
+const S = await import(pathToFileURL(join(root, 'lib', 'macro', 'slots.js')).href)
+const E = await import(pathToFileURL(join(root, 'lib', 'macro', 'expiry.js')).href)
+const sideId = 'dup0001abc'
+S.saveSlots({ workspace: wsD, id: sideId, level: 'fact', slots: { subject: '旧主体', event: '旧事件', time: '旧时间', conclusion: '旧结论' } })
+E.saveExpiry({ workspace: wsD, id: sideId, at: Date.now() + 86400000, source: 'explicit' })
+const keepText = '{"id":"dup0001abc","level":"fact","content":"NEW-FACT-CONTENT"}\n'
+const kept = P.importJsonl({ workspace: wsD, text: keepText, dryRun: false, overwrite: false, apply: P.importStamp({ text: keepText, dbPath: P.portableDbPath({ workspace: wsD }) }) })
+check('E12 不覆盖（跳过）时旧槽位留着', kept.skipped === 1 && JSON.stringify(S.readSlots({ workspace: wsD, id: sideId })).includes('旧主体'), JSON.stringify(S.readSlots({ workspace: wsD, id: sideId })))
+const sideText = '{"id":"dup0001abc","level":"fact","content":"NEWEST-CONTENT"}\n'
+const sideOver = P.importJsonl({ workspace: wsD, text: sideText, dryRun: false, overwrite: true, apply: P.importStamp({ text: sideText, dbPath: P.portableDbPath({ workspace: wsD }) }) })
+const slotsAfter = S.readSlots({ workspace: wsD, id: sideId })
+const expiryAfter = E.readExpiry({ workspace: wsD, id: sideId })
+check('E12 覆盖导入后旧槽位不再挂着', sideOver.replaced === 1 && slotsAfter.missing === 'not-found' && !slotsAfter.slots, JSON.stringify(slotsAfter))
+check('E12 覆盖导入后旧截止日不再挂着', expiryAfter.missing === 'not-found' && !expiryAfter.expiry, JSON.stringify(expiryAfter))
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}
