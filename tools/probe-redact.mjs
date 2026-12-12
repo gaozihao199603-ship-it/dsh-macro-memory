@@ -53,6 +53,7 @@ try {
 }
 
 const { redactText, maybeRedact, scanSecrets, REDACT_TOOLS, REDACT_MODES, REDACT_RULE_COUNT } = R
+const SEC = await import(pathToFileURL(join(root, 'lib', 'macro', 'secret.js')).href)
 
 // ── 附录 A 的 12 条含密样本：kind 必须对，原文核心不许残留 ───────────────
 const SECRETS = [
@@ -76,6 +77,31 @@ for (const [id, core, kind, text] of SECRETS) {
     `${id} ${kind} 打中：原文核心不残留、结果里写明是哪一类`,
     r.hits >= 1 && !r.text.includes(core) && r.text.includes('[redacted:' + kind),
     `hits=${r.hits} out=${JSON.stringify(r.text.slice(0, 96))}`,
+  )
+}
+
+// ── R1b 通用 sk- 键（DeepSeek / 经典 OpenAI）：入库与出口都要认 ──────────
+{
+  const key = 'sk-abcdefghijklmnopqrstuvwxyz012345'
+  const text = 'DEEPSEEK_API_KEY=' + key
+  const r = redactText(text)
+  ok(
+    'R1b 通用 sk- 键打中：kind=openai-key 且原串不残留',
+    r.hits >= 1 && !r.text.includes(key) && r.text.includes('[redacted:openai-key'),
+    `hits=${r.hits} out=${JSON.stringify(r.text.slice(0, 96))}`,
+  )
+  const scan = scanSecrets(text)
+  ok('R1b2 入库检测也认通用 sk- 键', scan.kinds.includes('openai-key'), JSON.stringify(scan.kinds))
+  const proj = scanSecrets('sk-proj-AbCdEf0123456789AbCdEf0123456789')
+  ok(
+    'R1b3 sk-proj 不被重复报成两类',
+    proj.kinds.length === 1 && proj.kinds[0] === 'openai',
+    JSON.stringify(proj.kinds),
+  )
+  ok(
+    'R1b4 新 kind 有人话标签，回执不会印内部名',
+    SEC.secretKindLabel('openai-key') === '通用 sk- 密钥',
+    SEC.secretKindLabel('openai-key'),
   )
 }
 
@@ -161,8 +187,8 @@ for (const [id, text] of CLEAN) {
     (REDACT_MODES || []).join(','),
   )
   ok(
-    'R28 规则数与文档一致（13 条内置 + 前缀式 aws-secret 单独一条）',
-    REDACT_RULE_COUNT === 14,
+    'R28 规则数与文档一致（14 条内置 + 通用 sk- 单独一条）',
+    REDACT_RULE_COUNT === 15,
     String(REDACT_RULE_COUNT),
   )
   ok(

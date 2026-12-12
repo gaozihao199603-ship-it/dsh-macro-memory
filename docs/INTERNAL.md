@@ -20030,7 +20030,7 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 
 **问题不在正则，在出口的独占性。** 八支宏工具 + 星图三支工具的回执全部从 `lib/macro/bridge.js` 的 `call()` 这一个函数出去——这是仓库里唯一的收口点，也是唯一能保证「每条回执都被过一遍」的位置。方案 `docs/PLAN-SECURITY.md` §4.2 早就把 L1 画在这儿，一直没落。这一轮落地，配 36 条判据。
 
-**一、规则表：14 条，按「误报代价」而不是「覆盖广度」挑。** `lib/macro/redact.js` 导出 `REDACT_MODES = ['off', 'mark', 'mask']`、`REDACT_TOOLS`、`REDACT_RULE_COUNT = 14`、`redactText(input, { mode })`、`maybeRedact(name, text, mode)`。覆盖 openai（`sk-…`）、anthropic（`sk-ant-…`）、aws（`AKIA…` / `aws_secret_access_key=`）、github（`ghp_/gho_/ghu_/ghs_/ghr_`）、stripe（`sk_live_/rk_live_`）、slack（`xox[baprs]-`）、google（`AIza…`）、hf（`hf_…`）、jwt（`eyJ.a.b`）、dburl（`scheme://user:pass@host`）、bearer（`Authorization: Bearer …`）、azure（`AccountKey=…`）、private-key（整块 `-----BEGIN … PRIVATE KEY-----`）、通用 `password=` 式赋值。
+**一、规则表：15 条，按「误报代价」而不是「覆盖广度」挑。** `lib/macro/redact.js` 导出 `REDACT_MODES = ['off', 'mark', 'mask']`、`REDACT_TOOLS`、`REDACT_RULE_COUNT = 15`、`redactText(input, { mode })`、`maybeRedact(name, text, mode)`。覆盖 openai（`sk-proj-…`）、anthropic（`sk-ant-…`）、通用 `sk-`（DeepSeek / 经典 OpenAI，2026-12-13 补：导出扫描 `portability.js:58` 早就把这个形态算密钥，脱敏与入库检测却只认带后缀的两类，两张表漂了就会「写进去不拦、导出才报」；负向前瞻 `(?!proj-|ant-)` 避免同一个键被报两类）、aws（`AKIA…` / `aws_secret_access_key=`）、github（`ghp_/gho_/ghu_/ghs_/ghr_`）、stripe（`sk_live_/rk_live_`）、slack（`xox[baprs]-`）、google（`AIza…`）、hf（`hf_…`）、jwt（`eyJ.a.b`）、dburl（`scheme://user:pass@host`）、bearer（`Authorization: Bearer …`）、azure（`AccountKey=…`）、private-key（整块 `-----BEGIN … PRIVATE KEY-----`）、通用 `password=` 式赋值。
 
 **两条规则的长度判据是被实测改出来的**，不是拍的：google 原来写 `{35}`（真 key 长度），但样本是 36 位，`hits = 0`——`AIza` 这个前缀本身已经足够独特，放宽成 `{35,40}` 不增加误报，收紧反而漏；jwt 第三段原写 `{10,}`，样本签名段只有 6 位，改成 `{4,}`——头两段 `eyJ` + base64url 的形态已经足够独特，签名段长度不是判据。
 
