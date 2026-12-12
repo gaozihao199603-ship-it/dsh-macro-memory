@@ -156,6 +156,31 @@ for (const lang of ['zh', 'en', 'pt-br']) {
   check(`M8 ${lang} 文案里有 memory_search.param.dedupe（缺了 T() 会直接抛）`, md.includes('- memory_search.param.dedupe:'), `${md.length} 字符`)
 }
 
+// ── M9：合并时关键词有上限（2026-12-13 P24）────────────────────────────────
+// 同一句话被反复改写时，旧关键词只并进不删；不设上限就会一路涨到几十上百条，
+// 每条回执、每次注入都跟着变长。判据直接查库里的词表长度，再看回执有没有交代。
+const BASE9 = '同一模板反复写入时关键词会一直累积，这条判据盯住上限'
+const kw9 = (i) => ['累积', '关键词', '上限', '模板', '判据', '压测', '编号' + i, '回执', '词表', '合并']
+let last9 = null
+for (let i = 1; i <= 30; i += 1) {
+  last9 = await call('memory_remember', {
+    content: `${BASE9}（第 ${i} 次）`,
+    level: 'fact',
+    keywords: kw9(i),
+    importance: 1,
+    project: '全局',
+  })
+}
+const row9 = db.list('fact', { status: 'active' }).find((r) => r.id === last9.id)
+const rawKw9 = row9 ? String(row9.keywords ?? '') : ''
+const got9 = rawKw9.trim().startsWith('[') ? JSON.parse(rawKw9) : rawKw9.split(',').filter((x) => x !== '')
+check('M9 反复合并 30 次后，库里的关键词不超过 24 条', got9.length <= 24, `${got9.length} 条`)
+check(
+  'M9 到上限时回执交代「丢了最旧的几条」，不是悄悄砍',
+  String(last9.note ?? '').includes('上限') || String(last9.text ?? '').includes('上限'),
+  flat(String(last9.note ?? last9.text ?? '')).slice(-90),
+)
+
 for (const dir of [home, stubDir]) {
   try {
     rmSync(dir, { recursive: true, force: true })

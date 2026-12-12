@@ -10789,6 +10789,9 @@ function similarity(a, b) {
   return overlapOfSets(new Set(tokenize(a)), new Set(tokenize(b)));
 }
 var DEDUP_THRESHOLD = 0.8;
+// [local-patch 2026-12-13 P24] 合并只并关键词、没有上限时，同一句话被反复改写会把词表堆到几十上百条
+// （实测 40 次合并 → 49 条），之后每条回执、每次注入都跟着变长，检索也更容易被这一条吸走。到上限丢最旧的。
+var KEYWORD_CAP = 24;
 // [macro-fusion 0.2.88] 「同一句话存两层」：写去重只在同一层里比（db.list(level)），所以同一句
 // 既写 fact 又写 lesson 会真的落下两份——实测两条分数一模一样（1.280 / 1.280）、检索时并排端出来，
 // 白占一个 k 名额、同一段字要让模型读两遍。层不同不等于内容不同，这里补两处：
@@ -11272,6 +11275,11 @@ function applyMerge(db, level, merged, asked) {
     const v = String(k ?? "").trim();
     if (v.length > 0 && !kwUnion.includes(v)) kwUnion.push(v);
   }
+  let kwDropped = 0;
+  if (kwUnion.length > KEYWORD_CAP) {
+    kwDropped = kwUnion.length - KEYWORD_CAP;
+    kwUnion.splice(0, kwDropped);
+  }
   const kwAdded = kwUnion.filter((k) => !kwOld.includes(k));
   const impOld = Number(merged.importance) || 1;
   const impNext = Math.max(impOld, asked.importance);
@@ -11298,8 +11306,8 @@ function applyMerge(db, level, merged, asked) {
   db.update(level, merged.id, patch);
   const parts = [];
   parts.push(kwAdded.length > 0
-    ? `关键词并进了 ${kwAdded.length} 条（${kwAdded.join(" / ")}），现在共 ${kwUnion.length} 条，旧的一条没删`
-    : `关键词还是 ${kwUnion.length} 条（这次给的都在里面了）`);
+    ? `关键词并进了 ${kwAdded.length} 条（${kwAdded.join(" / ")}），现在共 ${kwUnion.length} 条${kwDropped > 0 ? `（到 ${KEYWORD_CAP} 条上限，丢了最旧的 ${kwDropped} 条；要保住某个旧词就 memory_update 里把它补回来）` : "，旧的一条没删"}`
+    : `关键词还是 ${kwUnion.length} 条（这次给的都在里面了${kwDropped > 0 ? `；到 ${KEYWORD_CAP} 条上限，丢了最旧的 ${kwDropped} 条` : ""}）`);
   parts.push(impNext !== impOld ? `importance 从 ${impOld} 提到 ${impNext}（取较大值）` : `importance 保持 ${impOld}`);
   if (holdContent) {
     parts.push(`内容没换：旧 ${oldContent.length} 字、这次 ${asked.content.length} 字，不是逐字同一句，直接替换会把旧细节吃掉；确实要换成短的，传 overwrite: true`);
