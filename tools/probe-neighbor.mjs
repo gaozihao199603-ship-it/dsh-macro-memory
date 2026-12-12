@@ -250,6 +250,43 @@ const recall = [
     noQuery === null ? 'null' : `${noQuery.ids.length} 条`)
 }
 
+// ── P15 邻域注入把可见性账带下去（2026-12-13） ────────────────────────────
+// 邻域是第五条注入路径：nebula_recall 靠 exec.visibility.hidden 过滤私有条目。
+// 以前这里传 undefined，等于别人标 private 的标题每轮都跟着进上下文。
+{
+  const seen = []
+  const bridge = {
+    tryCall: async (name, args, exec) => {
+      seen.push({ name, args, exec })
+      return { text: '星图邻域（1 跳，0 条）：\n\n没有连着的东西。' }
+    },
+  }
+  const hidden = new Set(['0mpriv01'])
+  const inj = NB.createNeighborInjector({
+    ctx: { on: () => () => {} },
+    bridge,
+    config: {},
+    logger: () => {},
+    loadLlm: async () => ({ createUserMessage: (m) => m }),
+    execOf: (agent) => ({ agent, visibility: { self: 'a', hidden, scopes: new Map() } }),
+  })
+  const user = { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '写入节流那个窗口后来怎么定的' }] }
+  const p15ws = mkdtempSync(join(tmpdir(), 'probe-neighbor-p15-'))
+  await inj.decide({ agent: { session: { id: 'p15-' + Math.random(), header: { cwd: p15ws } } } }, { kind: 'enter', messages: [user] })
+  ok('P15 邻域调用 nebula_recall 时把 exec 带下去（hidden 与库同源）',
+    seen.length === 1 && seen[0].exec?.visibility?.hidden === hidden,
+    seen.length === 0 ? '没调用' : `exec=${seen[0].exec ? Object.keys(seen[0].exec).join('/') : 'undefined'}`)
+  const nbSrc = readFileSync(join(root, 'lib', 'macro', 'neighbor.js'), 'utf8')
+  ok('P15 源码形状：tryCall 的 exec 来自 execOf，不再写死 undefined',
+    /typeof execOf === 'function'/.test(nbSrc) &&
+      /tryCall\(NEIGHBOR_TOOL, \{[^}]*\}, exec, /.test(nbSrc) &&
+      !/hops: 1 \}, undefined,/.test(nbSrc),
+    /hops: 1 \}, undefined,/.test(nbSrc) ? '还有一处写死 undefined' : 'ok')
+  // 探针自己造的工作区目录：账本会写到 <cwd>/.dsh-meow，用完清掉（别在仓库里留 memory.db）。
+  // decide() 里开的库句柄可能还没释放，Windows 下 rm 会 EPERM；清不掉就留给临时目录回收。
+  try { rmSync(p15ws, { recursive: true, force: true, maxRetries: 5 }) } catch {}
+}
+
 // ── N9 0.6.43 三刀：词面闸 / 跨层去重 / 账本落盘 ──────────────────────────
 // 守的底线：三道闸各自「该拦的拦、不该拦的放过」，并且都能在端到端链路上真的生效。
 {
