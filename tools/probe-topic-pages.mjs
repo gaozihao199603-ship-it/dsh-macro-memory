@@ -173,6 +173,36 @@ check(
 )
 check('P7g Config schema 有 topicPages 且默认取 DEFAULTS', /topicPages: z\.string\(\)\.default\(MACRO_DEFAULTS\.topicPages\)/.test(idxSrc))
 
+// ── P8 聚页读库也要过可见性账（[local-patch 2026-12-13 P43]）─────────────
+{
+  const Meow = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
+  const ws = mkdtempSync(join(tmpdir(), 'dsh-topic-ws-'))
+  const db = Meow.getDb(ws, '.dsh-meow')
+  db.insert({ level: 'fact', content: '主题页这一条是我自己的，关键词足够聚成一页。', project: '主题页判据', keywords: ['注入层', '预算', '索引'] })
+  db.insert({ level: 'fact', content: '这条是别人的私事：门禁密码后四位 4321，不该出现在主题页里。', project: '主题页判据', keywords: ['注入层', '预算', '索引'] })
+  const all = T.topicRowsOf(ws, '.dsh-meow')
+  check('P8a 不带隐藏集时两条都在（真库）', Array.isArray(all) && all.length === 2, `rows=${Array.isArray(all) ? all.length : 'null'}`)
+  // 同一批写入的 id 会共用前 8 位，所以「短 id 过滤」另起一个只有一条的工作区，
+  // 这样它的 8 位前缀是唯一的——同批 id 用它会把可见的那条一起滤掉，测不出区别。
+  const solo = mkdtempSync(join(tmpdir(), 'dsh-topic-solo-'))
+  const sdb = Meow.getDb(solo, '.dsh-meow')
+  const other = sdb.insert({ level: 'fact', content: '这条是别人的私事：门禁密码后四位 4321，不该出现在主题页里。', project: '主题页判据', keywords: ['注入层', '预算', '索引'] })
+  const blind = T.topicRowsOf(solo, '.dsh-meow', new Set([String(other.id).slice(0, 8)]))
+  const dump = JSON.stringify(blind ?? [])
+  check('P8b 隐藏集里的条目（8 位短 id）不进页，且正文不残留', Array.isArray(blind) && blind.length === 0 && !dump.includes('门禁密码后四位'), `rows=${Array.isArray(blind) ? blind.length : 'null'}`)
+  const loose = T.topicRowsOf(solo, '.dsh-meow', new Set(['zzzzzzzz']))
+  check('P8b2 对不上的前缀不误伤（该看到的还在）', Array.isArray(loose) && loose.length === 1, `rows=${Array.isArray(loose) ? loose.length : 'null'}`)
+  check('P8c search.js 把当前 agent 的隐藏集传下去', /topicRowsOf\(workspace, dir, exec\?\.visibility\?\.hidden \?\? null\)/.test(searchSrc))
+  for (const [path, handle] of [[ws, db], [solo, sdb]]) {
+    handle.close?.()
+    try {
+      rmSync(path, { recursive: true, force: true })
+    } catch {
+      /* 库句柄没释放时 Windows 会 EPERM，留给系统临时目录 */
+    }
+  }
+}
+
 rmSync(sandboxHome, { recursive: true, force: true })
 console.log(`\n合计 ${pass + fail} 条：PASS ${pass} / FAIL ${fail}`)
 if (fail > 0) {

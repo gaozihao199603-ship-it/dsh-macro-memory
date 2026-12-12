@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 15 | 162.9 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 58 | 1008.5 KB |
+| `lib/macro` | 58 | 1009.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
@@ -97,7 +97,7 @@
 | `lib/macro/supersede.js` | 18.1 | `SUPERSEDE_ROWS:15` `SUPERSEDE_MAX:16` `SUPERSEDE_SIM:17` `SUPERSEDE_REPEAT:18` `tokensOf:40` `conflictOf:186` `supersedeMode:230` `conflictCandidatesOf:238` `supersedeSuggestNote:279` `supersedeApplyLead:290` `DUP_HEAD:307` `DUP_TITLE:310` `duplicateCandidatesOf:320` `supersedeAdvice:358` |
 | `lib/macro/tokencost.js` | 4.5 | `COST_SHOW_MIN:22` `COST_HINT_MIN:25` `BUDGET_MIN:28` `estTokens:31` `fmtTokens:39` `budgetOf:54` `costSentence:75` `readCostTail:84` |
 | `lib/macro/tools.js` | 4.8 | `createUnifiedTools:71` `createAliasTools:91` |
-| `lib/macro/topicpages.js` | 12.5 | `TOPIC_MIN_SHARED_KEYWORDS:29` `TOPIC_MIN_MEMBERS:30` `TOPIC_MIN_GRAPH_LINKS:31` `TOPIC_PAGE_MEMBER_MAX:40` `TOPIC_TITLE_MAX:42` `TOPIC_SUMMARY_MAX:44` `topicPagesMode:47` `keywordsOf:62` `topicRowsOf:93` `sharedKeywords:116` `buildTopicPages:139` `pageBytesOf:243` `coveredBytesOf:253` `inflateRatioOf:266` `topicNavOf:276` |
+| `lib/macro/topicpages.js` | 13.3 | `TOPIC_MIN_SHARED_KEYWORDS:29` `TOPIC_MIN_MEMBERS:30` `TOPIC_MIN_GRAPH_LINKS:31` `TOPIC_PAGE_MEMBER_MAX:40` `TOPIC_TITLE_MAX:42` `TOPIC_SUMMARY_MAX:44` `topicPagesMode:47` `keywordsOf:62` `topicRowsOf:111` `sharedKeywords:136` `buildTopicPages:159` `pageBytesOf:263` `coveredBytesOf:273` `inflateRatioOf:286` `topicNavOf:296` |
 | `lib/macro/tree.js` | 6.7 | `treeOf:48` `treeNote:127` |
 | `lib/macro/visibility.js` | 4.5 | `ownerStoreFor:57` `recordOwnerFor:74` `touchOwnerFor:93` `visibilityFor:109` `withVisibility:131` |
 | `lib/macro/vocab.js` | 10.8 | `VOCAB_LEVELS:19` `VOCAB_INDEX_LIMIT:22` `MIN_SUGGEST_SCORE:29` `keywordsOf:42` `cleanTerm:60` `termScore:129` `vocabIndex:163` `suggestTerms:241` `termMissText:267` |
@@ -203,7 +203,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 200.8 |
+| `docs/EVAL-CLAIMS.md` | 200.9 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2082.7 |
 | `docs/INTRO.md` | 9.5 |
