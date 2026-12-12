@@ -394,6 +394,32 @@ ok('S11 拿不到工作区 → no-ws', S.takeSnapshot({ workspace: '   ' }).stat
   ok('W3c 少于 12 位数字 → no-match（不许把一天当一分钟）', tooShort.status === 'no-match', tooShort.status)
 }
 
+// ── W4 版本档索引里的 name 不许越界（name 来自 JSON，join 之后能指到目录外）──
+{
+  const { ws: xws } = wsWith(2)
+  const dir = S.versionDir(xws)
+  mkdirSync(dir, { recursive: true })
+  const victim = join(tmpRoot, 'victim-keep.txt')
+  writeFileSync(victim, 'do not delete', 'utf8')
+  writeFileSync(join(dir, 'memory-20260101-000000-v0.0.1.db'), 'x', 'utf8')
+  writeFileSync(join(dir, 'memory-20260102-000000-v0.0.2.db'), 'x', 'utf8')
+  writeFileSync(join(dir, 'versions.json'), JSON.stringify({
+    keep: 12,
+    entries: [
+      { version: '0.0.2', name: 'memory-20260102-000000-v0.0.2.db', bytes: 1, at: 2 },
+      { version: '0.0.1', name: 'memory-20260101-000000-v0.0.1.db', bytes: 1, at: 1 },
+      { version: 'evil', name: '../../../../victim-keep.txt', bytes: 1, at: 0 },
+    ],
+  }), 'utf8')
+  const listed = S.listVersionArchives(xws)
+  ok(
+    'W4a 版本档索引里越界的 name 被丢掉（不许 statSync/rmSync 指到目录外）',
+    !listed.some((e) => e.name.includes('/') || e.name.includes('\\') || e.name.includes('victim')),
+    listed.map((e) => e.name).join(',') || '无条目',
+  )
+  ok('W4b 正当的版本档照常列出来', listed.length === 2 && existsSync(victim), `${listed.length} 份`)
+}
+
 // 句柄不关，Windows 上删不掉临时目录（EPERM）；关完也可能被别的进程短暂占着，
 // 重试几次就够了——清不掉临时目录不该让这一支变成失败。
 Meow.closeAllDbs?.()
