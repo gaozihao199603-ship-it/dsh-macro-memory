@@ -130,6 +130,25 @@ const row = (over = {}) => ({
   check('某一层读崩了，其余层照常出文本', broken.text.includes('能读的那层') && broken.total === 1, broken.text)
 }
 
+{
+  // [P14] 现状串每轮都进上下文：隐藏账要在纯函数这一层就扣掉，别等上层再擦。
+  const db = fakeDb({
+    rules: [row({ id: 'vis-rule', title: '公开的规矩', importance: 4 }), row({ id: 'hid-rule', title: '别人私有的规矩', importance: 4 })],
+    project: [row({ id: 'hid-todo', title: '别人私有的待办', project: 'X', subcategory: 'todo' })],
+  })
+  const hidden = new Set(['hid-rule', 'hid-todo'])
+  const kept = buildAmbient(db, { now: NOW, hidden })
+  check('隐藏的记忆不进现状串（标题不露）', !kept.text.includes('别人私有'), kept.text)
+  check(
+    '隐藏的记忆也不进条数：总数与分层都扣掉',
+    kept.total === 1 && kept.byLevel.rules === 1 && kept.byLevel.project === undefined,
+    `total=${kept.total} byLevel=${JSON.stringify(kept.byLevel)}`
+  )
+  check('没被隐藏的照旧出现', kept.text.includes('公开的规矩'))
+  const arr = buildAmbient(db, { now: NOW, hidden: ['hid-rule'] })
+  check('hidden 给数组也认（内部统一成 Set）', arr.total === 2 && arr.text.includes('别人私有的待办'), `total=${arr.total}`)
+}
+
 // ── 2. 开关与缓存 ───────────────────────────────────────────────────────────
 {
   check(
@@ -166,6 +185,48 @@ const row = (over = {}) => ({
   check('enabled=false 时正文为空（但段照样注册，免得装配报错）', off.decl.text(ctx) === '' && off.enabled === false)
   const lifeless = createAmbient({ enabled: () => false, dirOf: () => '.dsh-meow', meow, existsSync: existsYes, log: () => {} })
   check('开关是函数时按函数走（设置页改完下一轮生效）', lifeless.decl.text(ctx) === '')
+}
+{
+  // [P14] 隐藏账随 agent 变：同一个工作区换一份 hidden，不能在 TTL 内继续念旧标题。
+  const meow = {
+    memoryDbPath: (ws, dir) => join(ws, dir, 'memory.db'),
+    getDb: () =>
+      fakeDb({
+        rules: [row({ id: 'hid-1', title: '只给 A 看', importance: 4 }), row({ id: 'vis-1', title: '谁都能看', importance: 3 })],
+      }),
+  }
+  let hiddenNow = new Set()
+  const live = createAmbient({
+    enabled: true,
+    dirOf: () => '.dsh-meow',
+    meow,
+    existsSync: () => true,
+    now: () => NOW,
+    hiddenOf: () => hiddenNow,
+    log: () => {},
+  })
+  const ctx = { agent: { session: { header: { cwd: 'C:\\ws2' } } } }
+  const before = live.decl.text(ctx)
+  hiddenNow = new Set(['hid-1'])
+  const after = live.decl.text(ctx)
+  check(
+    'hiddenOf 现算：标记隐藏后同一秒就看不见（缓存键含隐藏指纹）',
+    before.includes('只给 A 看') && !after.includes('只给 A 看'),
+    `${before.split('\n')[0]} | ${after.split('\n')[0]}`
+  )
+  check('隐藏后条数也减一（不是只删标题）', after.includes('共 1 条在用'), after.split('\n')[0])
+  const throwing = createAmbient({
+    enabled: true,
+    dirOf: () => '.dsh-meow',
+    meow,
+    existsSync: () => true,
+    now: () => NOW,
+    hiddenOf: () => {
+      throw new Error('账坏了')
+    },
+    log: () => {},
+  })
+  check('hiddenOf 抛错时按放行处理，现状串不整段消失', throwing.decl.text({ agent: { session: { header: { cwd: 'C:\\ws3' } } } }) !== '')
 }
 {
   let opened = 0
@@ -205,6 +266,17 @@ const row = (over = {}) => ({
   check('两个键进了 MACRO_KEYS（不然设置页存不住）', /'ambient'/.test(idx) && /'ambientMaxChars'/.test(idx))
   check('默认是开、默认上限来自 ambient.js 的常量', /ambient:\s*z\.union/.test(idx) && /ambientMaxChars:\s*AMBIENT_MAX_CHARS/.test(idx))
   check('section 那段文字仍是静态的（动态内容只能走 context，否则每轮打缓存）', !/clampGuide\([^)]*buildAmbient/.test(idx))
+  // [P14] 第四条注入路径也要过同一本隐藏账（meow 三条注入走 index.js:582 的 provider）。
+  check(
+    '现状串的隐藏账与 meow 注入同源：index 按当前 agent 现算后传下去',
+    /hiddenOf:\s*\(context\)\s*=>\s*visibilityFor\(\{ agent: context\?\.agent \}, meowDirReader\)/.test(idx) &&
+      /hiddenOf:\s*typeof ambientOpts\.hiddenOf === 'function'/.test(idx)
+  )
+  const ambSrc = norm(readFileSync(join(root, 'lib', 'macro', 'ambient.js'), 'utf8'))
+  check(
+    '隐藏账真的喂进 buildAmbient（不是算完丢掉）',
+    /hidden:\s*hiddenIds/.test(ambSrc) && /opts\.hidden instanceof Set/.test(ambSrc) && /hiddenIds\.has\(String\(row\?\.id/.test(ambSrc)
+  )
 }
 
 // ── 4. CLI 出口 ─────────────────────────────────────────────────────────────
