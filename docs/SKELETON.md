@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 311.1 KB |
-| `lib/core` | 15 | 154.8 KB |
+| `lib/core` | 15 | 156.9 KB |
 | `lib/dense` | 1 | 5.5 KB |
 | `lib/macro` | 58 | 1008.5 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -40,7 +40,7 @@
 | `lib/core/agents-file.js` | 4.8 | `DEFAULT_TARGETS:15` `resolveTargets:18` `applyBlock:76` `removeBlock:99` `inspectBlock:114` |
 | `lib/core/breadcrumb.js` | 6.6 | `BREADCRUMB_REL:25` `BREADCRUMB_CAP:26` `HEARTBEAT_MS:27` `breadcrumbFile:36` `makeBreadcrumbs:55` |
 | `lib/core/client.js` | 20.8 | `SERVE_FILE:26` `PENDING_FILE:28` `DEDUP_WINDOW:34` `DEAD_FILE:38` `serveFilePath:45` `pendingFilePath:49` `readServeInfo:54` `writeServeInfo:67` `removeServeInfo:97` `makeRequestId:109` `request:146` `discover:180` `enqueuePending:215` `readPending:230` `rewritePending:239` `pendingCount:254` `appendDeadLetter:262` `readOnlyOfflineText:276` `flushPending:294` `modeNote:357` `offlineText:362` `backlogText:376` `sharedCall:390` |
-| `lib/core/config.js` | 6.1 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:64` `mergeConfig:84` `writeConfigFile:103` `saveConfig:126` |
+| `lib/core/config.js` | 8.2 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:133` `saveConfig:157` |
 | `lib/core/daemon.js` | 15.7 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:314` `daemonStatus:392` |
 | `lib/core/engine.js` | 25.5 | `DEFAULT_TOOL_WAIT_MS:36` `CORE_NAME:39` `makeExec:48` `createMacroEngine:106` |
 | `lib/core/fence.js` | 7.8 | `FENCE_BEGIN:14` `FENCE_END:15` `FENCE_VERSION:16` `detectEol:29` `renderBlock:38` `locateAll:57` `locate:84` `spliceBlock:93` `stripBlock:152` `looksEmpty:163` |
@@ -203,7 +203,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 200.2 |
+| `docs/EVAL-CLAIMS.md` | 200.3 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2082.7 |
 | `docs/INTRO.md` | 9.5 |

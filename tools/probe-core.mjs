@@ -556,6 +556,36 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   const src = readFileSync(join(root, 'lib', 'core', 'config.js'), 'utf8')
   check('C14c 临时文件名带 pid + 随机后缀（两个写者不共踩一个 .tmp）', /\.\$\{process\.pid\}\.\$\{Date\.now\(\)\.toString\(36\)\}/.test(src), written)
   check('C14d saveConfig 在读到写之间文件被改过时报错而不是静默覆盖', /mtimeMs !== after\.mtimeMs/.test(src), '')
+
+  // [2026-12-13 P37] 配置里的类型错误要在配置文件这一层说清，而不是炸到 Meow 的 path.join
+  const badDir = join(tmp, 'c14bad')
+  mkdirSync(badDir, { recursive: true })
+  const badFile = join(badDir, 'config.json')
+  writeFileSync(badFile, JSON.stringify({ projectDir: 123 }), 'utf8')
+  let badErr = null
+  try {
+    cfg.loadConfig({ dir: badDir })
+  } catch (err) {
+    badErr = err
+  }
+  check(
+    'C14e projectDir 不是字符串时 loadConfig 明说是哪个文件哪个键',
+    badErr !== null && /projectDir 必须是字符串/.test(String(badErr.message)) && String(badErr.message).includes(badFile),
+    badErr ? String(badErr.message).slice(0, 70) : '没有报错',
+  )
+  const absDir = join(tmp, 'c14abs')
+  mkdirSync(absDir, { recursive: true })
+  let absErr = null
+  try {
+    cfg.writeConfigFile({ dir: absDir }, { projectDir: join(tmp, 'c14abs-target') })
+  } catch (err) {
+    absErr = err
+  }
+  check(
+    'C14f 绝对路径的 projectDir 写不进去（库目录只能是工作区内的相对路径）',
+    absErr !== null && /相对路径/.test(String(absErr.message)) && !existsSync(join(absDir, 'config.json')),
+    absErr ? String(absErr.message).slice(0, 60) : '居然写了',
+  )
 }
 
 // ── C15 401：发现文件与在跑的服务令牌对不上时，不许自己开库 ───────────────────
