@@ -112,7 +112,7 @@
     "tools/probe-question-strip.mjs": 6,
     "tools/probe-recall-fold.mjs": 8,
     "tools/probe-recall.mjs": 137,
-    "tools/probe-redact.mjs": 47,
+    "tools/probe-redact.mjs": 51,
     "tools/probe-regions.mjs": 45,
     "tools/probe-reinject.mjs": 18,
     "tools/probe-relink-pass.mjs": 21,

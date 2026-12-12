@@ -16256,9 +16256,9 @@ const Veng37 = await import(new URL('./vendor/meow-memory/lib/index.js', import.
   const idxSrc = readFileSync(new URL('./lib/index.js', import.meta.url), 'utf8')
   const mod = await import('./lib/macro/redact.js')
   check(
-    'SC01 脱敏模块三档齐全且规则计数自洽（14 条 / REDACT_MODES 三值）',
+    'SC01 脱敏模块三档齐全且规则计数自洽（15 条 / REDACT_MODES 三值）',
     Array.isArray(mod.REDACT_MODES) && mod.REDACT_MODES.join(',') === 'off,mark,mask' &&
-      mod.REDACT_RULE_COUNT === 14 && (redactSrc.match(/^\s*\{\s*kind:/gm) ?? []).length === 14,
+      mod.REDACT_RULE_COUNT === 15 && (redactSrc.match(/^\s*\{\s*kind:/gm) ?? []).length === 15,
     `modes ${(mod.REDACT_MODES ?? []).join('|')} / count ${mod.REDACT_RULE_COUNT}`,
   )
   const wire = ["from './redact.js'", 'maybeRedact(', 'options.redactMode']
