@@ -160,7 +160,8 @@
     "tools/probe-route-prefix.mjs": 6,
     "tools/probe-p3-sec.mjs": 15,
     "tools/probe-private.mjs": 7,
-    "tools/probe-engine-close.mjs": 8
+    "tools/probe-engine-close.mjs": 8,
+    "tools/probe-chain-hidden.mjs": 3
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -320,7 +321,8 @@
     "tools/probe-route-prefix.mjs": 70,
     "tools/probe-p3-sec.mjs": 63,
     "tools/probe-private.mjs": 572,
-    "tools/probe-engine-close.mjs": 10520
+    "tools/probe-engine-close.mjs": 10520,
+    "tools/probe-chain-hidden.mjs": 462
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -480,6 +482,7 @@
     "tools/probe-route-prefix.mjs": 30000,
     "tools/probe-p3-sec.mjs": 30000,
     "tools/probe-private.mjs": 30000,
-    "tools/probe-engine-close.mjs": 43000
+    "tools/probe-engine-close.mjs": 43000,
+    "tools/probe-chain-hidden.mjs": 30000
   }
 }

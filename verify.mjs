@@ -12183,7 +12183,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check('FE 撞车: 前缀口径就是 8 位（多一位少一位都不算命中）', C2.prefixState(['0mwabcde-1'], '0mwabcde-1') === 1 && C2.prefixState(['0mwabcde-1'], '0mwabcde-') === 1)
 
-  const mineBlocks = chainSrc2.match(/state: sure\.length === 1 \? 'exact' : sure\.length === 0 \? 'absent' : 'ambiguous'/g) ?? []
+  const mineBlocks = chainSrc2.match(/state: sure\.length === 1 \? 'exact' : sure\.length === 0 \? \(hiddenHit \? 'hidden' : 'absent'\) : 'ambiguous'/g) ?? []
   check('FE 源码: 接手者三态写在数据里（不是文案里猜）', mineBlocks.length === 1)
   check(
     'FE 消歧: 前缀撞车时用取代句里的开头再筛一遍（同一秒写的条目必然撞前缀）',
