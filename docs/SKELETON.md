@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.64.0`
 - 入口：`lib/index.js`
-- 规模：lib 84 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 156 支
+- 规模：lib 84 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 157 支
 
 ## 1. 发布面
 
@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 311.1 KB |
-| `lib/core` | 15 | 152.3 KB |
+| `lib/core` | 15 | 153.6 KB |
 | `lib/dense` | 1 | 5.5 KB |
 | `lib/macro` | 58 | 1004.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -42,7 +42,7 @@
 | `lib/core/client.js` | 20.8 | `SERVE_FILE:26` `PENDING_FILE:28` `DEDUP_WINDOW:34` `DEAD_FILE:38` `serveFilePath:45` `pendingFilePath:49` `readServeInfo:54` `writeServeInfo:67` `removeServeInfo:97` `makeRequestId:109` `request:146` `discover:180` `enqueuePending:215` `readPending:230` `rewritePending:239` `pendingCount:254` `appendDeadLetter:262` `readOnlyOfflineText:276` `flushPending:294` `modeNote:357` `offlineText:362` `backlogText:376` `sharedCall:390` |
 | `lib/core/config.js` | 6.1 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:64` `mergeConfig:84` `writeConfigFile:103` `saveConfig:126` |
 | `lib/core/daemon.js` | 15.7 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:314` `daemonStatus:392` |
-| `lib/core/engine.js` | 25.1 | `DEFAULT_TOOL_WAIT_MS:36` `CORE_NAME:39` `makeExec:48` `createMacroEngine:102` |
+| `lib/core/engine.js` | 25.5 | `DEFAULT_TOOL_WAIT_MS:36` `CORE_NAME:39` `makeExec:48` `createMacroEngine:106` |
 | `lib/core/fence.js` | 7.8 | `FENCE_BEGIN:14` `FENCE_END:15` `FENCE_VERSION:16` `detectEol:29` `renderBlock:38` `locateAll:57` `locate:84` `spliceBlock:93` `stripBlock:152` `looksEmpty:163` |
 | `lib/core/index.js` | 2.6 | — |
 | `lib/core/migrate.js` | 3.3 | `SCHEMA_VERSION:16` `readSchemaVersion:26` `stampSchema:40` `checkSchema:53` `schemaRefusalText:62` |
@@ -50,7 +50,7 @@
 | `lib/core/owner.js` | 15.7 | `SCOPES:17` `DEFAULT_SCOPE_BY_LEVEL:20` `defaultScopeOf:51` `normalizeScope:56` `createOwnerStore:65` `tagOwners:284` `labelOf:326` `buildVisibility:347` |
 | `lib/core/paths.js` | 5.0 | `APP_DIR_NAME:21` `defaultDataDir:33` `resolveDataDir:58` `dbDirOf:75` `detectHomeDir:96` `CONFIG_FILE:109` |
 | `lib/core/serve.js` | 17.3 | `startServe:75` `serveStats:441` |
-| `lib/core/trust.js` | 8.8 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:134` `listTrusted:144` `ensureTrust:176` |
+| `lib/core/trust.js` | 9.7 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:134` `listTrusted:144` `ensureTrust:187` |
 | `lib/dense/provision.js` | 5.5 | `DENSE_REPO:24` `DENSE_FILES:31` `denseModelReady:40` `pickDenseDir:58` `provisionDense:95` |
 | `lib/index.js` | 50.8 | `name:46` `version:47` `inject:48` `parseCjkWeight:51` `MACRO_DEFAULTS:60` `isVolatileRef:310` `readConfigRoot:318` `Config:341` `resolveConfig:432` `apply:459` |
 | `lib/macro/ambient.js` | 16.4 | `AMBIENT_NAME:27` `AMBIENT_ORDER:29` `AMBIENT_MAX_CHARS:31` `AMBIENT_MAX_CHARS_HARD:38` `AMBIENT_TTL_MS:40` `AMBIENT_RULE_MAX:42` `AMBIENT_RULE_CHARS:44` `AMBIENT_PROJECT_MAX:46` `AMBIENT_TODO_MAX:48` `AMBIENT_TODO_CHARS:49` `AMBIENT_TODO_FRESH_DAYS:51` `AMBIENT_TAIL_MARK:53` `AMBIENT_WIDE_CHARS:61` `ambientAllowed:73` `ambientEnabledOf:114` `ambientCharsOf:119` `buildAmbient:158` `createAmbient:285` |
@@ -187,7 +187,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 156 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 157 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -203,9 +203,9 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 199.0 |
+| `docs/EVAL-CLAIMS.md` | 199.1 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2082.0 |
+| `docs/INTERNAL.md` | 2082.2 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

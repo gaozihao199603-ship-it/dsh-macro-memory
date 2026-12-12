@@ -1,0 +1,115 @@
+/**
+ * 探针：信任门不许把「别人带来的库」当成「本机新建」（0.65.0-dev · P25）。
+ *
+ * #64 的护栏是：工作区里自带的外部记忆库不读不写。core 的 auto 策略负责在
+ * CLI / MCP 场景把这堵墙立起来。以前的判据把 `memory.db` 也算成「本插件产物」，
+ * 于是 clone 一个自带 `.dsh-meow/memory.db` 的仓库会被自动信任——墙就漏了。
+ *
+ * meow 自己的口径不同：它只在「这次 open() 真的新建了库」时写 created-empty
+ * （vendor/meow-memory/lib/index.js:1560 `if (creating)`）。这组判据钉住 core 与它对齐：
+ * 库文件已经存在就不猜，要人显式 trust。
+ */
+import { root } from './_root.mjs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const mod = (p) => import(pathToFileURL(join(root, p)).href)
+const trust = await mod('lib/core/trust.js')
+
+let pass = 0
+let fail = 0
+const bad = []
+function ok(name, cond, detail) {
+  if (cond) {
+    pass++
+    console.log('PASS ' + name + (detail ? '  ' + detail : ''))
+  } else {
+    fail++
+    bad.push(name + (detail ? '  ' + detail : ''))
+    console.log('FAIL ' + name + (detail ? '  ' + detail : ''))
+  }
+}
+
+const base = mkdtempSync(join(tmpdir(), 'probe-trust-'))
+const home = join(base, 'home')
+mkdirSync(home, { recursive: true })
+const ws = (name) => {
+  const d = join(base, name)
+  mkdirSync(d, { recursive: true })
+  return d
+}
+
+try {
+  // T1：库目录不存在 → 本机新建，自动信任并落盘
+  const a = ws('empty')
+  const g1 = trust.ensureTrust({ workspace: a, homeDir: home })
+  ok('T1 空工作区自动信任', g1.trusted === true && g1.reason === 'created-empty', String(g1.reason))
+  ok('T1b 信任记录落盘', existsSync(trust.markerPathOf(a, home)) === true)
+  const g1b = trust.ensureTrust({ workspace: a, homeDir: home })
+  ok('T1c 第二次认 marker，不重复写', g1b.trusted === true && g1b.reason === 'marker', String(g1b.reason))
+
+  // T2：库里已经有 memory.db（模拟别人提交进仓库带过来）→ 不信任，也不偷偷写 marker
+  const b = ws('cloned')
+  mkdirSync(join(b, '.dsh-meow'), { recursive: true })
+  writeFileSync(join(b, '.dsh-meow', 'memory.db'), 'SQLite format 3\u0000 fake payload')
+  const g2 = trust.ensureTrust({ workspace: b, homeDir: home })
+  ok('T2 已有记忆库不自动信任', g2.trusted === false && g2.reason === 'external-db', String(g2.reason))
+  ok('T2b 没有顺手写信任记录', existsSync(trust.markerPathOf(b, home)) === false)
+  ok('T2c 回执带上库文件名', Array.isArray(g2.leftovers) && g2.leftovers.includes('memory.db'), JSON.stringify(g2.leftovers))
+
+  // T3：人显式选 always 时仍然放行
+  const g3 = trust.ensureTrust({ workspace: b, homeDir: home, policy: 'always' })
+  ok('T3 policy=always 仍可显式信任', g3.trusted === true && g3.reason === 'policy-always', String(g3.reason))
+
+  // T4：只有本插件自己的产物、没有库文件 → 仍算本机新建
+  const c = ws('only-artifacts')
+  mkdirSync(join(c, '.dsh-meow'), { recursive: true })
+  writeFileSync(join(c, '.dsh-meow', 'dream-debug.log'), 'x')
+  writeFileSync(join(c, '.dsh-meow', 'sessions'), '')
+  const g4 = trust.ensureTrust({ workspace: c, homeDir: home })
+  ok('T4 只有产物仍算本机新建', g4.trusted === true && g4.reason === 'created-empty', String(g4.reason))
+
+  // T5：外来文件照旧判 external
+  const d = ws('foreign')
+  mkdirSync(join(d, '.dsh-meow'), { recursive: true })
+  writeFileSync(join(d, '.dsh-meow', 'notes.txt'), 'x')
+  const g5 = trust.ensureTrust({ workspace: d, homeDir: home })
+  ok('T5 外来文件判 external', g5.trusted === false && g5.reason === 'external' && g5.leftovers.includes('notes.txt'), String(g5.reason))
+
+  // T6：projectDir 不许逃出工作区
+  const g6 = trust.ensureTrust({ workspace: d, homeDir: home, projectDir: '../../etc' })
+  ok('T6 projectDir 不许 ..', g6.trusted === false && g6.reason === 'invalid-project-dir', String(g6.reason))
+
+  // T7：同一目录的两种字面只对应一份信任
+  const e = ws('norm')
+  trust.trustWorkspace(e, { homeDir: home })
+  ok('T7 路径归一只有一份信任', trust.markerPathOf(e, home) === trust.markerPathOf(e.replace(/\\/g, '/') + '/./', home))
+
+  // T8：引擎集成——库文件已存在时写入被拒，正文说清为什么
+  // 用独立目录：T3 已经把 b 显式信任过了，拿它测不出自动信任的边界。
+  const f = ws('cloned-engine')
+  mkdirSync(join(f, '.dsh-meow'), { recursive: true })
+  writeFileSync(join(f, '.dsh-meow', 'memory.db'), 'SQLite format 3\u0000 fake payload')
+  const engine = await mod('lib/core/engine.js')
+  const eng = await engine.createMacroEngine({ dataDir: join(base, 'data'), homeDir: home, withNebula: false })
+  try {
+    const got = await eng.call('memory_remember', { content: '不该写进去', project: '探针', keywords: ['信任'], importance: 2 }, { cwd: f, agentId: 'probe', sessionId: 'probe' })
+    ok('T8 引擎拒绝写外来库', got.refused === true && /目录里已经有一个记忆库/.test(got.text), String(got.text).split('\n')[0])
+    ok('T8b 拒绝时没建库文件', existsSync(join(f, '.dsh-meow', 'memory.db-wal')) === false)
+  } finally {
+    await eng.close().catch(() => {})
+  }
+} finally {
+  try {
+    rmSync(base, { recursive: true, force: true, maxRetries: 5 })
+  } catch {}
+}
+
+console.log('---')
+console.log(fail === 0 ? `probe-trust: ${pass} 项判据全部通过` : `${pass} PASS / ${fail} FAIL`)
+if (fail > 0) {
+  for (const b of bad) console.log('  · ' + b)
+  process.exitCode = 1
+}

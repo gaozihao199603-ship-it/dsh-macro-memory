@@ -254,10 +254,12 @@ check('C5 L0 里点了 memory_remember 的名字（模型得知道有这工具�
     let stdout = ''
     let status = 0
     try {
-      stdout = execFileSync(process.execPath, [join(root, 'bin', 'macro-memory.mjs'), ...argv], {
+      stdout = execFileSync(process.execPath, [join(root, 'bin', 'macro-memory.mjs'), ...argv, '--home-dir', home], {
         encoding: 'utf8',
         cwd: wsA,
-        env: { ...process.env, MACRO_MEMORY_HOME: dataDir },
+        // CLI 子进程必须用与引擎同一份全局目录：P25 起「库已存在但本机没信任过」不再自动信任，
+        // 换一个 home 就等于换一份信任表（判据要测的是 --project/--mode 路由，不是信任门）。
+        env: { ...process.env, MACRO_MEMORY_HOME: home },
       })
     } catch (err) {
       status = err.status ?? 1
