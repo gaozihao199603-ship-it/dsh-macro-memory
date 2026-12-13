@@ -16,7 +16,7 @@
  * 只放单字、不放任意短串：两个汉字以上本来就能切，英文单字（`the`/`a`）做子串才是真噪声——
  * `tools/probe-gold.mjs` 的 G8「没有的事就空手」就是专门抓这个的。
  *
- * 这里钉住十三条性质（都是行为断言，删掉兜底 L1/L2/L6/L7/L8 立刻红）：
+ * 这里钉住十五条性质（都是行为断言，删掉兜底 L1/L2/L6/L7/L8 立刻红）：
  *   L1 单字中文问句不再空手，且每条命中真的含那个字
  *   L2 只写在 keywords 里的字也认（兜底不是只扫 content）
  *   L3 英文停用词仍然空手（`the`/`a` 一个都不许放进来）
@@ -31,6 +31,7 @@
  *   L11 同一个汉字重复按一个算（`读 读` 与 `读` 同集合）
  *   L12 标点版也走三条路径同口径
  *   L13 能红证明：把闸门退回 0.6.4（只认一个码点），`读？` 立刻回空
+ *   L14/L15（P200）兜底命中的覆盖度按 1 算，不再把精确命中报成「只覆盖了问句的 0%」
  *
  * 用法：node tools/probe-literal.mjs      （挂进 check-all；零 LLM、不碰真库、不写任何文件）
  */
@@ -214,6 +215,12 @@ process.stdout.write(plain.length + ',' + withPunct.length)
   }
   check('L13 能红证明：退回「只认一个码点」后 `读` 仍中、`读？` 回空（子进程里量）', /^\d+,\s*0$/.test(outP) && !outP.startsWith('0,'), outP)
 }
+
+// ── L14（P200）：单字兜底命中不是「弱命中 0%」──────────────────────────────
+const litHit = V.search('读', structuredClone(docs), { k: 5 })[0]
+check('L14 单字兜底命中的覆盖度按 1 算（不再写死 0）', litHit !== undefined && litHit.cover === 1, `cover=${litHit?.cover}`)
+const litWeak = V.weakNoteOf([litHit], { query: '读' })
+check('L15 单字精确命中不再被标成「只覆盖了这条问句的 0%」', litWeak === '', litWeak)
 
 console.log(failures === 0 ? `\nALL PASS  probe-literal：${total}/${total}` : `\n${failures} 条失败`)
 process.exit(failures === 0 ? 0 : 1)

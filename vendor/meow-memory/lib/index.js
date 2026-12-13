@@ -5506,7 +5506,10 @@ function literalFallback(query, docs, opts = {}) {
       at = hay.indexOf(needle1, at + needle1.length);
     }
     if (tf2 === 0) continue;
-    hits.push({ ...d, _raw: tf2, cover: 0, score: tf2, ...opts.explain === true ? { explain: { bm25: 0, literal: tf2, score: tf2 } } : {} });
+    // [local-patch 2026-12-14 P200] 单字问句走到这里时 cover 以前写死 0：问句里唯一那个字
+    // 明明就在这条正文/关键词里，回执却报「榜首只覆盖了这条问句的 0%」，读起来像没命中。
+    // 这条路本就是「整句只有一个汉字、且它真的出现过」，覆盖度按 1 算。
+    hits.push({ ...d, _raw: tf2, cover: 1, score: tf2, ...opts.explain === true ? { explain: { bm25: 0, literal: tf2, score: tf2 } } : {} });
   }
   if (hits.length === 0) return [];
   const k2 = opts.k ?? 5;
