@@ -145,6 +145,18 @@ const shortText = '【探针项目】短原文：这里只有一句话。'
 const badShort = await run(shortText, { group: 'nothing' })
 ok(badShort.startsWith(shortText) && badShort.includes('这次没按组筛'), 'P9b 短文 + group 写错：同样明说没筛')
 
+// P86 budget/limit 给脏了，不许静默按「全量 / 不限」跑（P86）
+const p86a = await run(shortText, { budget: 'abc' })
+ok(p86a.includes('不是数字') && p86a.includes('一条都没查'), 'P86a budget 非数字：说清并按没查处理', p86a)
+const p86b = await run(shortText, { budget: -5 })
+ok(p86b.includes('是负数') && p86b.includes('一条都没查'), 'P86b budget 负数：不许悄悄变成原样全量')
+const p86c = await run(shortText, { limit: '3' })
+ok(p86c.includes('不是数字') && p86c.includes('limit'), 'P86c limit 非数字：点名叫 limit')
+const p86d = await run(shortText, { limit: -1 })
+ok(p86d.includes('是负数'), 'P86d limit 负数：不许悄悄变成「不限」')
+const p86e = await run(shortText, { budget: 0 })
+ok(p86e === shortText, 'P86e budget=0 仍按原样全量（正对照）')
+
 // P10 首句口径：多句只取第一句；无句末标点的长句截断加省略号。
 ok(P.compactProject({ project: 'P', groups: new Map([['decisions', [{ row: { id: '0mx', content: '第一句。第二句。' }, level: 'project' }]]]), cap: 3000 }).text.includes('第一句。')
   && !P.compactProject({ project: 'P', groups: new Map([['decisions', [{ row: { id: '0mx', content: '第一句。第二句。' }, level: 'project' }]]]), cap: 3000 }).text.includes('第二句'),
