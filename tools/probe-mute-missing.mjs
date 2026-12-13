@@ -30,6 +30,15 @@ ok(!/摘掉\s*\d+\s*跳/.test(muteOne), 'M2 不许把失败报成「摘掉 N 跳
 const mutePair = await run({ action: 'mute', pairs: [[a, b]] })
 ok(mutePair.includes('星图还没巡到'), 'M3 pairs 路径同样说清', mutePair.split('\n')[0])
 
+// [local-patch 2026-12-13 P135] 一次给超过 20 对：只做前 20 对，但必须说出来。
+// 原来多对走 runMuteBatch 时把 mutePairsOf 攒的 notes 整段丢掉，回执只说「这批 20 跳」——
+// 用户给了 25 对，剩下 5 对没做、也没有一句交代。
+const many = Array.from({ length: 25 }, () => [a, b])
+const muteMany = await run({ action: 'mute', pairs: many })
+ok(muteMany.includes('一次最多 20 对'), 'M4 超过 20 对要说清只做前 20 对', muteMany.split('\n').slice(0, 2).join(' / '))
+ok(muteMany.includes('给了 25 对'), 'M5 说清原来给了多少对', muteMany.split('\n').slice(0, 2).join(' / '))
+ok(muteMany.includes('这批 20 跳'), 'M6 批量回执仍然点明这次处理了几跳', muteMany.split('\n')[0])
+
 eng.close()
 try { rmSync(home, { recursive: true, force: true }) } catch {}
 try { rmSync(ws, { recursive: true, force: true }) } catch {}

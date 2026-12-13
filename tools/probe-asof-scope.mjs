@@ -84,6 +84,27 @@ check('S8 正对照：search 的 as_of 确实生效（回执有回溯抬头）',
 const readOne = await call('memory_read', { id: 'nosuchid', as_of: AS_OF })
 check('S9 正对照：read 认 as_of，不加这句免责', !textOf(readOne).includes('as_of 在 memory_read 上不生效'), JSON.stringify(textOf(readOne).slice(0, 60)))
 
+// [local-patch 2026-12-13 P136] graph / bridge / similar 都按「现在」现算：传 as_of 只会被静默忽略，
+// 把此刻的邻居或相似条目当成那一刻的证据。这三种模式必须当面拒绝，而不是照旧返回现在的结果。
+const rejectOf = async (args) => {
+  try {
+    const r = await call('memory_search', args)
+    return { threw: false, text: textOf(r) }
+  } catch (err) {
+    return { threw: true, text: String(err?.message ?? err) }
+  }
+}
+for (const [label, args] of [
+  ['S10 graph 带 as_of 当面拒绝', { query: '参数面', mode: 'graph', as_of: AS_OF }],
+  ['S11 bridge 带 as_of 当面拒绝', { query: '参数面', mode: 'bridge', as_of: AS_OF, min_rel: 0 }],
+  ['S12 similar 带 as_of 当面拒绝', { mode: 'similar', id: 'nosuchid', as_of: AS_OF }],
+]) {
+  const r = await rejectOf(args)
+  check(label, r.threw && r.text.includes('不读历史版本') && r.text.includes('一条都没查'), JSON.stringify(r.text.slice(0, 80)))
+}
+const graphNow = await rejectOf({ query: '参数面', mode: 'graph' })
+check('S13 正对照：graph 不带 as_of 照旧能查', !graphNow.threw, JSON.stringify(graphNow.text.slice(0, 60)))
+
 engine.close()
 if (failures > 0) {
   console.log(`\n${failures} FAILURE(S)`)
