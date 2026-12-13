@@ -580,7 +580,7 @@ export function contractChecklist({
       id: 'vendor-param-zero',
       label: '数值参数（条数 / 跳数 / 权重）给 0 就照办 0，越界与非数字要带一句话出来',
       ok:
-        nebIndexSrc.includes('function numParam(name, raw, { min, max, def })') &&
+        nebIndexSrc.includes('function numParam(name, raw, { min, max, def, int = false })') &&
         nebIndexSrc.includes('const n = Number(raw)') &&
         nebIndexSrc.includes('if (!Number.isFinite(n))') &&
         nebIndexSrc.includes('不是数字——这次按默认') &&
@@ -591,10 +591,10 @@ export function contractChecklist({
         nebIndexSrc.includes("numParam('maxHops'") &&
         nebIndexSrc.includes("numParam('hubs'") &&
         nebIndexSrc.includes("numParam('neighbors'") &&
-        nebIndexSrc.includes("const pLimit = numParam('limit', args.limit, { min: 1, max: 30, def: 10 })") &&
-        nebIndexSrc.includes("const pHops = numParam('hops', args.hops, { min: 0, max: 3, def: 2 })") &&
+        nebIndexSrc.includes("const pLimit = numParam('limit', args.limit, { min: 1, max: 30, def: 10, int: true })") &&
+        nebIndexSrc.includes("const pHops = numParam('hops', args.hops, { min: 0, max: 3, def: 2, int: true })") &&
         nebIndexSrc.includes("const pWeight = numParam('min_weight', args.min_weight, { min: 0, max: 1, def: 0.5 })") &&
-        nebIndexSrc.includes("const pMh = numParam('maxHops', args.maxHops, { min: 1, max: 12, def: 6 })"),
+        nebIndexSrc.includes("const pMh = numParam('maxHops', args.maxHops, { min: 1, max: 12, def: 6, int: true })"),
       detail:
         nebIndexSrc.includes('function numParam(')
           ? 'ok'
@@ -838,7 +838,7 @@ export function contractChecklist({
         nebCoreSrc.split('hubSlots(opts.hubs)').length - 1 === 1 &&
         nebCoreSrc.includes('async overviewAsync(opts = {})') &&
         nebIndexSrc.includes('overviewAsync({ hubs: pHubs.value })') &&
-        nebIndexSrc.includes("numParam('hubs', args.hubs, { min: 1, max: HUB_CAP, def: 10 })") &&
+        nebIndexSrc.includes("numParam('hubs', args.hubs, { min: 1, max: HUB_CAP, def: 10, int: true })") &&
         nebIndexSrc.includes('export function hubTail(printed, pool, cap)') &&
         nebIndexSrc.includes('const pool = Math.max(0, (s.nodes || 0) - (s.orphans || 0))') &&
         nebIndexSrc.includes('const hubNote = hubTail(top.length, pool, HUB_CAP)') &&
@@ -1157,7 +1157,7 @@ export function readAnswerKind(text) { return 'ok' }`,
     },
     runtime: { ...CONTRACT_MARKS },
     nebIndexSrc:
-      '星图里没有 id=${id} 的记忆\n已固化连线：\n星图里还没有节点（图是空的），这一问等于没算。\n一条都对不上\n这次体检等于没算——「0 项」不是「很干净」\nif ((nebula.graph?.nodes?.length ?? 0) === 0) {\n宏记忆 · 星图现在还是空的：0 条记忆 / 0 条连接。\n这不是「记忆丢了」，是没读到。\no.readErrors\n这次 nebula_inspect 等于没算\n这不等于「记忆没了」\nif ((nebula.graph?.nodes?.length ?? 0) === 0) {\n已接入 0 个来源，共读到 0 条记忆——这句有两种意思：\nif (r.live.stores.length === 0) {\n r.config.exists === false\n这次没补到东西\n一条都没在图里找到种子\nres?.stats?.seedCount ?? 0\n这次 nebula_path 等于没算\n确实没有连上\n没有关系就不编关系\nfunction numParam(name, raw, { min, max, def })\nconst n = Number(raw)\nif (!Number.isFinite(n))\n不是数字——这次按默认\n超出 ${min}–${max}，这次按 ${clamped} 算\nnumParam(\'limit\'\nnumParam(\'hops\'\nnumParam(\'min_weight\'\nnumParam(\'maxHops\'\nnumParam(\'hubs\'\nnumParam(\'neighbors\'\nconst pLimit = numParam(\'limit\', args.limit, { min: 1, max: 30, def: 10 })\nconst pHops = numParam(\'hops\', args.hops, { min: 0, max: 3, def: 2 })\nconst pWeight = numParam(\'min_weight\', args.min_weight, { min: 0, max: 1, def: 0.5 })\nconst pMh = numParam(\'maxHops\', args.maxHops, { min: 1, max: 12, def: 6 })\nconst labelOf = (k) => NAME[k] ?? String(k)\n${labelOf(k)}（0）\noverviewAsync({ hubs: pHubs.value })\nnumParam(\'hubs\', args.hubs, { min: 1, max: HUB_CAP, def: 10 })\nconst pool = Math.max(0, (s.nodes || 0) - (s.orphans || 0))\nconst hubNote = hubTail(top.length, pool, HUB_CAP)\nexport function hubTail(printed, pool, cap)\nexport function listTail(n, printed, limit)\nconst printed = Math.min(limit, arr.length)\nfor (const it of arr.slice(0, printed))\nconst tail = listTail(n, printed, limit)\n…还有 ${left} 条\n没列的不代表不存在',
+      '星图里没有 id=${id} 的记忆\n已固化连线：\n星图里还没有节点（图是空的），这一问等于没算。\n一条都对不上\n这次体检等于没算——「0 项」不是「很干净」\nif ((nebula.graph?.nodes?.length ?? 0) === 0) {\n宏记忆 · 星图现在还是空的：0 条记忆 / 0 条连接。\n这不是「记忆丢了」，是没读到。\no.readErrors\n这次 nebula_inspect 等于没算\n这不等于「记忆没了」\nif ((nebula.graph?.nodes?.length ?? 0) === 0) {\n已接入 0 个来源，共读到 0 条记忆——这句有两种意思：\nif (r.live.stores.length === 0) {\n r.config.exists === false\n这次没补到东西\n一条都没在图里找到种子\nres?.stats?.seedCount ?? 0\n这次 nebula_path 等于没算\n确实没有连上\n没有关系就不编关系\nfunction numParam(name, raw, { min, max, def, int = false })\nconst n = Number(raw)\nif (!Number.isFinite(n))\n不是数字——这次按默认\n超出 ${min}–${max}，这次按 ${clamped} 算\nnumParam(\'limit\'\nnumParam(\'hops\'\nnumParam(\'min_weight\'\nnumParam(\'maxHops\'\nnumParam(\'hubs\'\nnumParam(\'neighbors\'\nconst pLimit = numParam(\'limit\', args.limit, { min: 1, max: 30, def: 10, int: true })\nconst pHops = numParam(\'hops\', args.hops, { min: 0, max: 3, def: 2, int: true })\nconst pWeight = numParam(\'min_weight\', args.min_weight, { min: 0, max: 1, def: 0.5 })\nconst pMh = numParam(\'maxHops\', args.maxHops, { min: 1, max: 12, def: 6, int: true })\nconst labelOf = (k) => NAME[k] ?? String(k)\n${labelOf(k)}（0）\noverviewAsync({ hubs: pHubs.value })\nnumParam(\'hubs\', args.hubs, { min: 1, max: HUB_CAP, def: 10, int: true })\nconst pool = Math.max(0, (s.nodes || 0) - (s.orphans || 0))\nconst hubNote = hubTail(top.length, pool, HUB_CAP)\nexport function hubTail(printed, pool, cap)\nexport function listTail(n, printed, limit)\nconst printed = Math.min(limit, arr.length)\nfor (const it of arr.slice(0, printed))\nconst tail = listTail(n, printed, limit)\n…还有 ${left} 条\n没列的不代表不存在',
     nebCoreSrc:
       "'找不到这两条记忆：' '不能把一条记忆和它自己配成一对：'\nexport const HUB_CAP = 40\nexport function hubSlots(value, def = 12)\nreturn Math.min(HUB_CAP, n)\n.slice(0, hubSlots(opts.hubs))\nasync overviewAsync(opts = {})",
     meowIndexSrc:

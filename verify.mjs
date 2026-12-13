@@ -3564,20 +3564,20 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
 
   check(
     'param: 统一出口 numParam()，合规原样照办（0 也是值），不合规带回一句话',
-    neb57.includes('function numParam(name, raw, { min, max, def })') &&
-      /if \(clamped === n\) return \{ value: n, note: '' \}/.test(neb57) &&
+    neb57.includes('function numParam(name, raw, { min, max, def, int = false })') &&
+      neb57.includes('if (int && !Number.isInteger(n))') &&
       neb57.includes('不是数字——这次按默认') &&
       neb57.includes('超出 ${min}–${max}，这次按 ${clamped} 算'),
     'numParam',
   )
   check(
     'param: 六个工具的调用点全部换成 numParam（老的三层 Math.max/min 一个不剩）',
-    /const pLimit = numParam\('limit', args\.limit, \{ min: 1, max: 30, def: 10 \}\)/.test(neb57) &&
-      /const pHops = numParam\('hops', args\.hops, \{ min: 0, max: 3, def: 2 \}\)/.test(neb57) &&
+    /const pLimit = numParam\('limit', args\.limit, \{ min: 1, max: 30, def: 10, int: true \}\)/.test(neb57) &&
+      /const pHops = numParam\('hops', args\.hops, \{ min: 0, max: 3, def: 2, int: true \}\)/.test(neb57) &&
       /const pWeight = numParam\('min_weight', args\.min_weight, \{ min: 0, max: 1, def: 0\.5 \}\)/.test(neb57) &&
-      /const pMh = numParam\('maxHops', args\.maxHops, \{ min: 1, max: 12, def: 6 \}\)/.test(neb57) &&
-      /const pHubs = numParam\('hubs', args\.hubs, \{ min: 1, max: HUB_CAP, def: 10 \}\)/.test(neb57) &&
-      /const pNb = numParam\('neighbors', args\.neighbors, \{ min: 1, max: 40, def: 12 \}\)/.test(neb57) &&
+      /const pMh = numParam\('maxHops', args\.maxHops, \{ min: 1, max: 12, def: 6, int: true \}\)/.test(neb57) &&
+      /const pHubs = numParam\('hubs', args\.hubs, \{ min: 1, max: HUB_CAP, def: 10, int: true \}\)/.test(neb57) &&
+      /const pNb = numParam\('neighbors', args\.neighbors, \{ min: 1, max: 40, def: 12, int: true \}\)/.test(neb57) &&
       !/Number\(args\.\w+\) \|\|/.test(neb57),
     '调用点',
   )
@@ -5863,7 +5863,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     nebCoreSrc75.includes('export const HUB_CAP = 40') &&
       nebCoreSrc75.includes('return Math.min(HUB_CAP, n)') &&
       nebSrc75.includes("import { HUB_CAP } from './host/nebula.js'") &&
-      nebSrc75.includes("numParam('hubs', args.hubs, { min: 1, max: HUB_CAP, def: 10 })") &&
+      nebSrc75.includes("numParam('hubs', args.hubs, { min: 1, max: HUB_CAP, def: 10, int: true })") &&
       nebSrc75.includes('上限 ${HUB_CAP}') &&
       !nebSrc75.includes('默认 10，上限 40'),
     'HUB_CAP',

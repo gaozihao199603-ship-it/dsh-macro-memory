@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 宏记忆 · 星图 · 宿主插件 [macro-fusion 0.2.11]
  *
  * 干三件事：
@@ -76,14 +76,21 @@ function pad(text, width) {
  * 合规就原样照办（0 也照办），不合规就夹/退回默认 **并且带一句话** 出来。
  * @returns {{value:number, note:string}} note 为空 = 不需要解释
  */
-function numParam(name, raw, { min, max, def }) {
+function numParam(name, raw, { min, max, def, int = false }) {
   if (raw === void 0 || raw === null || String(raw).trim() === '') return { value: def, note: '' }
   const n = Number(raw)
   if (!Number.isFinite(n)) {
     return { value: def, note: `${name} 给的是「${String(raw)}」，不是数字——这次按默认 ${def} 算，不是你给的那个值。` }
   }
   const clamped = Math.max(min, Math.min(max, n))
-  if (clamped === n) return { value: n, note: '' }
+  if (clamped === n) {
+    // [local-patch 2026-12-13 P115] 条数类参数（hubs / neighbors / limit / hops / maxHops / chars）给小数时，
+    // 下游 Math.floor 静默抹零头；这里点名按几算。min_weight 是真小数，不传 int。
+    if (int && !Number.isInteger(n)) {
+      return { value: Math.floor(n), note: `${name} 给的是「${n}」，只能是整数——这次按 ${Math.floor(n)} 算（零头不算）。` }
+    }
+    return { value: n, note: '' }
+  }
   return { value: clamped, note: `${name} 给的是「${n}」，超出 ${min}–${max}，这次按 ${clamped} 算——结果是被改过的条件算出来的，不是你给的那个。` }
 }
 
@@ -236,8 +243,8 @@ export function apply(ctx) {
           ? args.memory_ids.filter((x) => typeof x === 'string' && x.trim() && !isHiddenId(hidden, x))
           : []
         if (!query && ids.length === 0) return 'nebula_recall 需要 query 或 memory_ids 至少一个。'
-        const pLimit = numParam('limit', args.limit, { min: 1, max: 30, def: 10 })
-        const pHops = numParam('hops', args.hops, { min: 0, max: 3, def: 2 })
+        const pLimit = numParam('limit', args.limit, { min: 1, max: 30, def: 10, int: true })
+        const pHops = numParam('hops', args.hops, { min: 0, max: 3, def: 2, int: true })
         const notes = [pLimit.note, pHops.note].filter(Boolean)
         // [macro-fusion 0.4.0 · P4] 两个开关默认开：实体层只读不写，动态跳数只省不亏。
         // 关法三条：工具参数 entity=false / dynamic_hops=false，或环境变量 NEBULA_ENTITY_LAYER=0
@@ -306,7 +313,7 @@ export function apply(ctx) {
           }
           return `星图里没有 id=${id} 的记忆。这不等于「记忆没了」：图里现有 ${total} 条节点，可能是刚写还没入图（约 12s 一轮巡检），也可能是 id 不对（裸 id 给前 12 位就够）。可以先用 nebula_recall 搜关键词确认。`
         }
-        const pNb = numParam('neighbors', args.neighbors, { min: 1, max: 40, def: 12 })
+        const pNb = numParam('neighbors', args.neighbors, { min: 1, max: 40, def: 12, int: true })
         const max = pNb.value
         const lines = [
           `# ${d.title || d.label}`,
@@ -425,7 +432,7 @@ export function apply(ctx) {
         // [macro-fusion 0.18.0 · W4-B] 同 nebula_link：先等建图，别让 facade 的空门面
         // 被读成「 nebula.path is not a function」。
         await nebula.ensureFresh()
-        const pMh = numParam('maxHops', args.maxHops, { min: 1, max: 12, def: 6 })
+        const pMh = numParam('maxHops', args.maxHops, { min: 1, max: 12, def: 6, int: true })
         const raw = await nebula.path(a, b, { maxHops: pMh.value })
         const r = filterPathResult(raw, hidden)
         if (r?.privateBlocked) {
@@ -530,7 +537,7 @@ export function apply(ctx) {
         // 给 20 也只出 12 条，且正文不说到没说完——「枢纽就这几个」是读者自己补的结论。
         // [macro-fusion 0.2.75] 夹参数的一个数、正文里那句上限、schema 里那句上限原来各写一遍，
         // 现在都读 HUB_CAP，一处改、三处一起动。
-        const pHubs = numParam('hubs', args.hubs, { min: 1, max: HUB_CAP, def: 10 })
+        const pHubs = numParam('hubs', args.hubs, { min: 1, max: HUB_CAP, def: 10, int: true })
         const o = filterStatsOverview(await nebula.overviewAsync({ hubs: pHubs.value }), hidden)
         const s = o.stats || {}
         const top = o.hubs
@@ -614,7 +621,7 @@ export function apply(ctx) {
           return '记忆体检：星图里还没有节点（图是空的），这次体检等于没算——「0 项」不是「很干净」。等星图建起来（约 12s 一轮巡检）再查一次；记忆本身没受影响。'
         }
         const items = h.items || {}
-        const pLim = numParam('limit', args.limit, { min: 1, max: 20, def: 6 })
+        const pLim = numParam('limit', args.limit, { min: 1, max: 20, def: 6, int: true })
         const limit = pLim.value
         const NAME = {
           dup: '疑似重复',
@@ -738,10 +745,10 @@ export function apply(ctx) {
           : []
         const query = String(args.query || '').trim()
         if (ids.length === 0 && !query) return 'nebula_bridge 需要 memory_ids 或 query 至少一个。'
-        const pLim = numParam('limit', args.limit, { min: 1, max: 12, def: 4 })
-        const pChars = numParam('chars', args.chars, { min: 200, max: 4000, def: 900 })
+        const pLim = numParam('limit', args.limit, { min: 1, max: 12, def: 4, int: true })
+        const pChars = numParam('chars', args.chars, { min: 200, max: 4000, def: 900, int: true })
         const pWeight = numParam('min_weight', args.min_weight, { min: 0, max: 1, def: 0.5 })
-        const pHops = numParam('hops', args.hops, { min: 0, max: 2, def: 1 })
+        const pHops = numParam('hops', args.hops, { min: 0, max: 2, def: 1, int: true })
         const notes = [pLim.note, pChars.note, pWeight.note, pHops.note].filter(Boolean)
         const raw = nebula.bridge({
           ids,
