@@ -972,6 +972,16 @@ const recall = [
     /memory_link\(action="mute", pairs=\[\["0ms[a-z0-9]+","0ms[a-z0-9]+"\],\["0ms[a-z0-9]+","0ms[a-z0-9]+"\]\]\)/.test(panel7.body),
     (panel7.body.match(/一次摘掉：[^\n]*/) ?? [''])[0].slice(0, 120))
 
+  // [local-patch 2026-12-13 P130] 命令只许覆盖「上面列出来的」那几跳：limit=1 时列 1 行、命令却摘 2 跳，
+  // 另一跳读者一眼没看见；差分也要写出来，不许让人以为一次就摘干净了。
+  const panel7b = NB.readSuspectPanel({ workspace: ws7, limit: 1 })
+  const cmd7b = (panel7b.body.match(/一次摘掉：[^\n]*/) ?? [''])[0]
+  const pairsIn7b = (cmd7b.match(/\["0ms/g) ?? []).length
+  ok('N17b limit=1 时命令只带列出来的那一跳', pairsIn7b === 1, `${pairsIn7b} 对 / ${cmd7b.slice(0, 90)}`)
+  ok('N17c 还有没列出来的跳时，命令旁边说清「还剩几跳、怎么分批」',
+    /只带走列出的 1 跳/.test(panel7b.body) && /还剩 1 跳/.test(panel7b.body) && /limit 调大/.test(panel7b.body),
+    panel7b.body.split('\n').filter((l) => /只带走|还剩/.test(l)).join(' | ').slice(0, 160))
+
   // 真走 memory_link(pairs=…)：一支能断、一支不存在 → 逐对报成败，成的那跳当场销账
   const LINK7 = await import(pathToFileURL(join(root, 'lib', 'macro', 'defs', 'link.js')).href)
   const calls7 = []
