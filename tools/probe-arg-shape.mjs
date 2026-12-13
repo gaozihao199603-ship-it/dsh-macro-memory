@@ -152,6 +152,16 @@ ok(uKw.text.includes('有 1 项不是字符串') && uKwHit.text.includes(shortId
 const uStatBad = await call('memory_update', { id: shortId, status: 'gone' })
 ok(uStatBad.text.includes('gone 不在 active/stale/archived'), 'P185d status 写错字符串仍按旧口径说明（正对照）', uStatBad.text.slice(0, 260))
 
+// [local-patch 2026-12-14 P186] Number(true)=1、Number(['3'])=3：布尔与数组被悄悄当成条数 / 预算。
+const nbTrue = await call('memory_read', { id: shortId, neighbors: true })
+ok(nbTrue.text.includes('neighbors 要给成数字'), 'P186a read 的 neighbors:true 要说形状', nbTrue.text.slice(0, 260))
+const nbArr = await call('memory_read', { id: shortId, neighbors: ['0'] })
+ok(nbArr.text.includes('neighbors 要给成数字') && nbArr.text.includes('数组'), 'P186b read 的 neighbors 数组要说形状', nbArr.text.slice(0, 260))
+const limBool = await call('memory_admin', { action: 'cost', limit: true })
+ok(limBool.text.includes('limit 要给成数字'), 'P186c 面板的 limit:true 要说形状', limBool.text.slice(0, 260))
+const budBool = await call('memory_read', { id: shortId, budget: true })
+ok(budBool.text.includes('budget 要给成数字'), 'P186d budget:true 要说形状', budBool.text.slice(0, 260))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

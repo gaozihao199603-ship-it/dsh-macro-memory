@@ -1,3 +1,14 @@
+## P186 · 条数与预算参数收到布尔 / 数组时被 Number() 悄悄转成数字（2026-12-14）
+
+**病。** `countParam`（read 的 neighbors、search 的部分条数）、`limitOf`（面板的 limit）、`budgetOf`（budget）都以 `Number(raw)` 开头：`Number(true)=1`、`Number(['0'])=0`、`Number(['3'])=3`。于是 `neighbors:true` 静默变成「带 1 条邻居」，`neighbors:['0']` 静默等于「不带邻居」，`limit:true` 静默按 1 条、`budget:true` 静默按 1 token 再判「比最小预算还小」。回执里没有一句说明，读者会以为按自己给的数算了。
+
+**改法。** 三个解析口在 `Number()` 之前先判形状：只接受 `number` 与字符串（空串仍按没给）；数组、布尔、对象返回默认值并附说明——
+- `countParam`：「neighbors 要给成数字（条数），你给的是 布尔值（true）——这次按默认 12 条算，不是你给的那个。」
+- `limitOf`：「limit 要给成数字（条数），你给的是 …——这次按默认 N 条算。」
+- `budgetOf`：「budget 要给成数字（token 数），你给的是 …——这次按不限额给（回执仍会报成本）。」
+
+**判据。** `tools/probe-arg-shape.mjs` 52→56：P186a neighbors:true 说形状、P186b neighbors 数组说形状且点出「数组」、P186c cost 面板的 limit:true 说形状、P186d budget:true 说形状。红证：stash `shared.js`/`panel.js`/`tokencost.js` → `FAILURES: 4`，恢复后 `ALL PASS — 56 passed`。
+
 ## P185 · update 的 status / project / keywords：数组被 String() 后理由反着说（2026-12-14）
 
 **病。** `updateDropped` 拿 `parsed.status` 直接查枚举，数组 `["stale"]` 不命中，回执 `String()` 之后却印出「status（stale 不在 active/stale/archived 里）」——念的值本身合法，理由完全反了；`project:["甲","乙"]` 因类型不是字符串落到「fact 层不接受项目归属」，而 fact 明明收字符串项目名；`keywords:["新词",5]` 里 5 被 `normalizeKeywords` 丢掉，回执只写「✅ 已更新：keywords」。

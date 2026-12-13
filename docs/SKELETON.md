@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 178.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1116.2 KB |
+| `lib/macro` | 60 | 1117.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -79,7 +79,7 @@
 | `lib/macro/links.js` | 28.5 | `PENDING_REASONS:29` `REASON_ORDER:43` `reasonCounts:52` `PENDING_MAX:67` `PENDING_TTL_MS:69` `MISSING_GRACE_MS:84` `hiddenPendingCount:100` `readPending:105` `queuePending:185` `dropPending:199` `pendingCount:210` `MIN_STEP_MS:229` `LINK_CALL_MS:240` `LINKS_PER_WRITE:250` `LINK_BATCH_MS:258` `isTimedOut:264` `describeMs:272` `withBudget:281` `flushPending:308` `pendingReport:412` `isLinkedText:472` `isSelfPairText:483` `saysMissingNodes:493` `isNotReady:507` `planFixDebts:544` `retargetPending:570` `dropDeadPending:584` |
 | `lib/macro/list.js` | 18.4 | `LIST_LEVELS:23` `LIST_SORTS:24` `LIST_STATUSES:25` `LIST_DEFAULT_LIMIT:27` `LIST_MAX_LIMIT:28` `LIST_MAX_OFFSET:29` `LIST_PREVIEW_DEFAULT:30` `LIST_PREVIEW_MAX:31` `listPage:129` `libraryCounts:225` `renderListPage:311` `runList:340` `listModeNotes:345` |
 | `lib/macro/neighbor.js` | 59.8 | `NEIGHBOR_DEFAULT_MAX:25` `NEIGHBOR_DEFAULT_CHARS:27` `NEIGHBOR_MIN_QUERY:29` `NEIGHBOR_SEEN_MAX:31` `NEIGHBOR_SCAN_MAX:33` `NEIGHBOR_OFFTOPIC_KEEP:45` `NEIGHBOR_OFFTOPIC_SCORE:53` `NEIGHBOR_MIN_SCORE:60` `NEIGHBOR_TAIL_RESERVE:73` `NEIGHBOR_UNRELATED_MARK:79` `NEIGHBOR_SUSPECT_TURNS:92` `NEIGHBOR_SUSPECT_MAX:94` `NEIGHBOR_SUSPECT_DECAY:101` `NEIGHBOR_FIX_MAX:107` `NEIGHBOR_FIX_KEEP_DAYS:113` `NEIGHBOR_TURN_MAX_CHARS:123` `NEIGHBOR_TURN_MIN_BLOCK:131` `NEIGHBOR_SOLO_EDGE_SCORE:141` `appendNeighborLog:155` `neighborSourceIdOf:173` `readSuspectLedger:186` `clearSuspectEdge:232` `readNeighborFixLedger:260` `recordNeighborFix:324` `readNeighborFixes:349` `dropNeighborFix:367` `readSuspectPanel:389` `NEIGHBOR_TOOL:476` `NEIGHBOR_SOURCE_KIND:478` `neighborQueryOf:486` `neighborTokens:519` `injectedIdsOf:558` `injectedCharsOf:590` `neighborBlockOf:640` `createNeighborInjector:819` |
-| `lib/macro/panel.js` | 5.0 | `PANEL_BRAND:17` `panelHead:20` `panelText:27` `stripHead:38` `limitOf:58` `CARD_DETAIL_MAX:90` `cardTitle:92` |
+| `lib/macro/panel.js` | 5.4 | `PANEL_BRAND:18` `panelHead:21` `panelText:28` `stripHead:39` `limitOf:59` `CARD_DETAIL_MAX:95` `cardTitle:97` |
 | `lib/macro/platform.js` | 9.1 | `PLATFORMS:27` `currentPlatform:35` `pathFor:44` `isWindows:48` `isMac:53` `isLinux:58` `currentArch:63` `udsMaxPathBytes:71` `normalizePathNFC:80` `browserOpenSpec:88` `macGuiPath:104` `platformName:129` `SAMPLE_HOME:140` `homeFor:150` `defaultDshHome:163` `resolveMacroHome:174` `resolveMemoryHome:186` `HOME_HINT:191` `hostFacts:197` |
 | `lib/macro/portability.js` | 37.7 | `LEVELS:34` `portableDbPath:85` `nebulaDbPath:96` `splitLevelsArg:108` `collectEntries:120` `normalizeEntry:148` `readLinkRows:175` `parseNodeId:210` `workspaceKeyOf:220` `attachLinks:254` `entryToLine:283` `toJsonl:293` `humanTime:300` `toMarkdown:311` `cardIinOk:368` `luhnOk:383` `cnIdOk:401` `scanSensitive:426` `sensitiveReport:456` `importStamp:470` `parseJsonl:478` `importJsonl:633` `restoreLinks:797` `exportMemories:869` `writeExportFile:908` `readImportFile:928` |
 | `lib/macro/precomputed.js` | 12.4 | `hiddenSignature:60` `precomputedMode:69` `precomputedFile:74` `precomputedKey:118` `precomputedWatermark:152` `precomputedValid:166` `precomputedLookup:206` `precomputedBump:224` `precomputedStore:250` `PRECOMPUTED_HIT_THRESHOLD:297` `PRECOMPUTED_WINDOW_MS:298` |
@@ -93,14 +93,14 @@
 | `lib/macro/render.js` | 1.1 | `errText:9` `renderToolText:15` |
 | `lib/macro/revisions.js` | 15.6 | `dropPrivateEraHistory:54` `resyncValidityCurrent:78` `currentRow:115` `applyPatches:153` `appendTo:178` `shrinkGuard:190` `REWRITE_MIN:209` `rewriteGuard:211` `saveRevision:226` `revisionCount:265` `listRevisions:277` `revisionContent:298` `revisionNote:320` |
 | `lib/macro/secret.js` | 5.5 | `secretKindLabel:46` `recordSecretHits:62` `secretNote:87` `importSecretNote:110` |
-| `lib/macro/shared.js` | 8.0 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `hiddenHit:30` `shapeOf:52` `shapeArgError:60` `boolArg:74` `safeJson:86` `pick:95` `countParam:117` `neighborSection:146` `neighborGapNote:160` |
+| `lib/macro/shared.js` | 8.3 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `hiddenHit:30` `shapeOf:52` `shapeArgError:60` `boolArg:74` `safeJson:86` `pick:95` `countParam:117` `neighborSection:150` `neighborGapNote:164` |
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
 | `lib/macro/slots.js` | 12.3 | `clausesOf:64` `timeOnlyOf:72` `timeInOf:80` `conclusionOf:86` `slotsOf:100` `SLOT_LABELS:152` `slotsLineOf:160` `saveSlots:187` `deleteSlots:216` `readSlots:232` `slotsNote:277` |
 | `lib/macro/snapshot.js` | 54.4 | `sqliteAvailable:70` `sqliteReason:75` `SNAPSHOT_KEEP:88` `SNAPSHOT_GAP_MS:90` `stampOf:97` `snapshotDir:113` `listSnapshots:147` `pruneSnapshots:174` `dataMtimeOf:195` `takeSnapshot:214` `VERSION_KEEP:294` `versionDir:297` `listVersionArchives:344` `pluginVersion:390` `archiveVersion:405` `humanBytes:468` `restoreHint:484` `SNAPSHOT_LEVELS:520` `openReadOnly:523` `withReadOnly:566` `readShape:584` `shapeDiff:622` `pickSnapshot:641` `compareWithLive:684` `pickByStamp:808` `restorePlan:837` `restoreMissingNote:937` `levelTally:946` `compareLines:965` `snapshotScope:1017` `humanStamp:1026` `readSnapshotPanel:1046` `createSnapshotGuard:1164` |
 | `lib/macro/spend.js` | 14.1 | `WASTE_MIN_HITS:33` `readSpend:84` `readSpendPanel:161` |
 | `lib/macro/store.js` | 12.1 | `macroHome:31` `dirKeyOf:50` `ledgerPath:67` `pendingPath:72` `neighborSeenPath:86` `neighborSuspectPath:102` `neighborFixesPath:116` `NEIGHBOR_SEEN_MAX_IDS:128` `pruneNeighborSeen:145` `readJsonlDetail:209` `readJsonl:244` `appendJsonlDetail:253` `appendJsonl:259` |
 | `lib/macro/supersede.js` | 18.2 | `SUPERSEDE_ROWS:15` `SUPERSEDE_MAX:16` `SUPERSEDE_SIM:17` `SUPERSEDE_REPEAT:18` `tokensOf:40` `conflictOf:186` `supersedeMode:230` `conflictCandidatesOf:240` `supersedeSuggestNote:281` `supersedeApplyLead:292` `DUP_HEAD:309` `DUP_TITLE:312` `duplicateCandidatesOf:322` `supersedeAdvice:360` |
-| `lib/macro/tokencost.js` | 4.5 | `COST_SHOW_MIN:22` `COST_HINT_MIN:25` `BUDGET_MIN:28` `estTokens:31` `fmtTokens:39` `budgetOf:54` `costSentence:75` `readCostTail:84` |
+| `lib/macro/tokencost.js` | 4.9 | `COST_SHOW_MIN:24` `COST_HINT_MIN:27` `BUDGET_MIN:30` `estTokens:33` `fmtTokens:41` `budgetOf:56` `costSentence:81` `readCostTail:90` |
 | `lib/macro/tools.js` | 5.3 | `createUnifiedTools:87` `createAliasTools:107` |
 | `lib/macro/topicpages.js` | 13.2 | `TOPIC_MIN_SHARED_KEYWORDS:30` `TOPIC_MIN_MEMBERS:31` `TOPIC_MIN_GRAPH_LINKS:32` `TOPIC_PAGE_MEMBER_MAX:41` `TOPIC_TITLE_MAX:43` `TOPIC_SUMMARY_MAX:45` `topicPagesMode:48` `keywordsOf:63` `topicRowsOf:112` `sharedKeywords:137` `buildTopicPages:160` `pageBytesOf:264` `coveredBytesOf:274` `inflateRatioOf:287` `topicNavOf:297` |
 | `lib/macro/tree.js` | 6.7 | `treeOf:49` `treeNote:128` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 808.9 |
+| `docs/CHANGELOG.md` | 809.0 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 224.0 |
+| `docs/EVAL-CLAIMS.md` | 224.3 |
 | `docs/GLOSSARY.md` | 15.6 |
-| `docs/INTERNAL.md` | 2130.7 |
+| `docs/INTERNAL.md` | 2132.2 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |
