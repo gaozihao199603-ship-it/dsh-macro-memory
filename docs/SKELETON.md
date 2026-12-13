@@ -23,13 +23,13 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 17 | 170.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1043.4 KB |
+| `lib/macro` | 60 | 1044.1 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1290.8 KB |
-| `vendor/meow-memory` | 2 | 1186.8 KB |
+| `vendor/meow-memory` | 2 | 1187.5 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
 ## 3. 模块清单（lib/**，导出名:行号）
@@ -178,7 +178,7 @@
 
 | 文件 | 角色 | 表（名称:行号） |
 | --- | --- | --- |
-| `vendor/meow-memory/lib/index.js` | meow 七层记忆库与工具实现 | soul:556 · user:557 · project:558 · fact:561 · lesson:563 · topic:566 · rules:569 · dream_log:678 · windows:687 · dream_meta:698 · dream_skip:702 · <REVISION_TABLE>:11197 · <VALIDITY_TABLE>:11267 |
+| `vendor/meow-memory/lib/index.js` | meow 七层记忆库与工具实现 | soul:556 · user:557 · project:558 · fact:561 · lesson:563 · topic:566 · rules:569 · dream_log:678 · windows:687 · dream_meta:698 · dream_skip:702 · <REVISION_TABLE>:11206 · <VALIDITY_TABLE>:11276 |
 | `vendor/dsh-memory-nebula/lib/host/store.js` | nebula 只读索引 sidecar | links:37 · meta:45 · cache:49 · events:54 · mutes:61 · blueprints:68 · blueprint_nodes:78 · blueprint_publishes:97 · star_regions:108 |
 
 ## 7. 前端与产物
@@ -207,7 +207,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 209.7 |
+| `docs/EVAL-CLAIMS.md` | 209.8 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2087.6 |
 | `docs/INTRO.md` | 9.5 |

@@ -10966,6 +10966,15 @@ function tokenDiff(a, b) {
 function updateDropped(parsed, found, importanceRaw, importanceKept, keywordsGave) {
   const has = (k) => parsed[k] !== void 0 && parsed[k] !== null;
   const dropped = [];
+  // [local-patch 2026-12-13 P113] content 只给空白（或给了非字符串）时 patch 里根本没这一项，
+  // 回执却落到「（只给了 id，别的字段一个都没带。）」——明明给了，只是没内容。
+  if (has("content")) {
+    if (typeof parsed.content === "string" && parsed.content.trim() === "") {
+      dropped.push(`content（给的是「${String(parsed.content)}」——只有空白，当成没给，正文没有动）`);
+    } else if (typeof parsed.content !== "string") {
+      dropped.push(`content（给的是 ${typeof parsed.content}，不是字符串，正文没有动）`);
+    }
+  }
   // [local-patch 2026-12-13 P28] 越界的 importance 会被夹到 1–4（P28），夹过就得说，不能当没发生。
   // [local-patch 2026-12-13 P90] 带小数的 importance 会先 Math.round 再夹：2.7 → 3、2.4 → 2，
   // 原先一个字不说（remember 那边早有「不是整数」的说明，update 这条漏了）。

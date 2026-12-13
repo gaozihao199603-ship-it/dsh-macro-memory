@@ -31,6 +31,18 @@ ok(cm.includes('只能是整数字数') && cm.includes('零头不算'), 'R2 cont
 const clean = await run({ k: 2, content_max: 200 })
 ok(!clean.includes('零头不算'), 'R3 整数参数不多话（正对照）', clean.split('\n')[1])
 
+// ── P113 只给空白正文时，回执不许说「只给了 id」 ──
+const madeKw = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']
+const madeOne = await eng.call('memory_remember', { content: '癸项目 备用钥匙在前台', project: '癸', keywords: madeKw, importance: 2 }, exec)
+const oneId = String(madeOne?.text ?? '').match(/id=([0-9a-z-]+)/i)?.[1] ?? ''
+const upd = (args) => eng.call('memory_update', { id: oneId, ...args }, exec).then((r) => String(r?.text ?? ''))
+const blank = await upd({ content: '   ' })
+ok(blank.includes('只有空白') && !blank.includes('只给了 id'), 'R4 只给空白正文要说清「只有空白」', blank.split('\n')[0])
+const empty = await upd({ content: '' })
+ok(empty.includes('只有空白') && !empty.includes('只给了 id'), 'R5 空串同样说清，不许说只给了 id', empty.split('\n')[0])
+const real = await upd({ status: 'archived' })
+ok(real.includes('已更新') && !real.includes('只有空白'), 'R6 改状态照旧成功（正对照）', real.split('\n')[0])
+
 eng.close()
 try { rmSync(home, { recursive: true, force: true }) } catch {}
 try { rmSync(ws, { recursive: true, force: true }) } catch {}
