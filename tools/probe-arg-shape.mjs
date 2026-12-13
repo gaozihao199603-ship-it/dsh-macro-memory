@@ -256,6 +256,18 @@ ok(scopeNum.text.includes('scope 要给成字符串') && scopeNum.text.includes(
 const scopeOk = await call('memory_remember', { content: 'P201 合法的 private 一条', project: 'p201', keywords: ['乙'], importance: 2, scope: 'private' })
 ok(scopeOk.text.includes('记忆已写入') && !scopeOk.text.includes('scope 只认'), 'P201d 合法 scope 照常写（正对照）', scopeOk.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P202] docId/docTitle/corrected/overwrite 给错形状以前一声不吭。
+const docIdNum = await call('memory_remember', { content: 'P202 docId 给数字', project: 'p202', keywords: ['甲'], importance: 2, docId: 5 })
+ok(docIdNum.text.includes('docId 要给成字符串') && docIdNum.text.includes('一条都没写'), 'P202a docId 给数字要拒绝', docIdNum.text.slice(0, 240))
+const docTitleNum = await call('memory_remember', { content: 'P202 docTitle 给数字', project: 'p202', keywords: ['甲'], importance: 2, docTitle: 7 })
+ok(docTitleNum.text.includes('docTitle 要给成字符串'), 'P202b docTitle 给数字要拒绝', docTitleNum.text.slice(0, 240))
+const owStr = await call('memory_remember', { content: 'P202 overwrite 给字符串', project: 'p202', keywords: ['甲'], importance: 2, overwrite: 'yes' })
+ok(owStr.text.includes('overwrite 要给成') && owStr.text.includes('boolean'), 'P202c overwrite 给字符串要拒绝', owStr.text.slice(0, 240))
+const corrStr = await call('memory_remember', { content: 'P202 corrected 给字符串', project: 'p202', keywords: ['甲'], importance: 2, corrected: 'yes' })
+ok(corrStr.text.includes('corrected 要给成') && corrStr.text.includes('boolean'), 'P202d corrected 给字符串要拒绝', corrStr.text.slice(0, 240))
+const docOk = await call('memory_remember', { content: 'P202 docId 给字符串', project: 'p202', keywords: ['乙'], importance: 2, docId: 'doc-202' })
+ok(docOk.text.includes('记忆已写入') && !docOk.text.includes('要给成'), 'P202e docId 给字符串照常（正对照）', docOk.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

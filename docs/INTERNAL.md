@@ -140,6 +140,15 @@
 
 # 内部日志（INTERNAL）
 
+## P202 · 可选字段给错形状，回执当没这回事（2026-12-14）
+
+`memory_remember({..., docId: 5})` 写进去了，但「整篇取回」的分组没建；`docTitle: 7` 同理。`overwrite: "yes"`、`corrected: "yes"` 也不吭声——前者是「允许压缩正文」的逃生口、后者是「来自用户纠正」的标记，错形状被静默忽略时，调用方以为开关拨了。
+
+- 病：`lib/macro/defs/remember.js` 只把字符串形状的 `docId`/`docTitle` 与布尔形状的 `overwrite`/`corrected` 交给上游，别的形状直接落空，回执没有一格说「这几个参数没生效」。
+- 改法（标 `[local-patch 2026-12-14 P202]`）：`execute` 入口按 schema 的声明逐个验形状，错的抛 `shapeArgError`（布尔字段用「要给成 true 或 false（boolean）」的说法），一条都不写。
+- 判据：`probe-arg-shape` 90→95（P202a–e：四个错形状 + `docId` 字符串正对照）。红证：抽掉守卫，a–d 四条转红。
+
+
 ## P201 · 写记忆时 scope 拼错一个字母，边界就悄悄放宽了（2026-12-14）
 
 `memory_remember({..., scope: "privet"})` 以前照写：`lib/macro/defs/remember.js` 把 `args.scope` 原样交给 `recordOwnerFor`，`lib/core/owner.js` 的 `normalizeScope` 对认不出的值**退回该层默认**（fact → workspace），回执只说「记忆已写入」。用户以为收窄成只有自己看得见，实际同工作区所有 agent 都能搜到；`scope: 3` 同样不吭声。
