@@ -79,6 +79,40 @@ const restorePart = aHist.text.split('可 restore 的旧版')[1] ?? ''
 ok(!restorePart.includes('P177 私密草稿') && aHist.text.includes('P177 私密草稿　←当前'), 'P177b private 草稿只作为当前正文出现，不许进可退旧版', aHist.text.slice(0, 260))
 ok(back3.text.includes('private 时期留下的旧版正文已清掉'), 'P177c 回执只清 private 那一段', back3.text.slice(0, 220))
 
+// [local-patch 2026-12-14 P179] P177 只 ALTER 不补值：老库里已有的 private 行 private_since 是 NULL，
+// 改成 workspace 时按 since=0 把全部历史清掉——安全方向对，但要把「补值」本身钉住。
+const { DatabaseSync } = await import('node:sqlite')
+const dbFile = join(ws, '.dsh-meow', 'memory.db')
+const sql = (q) => {
+  const d = new DatabaseSync(dbFile)
+  try { return d.exec(q) } finally { d.close() }
+}
+const scalar = (q) => {
+  const d = new DatabaseSync(dbFile)
+  try { return d.prepare(q).get() } finally { d.close() }
+}
+const w4 = await call('memory_remember', { content: 'P179 公开第一版', project: 'p175s', keywords: ['老库'], importance: 2 }, A)
+const id4 = /id=([0-9a-z-]+)/.exec(w4.text)?.[1] ?? ''
+await call('memory_update', { id: id4, content: 'P179 公开第二版' }, A)
+await call('memory_update', { id: id4, scope: 'private' }, A)
+await call('memory_update', { id: id4, content: 'P179 私密草稿' }, A)
+// 模拟 P177 之前写下的 private 行：列在、值是 NULL
+sql(`UPDATE mem_owner SET private_since = NULL WHERE id = '${id4}'`)
+// 新进程第一次打开库时 ensureTable 会补值；这里用一个新建的 store 实例模拟「新进程」
+const { createOwnerStore } = await import(pathToFileURL(at('lib', 'core', 'owner.js')).href)
+const freshDb = new DatabaseSync(dbFile)
+const freshStore = createOwnerStore(freshDb)
+void freshStore.available
+const since = scalar(`SELECT private_since FROM mem_owner WHERE id = '${id4}'`)?.private_since
+ok(Number(since) > 0, 'P179a 老库 private 行的 private_since 会被补上（不再是 NULL）', String(since))
+// 再退回 NULL，验证方向：分不清哪段是私密时期时宁可多清，不把草稿留在历史里
+sql(`UPDATE mem_owner SET private_since = NULL WHERE id = '${id4}'`)
+const back4 = await call('memory_update', { id: id4, scope: 'workspace' }, A)
+const hist4 = await call('memory_read', { id: id4, history: true }, B)
+const restore4 = hist4.text.split('可 restore 的旧版')[1] ?? ''
+ok(!restore4.includes('P179 私密草稿'), 'P179b 老库条目改成 workspace 后，私密草稿不许进可退旧版', hist4.text.slice(0, 220))
+ok(back4.text.includes('旧版正文已清掉'), 'P179c 老库条目的回执也要说清清掉了旧版', back4.text.slice(0, 220))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 await eng.close()

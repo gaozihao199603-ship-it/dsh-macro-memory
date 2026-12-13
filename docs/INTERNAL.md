@@ -1,5 +1,11 @@
 # 内部日志（INTERNAL）
 
+## P179 · 老库补了列没补值，改成公开时又把历史清光（2026-12-14）
+
+- 病：P177 给 `mem_owner` 加 `private_since` 时只用 `ALTER TABLE`，老库里已经是 private 的行这一列是 NULL。`privateSinceOf` 读到 0，`dropPrivateEraHistory({since:0})` 就把这条全部留底删掉——P176 之前的行为又回来了（private 之前的公开历史一起没了）。
+- 改法：`lib/core/owner.js` 的 `ensureTable` 在 ALTER 之后补一句 `UPDATE mem_owner SET private_since = COALESCE(created_at, updated_at, now) WHERE scope = 'private' AND private_since IS NULL`。老账分不清哪段是私密时期，按这条记录最早出现的时间当起点——宁可多清，不能把私密草稿留在历史里。
+- 判据：`tools/probe-scope-change.mjs` 16→19（P179a–c）：新开一个 store 实例（模拟新进程）后 NULL 会被补上；再退回 NULL 时改成 workspace，草稿不许进「可 restore 的旧版」，回执要说明清掉了旧版。红证 stash `lib/core/owner.js` → P179a 红，恢复 19/19。
+
 ## P178 · 形状不对的 id 与别名，不许强转成「查不到」和真别名（2026-12-14）
 
 - 病：`memory_admin({action:'why', id:123})` 把数字交给 `buildWhy`，回执说「查不到 123」；`compare` 同理。`memory_admin({action:'projects', aliases:[{from:1,to:2}]})` 里 `normalizeAliasInput` 直接 `String(from)`，于是「1」→「2」被当成真别名写进工作区别名表——一次形状错误变成了持久数据。
