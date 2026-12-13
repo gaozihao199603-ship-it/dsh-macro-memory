@@ -690,5 +690,22 @@ const wsD = join(tmp, 'ws-draft')
   )
 }
 
+// ── 九、scope 给错名字：说「没查」，不许静默按 all 跑（P58） ────────────────────
+{
+  const ws58 = join(tmp, 'ws-p58')
+  mkdirSync(ws58, { recursive: true })
+  const { audit } = cleanState()
+  const exec58 = { agent: { session: { header: { cwd: ws58 } } } }
+  const bad = String(await audit.execute({ scope: 'secrets' }, exec58))
+  check(
+    'P58a scope 拼错时明说「一条都没查」，不静默按 all 跑',
+    bad.includes('一条都没查') && bad.includes('secrets') && bad.includes('all'),
+    bad.split('\n')[0].slice(0, 120),
+  )
+  check('P58b 拼错 scope 不回 findings（不是「查过没发现问题」）', !bad.includes('宏记忆｜审计'), bad.split('\n')[0].slice(0, 80))
+  const good = String(await audit.execute({ scope: 'secret' }, exec58))
+  check('P58c 正确的 scope 照常出结果（合法路径没被堵）', good.includes('宏记忆｜审计'), good.split('\n')[0].slice(0, 80))
+}
+
 console.log(`\n${pass} pass / ${fail} fail`)
 if (fail > 0) process.exitCode = 1

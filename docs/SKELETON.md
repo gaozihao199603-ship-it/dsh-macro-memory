@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 15 | 164.2 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 58 | 1014.1 KB |
+| `lib/macro` | 58 | 1014.8 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
@@ -198,12 +198,12 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 793.5 |
+| `docs/CHANGELOG.md` | 793.6 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 202.5 |
+| `docs/EVAL-CLAIMS.md` | 202.6 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2082.7 |
 | `docs/INTRO.md` | 9.5 |
