@@ -444,6 +444,35 @@ ok('S11 拿不到工作区 → no-ws', S.takeSnapshot({ workspace: '   ' }).stat
   ok('W4b 正当的版本档照常列出来', listed.length === 2 && existsSync(victim), `${listed.length} 份`)
 }
 
+// ── P124 索引没了，盘上的版本档还在：不许念成 0 份、也不许每次启动再存一份 ────
+{
+  const { ws: vws } = wsWith(2)
+  const dir = S.versionDir(vws)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'memory-20260101-000000-v0.0.1.db'), 'x', 'utf8')
+  writeFileSync(join(dir, 'memory-20260102-000000-v0.0.2.db'), 'x', 'utf8')
+  const withoutIndex = S.listVersionArchives(vws)
+  ok(
+    'W5 索引不存在时，盘上的版本档照样列出来（版本号从文件名认）',
+    withoutIndex.length === 2 && withoutIndex[0].version === '0.0.2' && withoutIndex[1].version === '0.0.1',
+    JSON.stringify(withoutIndex.map((x) => [x.name, x.version])),
+  )
+  const same = S.archiveVersion({ workspace: vws, version: '0.0.2', dir: '.dsh-meow' })
+  const afterSame = S.listVersionArchives(vws)
+  ok(
+    'W5b 最新那份就是这个版本时不再重复存档（索引丢了也一样）',
+    same.status === 'same-version' && afterSame.length === 2,
+    `${same.status} ${afterSame.length}`,
+  )
+  const rolled = S.archiveVersion({ workspace: vws, version: '0.0.3', dir: '.dsh-meow', keep: 2 })
+  const afterRoll = S.listVersionArchives(vws)
+  ok(
+    'W6 轮转看得见盘上的旧档：keep=2 时删掉最老那份，剩两份',
+    rolled.status === 'archived' && rolled.removed === 1 && afterRoll.length === 2 && !afterRoll.some((x) => x.name.includes('20260101')),
+    `${rolled.status} removed=${rolled.removed} left=${afterRoll.map((x) => x.version).join(',')}`,
+  )
+}
+
 // ── P123 最新那份快照坏了，不许继续拿它当「库没变」的基线 ─────────────────────
 {
   const { ws: bws, db: bdb } = wsWith(2)
