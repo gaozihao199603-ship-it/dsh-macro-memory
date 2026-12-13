@@ -763,6 +763,45 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   await g53.close().catch(() => {})
 }
 
+// ── C22 只给 find、漏写 replace：不许当成「删掉这一段」还报「已更新」（P57） ──
+{
+  const wsC57 = join(tmp, 'ws-c57')
+  mkdirSync(wsC57, { recursive: true })
+  const g57 = await createMacroEngine({ dataDir: join(tmp, 'data-c57'), homeDir: join(tmp, 'home-c57'), projectDir: '.dsh-meow', withNebula: false, meow: { autoMigrate: false } })
+  const e57 = { cwd: wsC57, agentId: 'probe57', sessionId: 'probe57-1' }
+  const body57 = 'P57 探针：甲区的部署窗口在凌晨两点，回滚由我负责。'
+  const w57 = await g57.call('memory_remember', {
+    content: body57,
+    project: '全局',
+    keywords: ['P57', '探针', '补丁', 'replace', '删掉', '窗口', '回滚', '早餐', '面包', '牛奶', '口径', '13'],
+    importance: 2,
+  }, e57)
+  const id57 = /id=([0-9a-z-]+)/i.exec(String(w57.text ?? ''))?.[1] ?? ''
+  check('C22a 夹具写入成功', id57 !== '', String(w57.text ?? '').split('\n')[0].slice(0, 80))
+  const bare = await g57.call('memory_update', { id: id57, patch: [{ find: '凌晨两点' }] }, e57)
+  const bareText = String(bare.text ?? '')
+  check(
+    'C22b 漏写 replace 时说「这次没改」并点出 replace',
+    bareText.includes('这次没改') && bareText.includes('replace'),
+    bareText.split('\n')[0].slice(0, 120),
+  )
+  const after57 = await g57.call('memory_read', { id: id57, neighbors: 0 }, e57)
+  check(
+    'C22c 那一段原文还在（没有被静默删掉）',
+    String(after57.text ?? '').includes('凌晨两点') && String(after57.text ?? '').includes('回滚由我负责'),
+    String(after57.text ?? '').split('\n').slice(0, 2).join(' ').slice(0, 120),
+  )
+  const explicit = await g57.call('memory_update', { id: id57, patch: [{ find: '凌晨两点', replace: '' }] }, e57)
+  const explicitText = String(explicit.text ?? '')
+  const gone = await g57.call('memory_read', { id: id57, neighbors: 0 }, e57)
+  check(
+    'C22d 明写 replace: "" 仍照旧删掉那一段（合法路径没被堵）',
+    explicitText.includes('已更新') && !String(gone.text ?? '').includes('凌晨两点'),
+    explicitText.split('\n')[0].slice(0, 100),
+  )
+  await g57.close().catch(() => {})
+}
+
 await eng.close().catch(() => {})
 try {
   rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })

@@ -1,0 +1,8 @@
+docs\CHANGELOG.md
+docs\EVAL-CLAIMS.md
+docs\SKELETON.md
+lib\macro\defs\update.js
+README.md
+reports\FIX-2026-12-12-P1.md
+tools\baselines.json
+tools\probe-core.mjs
