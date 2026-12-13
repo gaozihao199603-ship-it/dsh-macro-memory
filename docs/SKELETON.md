@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 16 | 167.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 59 | 1024.9 KB |
+| `lib/macro` | 59 | 1025.8 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -54,7 +54,7 @@
 | `lib/core/trust.js` | 9.7 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:134` `listTrusted:144` `ensureTrust:187` |
 | `lib/dense/provision.js` | 5.5 | `DENSE_REPO:24` `DENSE_FILES:31` `denseModelReady:40` `pickDenseDir:58` `provisionDense:95` |
 | `lib/index.js` | 50.8 | `name:46` `version:47` `inject:48` `parseCjkWeight:51` `MACRO_DEFAULTS:60` `isVolatileRef:310` `readConfigRoot:318` `Config:341` `resolveConfig:432` `apply:459` |
-| `lib/macro/ambient.js` | 17.1 | `AMBIENT_NAME:28` `AMBIENT_ORDER:30` `AMBIENT_MAX_CHARS:32` `AMBIENT_MAX_CHARS_HARD:39` `AMBIENT_TTL_MS:41` `AMBIENT_RULE_MAX:43` `AMBIENT_RULE_CHARS:45` `AMBIENT_PROJECT_MAX:47` `AMBIENT_TODO_MAX:49` `AMBIENT_TODO_CHARS:50` `AMBIENT_TODO_FRESH_DAYS:52` `AMBIENT_TAIL_MARK:54` `AMBIENT_WIDE_CHARS:62` `ambientAllowed:74` `ambientEnabledOf:115` `ambientCharsOf:120` `cutByCodePoint:140` `buildAmbient:170` `createAmbient:299` |
+| `lib/macro/ambient.js` | 18.0 | `AMBIENT_NAME:29` `AMBIENT_ORDER:31` `AMBIENT_MAX_CHARS:33` `AMBIENT_MAX_CHARS_HARD:40` `AMBIENT_TTL_MS:42` `AMBIENT_RULE_MAX:44` `AMBIENT_RULE_CHARS:46` `AMBIENT_PROJECT_MAX:48` `AMBIENT_TODO_MAX:50` `AMBIENT_TODO_CHARS:51` `AMBIENT_TODO_FRESH_DAYS:53` `AMBIENT_TAIL_MARK:55` `AMBIENT_WIDE_CHARS:63` `ambientAllowed:75` `ambientEnabledOf:116` `ambientCharsOf:121` `cutByCodePoint:141` `buildAmbient:171` `createAmbient:315` |
 | `lib/macro/brand.js` | 4.0 | `BRAND_MAP:13` `brandText:33` `nameHints:44` `ORIGINAL_MARK:50` `withNameHints:61` `brandDeep:73` |
 | `lib/macro/bridge.js` | 7.1 | `DEFAULT_TOOL_WAIT_MS:28` `CONTENT_TOOLS:31` `createBridge:43` |
 | `lib/macro/chain.js` | 11.5 | `SUPERSEDE_MARK:36` `shortId:58` `prefixState:66` `headMatch:86` `supersededBy:98` `successionOf:115` `successionNote:186` |
@@ -200,14 +200,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 796.4 |
+| `docs/CHANGELOG.md` | 796.5 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 205.4 |
+| `docs/EVAL-CLAIMS.md` | 205.6 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2084.8 |
+| `docs/INTERNAL.md` | 2084.9 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

@@ -36,6 +36,8 @@ import {
   cutByCodePoint,
 } from '../lib/macro/ambient.js'
 import { root } from './_root.mjs'
+import * as Meow from '../vendor/meow-memory/lib/index.js'
+import { saveExpiry } from '../lib/macro/expiry.js'
 
 const results = []
 const check = (label, ok, extra = '') => {
@@ -366,6 +368,20 @@ const row = (over = {}) => ({
   check('P65d 那批上限确实走到了截断路径（尾巴标记出现过）', trimmed)
 }
 
+// ── P81 已过期的待办不该再摊进「还没收尾」 ─────────────────────────────
+{
+  const ws = mkdtempSync(join(tmpdir(), 'amb-ttl-'))
+  const db2 = Meow.getDb(ws, '.dsh-meow')
+  const goneId = 'amb00081aaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  db2.insert({ id: goneId, level: 'project', title: '过期待办：删掉临时脚本', content: '过期待办：删掉临时脚本', subcategory: 'todo', project: 'ttl', importance: 2, status: 'active', created_at: NOW - DAY, updated_at: NOW - DAY })
+  db2.insert({ id: 'amb00082bbbbbbbbbbbbbbbbbbbbbbbbbbb', level: 'project', title: '活着待办：留住长期脚本', content: '活着待办：留住长期脚本', subcategory: 'todo', project: 'ttl', importance: 2, status: 'active', created_at: NOW - DAY, updated_at: NOW - DAY })
+  saveExpiry({ workspace: ws, dir: '.dsh-meow', id: goneId, at: Date.parse('2020-01-01T00:00:00Z') })
+  const got = buildAmbient(db2, { now: NOW, workspace: ws, dir: '.dsh-meow' })
+  check('P81a 已过期的待办不再进「还没收尾」', !got.text.includes('删掉临时脚本'), got.text.split('\n').slice(0, 2).join(' / '))
+  check('P81b 没过期的待办照旧列出来', got.text.includes('留住长期脚本'), got.text.split('\n').slice(0, 2).join(' / '))
+  check('P81c 文本说清有几条过期被略过', got.text.includes('另有 1 条已过期'), got.text.split('\n').slice(0, 2).join(' / '))
+  db2.close?.()
+}
 // ── 汇总 ───────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('---')
