@@ -140,6 +140,11 @@ ok((await run(LONG, {}, { projectMaxChars: 0 })) === LONG, 'P8 projectMaxChars=0
 const bad = await run(LONG, { group: 'nothing' })
 ok(bad.startsWith(LONG) && bad.includes('这次没按组筛'), 'P9 group 写错：原样 + 明说没筛')
 
+// P9b 原文本来就装得下时，组名写错也不许静默忽略（P59）
+const shortText = '【探针项目】短原文：这里只有一句话。'
+const badShort = await run(shortText, { group: 'nothing' })
+ok(badShort.startsWith(shortText) && badShort.includes('这次没按组筛'), 'P9b 短文 + group 写错：同样明说没筛')
+
 // P10 首句口径：多句只取第一句；无句末标点的长句截断加省略号。
 ok(P.compactProject({ project: 'P', groups: new Map([['decisions', [{ row: { id: '0mx', content: '第一句。第二句。' }, level: 'project' }]]]), cap: 3000 }).text.includes('第一句。')
   && !P.compactProject({ project: 'P', groups: new Map([['decisions', [{ row: { id: '0mx', content: '第一句。第二句。' }, level: 'project' }]]]), cap: 3000 }).text.includes('第二句'),
