@@ -10954,7 +10954,11 @@ function updateDropped(parsed, found, importanceRaw, importanceKept, keywordsGav
   const has = (k) => parsed[k] !== void 0 && parsed[k] !== null;
   const dropped = [];
   // [local-patch 2026-12-13 P28] 越界的 importance 会被夹到 1–4（P28），夹过就得说，不能当没发生。
-  if (has("importance") && importanceRaw !== void 0 && importanceKept !== void 0 && importanceKept !== Math.round(importanceRaw)) {
+  // [local-patch 2026-12-13 P90] 带小数的 importance 会先 Math.round 再夹：2.7 → 3、2.4 → 2，
+  // 原先一个字不说（remember 那边早有「不是整数」的说明，update 这条漏了）。
+  if (has("importance") && importanceRaw !== void 0 && !Number.isInteger(importanceRaw)) {
+    dropped.push(`importance（${String(parsed.importance)} 不是整数，按 ${importanceKept} 写进去了）`);
+  } else if (has("importance") && importanceRaw !== void 0 && importanceKept !== void 0 && importanceKept !== Math.round(importanceRaw)) {
     dropped.push(`importance（${Math.round(importanceRaw)} 超出 1–4，按 ${importanceKept} 写进去了）`);
   }
   if (has("keywords") && Array.isArray(keywordsGave) && keywordsGave.length > KEYWORD_CAP) {
@@ -11666,7 +11670,7 @@ function rememberTool(dir) {
         dropped.push(`corrected（只有 lesson 层记「被纠正」，这条是 ${level}）`);
       }
       if (!Number.isInteger(importanceRaw)) {
-        dropped.push(`importance（${describeArg(parsed.importance)} 不是整数，按 ${importance} 写进去了）`);
+        dropped.push(`importance（${String(parsed.importance)} 不是整数，按 ${importance} 写进去了）`);
       }
       if (importance !== importanceAsked) {
         dropped.push(`importance（${importanceAsked} 超出 ${IMPORTANCE_MIN}–${IMPORTANCE_MAX}，按 ${importance} 写进去了）`);

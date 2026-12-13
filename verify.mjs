@@ -2801,7 +2801,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
       /dropped\.push\(`subcategory（「\$\{subcategoryAsked\}」不在六类里/.test(meowIndex47) &&
       /dropped\.push\(`goal（只有 topic 层有目标句/.test(meowIndex47) &&
       /dropped\.push\(`corrected（只有 lesson 层记「被纠正」/.test(meowIndex47) &&
-      /dropped\.push\(`importance（\$\{describeArg\(parsed\.importance\)\} 不是整数/.test(meowIndex47),
+      /dropped\.push\(`importance（\$\{String\(parsed\.importance\)\} 不是整数/.test(meowIndex47),
     '五种过滤原因',
   )
   check(

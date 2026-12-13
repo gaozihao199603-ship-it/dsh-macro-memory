@@ -823,6 +823,20 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   check('C25c context 带小数时说「只认整条数」并给出实际值', c89c.includes('整条数') && c89c.includes('按 2 条算'), c89c.split('\n').slice(-1)[0].slice(0, 120))
   const c89d = await ctxOf(2)
   check('C25d 合法的 context=2 不许多话', !c89d.includes('context 给的是'), c89d.split('\n').slice(-1)[0].slice(0, 120))
+  // P90：带小数的 importance 会先四舍五入再夹——回执必须给出原值与实际写入值。
+  const w90 = await eng89.call(
+    'memory_remember',
+    { content: '小数权重夹具：灰度发布的开关放在配置中心第三条', project: 'p90', level: 'fact', importance: 2.6, keywords: ['小数权重', '灰度发布', '开关', '配置中心', '夹具', '权重'] },
+    e89,
+  )
+  const t90 = String(w90?.text ?? '')
+  check('C26a remember 的 importance 带小数时给出原值（2.6），不是「number」', t90.includes('2.6 不是整数') && !t90.includes('number 不是整数'), t90.replace(/\n+/g, ' | ').slice(0, 140))
+  const id90 = t90.match(/id=([0-9a-z-]+)/i)?.[1] ?? ''
+  const u90 = await eng89.call('memory_update', { id: id90, importance: 2.4 }, e89)
+  const tu90 = String(u90?.text ?? '')
+  check('C26b update 的 importance 带小数时说「2.4 不是整数，按 2 写进去了」', tu90.includes('2.4 不是整数') && tu90.includes('按 2 写进去了'), tu90.replace(/\n+/g, ' | ').slice(0, 160))
+  const u90b = await eng89.call('memory_update', { id: id90, importance: 3 }, e89)
+  check('C26c 整数 importance 不许多话', !String(u90b?.text ?? '').includes('不是整数'), String(u90b?.text ?? '').replace(/\n+/g, ' | ').slice(0, 120))
   await eng89.close().catch(() => {})
 }
 
