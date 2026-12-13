@@ -57,6 +57,15 @@ ok(bad.text.includes('只认 private / workspace / global'), 'P175i 非法取值
 const shape = await call('memory_update', { id, scope: ['workspace'] }, A)
 ok(shape.text.includes('scope 要给成字符串'), 'P175j 形状不对要说清', shape.text.slice(0, 160))
 
+// [local-patch 2026-12-14 P176] private 时期的旧正文不能跟着公开
+const w2 = await call('memory_remember', { content: 'P175 私密草稿：口令 xyz-175k', project: 'p175s', keywords: ['草稿'], importance: 3, scope: 'private' }, A)
+const id2 = /id=([0-9a-z-]+)/.exec(w2.text)?.[1] ?? ''
+await call('memory_update', { id: id2, content: 'P175 公开后的正文' }, A)
+const promote2 = await call('memory_update', { id: id2, scope: 'workspace' }, A)
+const bHist = await call('memory_read', { id: id2, history: true }, B)
+ok(!bHist.text.includes('xyz-175k'), 'P175k 改成 workspace 后 B 看不到 private 时期留底的旧草稿', bHist.text.slice(0, 200))
+ok(promote2.text.includes('旧版正文已清掉') && promote2.text.includes('看不到你私下的草稿'), 'P175l 改范围的回执要说清清掉了哪些旧版', promote2.text.slice(0, 240))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 await eng.close()

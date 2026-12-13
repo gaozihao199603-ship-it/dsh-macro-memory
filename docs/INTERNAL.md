@@ -1,5 +1,20 @@
 # 内部日志（INTERNAL）
 
+## P176 · private 改成 workspace，旧草稿跟着公开（2026-12-14）
+
+- 病：P175 让可见范围可以改之后，private 条目改成 workspace，别人立刻能读。但历史不是只有「当前正文」：
+  `memory_validity` 的区间段还存着 private 时期那一版，`memory_revisions` 的留底也还在
+  （`restore:N` 能把它退回来）。实测 A 写 private 草稿 → 改成正文 → 提升 workspace → B
+  `memory_read({history:true})` 直接看到「口令 xyz-private-175」；B 还能用 restore 把旧草稿退回当前正文。
+- 处方（`lib/macro/revisions.js` + `lib/macro/defs/update.js`，标 P176）：新增
+  `dropPrivateEraHistory({workspace,dir,id})`，删 `memory_revisions` 与（若存在）`memory_validity`
+  里这条的全部旧版；改范围分支里当原 scope 是 private、新 scope 不是 private 时调用，回执追加
+  「🧹 这条在 private 时期留下的旧版正文已清掉（N 段留底、M 段历史区间）……看不到你私下的草稿」。
+  清 0 段时不加这句。
+- 判据 `tools/probe-scope-change.mjs` 11→13（P175k B 的历史里没有旧草稿、P175l 回执说清清掉了几段）；
+  红证 stash 两个文件 → 2 红；恢复 13/13。
+- 记账：207 支 / 8,128 条断言。
+
 ## P175 · 可见范围原本改不了，回执却在教人改（2026-12-14）
 
 - 病：`memory_update` 的 schema 没有 `scope`，payload 也只挑 id/content/status/importance/goal/project/keywords。
