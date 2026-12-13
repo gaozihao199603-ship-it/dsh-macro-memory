@@ -140,18 +140,20 @@ check(
 // [local-patch 2026-12-14 F11] 只读管理中心：项目清单与用量账要在运维页里读得到，
 // 且必须说清「只读、不建库、不触发模型」——否则用户会以为点一下就开始整理。
 check(
-  'U13 运维页有只读的项目清单与用量账，并写清不建库',
+  'U13 运维页有只读的项目清单、用量账与最近活动，并写清不建库',
   page.text.includes('项目与用量（只读）') && page.text.includes('id="oproj"') && page.text.includes('id="ocost"') &&
-    page.text.includes('不建库、不触发模型'),
-  'oproj / ocost / 只读说明都在',
+    page.text.includes('id="oact"') && page.text.includes('不建库、不触发模型'),
+  'oproj / ocost / oact / 只读说明都在',
 )
 const proj = await postJson('/api/call', { tool: 'memory_project', args: { project: '*' } })
 const cost = await postJson('/api/call', { tool: 'memory_admin', args: { action: 'cost' } })
+const act = await postJson('/api/call', { tool: 'memory_admin', args: { action: 'dream', limit: 8 } })
 check(
-  'U14 两下只读调用都答得出字（不是空面板）',
+  'U14 三下只读调用都答得出字（不是空面板）',
   proj.status === 200 && String(proj.json?.text ?? '').length > 0 &&
-    cost.status === 200 && String(cost.json?.text ?? '').length > 0,
-  `项目 ${String(proj.json?.text ?? '').length} 字 · 用量 ${String(cost.json?.text ?? '').length} 字`,
+    cost.status === 200 && String(cost.json?.text ?? '').length > 0 &&
+    act.status === 200 && String(act.json?.text ?? '').length > 0,
+  `项目 ${String(proj.json?.text ?? '').length} 字 · 用量 ${String(cost.json?.text ?? '').length} 字 · 活动 ${String(act.json?.text ?? '').length} 字`,
 )
 check('U7 界面自己起的服务不写发现文件', !existsSync(join(dataDir, 'serve.json')), `serve.json 不存在（upstream ${state.upstream?.mode}）`)
 
