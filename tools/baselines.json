@@ -167,7 +167,7 @@
     "tools/probe-dream-empty.mjs": 10,
     "tools/probe-similar-hidden.mjs": 7,
     "tools/probe-append-torn.mjs": 6,
-    "tools/probe-clip.mjs": 12
+    "tools/probe-clip.mjs": 16
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -334,7 +334,7 @@
     "tools/probe-dream-empty.mjs": 728,
     "tools/probe-similar-hidden.mjs": 316,
     "tools/probe-append-torn.mjs": 77,
-    "tools/probe-clip.mjs": 65
+    "tools/probe-clip.mjs": 83
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,

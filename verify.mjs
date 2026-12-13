@@ -8630,12 +8630,12 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
       !readSrc112.includes('picked.text.slice') &&
       !readSrc112.includes('withTail.slice') &&
       readSrc112.includes('const head = clipText(first, SKELETON_HEAD)') &&
-      readSrc112.includes("import { clipText } from '../clip.js'"),
+      /import \{ (charCount, )?clipText \} from '\.\.\/clip\.js'/.test(readSrc112),
   )
   check(
     '读预算: 正文装不下就只给骨架，并把缺口与三条出路写清（多少字、≥多少、先搜摘要）',
     readSrc112.includes('if (bodyEst > budget.value) {') &&
-      readSrc112.includes('正文共 ${said.length} 字（≈${fmtTokens(bodyEst)} token），比你给的预算 ${budget} token 大') &&
+      readSrc112.includes('正文共 ${charCount(said)} 字（≈${fmtTokens(bodyEst)} token），比你给的预算 ${budget} token 大') &&
       readSrc112.includes('截一半你会把它当成全文') &&
       readSrc112.includes('把 budget 提到 ≥${bodyEst}') &&
       readSrc112.includes('memory_search 看摘要挑一条'),

@@ -106,6 +106,26 @@ const { clipText, cutHead, cutTail, charCount } = await import(pathToFileURL(joi
   check('C4c 模板字符串里的码元截断也清干净了', hits.length === 0, hits.join('、'))
 }
 
+// ── C5 「N 字」的口径：说字就数码点，别拿码元冒充 ─────────────────
+{
+  const { rewriteGuard } = await import(pathToFileURL(join(root, 'lib', 'macro', 'revisions.js')).href)
+  const short = rewriteGuard('😀'.repeat(100), '换了', { level: 'lesson' })
+  check('C5a 100 个 emoji 的 lesson 只有 100 字，不到 120 字闸', short.ok === true, JSON.stringify(short))
+  const long = rewriteGuard('😀'.repeat(130), '换了', { level: 'lesson' })
+  check('C5b 130 个 emoji 就是 130 字，过闸并报 130 字（不是 260）', long.ok === false && /有 130 字/.test(long.why), long.why ?? '')
+
+  const scans = [
+    ['lib/macro/defs/read.js', /\${said\.length} 字/],
+    ['lib/macro/defs/project.js', /\${full\.length} 字/],
+    ['lib/macro/revisions.js', /\${b\.length} 字/],
+  ]
+  const bad = scans.filter(([f, re]) => re.test(readFileSync(join(root, f), 'utf8'))).map(([f]) => f)
+  check('C5c 「N 字」的旧写法（.length）已经清干净', bad.length === 0, bad.join('、'))
+  const uses = ['lib/macro/defs/read.js', 'lib/macro/defs/project.js', 'lib/macro/revisions.js']
+  const lack = uses.filter((f) => !readFileSync(join(root, f), 'utf8').includes('charCount('))
+  check('C5d 三处报字数都走 charCount', lack.length === 0, lack.join('、'))
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail > 0) {
   console.log(`失败：${failures.join('、')}`)

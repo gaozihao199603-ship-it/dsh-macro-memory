@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 16 | 166.1 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 59 | 1022.4 KB |
+| `lib/macro` | 59 | 1022.6 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
@@ -88,7 +88,7 @@
 | `lib/macro/reclaim.js` | 11.5 | `SESSIONS_DIR:25` `SESSIONS_ARCHIVE_DIR:27` `SESSIONS_KEEP_DAYS:29` `SESSIONS_MAX_FILES:31` `SESSIONS_PROTECT_MS:33` `sessionsRoot:42` `stampText:50` `sessionsArchiveRoot:62` `planSessionPrune:88` `applySessionPrune:168` `reclaimText:233` |
 | `lib/macro/redact.js` | 8.0 | `REDACT_MODES:17` `REDACT_TOOLS:23` `REDACT_RULE_COUNT:69` `scanSecrets:82` `redactText:114` `maybeRedact:151` |
 | `lib/macro/render.js` | 1.1 | `errText:9` `renderToolText:15` |
-| `lib/macro/revisions.js` | 12.2 | `currentRow:60` `applyPatches:98` `appendTo:123` `shrinkGuard:135` `REWRITE_MIN:154` `rewriteGuard:156` `saveRevision:169` `revisionCount:198` `listRevisions:210` `revisionContent:231` `revisionNote:253` |
+| `lib/macro/revisions.js` | 12.4 | `currentRow:61` `applyPatches:99` `appendTo:124` `shrinkGuard:136` `REWRITE_MIN:155` `rewriteGuard:157` `saveRevision:172` `revisionCount:201` `listRevisions:213` `revisionContent:234` `revisionNote:256` |
 | `lib/macro/secret.js` | 5.5 | `secretKindLabel:46` `recordSecretHits:62` `secretNote:87` `importSecretNote:110` |
 | `lib/macro/shared.js` | 5.2 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `safeJson:28` `pick:37` `countParam:59` `neighborSection:88` `neighborGapNote:102` |
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
@@ -200,12 +200,12 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 794.7 |
+| `docs/CHANGELOG.md` | 794.8 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 203.6 |
+| `docs/EVAL-CLAIMS.md` | 203.8 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2083.2 |
 | `docs/INTRO.md` | 9.5 |
