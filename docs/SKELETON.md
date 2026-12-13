@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 175.7 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1095.3 KB |
+| `lib/macro` | 60 | 1099.6 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -64,7 +64,7 @@
 | `lib/macro/clip.js` | 1.7 | `ELLIPSIS:9` `cutHead:18` `cutTail:27` `clipText:36` `charCount:47` |
 | `lib/macro/contract.js` | 30.2 | `NODE_MISSING_MARK:66` `LINKED_MARK:69` `MISSING_PAIR_MARK:72` `SELF_PAIR_MARK:75` `NOT_READY_MARK:78` `PATH_MISSING_NODES_MARK:96` `PATH_NOT_IN_GRAPH_MARK:97` `PATH_UNRELATED_MARK:98` `PATH_ENGINE_STALE_MARK:99` `PATH_EMPTY_GRAPH_MARK:104` `pathAnswerKind:116` `RECALL_EMPTY_GRAPH_MARK:141` `RECALL_NO_MATCH_MARK:142` `recallAnswerKind:150` `HYGIENE_EMPTY_GRAPH_MARK:167` `hygieneAnswerKind:174` `STATS_EMPTY_GRAPH_MARK:191` `statsAnswerKind:198` `INSPECT_EMPTY_GRAPH_MARK:221` `INSPECT_NOT_FOUND_MARK:222` `inspectAnswerKind:225` `SOURCES_EMPTY_MARK:246` `sourcesAnswerKind:249` `BRIDGE_EMPTY_MARK:266` `BRIDGE_NOT_EMPTY_MEMORY_MARK:267` `bridgeAnswerKind:270` `SIMILAR_NOT_COMPUTED_MARK:292` `SIMILAR_NONE_MARK:293` `SIMILAR_AMBIGUOUS_MARK:295` `SIMILAR_NOT_FOUND_MARK:296` `similarAnswerKind:299` `PROJECT_NAME_NOT_FOUND_MARK:321` `PROJECT_OTHER_LAYERS_MARK:322` `PROJECT_TRULY_EMPTY_MARK:323` `projectAnswerKind:326` `DREAM_NOTHING_MARK:344` `DREAM_BUSY_MARK:345` `DREAM_NOT_STARTED_MARK:346` `dreamAnswerKind:349` `UPDATE_NOTHING_MARK:367` `UPDATE_PARTIAL_MARK:368` `UPDATE_NOT_FOUND_MARK:369` `UPDATE_NOOP_PREFIX:373` `UPDATE_MISSING_TEXT:376` `updateAnswerKind:379` `REMEMBER_LEVEL_FALLBACK_MARK:401` `REMEMBER_DROPPED_MARK:402` `REMEMBER_MERGED_MARK:403` `rememberAnswerKind:406` `SEARCH_LEVEL_NONE_MARK:427` `SEARCH_LEVEL_PARTIAL_MARK:428` `SEARCH_SCOPE_ONLY_MARK:429` `SEARCH_NO_REPLY_MARK:430` `SEARCH_EMPTY_LIB_MARK:445` `SEARCH_NO_SUCH_WORD_MARK:446` `SEARCH_NOT_RANKED_MARK:447` `SEARCH_STATUS_NONE_MARK:453` `SEARCH_MODE_BAD_MARK:454` `searchAnswerKind:457` `READ_AMBIGUOUS_MARK:486` `READ_NOT_FOUND_MARK:487` `READ_NO_REPLY_MARK:488` `readAnswerKind:491` `SLOT_KEYS:517` |
 | `lib/macro/cost.js` | 10.1 | `recordCall:54` `costScope:103` `readCost:135` `costReport:230` `withCost:235` |
-| `lib/macro/dreamledger.js` | 79.6 | `workspaceOfExec:20` `supersedeCommandOf:741` `readDreamPanel:1180` |
+| `lib/macro/dreamledger.js` | 82.0 | `workspaceOfExec:20` `supersedeCommandOf:742` `readDreamPanel:1225` |
 | `lib/macro/evidence.js` | 4.3 | `evidenceOn:17` `degreesOf:25` `degreeFor:48` `fetchDegrees:71` |
 | `lib/macro/expiry.js` | 16.3 | `expiryOn:23` `parseExpiryHint:140` `inferExpiry:201` `expiryOf:220` `expiryClockOf:233` `expiryStateOf:250` `expiryDateOf:264` `expiryNote:275` `saveExpiry:302` `clearExpiry:320` `readExpiry:335` `readExpiries:382` `expiryNoteFor:406` `expiryAfterWrite:414` |
 | `lib/macro/facade.js` | 4.2 | `createFacade:15` `wrapPlugin:127` |
@@ -85,7 +85,7 @@
 | `lib/macro/precomputed.js` | 12.4 | `hiddenSignature:60` `precomputedMode:69` `precomputedFile:74` `precomputedKey:118` `precomputedWatermark:152` `precomputedValid:166` `precomputedLookup:206` `precomputedBump:224` `precomputedStore:250` `PRECOMPUTED_HIT_THRESHOLD:297` `PRECOMPUTED_WINDOW_MS:298` |
 | `lib/macro/project-registry.js` | 35.6 | `PROJECT_REGISTRY_FILE:22` `PROJECT_REGISTRY_VERSION:23` `PROJECT_ALIAS_MAX:24` `projectVariantKey:36` `isGlobalProjectName:49` `projectPathBareName:58` `projectRegistryPath:69` `readProjectRegistry:82` `writeProjectRegistry:147` `resolveProjectName:180` `projectGroups:219` `projectRepairPlan:376` `applyProjectRepair:640` `projectRepairText:713` `projectRepairSummary:798` `canonicalizeProjectField:806` `projectCanonicalNote:833` |
 | `lib/macro/projectprofile.js` | 10.2 | `PROFILE_MAX_CHARS:18` `PROFILE_GROUP_ORDER:21` `profileHead:44` `versionsIn:88` `releaseVersions:105` `buildProjectProfile:136` |
-| `lib/macro/projects.js` | 17.7 | `PROJECT_INDEX_LEVELS:24` `PROJECT_INDEX_LIMIT:27` `splitProjectNames:30` `projectAnchor:77` `projectAnchorLine:88` `canonicalProjectName:120` `projectIndex:135` `suggestProjects:219` `projectIndexText:243` `projectAliasNote:295` `projectSuggestionText:324` `projectSearchMissText:349` |
+| `lib/macro/projects.js` | 19.5 | `PROJECT_INDEX_LEVELS:24` `PROJECT_INDEX_LIMIT:27` `splitProjectNames:30` `projectAnchor:77` `projectAnchorLine:88` `canonicalProjectName:120` `projectIndex:135` `suggestProjects:219` `projectIndexText:243` `projectScopeText:290` `projectAliasNote:330` `projectSuggestionText:359` `projectSearchMissText:384` |
 | `lib/macro/prompt.js` | 8.7 | `GUIDE_NAME:11` `GUIDE_ORDER:12` `GUIDE_MAX_CHARS:22` `GUIDE_MIN_HEADROOM:24` `GUIDE_TAIL_MARK:26` `GUIDE_TEXT:28` `NAV_TEXT:49` `guideBudget:75` `clampGuide:106` `buildFullGuide:123` |
 | `lib/macro/provenance.js` | 6.8 | `provenanceOf:59` `provenanceNote:116` |
 | `lib/macro/reclaim.js` | 11.5 | `SESSIONS_DIR:25` `SESSIONS_ARCHIVE_DIR:27` `SESSIONS_KEEP_DAYS:29` `SESSIONS_MAX_FILES:31` `SESSIONS_PROTECT_MS:33` `sessionsRoot:42` `stampText:50` `sessionsArchiveRoot:62` `planSessionPrune:88` `applySessionPrune:168` `reclaimText:233` |
@@ -208,9 +208,9 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 219.0 |
+| `docs/EVAL-CLAIMS.md` | 219.2 |
 | `docs/GLOSSARY.md` | 14.7 |
-| `docs/INTERNAL.md` | 2108.2 |
+| `docs/INTERNAL.md` | 2109.6 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

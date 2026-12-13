@@ -1,4 +1,4 @@
-﻿import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as Meow from '../vendor/meow-memory/lib/index.js'
@@ -16,6 +16,16 @@ const db = Meow.getDb(ws, '.dsh-meow')
 for (const [runAt, summary] of [[1_790_000_000_000, '第一轮整理'], [1_790_000_100_000, '第二轮整理'], [1_790_000_200_000, '第三轮整理']]) {
   db.db.prepare("INSERT INTO dream_log (run_at, summary, changes, note) VALUES (?, ?, ?, '')").run(runAt, summary, JSON.stringify({ plan: { projects: ['p1'] } }))
 }
+db.db.prepare("INSERT INTO dream_log (run_at, summary, changes, note) VALUES (?, ?, ?, '')").run(
+  1_790_000_300_000,
+  '第四轮整理（覆盖账）',
+  JSON.stringify({ plan: { rows: 20, rounds: 3, groups: 5, dup: 2, cover: 1, conflicts: 0, projects: ['p1'] }, stamped: 4 }),
+)
+db.db.prepare("INSERT INTO dream_log (run_at, summary, changes, note) VALUES (?, ?, ?, '')").run(
+  1_790_000_400_000,
+  '第五轮整理（无变化）',
+  JSON.stringify({ plan: { rows: 0, rounds: 0, groups: 0, dup: 0, cover: 0, conflicts: 0 }, stamped: 0 }),
+)
 
 const panel = (opts = {}) => readDreamPanel({ workspace: ws, dir: '.dsh-meow', ...opts })
 const scopeOf = (opts) => String(panel(opts).scope || '')
@@ -41,6 +51,16 @@ ok('D6 page=0 要说清页码从 1 起', pZero.includes('页码从 1 起') && pZ
 
 const clean = scopeOf({ limit: 2, page: 1 })
 ok('D7 合法 limit / page 不许多话', !clean.includes('最多列 50 条') && !clean.includes('不是数字') && !clean.includes('是负数') && !clean.includes('只能是整数') && clean.includes('列最近 2 次整理记录'), JSON.stringify(clean.slice(0, 100)))
+
+// [local-patch 2026-12-13 P163 · issue #3 F7] 覆盖账：程序收集与封存分开念，
+// 模型自称写了几条不许冒充成写入数；全零要说「无变化跳过」而不是让读者自己数 0。
+const cover = String(panel({ id: '#2' }).body ?? '')
+ok('F7a 覆盖账给出程序收集条数与轮次', cover.includes('程序收集 20 条') && cover.includes('3 轮 / 5 组'), cover.split('\n').find((l) => l.startsWith('整理覆盖')) ?? cover.slice(0, 100))
+ok('F7b 重复候选分逐字 / 详写两档', cover.includes('重复候选 3 对（逐字 2 / 详写 1）'), cover.split('\n').find((l) => l.includes('重复候选')) ?? '')
+ok('F7c 封存条数照实念（不再只写成「落库 是」）', cover.includes('封存 4 条'), cover.split('\n')[0])
+ok('F7d 明说账本没有「模型自称写了几条」这一格', cover.includes('模型自称写了几条') && cover.includes('别把收集条数当成写入条数'), '')
+const zero = String(panel({ id: '#1' }).body ?? '')
+ok('F7e 全零的一轮明说「无变化跳过」', zero.includes('无变化跳过') && zero.includes('程序收集 0 条'), zero.split('\n').find((l) => l.startsWith('整理覆盖')) ?? '')
 
 console.log(fail === 0 ? 'ALL PASS' : `FAILURES: ${fail}`)
 try { rmSync(ws, { recursive: true, force: true }) } catch {}

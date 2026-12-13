@@ -1,5 +1,22 @@
 # 内部日志（INTERNAL）
 
+## P163 · 项目 scope 与整理覆盖：把「从哪来」和「写没写」拆开（2026-12-13）
+
+- issue #3 F6：`memory_project` 的索引只列项目名，回答不了「当前项目是谁定的、别名表里有什么、
+  remember / update / search / project 四个入口各自怎么对待 project」。新增
+  `lib/macro/projects.js` 的 `projectScopeText({ registry })`：明确**没有粘住的「当前项目」**、
+  别名表条数与「旧名 → 目标名」、写别名要 apply 才改行、四个入口各自口径。
+  索引 `project="*"` 与空串都带上这一段（`lib/macro/defs/project.js`）。
+- issue #3 F7：整理账本以前把 `changes.stamped` 的**条数**渲染成布尔「落库 是/否」，
+  也从不把「程序收集到多少」与「封存多少」分开念。`lib/macro/dreamledger.js` 新增
+  `coverageBlock(row)`：程序收集条数（轮/组）、重复候选（逐字/详写）、疑似冲突、封存条数；
+  明说账本**没有**「模型自称写了几条」这一格；全零时给「无变化跳过」。
+  `rowLine` 同步把数字念成「封存 N 条」，不再只写布尔。
+- 判据：`tools/probe-project.mjs` 192→196（项目通路三段与别名条数）、
+  `tools/probe-dream-panel.mjs` +5（F7a–F7e，含全零跳过）；红证：抽掉 `projects.js`+`project.js`
+  → 3 红，抽掉 `dreamledger.js` → 5 红。基线 **203 支 / 8,068 条断言**。
+
+
 ## P162 · 轮次反思被设置骗了、命令退出码不进事故账、两个「自动」开关默认不动手（2026-12-13）
 
 - **轮次反思为什么不落地**：`reflectNeed` 在 0.2.134 的改动里只剩「事故 / 纠正」这一条，
@@ -15,7 +32,7 @@
   `suggest`。现在默认 `consolidate: 'write'` / `autoSupersede: 'apply'`，`auto` 作别名继续认，
   面板选项值改成规范词并重建 `lib/client.js`。探针：`probe-consolidate` 13→15、
   `probe-supersede` 31→33、`probe-settings` 34→38。
-- **读数**：基线 **203 支 / 8,059 条断言**；红证：轮次/退出码抽掉修复后 8 条红，默认档抽掉后三支
+- **读数**：基线 **203 支 / 8,068 条断言**；红证：轮次/退出码抽掉修复后 8 条红，默认档抽掉后三支
   4 / 2 / 2 条红。
 ## P161 · B8 改了重排入口的形状，C2 还按旧写法找（2026-12-13）
 

@@ -244,6 +244,16 @@ ok(projectLine.includes('active 11') && projectLine.includes('stale 1'), 'P18 �
 ok(factLine.includes('active 1') && !factLine.includes('stale 0'), 'P18 没有 stale 的项目不硬塞 stale 0', factLine.slice(0, 120))
 ok(star.includes('active') && star.includes('stale') && star.includes('不含 archived'), 'P18 索引抬头说明状态口径', star.split('\n')[0])
 
+// [local-patch 2026-12-13 P163 · issue #3 F6] 项目 scope 可观测：当前项目怎么来、
+// 别名表里有什么、四个入口各自怎么对待 project。索引空/有别名都要说得清。
+ok(star.includes('项目通路（只读）') && star.includes('不「粘住」'), 'F6 项目索引带「项目通路」说明，明确当前项目不粘住')
+ok(star.includes('四个入口') && star.includes('search 的 project 只筛返回条目'), 'F6 四个入口对 project 的口径写清楚')
+ok(star.includes('别名表：还没有条目'), 'F6 没有别名时说「还没有条目」，不假装库里有')
+const scopeAlias = Projects.projectScopeText({
+  registry: { aliases: { 甲项目: { canonical: '乙项目' }, 丙项目: { canonical: '丁项目' } }, updatedAt: Date.UTC(2026, 11, 13) },
+})
+ok(scopeAlias.includes('别名表：2 条') && scopeAlias.includes('甲项目 → 乙项目'), 'F6 有别名时给出条数与「旧名 → 目标名」', scopeAlias.split('\n')[2])
+
 // P16 nameNotFound：原回执一字不改，只在后面追加最接近的项目名。
 const notFound = `${C.PROJECT_NAME_NOT_FOUND_MARK}：库里没有「探针」这个项目。`
 const hint = String(await tool(notFound).execute({ project: '探针' }, exec))
