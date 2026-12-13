@@ -132,6 +132,7 @@ project 选项：
 
 ambient 选项：
   --chars <数>        临时试算上限，不改配置；0 = 不限
+  --agent <名字>      按这个 agent 的归属算：别的 agent 的 private 不进这段（不给就是操作者全量视角）
 
 migrate 选项：
   --to <版本>         目标 schema 版本（默认适配层当前版本）
@@ -201,7 +202,7 @@ const COMMAND_USAGE = {
   forget: 'macro-memory forget <id> [--stale]',
   project: 'macro-memory project <项目名|*> [选项]',
   injection: 'macro-memory injection',
-  ambient: 'macro-memory ambient [--chars N]',
+  ambient: 'macro-memory ambient [--chars N] [--agent 名字]',
   refresh: 'macro-memory refresh [--file 路径]',
   uninstall: 'macro-memory uninstall [--file 路径]',
   migrate: 'macro-memory migrate [--to 版本] [--dry-run]',
@@ -961,7 +962,9 @@ async function cmdInjection(args) {
 async function cmdAmbient(args) {
   const chars = cliNumber(args, 'chars', 'chars', { integer: true, min: 0 })
   const eng = await loadEngine(args)
-  const res = eng.ambient({ cwd: cwdOf(args), ...(chars === undefined ? {} : { maxChars: chars }) })
+  // [local-patch 2026-12-13 P134] 注入取数补一个「按谁看」的口径：不给 --agent 就是操作者全量。
+  const agent = typeof args.agent === 'string' ? args.agent.trim() : ''
+  const res = eng.ambient({ cwd: cwdOf(args), ...(agent === '' ? {} : { agentId: agent }), ...(chars === undefined ? {} : { maxChars: chars }) })
   out(args.json === true ? JSON.stringify(res) : ambientReport(res, chars !== undefined))
   await eng.close()
 }
@@ -974,6 +977,13 @@ function ambientReport(res, overridden = false) {
   lines.push(`  工作区  ${res.workspace}`)
   lines.push(`  库      ${res.exists ? res.file : `${res.file || '（路径未知）'} —— 还没有，不会建空库`}`)
   lines.push(`  开关    ${res.enabled ? '开' : '关'}`)
+  // [local-patch 2026-12-13 P134] 先报「按谁看」：同一份库，操作者看得见所有 agent 的 private，
+  // 而某个 agent 真拿到的注入是过了 hidden 的——不写清这一行，两边的数字对不上会被当成 bug。
+  if (res.view && res.view.agentId !== '') {
+    lines.push(`  视角    agent=${res.view.agentId}（别的 agent 的 private 不进这段${res.view.filtered ? '' : '；归属账读不到，这次按不过滤算'}）`)
+  } else if (res.view) {
+    lines.push('  视角    操作者全量（含各 agent 的 private）——要看某个 agent 真拿到的注入，加 --agent <名字>')
+  }
   lines.push(`  上限    ${n(res.limit)} 字${overridden ? '（--chars 临时试算）' : '（设置里改）'}`)
   if (res.why !== '') {
     lines.push(`  说明    ${res.why}`)
