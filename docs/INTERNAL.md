@@ -1,5 +1,17 @@
 # 内部日志（INTERNAL）
 
+## P164 · 三种时间各管什么（2026-12-13 · issue #3 F4）
+
+- F4 的诉求是「时间语义可核对」。本轮不迁移历史数据，只把 `created_at` / `updated_at` / `expires_at`
+  的分工写死并在 `docs/LIFECYCLE.md` 落一份合同：`created_at` 只在写入时定；`updated_at` 每次成功改动推到
+  `Date.now()`，dream 封存用 `MAX(updated_at, T)` 只许往前推；`expires_at` 在旁表 `memory_expiry`，
+  不改 `status`、不动七层表的时间。
+- 判据 `tools/probe-lifecycle-times.mjs` 11 条：写入两时间一致、改正文只动 updated_at、stampDream 给更早的 T
+  不回退、给更晚的 T 跟到 T、只记到期提醒不改 status/时间、到期落旁表、restore 后 created_at 不变而
+  updated_at 是回退时刻、回退真的换回旧正文、文档三处关键句存在。
+- 红证：把 `stampDream` 的 `MAX(updated_at, ?)` 改成 `?` → L3 红；恢复后 11/11。
+
+
 ## P163 · 项目 scope 与整理覆盖：把「从哪来」和「写没写」拆开（2026-12-13）
 
 - issue #3 F6：`memory_project` 的索引只列项目名，回答不了「当前项目是谁定的、别名表里有什么、

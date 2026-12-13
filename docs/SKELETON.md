@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.66.0`
 - 入口：`lib/index.js`
-- 规模：lib 89 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 200 支
+- 规模：lib 89 个 JS 文件 · vendor 53 个 · docs 42 份 · 探针 201 支
 
 ## 1. 发布面
 
@@ -192,7 +192,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 200 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 201 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -208,10 +208,11 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 219.2 |
+| `docs/EVAL-CLAIMS.md` | 219.4 |
 | `docs/GLOSSARY.md` | 14.7 |
-| `docs/INTERNAL.md` | 2109.6 |
+| `docs/INTERNAL.md` | 2110.5 |
 | `docs/INTRO.md` | 9.5 |
+| `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |
 | `docs/ONBOARDING.md` | 7.5 |
