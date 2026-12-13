@@ -322,7 +322,7 @@ try {
   check('SS5 正文里取代句只有一句', ssMarks === 1, String(ssMarks))
 
   const ssMiss = text(await ssRun('memory_remember', { ...ssB, content: '取代探针乙：指向一个查不到的旧 id。', supersedes: ['ffff0000'] }))
-  check('SS6 找不到的旧 id 说清没改', ssMiss.includes('没找到（可能已归档或删除）——它没有被改'), '')
+  check('SS6 找不到的旧 id 说清没改', ssMiss.includes('没找到（可能已归档、已删除，或者 id 写错了）——它没有被改'), '')
   check('SS6 新条目照样写成', ssIdOf('%取代探针乙%').length >= 8, '')
 
   await ssRun('memory_remember', { ...ssA, content: '取代探针丙：这条等一下会被作废。' })
@@ -337,6 +337,19 @@ try {
   const ssStale = text(await ssRun('memory_remember', { ...ssB, content: '取代探针己：接管一条本来就 stale 的。', supersedes: [ssStaleId] }))
   check('SS8 本来就 stale 的只补一句', ssStale.includes('本来就是 stale，只补了一句'), ssStale.split('\n').find((l) => l.includes('本来就 stale')) ?? '')
 
+  // [P96] 别人 private 的条目在 memory_read 那边与「不存在」同形；取代路径必须说清是权限，不是归档。
+  await ssRun('memory_remember', { ...ssA, content: '取代探针庚：这条是甲自己的私事。' })
+  const ssPrivId = ssIdOf('%取代探针庚%')
+  const ssPrivText = text(
+    await tools.get('memory_remember').execute(
+      { ...ssB, content: '取代探针辛：想接管一条看不到的条目。', supersedes: [ssPrivId] },
+      { ...ssExec, visibility: { hidden: new Set([ssPrivId]) } },
+    ),
+  )
+  check('SS13 别人 private 的旧 id 说清是权限、不是归档', ssPrivText.includes('是另一个 agent 的 private 记忆') && !ssPrivText.includes('没找到（可能已归档'), ssPrivText.split('\n').find((l) => l.includes('private')) ?? '')
+  const ssPrivAfter = ssDb.db.prepare('SELECT content, status FROM fact WHERE id = ?').get(ssPrivId) ?? {}
+  check('SS13 private 条目一个字没动', String(ssPrivAfter.content ?? '').includes('取代探针庚') && String(ssPrivAfter.status ?? '') === 'active', JSON.stringify(ssPrivAfter).slice(0, 120))
+
   const ssEmpty = text(await ssRun('memory_remember', { ...ssB, content: '取代探针庚：supersedes 给的全是空白。', supersedes: ['   '] }))
   check('SS9 归一后为空就不起取代段', !ssEmpty.includes('取代（新写的'), ssEmpty.split('\n')[0])
 
@@ -348,7 +361,7 @@ try {
     }),
   )
   check('SS10 超出上限就报出没处理的那几条', ssOver.includes('超出 5 条上限的 3 条这次没有处理'), ssOver.split('\n').find((l) => l.includes('超出')) ?? '')
-  check('SS10 上限内那五条各有一句交代', (ssOver.match(/没找到（可能已归档或删除）/g) ?? []).length === 5, String((ssOver.match(/没找到（可能已归档或删除）/g) ?? []).length))
+  check('SS10 上限内那五条各有一句交代', (ssOver.match(/没找到（可能已归档、已删除，或者 id 写错了）/g) ?? []).length === 5, String((ssOver.match(/没找到（可能已归档、已删除，或者 id 写错了）/g) ?? []).length))
 
   // SS11：短 id 给得太短（这里给 '0m'——库里的 id 全都以它开头）时，只能报歧义，不能替我挑一条。
   const ssWide = text(await ssRun('memory_remember', { ...ssB, content: '取代探针壬：短 id 给得太短，命中不止一条。', supersedes: ['0m'] }))

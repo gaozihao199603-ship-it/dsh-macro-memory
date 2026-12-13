@@ -9164,7 +9164,8 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     '取代: 四种「没改成」各说各话——找不到 / 已作废 / 已经标过 / 写库失败都不许回成成功',
-    remSrc117.includes('没找到（可能已归档或删除）——它没有被改') &&
+    remSrc117.includes('没找到（可能已归档、已删除，或者 id 写错了）——它没有被改') &&
+  remSrc117.includes('是另一个 agent 的 private 记忆') &&
       remSrc117.includes('已经是 archived（作废），没动它') &&
       remSrc117.includes('正文里已经有一句「已被取代」，没重复追加') &&
       remSrc117.includes('找到了但没写进库') &&
