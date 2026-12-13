@@ -34,7 +34,7 @@ import { fileURLToPath } from 'node:url'
 // 平台相关的动作（打开浏览器、mac 提醒）都从这一处问，不在命令里直接读宿主
 import { browserOpenSpec, isMac } from '../lib/macro/platform.js'
 // 回执认字与库里同一份判据：`这次没改：…` 必须退非 0，否则脚本以为改成了（0.53.1）
-import { projectAnswerKind, readAnswerKind, updateAnswerKind } from '../lib/macro/contract.js'
+import { projectAnswerKind, readAnswerKind, searchAnswerKind, updateAnswerKind } from '../lib/macro/contract.js'
 import { loadConfig } from '../lib/core/config.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -785,6 +785,11 @@ async function cmdSearch(args) {
   const res = await eng.call('memory_search', payload, { cwd: cwdOf(args) })
   out(args.json === true ? JSON.stringify(res) : wrap(res.text))
   await eng.close()
+  // [local-patch 2026-12-13 P64] 模式/层/状态写错时引擎是「一条都没查」，不是「查了没有」：
+  // 脚本不能把参数写错当成空结果（--k 0 之类在 CLI 侧本来就 exit 1）。
+  // 只有「根本没查」（notRun / levelNone / noReply）才退 2；空库、没这个词、弱匹配都是真答案，仍退 0。
+  const kind64 = searchAnswerKind(res.text)
+  process.exit(res.refused === true || kind64 === 'notRun' || kind64 === 'levelNone' || kind64 === 'noReply' ? 2 : 0)
 }
 
 async function cmdRead(args) {

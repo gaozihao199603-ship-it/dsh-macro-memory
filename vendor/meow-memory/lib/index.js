@@ -11958,7 +11958,13 @@ function searchTool(dir, view) {
         const raw = parsed.as_of.trim();
         const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
         if (day) {
-          asOfMs = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]), 23, 59, 59, 999).getTime();
+          const at = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]), 23, 59, 59, 999);
+          // [local-patch 2026-12-13 P64] Date 会把 2 月 30 号顺延成 3 月 2 号、13 月滚到下一年：
+          // 那不是在回答「那一天」，是在悄悄回答另一天，还照样打上 as_of=… 的抬头。
+          if (at.getFullYear() !== Number(day[1]) || at.getMonth() !== Number(day[2]) - 1 || at.getDate() !== Number(day[3])) {
+            throw new Error(`memory_search: as_of 的日期「${raw}」在这本日历上不存在（${Number(day[1])} 年 ${Number(day[2])} 月没有 ${Number(day[3])} 号）——换一个真实日期再问，不替你顺延。`);
+          }
+          asOfMs = at.getTime();
         } else {
           asOfMs = Date.parse(raw);
         }

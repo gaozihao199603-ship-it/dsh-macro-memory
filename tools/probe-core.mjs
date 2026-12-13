@@ -802,6 +802,50 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   await g57.close().catch(() => {})
 }
 
+// P64：as_of 的日期与检索参数写错时的口径——引擎不许把 2 月 30 号顺延成 3 月 2 号，
+// CLI 不许把「这次一条都没查」退成 0。
+{
+  // 前面几段各自 close 过自己的引擎：meow 的库连接是共享的，这里必须新开一个再问。
+  const eng64 = await createMacroEngine({ dataDir: join(tmp, 'p64-data'), homeDir: home, projectDir: '.dsh-meow', withNebula: false })
+  await eng64.trust(wsA)
+  const e64 = { cwd: wsA, agentId: 'p64', sessionId: 'sess-p64-core' }
+  for (const raw of ['2026-02-30', '2026-13-01', '2026-04-31']) {
+    let msg = ''
+    try {
+      await eng64.call('memory_search', { query: '预发库', as_of: raw }, e64)
+    } catch (err) {
+      msg = String(err?.message ?? '')
+    }
+    check(`C23 as_of=${raw} 不许被顺延到别的日子`, msg.includes('不存在') && msg.includes(raw), msg.slice(0, 140))
+  }
+  const good64 = await eng64.call('memory_search', { query: '预发库', as_of: '2026-12-13', k: 1 }, e64)
+  const goodText64 = String(good64.text ?? '')
+  check(
+    'C23b 真实日期照旧能回溯（正常路径没被堵死）',
+    goodText64.includes('as_of=2026-12-13'),
+    goodText64.split('\n').filter((one) => one.includes('as_of='))[0]?.slice(0, 100) ?? goodText64.slice(0, 80),
+  )
+  const cli64 = (argv) => {
+    try {
+      execFileSync(process.execPath, [join(root, 'bin', 'macro-memory.mjs'), ...argv, '--home-dir', home, '--no-nebula'], {
+        encoding: 'utf8',
+        cwd: wsA,
+        env: { ...process.env, MACRO_MEMORY_HOME: home },
+      })
+      return { status: 0 }
+    } catch (err) {
+      return { status: err.status ?? 1 }
+    }
+  }
+  const badMode64 = cli64(['search', '预发库', '--cwd', wsA, '--mode', 'nope'])
+  check('C23c CLI 模式名写错要退非 0（脚本不该把它当成空结果）', badMode64.status === 2, `status=${badMode64.status}`)
+  const badLevel64 = cli64(['search', '预发库', '--cwd', wsA, '--level', 'nope'])
+  check('C23d CLI 层名写错也退非 0', badLevel64.status === 2, `status=${badLevel64.status}`)
+  const empty64 = cli64(['search', '这段词一条也匹配不上 xyzzy', '--cwd', wsA, '--k', '1'])
+  check('C23e 真查了但没命中仍然是 0（不是把所有空结果都当错）', empty64.status === 0, `status=${empty64.status}`)
+  await eng64.close().catch(() => {})
+}
+
 await eng.close().catch(() => {})
 try {
   rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
