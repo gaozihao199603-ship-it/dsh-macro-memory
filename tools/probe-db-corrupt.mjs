@@ -61,6 +61,13 @@ ok('C4 正对照：好库照常写入', String(gw?.text ?? '').startsWith('✅')
 const gs = await engine.call('memory_search', { query: '好库对照' }, good)
 ok('C4b 正对照：好库照常检索', String(gs?.text ?? '').includes('P101 好库对照'))
 
+const stats = await engine.call('memory_admin', { action: 'stats' }, bad)
+const st = String(stats?.text ?? '')
+ok('C5 坏库的星图面板要先说库打不开', st.includes('记忆库打不开'), JSON.stringify(st.slice(0, 100)))
+ok('C5b 并明说星图数字为空不代表库空', st.includes('星图数字全是空的') && st.includes('不代表库里没有记忆'))
+const statsGood = String((await engine.call('memory_admin', { action: 'stats' }, good))?.text ?? '')
+ok('C5c 正对照：好库的星图面板不加这句', !statsGood.includes('记忆库打不开'))
+
 engine.close()
 console.log(`\n${fails.length === 0 ? 'ALL PASS' : `${fails.length} failed`} — ${pass} passed`)
 process.exit(fails.length === 0 ? 0 : 1)
