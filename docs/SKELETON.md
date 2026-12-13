@@ -206,7 +206,7 @@
 | `docs/CHANGELOG.md` | 802.5 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
-| `docs/DECISIONS.md` | 15.8 |
+| `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
 | `docs/EVAL-CLAIMS.md` | 218.5 |
 | `docs/GLOSSARY.md` | 14.6 |
