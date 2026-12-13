@@ -12557,7 +12557,9 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
           let n = 0;
           for (const lv of LEVELS) {
             try {
-              for (const row of db.list(lv, { status: "all" })) if (!isHidden(hiddenSet, row.id)) n += 1;
+              // [local-patch 2026-12-14 P204] list() 的 status 是等值过滤，`status:"all"` 等于查
+              // status='all' 的行——一条都没有。P194 这里写 "all" 让任何零命中都回「工作区还没有记忆（0 条）」。
+              for (const row of db.list(lv)) if (!isHidden(hiddenSet, row.id)) n += 1;
             } catch { /* 这一层读不出来就不计入，别让零命中说明整段消失 */ }
           }
           return n;

@@ -1,4 +1,17 @@
-## P198 · remember 的 expires_hint 给数字：记忆照写，到期账悄悄没落（2026-12-14）
+# 内部日志（INTERNAL）
+
+## 0.68.0 · 形状与宽度（2026-12-14）
+
+这一版没有新功能，全部是把「给了但没照做」的口子补上：参数形状守卫从最早的几支工具铺到 `search` / `link` / `audit` / `admin` / `remember` / `update` 的每个入口；布尔开关统一按词表认（"no" 不再被当成真）；整段换正文补回 `shrinkGuard`；同值写入不再拨 `updated_at`。可见性面收口三处元数据出口（额度账、巩固摘要、零命中计数），`memory_remember` 的 `scope` 拼错不再静默放宽，改可见范围时 private 时期的留底会清掉（P176/P177），老库的 `private_since` 按最早时间补齐（P179）。星图「跨工作区扩散」记成决策 D-22：`workspace` 不是检索硬边界，只有 `private` 是；单字兜底的覆盖度按 1 算。全量 **209 支 / 8,229 条断言**，每条修复都有红证；发版走 release 工作流（npm 由 environment `npm` 的 `NPM_TOKEN` 发布）。
+## P204 · 零命中一律说「工作区还没有记忆」，以及 lesson 重写的出路被缩短闸挡住（2026-12-14）
+
+**病。** 两个都是 0.68.0 自己这轮改出来的：①P194 的 `libraryCount` 用 `db.list(lv, { status: "all" })`，而 `MemoryDb.list` 的 `status` 是**等值过滤**，`"all"` 查的是 `status='all'` 的行——恒 0 条。于是 `as_of` 太早、归档被默认 status 挡住、词只出现在被过滤条目里，全被说成「这个工作区还没有记忆（0 条）」，库里的行数在回执里凭空消失。②P203 把 `shrinkGuard` 套到整段 `content` 上，但排在了 `rewriteGuard` 前面：186 字的 lesson 整段换成一句话，先被「少了三成」拦下，回执里没有 `patch` / `append` / `rewrite: true` 这三条出路；而且 `rewrite: true` 也照样被缩短闸拦，`memory_update` 的 schema 写着「确实要重写才带这个」，带了却写不进去。
+
+**改法**（`vendor/meow-memory/lib/index.js` + `lib/macro/defs/update.js`，标 P204）：`libraryCount` 改成 `db.list(lv)` 不过滤 status，仍逐行过 `isHidden`；`reason` 先走 `rewriteGuard`（lesson 重写给出 patch/append/rewrite: true 的出路），再走 `shrinkGuard`，且 `rewrite: true` 视为「明确重写」，缩短不再拦（`allowShrink: true` 同理）。
+
+**判据。** `probe-core` 108→109（C28c 换成未来 `as_of`，钉住「词没出现过」不被 as_of 分支吞掉）；`probe-update-guard` 14→16（G13/G13b：fact 大幅缩短要先说 `allowShrink`，带了就写；G11 改成等长改写，只证明重写闸不管 fact）。同轮把受新规则影响的夹具补上显式开关：`probe-share` S27 带 `allowShrink: true`、`probe-fusion` RM5 带 `allowShrink: true`、`probe-bool-args` B1–B2 改按 P183 的「按 false/true 处理了」口径；`param-audit` 登记 `memory_remember.scope` / `memory_update.scope` 的出处；`probe-toolsize` 粗胖线 173,000→176,000（实测 175,208）；`probe-host` 的 schema 粗胖线 18,600→19,200（实测 18,874），README 与两份市场索引同步 18,874。红证：撤掉 `libraryCount` 修复 → `probe-core` C28a/C28b/C31 转红；撤掉 update.js 的顺序调整 → G8/G10 转红。
+
+## P198 · memory_remember 的 expires_hint 给数字：记忆照写，到期账悄悄没落（2026-12-14）
 
 **病。** `memory_remember({expires_hint: 20261220})` 的回执只有「✅ 记忆已写入……无需重复调用本工具」，既没有「⏳ 记下到期时间」，也没有「没认出日期」的提醒。`lib/macro/defs/remember.js` 调 `expiryAfterWrite` 时写死 `explicit: typeof args.expires_hint === 'string' ? args.expires_hint : ''`——非字符串被折成空串，`expiryAfterWrite` 把它当「没给」，于是正文照写、旁表不落、回执不提。`memory_update` 早已按形状拒绝（P190），两个入口对同一个字段两套口径。
 

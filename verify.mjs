@@ -6607,11 +6607,12 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   // 2026-12-13 P76：28,900 → 29,900、161,500 → 164,800（memory_read 加 history 参数与两段版本史 render，实测 29,615 / 163,772）。
   // 2026-12-13 P77：29,900 → 30,450、164,800 → 165,900（memory_read 再认 as_of，实测 30,126 / 164,880）。
   // 2026-12-13 P106：165,900 → 168,000（P98–P105 的参数说明与隐私口径，实测 167,163）。
+  // 2026-12-14 P204：168,000 → 176,000（P167–P203 的形状守卫回执，实测 175,208）。
   check(
-    '脚本: 体积判据量的是 schema（30,450 + 单项 10,400），整字面量另有粗胖线 168,000',
+    '脚本: 体积判据量的是 schema（30,450 + 单项 10,400），整字面量另有粗胖线 176,000',
     probeSrc.includes('const BUDGET_BYTES = 30450') &&
       probeSrc.includes('const TOOL_BUDGET = { memory_search: 10400 }') &&
-      probeSrc.includes('const LITERAL_CEIL = 173000') &&
+      probeSrc.includes('const LITERAL_CEIL = 176000') &&
       probeSrc.includes('ok(sum <= BUDGET_BYTES') &&
       probeSrc.includes("'体积：单项 schema ' + name + ' 没有膨胀'"),
   )
@@ -9133,7 +9134,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     '取代: 参数审计认这个参数（不给白名单就等于默默拒绝，调用方永远不知道它被丢了）',
-    auditSrc117.includes("'memory_remember': ['links', 'supersedes', 'expires_hint']"),
+    auditSrc117.includes("'memory_remember': ['links', 'supersedes', 'expires_hint', 'scope']"),
   )
   check(
     '取代: 归一先去非字符串 / 空串 / 重复，再截 5 条，超出的原样报回（不许静默截断；非字符串要点名）',

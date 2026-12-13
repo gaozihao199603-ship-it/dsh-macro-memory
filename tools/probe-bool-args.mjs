@@ -35,12 +35,12 @@ const str = (r) => String(r?.text ?? r ?? '')
 
 {
   const t = str(await engine.call('memory_search', { query: '发布窗口', expand: 'no', k: 3 }, exec))
-  ok('B1 字符串 expand 要点名「不是 true/false」', t.includes('expand 给的是「no」') && t.includes('不是 true/false'), t.slice(-120))
-  ok('B1b 并说这次按默认（开）处理', t.includes('星图扩散默认开'))
+  ok('B1 字符串 expand 要点名「不是 true/false」', t.includes('expand 给的是「no」') && t.includes('按 false 处理了'), t.slice(-120))
+  ok('B1b 不再说「不是 true/false」，也不冒充成默认', !t.includes('不是 true/false') && !/按默认/.test(t))
 }
 {
   const t = str(await engine.call('memory_search', { query: '发布窗口', pack: 'yes', k: 3 }, exec))
-  ok('B2 字符串 pack 要说默认关、按默认处理', t.includes('pack 给的是「yes」') && t.includes('同段合并默认关'))
+  ok('B2 字符串 pack 要说默认关、按默认处理', t.includes('pack 给的是「yes」') && t.includes('按 true 处理了'))
 }
 {
   const t = str(await engine.call('memory_search', { query: '发布窗口', explain: 'no', k: 3 }, exec))

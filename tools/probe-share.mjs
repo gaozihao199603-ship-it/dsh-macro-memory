@@ -330,15 +330,15 @@ check(
     },
   }
   const def = createUpdate({ flow, meowDir: () => '.dsh-meow' })
-  await def.execute(
-    { id, content: '被 claude 改过的正文' },
+  const out27 = await def.execute(
+    { id, content: '被 claude 改过的正文', allowShrink: true },
     { agent: { id: 'claude', session: { header: { cwd: ws } } } },
   )
   const got = store.ownersOf([id]).get(id)
   check(
     'S27 memory_update 真入口：last_editor 变 claude，owner 仍是 codex、scope 不动',
     got?.owner === 'codex' && got?.scope === 'workspace' && got?.last_editor === 'claude',
-    JSON.stringify(got ?? null),
+    JSON.stringify({ got: got ?? null, out: String(out27?.text ?? out27).slice(0, 160) }),
   )
 }
 

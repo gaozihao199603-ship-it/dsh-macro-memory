@@ -96,9 +96,15 @@ try {
   ok('G10 CLI：带 --rewrite 就写进去', forced.code === 0 && afterForced.text.includes('改成一句话'), `exit=${String(forced.code)}`)
 
   const factId = seed(ctx, 'fact', long)
-  const factEdit = run(ctx, ['update', factId, '--content', 'fact 改成一句话'])
+  // [P204] P203 把 shrinkGuard 也套到 content 上：186 字砍成 6 字对 fact 同样拦。
+  // G11 只证明「重写闸不管 fact」，所以改成等长改写；大幅缩短另立 G13。
+  const factEdit = run(ctx, ['update', factId, '--content', long.replace('先看窗口', '先看窗口（改）')])
   const afterFact = run(ctx, ['read', factId, '--json'])
-  ok('G11 CLI：fact 整段替换照旧（闸只管 lesson）', factEdit.code === 0 && afterFact.text.includes('fact 改成一句话'))
+  ok('G11 CLI：fact 等长改写照旧（闸只管 lesson）', factEdit.code === 0 && afterFact.text.includes('先看窗口（改）'), `exit=${String(factEdit.code)}`)
+  const factShrink = run(ctx, ['update', factId, '--content', '一句话'])
+  ok('G13 CLI：fact 大幅缩短要先说 allowShrink', factShrink.code !== 0 && factShrink.text.includes('allowShrink'), `exit=${String(factShrink.code)}`)
+  const factShrinkOk = run(ctx, ['update', factId, '--content', '一句话', '--allow-shrink'])
+  ok('G13b CLI：带 --allow-shrink 就写进去', factShrinkOk.code === 0, `exit=${String(factShrinkOk.code)}`)
 
   const patchId = seed(ctx, 'lesson', `${long}\n\n独家尾注：这一行只出现一次。`)
   const patched = run(ctx, ['update', patchId, '--patch', '独家尾注：=>改写过的尾注：'])

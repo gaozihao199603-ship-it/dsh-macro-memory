@@ -909,7 +909,10 @@ check('C28a as_of 早于创建时点明「as_of 太早」这条路', t92a.includ
 const c92b = await eng64.call('memory_search', { query: '预发库', as_of: '2026-12-13', project: 'nope', k: 3 }, e64)
 const t92b = String(c92b?.text ?? '')
 check('C28b 同时给了过滤时要把过滤这条路也说上（正对照）', t92b.includes('project / status / days'), t92b.split('\n')[0].slice(0, 140))
-const c92c = await eng64.call('memory_search', { query: 'ZZQQXX', as_of: '2026-12-13', k: 3 }, e64)
+// [local-patch 2026-12-14 P204] 原来写 2026-12-13（当天 00:00）：夹具是当天凌晨写的，
+// as_of 一裁就真的一条不剩，回执说「那一刻没有可检索的记忆」是事实。要测的是「词没出现过」，
+// 所以把 as_of 放到夹具之后（未来日期），让它只做回溯口径、不裁掉候选。
+const c92c = await eng64.call('memory_search', { query: 'ZZQQXX', as_of: '2026-12-31', k: 3 }, e64)
 const t92c = String(c92c?.text ?? '')
 check('C28c as_of 之后的零命中照旧说「这个词没出现过」（别被新分支吞掉）', t92c.includes('这个词在库里一次都没出现过'), t92c.split('\n')[0].slice(0, 140))
 

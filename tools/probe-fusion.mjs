@@ -6901,7 +6901,7 @@ check(
   check('RM3 读新条：说出「这条接手过」并点名被它顶掉的旧条', rmReadNew.includes('⛓ 这条接手过 1 条') && rmReadNew.includes(rmOldShort), rmReadNew.split('\n').find((l) => l.includes('⛓')) ?? '（没有 ⛓ 行）')
   check('RM4 读新条：旧条的状态一起说清楚（stale，只作史证）', rmReadNew.includes('stale') && rmReadNew.includes('史证'))
 
-  const rmUpdOld = rmText(await rmRun('memory_update', { id: rmOldId, content: '取代链探针：0.2.136 交付态，改了一条早就退位的话。' }))
+  const rmUpdOld = rmText(await rmRun('memory_update', { id: rmOldId, content: '取代链探针：0.2.136 交付态，改了一条早就退位的话。', allowShrink: true }))
   check('RM5 改旧条：回执既说「已更新」也当场说「这是退位的那条」（两条都是真的）', rmUpdOld.includes('已更新') && rmUpdOld.includes('⛓ 这条已被人接手'))
   check('RM6 改旧条：告诉人正确做法是改接手的那条', rmUpdOld.includes('就去改那条') || rmUpdOld.includes('supersedes'))
 
