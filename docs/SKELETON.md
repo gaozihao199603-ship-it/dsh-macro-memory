@@ -3,9 +3,9 @@
 > 本文件由 `node tools/skeleton.mjs` 从源码扫描生成，**不要手改**。
 > 校验：`node tools/skeleton.mjs --check`（代码与文档不同步时 exit 1）。
 
-- 包名 / 版本：`dsh-macro-memory` @ `0.65.0`
+- 包名 / 版本：`dsh-macro-memory` @ `0.66.0`
 - 入口：`lib/index.js`
-- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 194 支
+- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 196 支
 
 ## 1. 发布面
 
@@ -20,16 +20,16 @@
 
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
-| `lib` | 2 | 311.1 KB |
+| `lib` | 2 | 311.8 KB |
 | `lib/core` | 17 | 171.1 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1091.2 KB |
+| `lib/macro` | 60 | 1092.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
-| `vendor/dsh-memory-nebula` | 48 | 1292.8 KB |
-| `vendor/meow-memory` | 2 | 1192.9 KB |
+| `vendor/dsh-memory-nebula` | 48 | 1293.0 KB |
+| `vendor/meow-memory` | 2 | 1194.3 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
 ## 3. 模块清单（lib/**，导出名:行号）
@@ -54,7 +54,7 @@
 | `lib/core/serve.js` | 21.9 | `startServe:126` `serveStats:533` |
 | `lib/core/trust.js` | 9.7 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:134` `listTrusted:144` `ensureTrust:187` |
 | `lib/dense/provision.js` | 5.5 | `DENSE_REPO:24` `DENSE_FILES:31` `denseModelReady:40` `pickDenseDir:58` `provisionDense:95` |
-| `lib/index.js` | 50.8 | `name:46` `version:47` `inject:48` `parseCjkWeight:51` `MACRO_DEFAULTS:60` `isVolatileRef:310` `readConfigRoot:318` `Config:341` `resolveConfig:432` `apply:459` |
+| `lib/index.js` | 51.5 | `name:46` `version:47` `inject:48` `parseCjkWeight:51` `MACRO_DEFAULTS:60` `isVolatileRef:310` `readConfigRoot:318` `Config:341` `resolveConfig:432` `surfaceConfig:457` `apply:465` |
 | `lib/macro/ambient.js` | 18.0 | `AMBIENT_NAME:29` `AMBIENT_ORDER:31` `AMBIENT_MAX_CHARS:33` `AMBIENT_MAX_CHARS_HARD:40` `AMBIENT_TTL_MS:42` `AMBIENT_RULE_MAX:44` `AMBIENT_RULE_CHARS:46` `AMBIENT_PROJECT_MAX:48` `AMBIENT_TODO_MAX:50` `AMBIENT_TODO_CHARS:51` `AMBIENT_TODO_FRESH_DAYS:53` `AMBIENT_TAIL_MARK:55` `AMBIENT_WIDE_CHARS:63` `ambientAllowed:75` `ambientEnabledOf:116` `ambientCharsOf:121` `cutByCodePoint:141` `buildAmbient:171` `createAmbient:315` |
 | `lib/macro/argnotes.js` | 2.2 | `asOfNote:10` `privacyNote:21` `ownerNote:29` `argNotes:40` |
 | `lib/macro/brand.js` | 4.0 | `BRAND_MAP:13` `brandText:33` `nameHints:44` `ORIGINAL_MARK:50` `withNameHints:61` `brandDeep:73` |
@@ -70,7 +70,7 @@
 | `lib/macro/fakesites.js` | 4.9 | `EMPTY_DB_WAL_BYTES:15` `judgeEmptyDb:22` `judgeVersionDrift:45` `judgeConfigStale:65` `judgeMcpWorkspace:85` |
 | `lib/macro/fusion.js` | 10.1 | `RRF_K:10` `graphNodesOf:29` `uidOf:65` `fuseRanked:85` `routeOf:156` `fusedText:173` |
 | `lib/macro/graphfilter.js` | 6.3 | `GRAPH_FILTER_KEYS:20` `GRAPH_LEVELS:23` `graphFiltersOf:38` `projectCoversAny:64` `filterGraphNodes:83` `graphFilterNote:129` |
-| `lib/macro/injectbudget.js` | 10.2 | `readInjectionBudgetPanel:77` `setInjectionBudget:125` `injectBudgetDreamReport:201` |
+| `lib/macro/injectbudget.js` | 10.7 | `readInjectionBudgetPanel:77` `setInjectionBudget:130` `injectBudgetDreamReport:206` |
 | `lib/macro/injectledger.js` | 49.4 | `parseInjectLog:181` `readInjectPanel:339` |
 | `lib/macro/ledgerroute.js` | 5.3 | `installLedgerRoute:73` |
 | `lib/macro/leverage.js` | 10.6 | `LEVERAGE_WINDOW_DEF:27` `leverageRows:46` `readLeveragePanel:120` |
@@ -178,7 +178,7 @@
 
 | 文件 | 角色 | 表（名称:行号） |
 | --- | --- | --- |
-| `vendor/meow-memory/lib/index.js` | meow 七层记忆库与工具实现 | soul:556 · user:557 · project:558 · fact:561 · lesson:563 · topic:566 · rules:569 · dream_log:678 · windows:687 · dream_meta:698 · dream_skip:702 · <REVISION_TABLE>:11215 · <VALIDITY_TABLE>:11285 |
+| `vendor/meow-memory/lib/index.js` | meow 七层记忆库与工具实现 | soul:556 · user:557 · project:558 · fact:561 · lesson:563 · topic:566 · rules:569 · dream_log:678 · windows:687 · dream_meta:698 · dream_skip:702 · <REVISION_TABLE>:11217 · <VALIDITY_TABLE>:11287 |
 | `vendor/dsh-memory-nebula/lib/host/store.js` | nebula 只读索引 sidecar | links:37 · meta:45 · cache:49 · events:54 · mutes:61 · blueprints:68 · blueprint_nodes:78 · blueprint_publishes:97 · star_regions:108 |
 
 ## 7. 前端与产物
@@ -191,7 +191,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 194 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 196 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -202,14 +202,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 799.8 |
+| `docs/CHANGELOG.md` | 801.5 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 215.7 |
+| `docs/EVAL-CLAIMS.md` | 216.2 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2094.3 |
+| `docs/INTERNAL.md` | 2098.6 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

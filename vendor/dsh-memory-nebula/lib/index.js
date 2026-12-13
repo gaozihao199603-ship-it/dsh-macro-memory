@@ -569,6 +569,9 @@ export function apply(ctx) {
             why,
             o.lastError ? `最近一次错误：${o.lastError}` : '',
             '记忆本身没受影响：这里只是「图里没有节点」，不等于库里没有记忆。',
+            // [local-patch 2026-12-13 P151] 图还没建完就早退，但参数被夹这件事与图无关：
+            // 给了 hubs 2.6 却一个字不说，读者会以为「按 2.6 算的」。
+            pHubs.note || '',
           ]
             .filter(Boolean)
             .join('\n')

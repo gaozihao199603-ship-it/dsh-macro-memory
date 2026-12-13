@@ -1381,6 +1381,7 @@ var MemoryDb = class {
     this.db.prepare(`UPDATE windows SET dream_owner = NULL, dream_started_at = NULL, dream_progress_at = NULL, dream_group_idx = NULL, dream_T = NULL, last_dream_time = ? WHERE session_id = ?`).run(time, sessionId);
     this.clearDreamFailure(sessionId);
     this.delDreamMeta(`dreamplan:${sessionId}`);
+    this.delDreamMeta(`dreamunsent:${sessionId}`); // [local-patch 2026-12-13 P151] 收尾/释放都清掉「没送出去的那一组」，别让它跨窗口重试
   }
   /** dream 失败释放：只清租约，**不动 last_dream_time**——窗口保持「待整理」状态，
    *  下个检查周期 windowNeedsDream 仍成立即自动重试。
@@ -1390,6 +1391,7 @@ var MemoryDb = class {
   releaseDream(sessionId) {
     this.db.prepare(`UPDATE windows SET dream_owner = NULL, dream_started_at = NULL, dream_progress_at = NULL, dream_group_idx = NULL, dream_T = NULL WHERE session_id = ?`).run(sessionId);
     this.delDreamMeta(`dreamplan:${sessionId}`);
+    this.delDreamMeta(`dreamunsent:${sessionId}`);
   }
   // ── dream 失败计数（issue #36）──────────────────────────────────────────────
   // 存 dream_meta（KV，跨实例/重启共享）：`dreamfail_c:<sid>` = 连续失败次数、
@@ -14507,6 +14509,24 @@ function advanceDream(agent, dir = ".dsh-meow", onDreamState, rulesReviewDays = 
   } else {
     rounds = collectDreamRounds(db, sessionId, ws, dir, rulesReviewDays);
   }
+  // [local-patch 2026-12-13 P151] 上一轮推进了租约、但那一组没送出去（steer 失败 / 拿不到 steer）：
+  // 旧写法把 group_idx 先加一，随后什么都没送，等租约过期 recoverInterruptedDream 就封存并清计划——
+  // 那一组的材料永远没进过模型。现在把「没送出去」记成 dreamunsent，下一拍先补送同一组，
+  // 送成了才删标记；收尾/释放也会清掉，不会跨窗口重试。
+  const rawUnsent = String(db.getDreamMeta(`dreamunsent:${sessionId}`) ?? '');
+  const unsent = rawUnsent.startsWith('g') ? Number(rawUnsent.slice(1)) : NaN;
+  if (Number.isInteger(unsent) && unsent === lease.group_idx) {
+    const msg = buildDreamMessage(db, sessionId, lease.T, rounds, unsent);
+    const tag = `dream group ${unsent + 1}/${rounds.length}`;
+    if (safeSteer(agent, msg, ws, dir, `${tag} retry`)) {
+      db.delDreamMeta(`dreamunsent:${sessionId}`);
+      db.touchDreamLease(sessionId);
+      dreamLog(ws, dir, `${tag} retried-after-unsent`);
+    } else {
+      dreamLog(ws, dir, `${tag} retry-failed`);
+    }
+    return;
+  }
   const nextIdx = lease.group_idx + 1;
   if (nextIdx < rounds.length) {
     if (db.advanceDreamLease(sessionId, lease.group_idx, DREAM_LEASE_MS)) {
@@ -14514,6 +14534,7 @@ function advanceDream(agent, dir = ".dsh-meow", onDreamState, rulesReviewDays = 
       const msg = buildDreamMessage(db, sessionId, lease.T, rounds, nextIdx);
       const tag = `dream group ${nextIdx + 1}/${rounds.length}`;
       if (safeSteer(agent, msg, ws, dir, tag)) dreamLog(ws, dir, `${tag} steered`);
+      else db.setDreamMeta(`dreamunsent:${sessionId}`, `g${nextIdx}`); // 带 g 前缀：dream_meta 是 NUMERIC 亲和，纯数字会被存成整数、getDreamMeta 只认字符串
     }
     return;
   }

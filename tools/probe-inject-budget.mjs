@@ -184,6 +184,20 @@ try {
 }
 check('B31 拿不到工作区时写入口拒绝，不写到别处', threw)
 
+// ── 九、P151：配置里的 injectMaxChars 要能进面板（meow 段 → 工具视图） ────────
+const { resolveConfig, surfaceConfig } = await import(pathToFileURL(join(root, 'lib', 'index.js')).href)
+const rc = resolveConfig({ injectMaxChars: 9000 })
+check('B32 配置解析把 injectMaxChars 归到 meow 段', rc.meow.injectMaxChars === 9000 && rc.macro.injectMaxChars === undefined)
+const merged = surfaceConfig(rc.macro, rc.meow)
+check('B33 工具视图并进这个值，macro 段原有的键一个不少', merged.injectMaxChars === 9000 && merged.ambient !== undefined && merged.ambientMaxChars !== undefined)
+const dir2 = '.dsh-meow'
+const wsClean = join(tmp, 'clean-ws')
+mkdirSync(join(wsClean, dir2), { recursive: true })
+const panelConfigured = Budget.readInjectionBudgetPanel({ workspace: wsClean, dir: dir2, config: { injectMaxChars: 9000 } })
+check('B34 面板照配置值念 9000，不再说「没设」', panelConfigured.body.includes('injectMaxChars=9000') && !panelConfigured.body.includes('injectMaxChars 没设'), panelConfigured.body.split('\n')[2] ?? '')
+const zeroPanel = Budget.readInjectionBudgetPanel({ workspace: wsClean, dir: dir2, config: { injectMaxChars: 0 } })
+check('B35 显式 0 说清「= 不按字数截 / 不限」，不冒充「没设」', zeroPanel.body.includes('injectMaxChars=0') && zeroPanel.body.includes('不按字数截') && zeroPanel.body.includes('不限') && !zeroPanel.body.includes('没单独设') && !zeroPanel.body.includes('injectMaxChars 没设'), zeroPanel.body.split('\n')[2] ?? '')
+
 console.log(`\n${fail === 0 ? 'ALL PASS' : `${fail} FAILURE(S)`} (${pass} pass, ${fail} fail)`)
 console.log(`临时目录：${tmp}`)
 process.exit(fail === 0 ? 0 : 1)

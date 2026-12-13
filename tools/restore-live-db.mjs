@@ -103,7 +103,10 @@ function hostProcesses() {
       const head = `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.exe\\s+(\\d+)`
       return [...out.matchAll(new RegExp(head, 'gm'))].map((m) => m[1])
     }
-    const out = execFileSync('/bin/sh', ['-c', `pgrep -f '${name}' 2>/dev/null || true`], {
+    // [local-patch 2026-12-13 P151] 以前是 `sh -c "pgrep -f '<名字>'"`：那个 sh 自己的命令行里
+    // 就带着这个名字，pgrep -f 于是把它也数进来——Linux/mac 上永远「DSH 还在跑」。直接 execFileSync，
+    // pgrep 不匹配自己，名字只出现在参数里，不会多出一个 shell 进程。
+    const out = execFileSync('pgrep', ['-f', name], {
       encoding: 'utf8',
       timeout: 15000,
     }).trim()

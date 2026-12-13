@@ -4,7 +4,14 @@
 
 - **参数形状（P149）**：vendor `memory_read` / `memory_update` / `memory_find_similar` 的 `id`、macro `memory_project` 的 `project`，过去空值分支只判「不是字符串就当没给」——`{id:["0mx"]}` 会回「id 不能为空」，`{project:["p"]}` 先把数组拍平成 `"p"`，名字对不上就说这个项目没有记忆。现在四处共用 `shapeArgError`：数组 / 数字 / 对象各自显示原形（`数组（"0mx"）` / `number（42）`），并明说「形状不对，不是没给」，这次没有读 / 改 / 查。判据 `tools/probe-arg-shape.mjs` **8 条**（含「真空串仍说不能为空」「真 id 照常」两条对照）。
 - **只改到期提示（P150）**：`macro-memory update <id> --expires 2026-12-20` 先打「这次什么都没改：一个能写进库的字段都没有。（只给了 id…）…这不是『已经更新好了』」，紧接「⏳ 记下到期时间」，并以退出码 2 结束——到期账在 `memory_expiry` 旁表，确实已经落库。现在前一句改成「库里的字段这次一个都没写……到期提醒不在这张表里，是另存的——下面那条就是已经记下的结果」，CLI 退 0；库里字段没动这一事实仍然保留。判据 `tools/probe-expiry-only.mjs` **7 条**。
-- **判据与读数**：全量 **197 支 / 7,970 条断言**，`verify` ALL PASS、`doctor` ALL PASS、`skeleton --check` 同步。
+- **判据与读数**：全量 **199 支 / 7,988 条断言**，`verify` ALL PASS、`doctor` ALL PASS、`skeleton --check` 同步。
+
+### dream「下一组没送出去」要补送（P151 · issue #2 B2）
+
+`advanceDream` 先 `advanceDreamLease`（group_idx + 1）再 `safeSteer`：steer 失败或拿不到 steer 时，那一组什么都没送，租约却已经往前走；等租约过期 `recoverInterruptedDream` 会封存并清掉计划，这一组的材料永远不会进模型，回执也不提。
+
+现在失败就记 `dreamunsent:<sid>`（值带 `g` 前缀——`dream_meta` 是 NUMERIC 亲和，纯数字会被存成整数而 `getDreamMeta` 只认字符串），下一拍先补送同一组，送成才删标记；补送不重复推进租约。`finishDream` / `releaseDream` 都清标记，不会跨窗口误补送。判据 `tools/probe-dream-unsent.mjs` 8 条（D1–D8）。
+
 
 ## 0.64.0 · 设计层收口：同源边界、遥测读口、按 dataDir 分开的计划任务、AA 对比度（2026-12-13）
 
@@ -22,6 +29,9 @@
 - **错边面板的「一次摘掉」只许摘看得见的跳（P130）**：`readSuspectPanel` 那条 `memory_link(action="mute", pairs=[…])` 以前固定取 `held.slice(0, 8)`——`limit=1` 时正文只列 1 跳、命令却带 2 跳（其中一跳读者一眼没看见），`held>8` 时又只带走 8 跳却不说完还剩几跳。现在 `pairs = shown`（就是上面列出来的那几行），并在差出时补一句「只带走列出的 N 跳；还剩 M 跳——把 limit 调大再跑一次，或分几次摘」。判据 `tools/probe-neighbor.mjs` 137→**139**（N17b 命令只带列出的那一跳、N17c 差几跳怎么分批都说出来）。
 - **`export --level` 打错一个字母不再静默导出空文件（P132）**：`collectEntries` 里 `levels.filter((l) => LEVELS.includes(l))` 把不认识的层直接丢掉，`--level=factt` 于是安静地写出一份 0 条的文件、回执只写「条目：0 条 · 空」，越看越像库是空的。现在 `portability.js` 导出 `splitLevelsArg(raw)` 拆「认识的 / 不认识的」，CLI 遇到不认识的层名直接 `--level 只认 soul / user / project / fact / lesson / topic / rules，收到 factt——这次一条都没导出。` 并退 1；`exportMemories` 的结果多带 `unknownLevels`，程序调用也不至于假装成功；摘要里给了 `--project` 时补一句「只导项目 X」。
 - **整理账本「一次做完」那句，id 不许再切回 8 位（P131）**：`conflictsBlock` 给的是可直接复制的 `memory_remember(…, supersedes: ["…"])`，可账里存的本来就是 `uniqueShortIdsAmong` 按这个库算出的**最短唯一**前缀（`dreamPlanPairs` 注释写着「能直接拿去 memory_read」），旧写法再 `slice(0, 8)` 会把唯一性切没——同一秒写入的两条前 8 位常常一样，照着复制只拿到「短 id 命中不只一条」，而这句偏偏出现在「已经报过 N 次还没动」的时候。现在统一由 `supersedeCommandOf(id)` 拼，id 原样进命令。判据 `tools/probe-dream-supersedes.mjs` **6 条**（P131a–P131f：长 id 原样保留、不会只剩撞车前缀、拼出来是可直接用的调用、夹具写真、完整 id 取代成功、旧条真退位）。
+- **改正文却没留成底时要说出来（P151）**：`memory_update` 写正文前先调 `saveRevision()`，它把异常吞成 `{ saved: false, why: 'save-failed: …' }`，而回执只在 `kept > 0` 时说「🕘 改之前那一版留底了」，留底失败照样回「已更新」——用户以为 `restore:1` 还能退，其实没有可退的版本。现在 `save-failed` 会换成「⚠️ 这次正文改了，但改之前那一版没留成底……退不回上一版」，并说清只能靠导出/备份。判据 `tools/probe-revision-warn.mjs` **6 条**（旧形状 `memory_revisions` 造写失败：W1/W2 必须说没留成底、退不回，W3 不许同时声称留底了，W4 `restore:1` 真没有可退版本，W5 正对照照旧说留底了）。
+- **配置里的 `injectMaxChars` 进得了预算面板（P151）**：这个键声明在 meow 段（`MEOW_FIELDS`），工具面 `createUnifiedTools({ config: macroCfg })` 只拿 macro 段，于是设置页配 9000、面板仍说「没设」。`lib/index.js` 新增 `surfaceConfig(macro, meow)` 把 meow 段的 `injectMaxChars` 并进工具视图。同时校准「0」的口径：没有覆盖文件时引擎把 0 当「不按字数截」，面板不再说成「没设 / 按编译默认」，而是「0 字（生效）= 不限，不是一条都不注入」。判据 `tools/probe-inject-budget.mjs` 35→**39**（B32 归段、B33 并值不丢 macro 原键、B34 面板念 9000、B35 显式 0 说清不限）。
+- **发版 CI 的两条 Linux-only 假红（P151）**：`tools/restore-live-db.mjs` 的 `hostProcesses()` 以前走 `sh -c "pgrep -f '<名字>'"`，那个 sh 自己的命令行就含这个名字 → 永远自匹配、永远「DSH 还在跑」；改成直接 `execFileSync('pgrep', ['-f', name])`。`vendor/dsh-memory-nebula/lib/index.js` 的 `hubs` 小数提示原本只在非空图分支拼，CI 上星图还没建完就走空图早退 → 提示整段消失；现在空图分支也带上 `pHubs.note`。
 `tools/probe-export.mjs` 49 条：到期日随导出/导入走（JSONL 的 `expires_at`，导入写回 `memory_expiry`）；`tools/probe-restore-live.mjs` 9 条：复原前先体检源库，缺七层表/七层全空/源库指到活库本身都拒绝，dry-run 不写盘；还原方案给的命令必须带 --workspace，脚本缺它当场拦。
 `tools/probe-import-links.mjs` 13 条：导入连线跨文件解析库里已有对端、接不上/自指/重复各有交代，导出时丢掉的边也计数。
 `tools/probe-import-coerce.mjs` 12 条：导入时 status/importance/keywords/created_at 被兜底改写要逐行点名，同文件重复 id 只写第一条。
