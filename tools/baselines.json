@@ -174,7 +174,8 @@
     "tools/probe-bench-source.mjs": 4,
     "tools/probe-read-history.mjs": 8,
     "tools/probe-chain-asof.mjs": 11,
-    "tools/probe-asof-scope.mjs": 9
+    "tools/probe-asof-scope.mjs": 9,
+    "tools/probe-private-arg.mjs": 7
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -348,7 +349,8 @@
     "tools/probe-bench-source.mjs": 5266,
     "tools/probe-read-history.mjs": 5238,
     "tools/probe-chain-asof.mjs": 1071,
-    "tools/probe-asof-scope.mjs": 5225
+    "tools/probe-asof-scope.mjs": 5225,
+    "tools/probe-private-arg.mjs": 5232
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -522,6 +524,7 @@
     "tools/probe-bench-source.mjs": 30000,
     "tools/probe-read-history.mjs": 30000,
     "tools/probe-chain-asof.mjs": 30000,
-    "tools/probe-asof-scope.mjs": 30000
+    "tools/probe-asof-scope.mjs": 30000,
+    "tools/probe-private-arg.mjs": 30000
   }
 }
