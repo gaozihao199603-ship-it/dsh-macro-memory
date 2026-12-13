@@ -210,7 +210,7 @@
 | `docs/DEVELOPMENT.md` | 14.0 |
 | `docs/EVAL-CLAIMS.md` | 218.5 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2105.7 |
+| `docs/INTERNAL.md` | 2106.5 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

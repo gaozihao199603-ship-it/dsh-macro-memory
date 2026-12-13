@@ -442,7 +442,9 @@ const sandboxHome = join(tmp, 'sandbox-home')
     'C1 lib/index.js 引入并启动宿主面包屑',
     /import \{ makeBreadcrumbs \} from '\.\/core\/breadcrumb\.js'/.test(idx) && /makeBreadcrumbs\(\{ tag: 'host' \}\)/.test(idx) && /crumbs\.start\(/.test(idx),
   )
-  ok('C2 重排入口被包进面包屑（rerank.ce 在飞时死掉能看出来）', /setRerankProvider\(\(args\) => crumbs\.wrap\('rerank\.ce'/.test(idx))
+  // P162: rerank:false 时注册 null（B8 的闸门），所以 provider 现在挂在三元的另一支上；
+  // 判的仍是「入口被 crumbs.wrap('rerank.ce') 包住」，不认具体写法。
+  ok('C2 重排入口被包进面包屑（rerank.ce 在飞时死掉能看出来）', /setRerankProvider\([\s\S]{0,160}?\(args\) => crumbs\.wrap\('rerank\.ce'/.test(idx))
   ok('C3 预加载也包了一层（onnx 起来那一刻有记录）', /crumbs\s*\n?\s*\.wrap\('rerank\.preload'/.test(idx))
   ok('C4 卸载时停心跳', /crumbs\.stop\(\)/.test(idx))
   ok('C5 没有裸的 provider 直通残留', !/setRerankProvider\(\(args\) => rerank\.provider\(args\)\)/.test(idx))

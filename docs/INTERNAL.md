@@ -1,5 +1,16 @@
 # 内部日志（INTERNAL）
 
+## P161 · B8 改了重排入口的形状，C2 还按旧写法找（2026-12-13）
+
+- 病：`tools/probe-breadcrumb.mjs` 的 C2 断言源码里逐字出现
+  `setRerankProvider((args) => crumbs.wrap('rerank.ce'`。P157（issue #2 B8）把注册改成
+  `setRerankProvider(macroCfg.rerank === false ? null : (args) => crumbs.wrap('rerank.ce', …))`，
+  于是 CI 上 `probe-breadcrumb` 92/93、只红 C2——本地那次全量跑在这条改动之前，没照见。
+- 处方：判据改认「setRerankProvider 之后 160 字内出现 `(args) => crumbs.wrap('rerank.ce'`」，
+  仍然要求入口被面包屑包住，只是不再钉死三元的写法；C5 原样（裸直通仍然不许）。
+- 判据：`node tools/probe-breadcrumb.mjs` → 93/93。没有新增断言，基线仍是 202 支 / 8,041。
+
+
 ## P160 · 发布面体检抢跑，把「全量没跑」栽成「全量判据红了」（2026-12-13）
 
 - 病：`ci.yml` 的 deep job 里「发布面体检」排在全量**前面**。0.66.0 的 npm 包卡在
