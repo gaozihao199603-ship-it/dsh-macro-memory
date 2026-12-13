@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.65.0`
 - 入口：`lib/index.js`
-- 规模：lib 86 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 162 支
+- 规模：lib 86 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 163 支
 
 ## 1. 发布面
 
@@ -29,7 +29,7 @@
 | `lib/ui` | 2 | 26.4 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1286.3 KB |
-| `vendor/meow-memory` | 2 | 1171.2 KB |
+| `vendor/meow-memory` | 2 | 1171.7 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
 ## 3. 模块清单（lib/**，导出名:行号）
@@ -176,7 +176,7 @@
 
 | 文件 | 角色 | 表（名称:行号） |
 | --- | --- | --- |
-| `vendor/meow-memory/lib/index.js` | meow 七层记忆库与工具实现 | soul:556 · user:557 · project:558 · fact:561 · lesson:563 · topic:566 · rules:569 · dream_log:678 · windows:687 · dream_meta:698 · dream_skip:702 · <REVISION_TABLE>:11119 · <VALIDITY_TABLE>:11189 |
+| `vendor/meow-memory/lib/index.js` | meow 七层记忆库与工具实现 | soul:556 · user:557 · project:558 · fact:561 · lesson:563 · topic:566 · rules:569 · dream_log:678 · windows:687 · dream_meta:698 · dream_skip:702 · <REVISION_TABLE>:11124 · <VALIDITY_TABLE>:11194 |
 | `vendor/dsh-memory-nebula/lib/host/store.js` | nebula 只读索引 sidecar | links:37 · meta:45 · cache:49 · events:54 · mutes:61 · blueprints:68 · blueprint_nodes:78 · blueprint_publishes:97 · star_regions:108 |
 
 ## 7. 前端与产物
@@ -189,7 +189,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 162 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 163 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -205,9 +205,9 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 203.8 |
+| `docs/EVAL-CLAIMS.md` | 203.9 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2083.2 |
+| `docs/INTERNAL.md` | 2083.3 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

@@ -1065,7 +1065,9 @@ var MemoryDb = class {
    *  前后各 2 条到 0.9182——这是「把命中当窗口」而不是「把分数调高」，排序与分数一个字没动。
    *  只读同层、按 rowid 相邻（写入顺序）取 active 行，不跨层：跨层会把 fact 和 lesson
    *  拼成一句话，读起来像同一个人说的。 */
-  adjacentWindows(entries, span = 1) {
+  // [local-patch 2026-12-13 P71] hidden 必须一起进来：邻居是「同层 rowid 相邻」，不是「同一个人写的」。
+  // 不传时按「没有隐藏账」处理（老调用点行为不变），传了就在取行处剔掉——渲染层拿到的就是干净的。
+  adjacentWindows(entries, span = 1, hidden = null) {
     const out = new Map();
     const n = Math.min(3, Math.max(0, Math.trunc(Number(span)) || 0));
     if (n === 0) return out;
@@ -1075,12 +1077,15 @@ var MemoryDb = class {
       const rid = Number(this.p(`SELECT rowid AS rid FROM ${table} WHERE id = ?`).get(e.id)?.rid);
       if (!Number.isFinite(rid)) continue;
       const slim = (rows) =>
-        rows.map((r) => ({
-          id: String(r.id ?? ""),
-          level: table,
-          content: String(r.content ?? "").slice(0, CTX_CHARS),
-          day: stampDay(r.updated_at),
-        }));
+        rows
+          .filter((r) => !isHidden(hidden, r.id))
+          .map((r) => ({
+            id: String(r.id ?? ""),
+            level: table,
+            // [local-patch 2026-12-13 P71] 与 P26/P69 同口径：按码点切，别把 emoji 劈成半个代理对。
+            content: safeCut(String(r.content ?? ""), CTX_CHARS),
+            day: stampDay(r.updated_at),
+          }));
       // status 收紧到 active：把已作废的邻居拼进上下文，等于让一段被推翻的话重新开口。
       const before = slim(
         this.p(`SELECT id, content, updated_at FROM ${table} WHERE rowid < ? AND rowid >= ? AND status = 'active' ORDER BY rowid DESC`).all(rid, rid - n),
@@ -12305,7 +12310,7 @@ function searchTool(dir, view) {
       const reordered = sortByScoreThenNew([...hits]);
       // [macro-fusion 0.2.123] context=N：给每条命中带上同层相邻的 N 条（默认 0，一个字节都不多花）
       const ctxSpan = Math.min(3, Math.max(0, Math.trunc(Number(parsed.context ?? 0)) || 0));
-      const ctxMap = ctxSpan > 0 ? db.adjacentWindows(reordered.map((h) => ({ level: h.level, id: h.id })), ctxSpan) : null;
+      const ctxMap = ctxSpan > 0 ? db.adjacentWindows(reordered.map((h) => ({ level: h.level, id: h.id })), ctxSpan, hiddenOf(exec)) : null;
       const BASE_NOTE = "\u5982\u679C\u51B2\u7A81\uFF0C\u4EE5\u6700\u65B0\u7684\u4E3A\u51C6\u3002\u65F6\u95F4\u6233\u8F83\u65E7\u7684\u6761\u76EE\u53EF\u4F5C\u4E3A\u4E8B\u60C5\u53D1\u5C55\u8FC7\u7A0B\u7684\u53C2\u8003\u3002\u5982\u679C\u4F60\u786E\u5B9E\u9700\u8981\u66F4\u591A\u7EC6\u8282\uFF0C\u53EF\u4EE5\u76F4\u63A5\u53BB\u804A\u5929\u8BB0\u5F55\u91CC\u641C\u7D22\u76F8\u5173\u5173\u952E\u8BCD\u3002";
       const explicitLevels = typeof parsed.level === "string" && parsed.level.trim().length > 0;
       // [macro-fusion 0.2.51] 显式给了合法层却零命中，也是「只在某几层里查」——不说明就会被读成「库里没有」。

@@ -144,6 +144,7 @@ const STEPS = [
   ['tools/probe-nebula.mjs', '星图面板层：引力换算、局部图 N 跳、标签淡出与面板接线'],
   ['tools/probe-nebula-routes.mjs', '星图前后端路由对齐：面板每个调用在后端都有落点（点了不会 404）'],
   ['tools/probe-route-prefix.mjs', '路由前缀围栏：只认 /api/memory-nebula 本身与 PREFIX/ 开头，假前缀与无关路径一律 null（2026-12-13 修 slice 越界命中）'],
+  ['tools/probe-ctx-hidden.mjs', '上下文邻居的可见性：memory_search 的 context=N 带出来的前后行也要过 hidden（别人的 private 不许带着 200 字正文进回执）；顺带钉住邻居正文按码点截断（2026-12-13 P71）'],
   ['tools/probe-private.mjs', 'private 权限账：整条读、短 id 歧义清单、memory_update 写路径三条都要过 hidden——别人的 private 不许读出、不许列进 candidates、不许按 id 改动（2026-12-13 修读路径晚期过滤与写路径零校验）'],
   ['tools/probe-engine-close.mjs', '同进程多引擎：关掉一个引擎不许关掉别人工作区的库（closeAllDbs 是进程级的）；换全局目录只选目录、不许把旧目录搬走——临时 home 与临时库，不碰真库'],
   ['tools/probe-p3-sec.mjs', '外壳与边界（P3 批）：CSP 与 ?api= 收窄、断连结算、UNC 拒绝、快照 key 归一、口令命中文件轮转、注入截断不劈代理对、路径解析、服务卸载幂等——纯函数与临时目录，不装引擎不联网'],
@@ -267,6 +268,7 @@ const GROUPS = {
     "tools/probe-share.mjs",
     "tools/probe-p3-sec.mjs",
     "tools/probe-route-prefix.mjs",
+    "tools/probe-ctx-hidden.mjs",
     "tools/probe-private.mjs",
     "tools/probe-engine-close.mjs",
     "tools/probe-fusion.mjs"

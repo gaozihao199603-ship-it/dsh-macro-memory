@@ -9469,14 +9469,17 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   const probeSrc123 = readFileSync(join(root, 'tools', 'probe-fusion.mjs'), 'utf8')
   check(
     'CT 上下文窗口: 只按 rowid 相邻取同层 active 行（不跨层、不把作废的邻居拼回来）',
-    meowSrc123.includes('adjacentWindows(entries, span = 1)') &&
+    meowSrc123.includes('adjacentWindows(entries, span = 1, hidden = null)') &&
       meowSrc123.includes("WHERE rowid < ? AND rowid >= ? AND status = 'active'") &&
       meowSrc123.includes("WHERE rowid > ? AND rowid <= ? AND status = 'active'"),
   )
   check(
     'CT 上下文窗口: 邻居每条只截 CTX_CHARS=200 字（上下文不是全文搬运）',
     meowSrc123.includes('var CTX_CHARS = 200;') &&
-      meowSrc123.includes('String(r.content ?? "").slice(0, CTX_CHARS)'),
+      meowSrc123.includes('safeCut(String(r.content ?? ""), CTX_CHARS)') &&
+      meowSrc123.includes('adjacentWindows(entries, span = 1, hidden = null)') &&
+      meowSrc123.includes('db.adjacentWindows(') &&
+      meowSrc123.includes('ctxSpan, hiddenOf(exec))'),
   )
   check(
     'CT 上下文窗口: context 上限 3、默认 0（默认不查库、不拼字符串）',
