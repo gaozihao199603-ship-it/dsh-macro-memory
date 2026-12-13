@@ -30,6 +30,8 @@
  *   C21b 阴性对照：删掉写 status 那一步必须被点名
  *   C23 全量 job 的 checkout 必须是完整历史（fetch-depth: 0）——check-market 要读老 commit
  *   C23b 阴性对照：改成浅克隆必须被点名
+ *   C28 全量排在发布面体检之前，且发布面 always() 跑（发布面先红不许把全量吃掉）
+ *   C28b 缺 deep.json 时说「没跑到全量」，不许把没跑栽成「判据红了」
  *
  * 诚实说明：这一支是**静态判据**——它证「文件里该有的都在」，证不了「GitHub 上跑得过」。
  * 第一次 push 之后的真实运行记录才算数（与 build-sea 那次同样的教训：静态判据证材料对）。
@@ -519,6 +521,26 @@ check(
   'C26 轻量检出下 annotated 判据会问远端（v0.59.4 就卡在这）',
   peeledSafe,
   peeledSafe ? '本地判 commit 时回落 API 的 git/ref/tags' : 'check-release 只看本地 cat-file：CI 上永远判 lightweight',
+)
+
+// [0.66.0] 发布面体检曾经排在全量**前面**：npm 还没 publish 时它先红，job 立刻结束，
+// 全量一次都没跑、deep.json 不存在，deep-status 却写「全量判据红了」——把「没跑」栽给探针。
+// 判据钉两件事：顺序（全量在前）与措辞（缺 JSON 时说「没跑到」而不是「红了」）。
+const deepStatusSrc = readFileSync(join(root, 'tools', 'deep-status.mjs'), 'utf8')
+const iDeep = ci.indexOf('name: 全量（')
+const iRelease = ci.indexOf('name: 发布面体检')
+const releaseAlways = /name: 发布面体检[\s\S]{0,200}?if: always\(\)/.test(ci)
+const orderSafe = iDeep > 0 && iRelease > iDeep && releaseAlways
+check(
+  'C28 全量排在发布面体检之前，且发布面 always() 跑（红也要先把全量跑完）',
+  orderSafe,
+  orderSafe ? '全量 → deep-status → 发布面体检（always）' : `顺序：全量@${iDeep} 发布面@${iRelease} always=${releaseAlways}`,
+)
+const missingSafe = /_missing: missing/.test(deepStatusSrc) && /全量这次没跑/.test(deepStatusSrc) && /e\?\.code === 'ENOENT'/.test(deepStatusSrc)
+check(
+  'C28b 缺 deep.json 时说「没跑到全量」，不许把没跑栽成「判据红了」',
+  missingSafe,
+  missingSafe ? 'ENOENT 单独措辞并带 _missing' : 'deep-status 仍把缺文件写成「全量判据红了」',
 )
 
 console.log('')

@@ -114,8 +114,16 @@ const p2 = await eng.call(
 const pid2 = idOf(p2)
 const cached = foreignPrivateIds({ home: tmp, cwd: ws2, meowDir: '.dsh-meow' })
 const fresh = foreignPrivateIds({ home: tmp, cwd: ws2, meowDir: '.dsh-meow', fresh: true })
-check('P158j 缓存期内不重扫（读侧代价有上限）', !cached.includes(pid2), cached.join(','))
-check('P158k fresh 重扫能看到新写的 private', fresh.includes(pid2), fresh.join(','))
+check('P158j 别的库一改就重读（不靠固定 TTL，刚写成 private 的那条立刻被挡）', cached.includes(pid2), cached.join(','))
+check('P158k fresh 重扫结果一致', fresh.includes(pid2), fresh.join(','))
+
+// 新登记的工作区也要在下一次就算进来（注册表每次重读，不吃缓存）
+fs.writeFileSync(
+  path.join(tmp, 'storages', 'workspace.json'),
+  JSON.stringify({ tables: { workspaces: { w1: { path: ws1 }, w2: { path: ws2 }, w3: { path: ws3 } } } }),
+)
+const late = foreignPrivateIds({ home: tmp, cwd: ws2, meowDir: '.dsh-meow' })
+check('P158k2 新登记的工作区不用等缓存过期就扫到', late.includes(cid), late.join(','))
 
 // 没有注册表时退回空名单，不能因此让工具调用失败
 const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'p158-bare-'))

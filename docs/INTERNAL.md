@@ -1,3 +1,32 @@
+# 内部日志（INTERNAL）
+
+## P160 · 发布面体检抢跑，把「全量没跑」栽成「全量判据红了」（2026-12-13）
+
+- 病：`ci.yml` 的 deep job 里「发布面体检」排在全量**前面**。0.66.0 的 npm 包卡在
+  staged 待批准，`check-release --if-released` 因此先红；GitHub Actions 的 step 一红
+  后面就不跑了——全量一次都没执行、`deep.json` 根本不存在。紧接着 `deep-status` 按
+  「JSON 读不到」写 commit status：`全量判据红了但没有 ✗ 行`，把「没跑」说成探针红了。
+- 处方：①把发布面体检挪到全量、deep-status **之后**，并加 `if: always()`——发布面是
+  仓库外的事实，全量是仓库内的事实，两者互不依赖，红也要先把全量跑完、把失败清单写出来；
+  ②`tools/deep-status.mjs` 对 ENOENT 单独措辞「这次没跑到全量：deep.json 不存在，
+  通常是这个 job 里更早的一步先失败了」，不再一律说「全量判据红了」。
+- 判据 `tools/probe-ci.mjs` 35→37：C28 钉「全量在前、发布面 always()」；C28b 钉
+  「缺 JSON 时说没跑到，不许栽成红了」。红证：stash `ci.yml`+`deep-status.mjs` →
+  C28/C28b 双红（`顺序：全量@6210 发布面@6065 always=false`），恢复后 37/37。
+- 同轮把 GitHub Release v0.66.0 的正文按 CHANGELOG 重写（703 → 929 字，check-release 的
+  「正文与 CHANGELOG 不一致」消除）。npm 两包的 0.66.0 已 staged，等主人 2FA 批准。
+
+## P159 · 跨库 private 名单的缓存要按库文件版本失效（2026-12-13）
+
+- 病：P158 给别的工作区的 private id 加了 60 秒固定 TTL 缓存。A 刚把一条写成 `scope:'private'`，
+  B 在这 60 秒内检索，星图扩散仍会把这条印出来——泄漏窗口等于 TTL；新登记的工作区同理。
+- 处方：`lib/core/foreign-private.js` 不再按时间判断，改为每次重读 `workspace.json`（新工作区立刻进名单），
+  每个库用 `mtimeMs`+`size` 认版本，**并且把 `memory.db-wal` 一起算**——SQLite 提交先进 WAL，
+  只看主库文件的话「刚写完」根本看不出来。版本没变的库直接复用上次的 id 名单，不重开。
+- 判据 `tools/probe-foreign-private.mjs` 16→17：P158j 改成「别的库一改就重读（不靠固定 TTL）」，
+  新增 P158k2「新登记的工作区不用等缓存过期就扫到」。红证：换回 P158 那版实现 → j/k2 两红（15 passed, 2 failed）。
+- 记账：**202 支 / 8,039 条断言**；README 三处、EVAL 首插 P159、CHANGELOG 154 项、SKELETON 重生成。
+
 ## P158 · 星图跨库扩散把别的工作区的 private 印出来（2026-12-13）
 
 - 病有两层：①星图 `discoverStores` 会把注册表里**所有工作区**的 `memory.db` 索引进同一张图，

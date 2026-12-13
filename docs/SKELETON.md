@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 312.1 KB |
-| `lib/core` | 18 | 174.9 KB |
+| `lib/core` | 18 | 175.7 KB |
 | `lib/dense` | 1 | 5.5 KB |
 | `lib/macro` | 60 | 1094.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -45,7 +45,7 @@
 | `lib/core/dbbroken.js` | 1.4 | `isDbBrokenError:11` `dbBrokenHelp:16` |
 | `lib/core/engine.js` | 31.6 | `DEFAULT_TOOL_WAIT_MS:38` `CORE_NAME:41` `makeExec:50` `createMacroEngine:109` |
 | `lib/core/fence.js` | 8.3 | `FENCE_BEGIN:14` `FENCE_END:15` `FENCE_VERSION:16` `detectEol:38` `renderBlock:47` `locateAll:66` `locate:93` `spliceBlock:102` `stripBlock:161` `looksEmpty:172` |
-| `lib/core/foreign-private.js` | 3.2 | `foreignPrivateIds:34` `clearForeignPrivateCache:79` |
+| `lib/core/foreign-private.js` | 4.1 | `foreignPrivateIds:67` `clearForeignPrivateCache:118` |
 | `lib/core/index.js` | 2.6 | — |
 | `lib/core/jsonl.js` | 2.0 | `appendLine:38` |
 | `lib/core/migrate.js` | 3.3 | `SCHEMA_VERSION:16` `readSchemaVersion:26` `stampSchema:40` `checkSchema:53` `schemaRefusalText:62` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 802.2 |
+| `docs/CHANGELOG.md` | 802.5 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 217.9 |
+| `docs/EVAL-CLAIMS.md` | 218.5 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2103.1 |
+| `docs/INTERNAL.md` | 2105.7 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

@@ -159,19 +159,6 @@ jobs:
         with:
           node-version: '24'
 
-      # 发布面（tag / Release 资产 / formula 哈希 / npm latest）以前只在发版之后由人本机跑：
-      # 0.59.3 发完，formula 那四个 sha256 还挂着上一次构建的值，是本机 check-release 红了一轮
-      # 才发现的——而这批事实全在仓库之外，本地 verify / doctor 一个都看不见。
-      # `--if-released`：开发期（版本号往前走了、tag 还没打）安静跳过；tag 一旦存在就逐条判红。
-      # tag 触发的这一趟（release.yml 复用本文件）有个先后问题：Release 由后面的 job 产出、
-      # npm 由发版后本机 publish，此刻两者都还不存在。`MACRO_AWAIT_PUBLISH=1` 让这两项记 SKIP
-      # 并写明「发完复跑」，其余判据（annotated tag / CHANGELOG 正文 / formula 版本与哈希数）照查。
-      # 带 GITHUB_TOKEN 只是为了避免 runner 共享出口 IP 把匿名 60 次/小时的额度用光。
-      - name: 发布面体检（tag 不在就跳过）
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node tools/check-release.mjs --if-released
-
       - name: 全量（147 支探针 + 账本核对 + 重跑纪律）
         id: deep
         shell: bash
@@ -193,6 +180,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node tools/deep-status.mjs deep.json
+
+      # 发布面（tag / Release 资产 / formula 哈希 / npm latest）以前只在发版之后由人本机跑：
+      # 0.59.3 发完，formula 那四个 sha256 还挂着上一次构建的值，是本机 check-release 红了一轮
+      # 才发现的——而这批事实全在仓库之外，本地 verify / doctor 一个都看不见。
+      # `--if-released`：开发期（版本号往前走了、tag 还没打）安静跳过；tag 一旦存在就逐条判红。
+      # tag 触发的这一趟（release.yml 复用本文件）有个先后问题：Release 由后面的 job 产出、
+      # npm 由发版后本机 publish，此刻两者都还不存在。`MACRO_AWAIT_PUBLISH=1` 让这两项记 SKIP
+      # 并写明「发完复跑」，其余判据（annotated tag / CHANGELOG 正文 / formula 版本与哈希数）照查。
+      # 带 GITHUB_TOKEN 只是为了避免 runner 共享出口 IP 把匿名 60 次/小时的额度用光。
+      #
+      # [0.66.0 · deep.json 被吃掉] 这一步原来排在全量**前面**：npm 还没 publish 时它先红，
+      # job 立刻结束，全量一次都没跑，deep.json 不存在 → deep-status 写「全量判据红了但
+      # 没有 ✗ 行」，看着像探针崩了。发布面是仓库外的事实，全量是仓库内的事实，两者互不
+      # 依赖：把发布面挪到最后并 always() 跑，红了也先让全量把话说清楚。
+      - name: 发布面体检（tag 不在就跳过）
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/check-release.mjs --if-released
 
       - name: 失败时把日志带走
         if: failure()

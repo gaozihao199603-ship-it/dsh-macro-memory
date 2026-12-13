@@ -21,7 +21,7 @@
     "tools/probe-budget.mjs": 57,
     "tools/probe-cache.mjs": 9,
     "tools/probe-cand.mjs": 6,
-    "tools/probe-ci.mjs": 35,
+    "tools/probe-ci.mjs": 37,
     "tools/probe-cli-exit.mjs": 13,
     "tools/probe-cli-flags.mjs": 25,
     "tools/probe-cli-help.mjs": 30,
@@ -204,7 +204,7 @@
     "tools/probe-dream-unsent.mjs": 8,
     "tools/probe-reflect-settle.mjs": 18,
     "tools/probe-revision-rotate.mjs": 10,
-    "tools/probe-foreign-private.mjs": 16
+    "tools/probe-foreign-private.mjs": 17
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -225,7 +225,7 @@
     "tools/probe-budget.mjs": 153,
     "tools/probe-cache.mjs": 653,
     "tools/probe-cand.mjs": 208,
-    "tools/probe-ci.mjs": 100,
+    "tools/probe-ci.mjs": 98,
     "tools/probe-cli-exit.mjs": 2948,
     "tools/probe-cli-flags.mjs": 18119,
     "tools/probe-cli-help.mjs": 846,
@@ -408,7 +408,7 @@
     "tools/probe-dream-unsent.mjs": 400,
     "tools/probe-reflect-settle.mjs": 81,
     "tools/probe-revision-rotate.mjs": 508,
-    "tools/probe-foreign-private.mjs": 1230
+    "tools/probe-foreign-private.mjs": 1076
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,

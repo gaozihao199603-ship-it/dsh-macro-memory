@@ -89,10 +89,16 @@ try {
     if (!report) throw e
   }
 } catch (e) {
-  // 连 JSON 都没写出来（整支崩在更早的地方）：这条本身就是要人看见的信息
+  // 连 JSON 都没写出来（整支崩在更早的地方）：这条本身就是要人看见的信息。
   const why = diagnoseNoJson(file, e)
+  // ENOENT 有两种：全量自己没跑起来，和前面一步先失败、全量根本没被执行。措辞不能
+  // 一律说「全量判据红了」——那会把「没跑」栽给探针，2026-12-13 就因此误报过一次。
+  const missing = e?.code === 'ENOENT'
+  const verdict = missing
+    ? '（这次没跑到全量：deep.json 不存在，通常是这个 job 里更早的一步先失败了——看同一次运行的日志开头）'
+    : '（check-all 没有产出 JSON）'
   console.log(`读不到 ${file}（${e.message}）——把诊断写进 status：${why}`)
-  report = { ok: false, total: 0, failed: ['（check-all 没有产出 JSON）'], steps: [], _why: why }
+  report = { ok: false, total: 0, failed: [verdict], steps: [], _why: why, _missing: missing }
 }
 
 const steps = Array.isArray(report.steps) ? report.steps : []
@@ -108,7 +114,8 @@ if (report.ok) {
   })
 } else {
   if (red.length === 0) {
-    entries.push({ context: 'deep-fail-1', state: 'failure', description: clip(`全量判据红了但没有 ✗ 行：${report.failed?.join(',') ?? '不知道'}`, DESC_LIMIT) })
+    const head = report._missing ? '全量这次没跑（前面一步先失败了）' : '全量判据红了但没有 ✗ 行'
+    entries.push({ context: 'deep-fail-1', state: 'failure', description: clip(`${head}：${report.failed?.join(',') ?? '不知道'}`, DESC_LIMIT) })
   }
   // check-all 自己崩了：栈是唯一能定位的东西，一条 140 字装不下就分几条
   if (report.crash) {
