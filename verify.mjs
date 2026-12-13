@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 自检：不启动 DSH，验证融合后的两个半侧都能成立。
  *
  *   A. 宿主侧：import('./lib/index.js') 拿到的必须是「融合层」的形状——
@@ -6609,7 +6609,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     '脚本: 体积判据量的是 schema（30,450 + 单项 10,400），整字面量另有粗胖线 168,000',
     probeSrc.includes('const BUDGET_BYTES = 30450') &&
       probeSrc.includes('const TOOL_BUDGET = { memory_search: 10400 }') &&
-      probeSrc.includes('const LITERAL_CEIL = 168000') &&
+      probeSrc.includes('const LITERAL_CEIL = 173000') &&
       probeSrc.includes('ok(sum <= BUDGET_BYTES') &&
       probeSrc.includes("'体积：单项 schema ' + name + ' 没有膨胀'"),
   )

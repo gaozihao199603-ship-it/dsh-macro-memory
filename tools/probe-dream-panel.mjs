@@ -13,8 +13,8 @@ const ok = (name, cond, detail = '') => {
 
 const ws = mkdtempSync(join(tmpdir(), 'probe-dream-panel-'))
 const db = Meow.getDb(ws, '.dsh-meow')
-for (const [at, summary] of [[1_790_000_000_000, '第一轮整理'], [1_790_000_100_000, '第二轮整理'], [1_790_000_200_000, '第三轮整理']]) {
-  db.db.prepare("INSERT INTO dream_log (run_at, summary, changes, note) VALUES (?, ?, ?, '')").run(at, summary, JSON.stringify({ plan: { projects: ['p1'] } }))
+for (const [runAt, summary] of [[1_790_000_000_000, '第一轮整理'], [1_790_000_100_000, '第二轮整理'], [1_790_000_200_000, '第三轮整理']]) {
+  db.db.prepare("INSERT INTO dream_log (run_at, summary, changes, note) VALUES (?, ?, ?, '')").run(runAt, summary, JSON.stringify({ plan: { projects: ['p1'] } }))
 }
 
 const panel = (opts = {}) => readDreamPanel({ workspace: ws, dir: '.dsh-meow', ...opts })

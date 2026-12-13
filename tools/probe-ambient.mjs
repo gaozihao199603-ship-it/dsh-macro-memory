@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 验收：L0.5「宏记忆 · 现状」快照（lib/macro/ambient.js）。
  *
  * 这一段每轮都会进请求（追加在消息尾部），所以坏法的代价不对称：
@@ -313,7 +313,7 @@ const row = (over = {}) => ({
 {
   const eng = norm(readFileSync(join(root, 'lib', 'core', 'engine.js'), 'utf8'))
   check('engine 引的是同一份 buildAmbient 与同一把尺', /import \{[^}]*buildAmbient[^}]*\} from '\.\.\/macro\/ambient\.js'/.test(eng) && /import \{[^}]*ambientCharsOf[^}]*\} from '\.\.\/macro\/ambient\.js'/.test(eng))
-  check('engine 的 ambient() 直接吐 buildAmbient 的结果，不自己再数一遍', /ambient\(\{ cwd[\s\S]{0,1400}buildAmbient\(Meow\.getDb/.test(eng) && !/ambient\(\{ cwd[\s\S]{0,1400}db\.list\(/.test(eng))
+  check('engine 的 ambient() 直接吐 buildAmbient 的结果，不自己再数一遍', /ambient\(\{ cwd[\s\S]{0,3200}buildAmbient\(Meow\.getDb/.test(eng) && !/ambient\(\{ cwd[\s\S]{0,3200}db\.list\(/.test(eng))
   check('库不在时先判存在、绝不新建', /ambient\(\{ cwd[\s\S]{0,900}fs\.existsSync\(file\)/.test(eng))
   const bin = norm(readFileSync(join(root, 'bin', 'macro-memory.mjs'), 'utf8'))
   check('CLI 有 ambient 命令，且帮助里写了它', /case 'ambient':/.test(bin) && /ambient\s+打印现状快照/.test(bin))

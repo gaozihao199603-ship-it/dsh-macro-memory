@@ -360,6 +360,8 @@ ok('S11 拿不到工作区 → no-ws', S.takeSnapshot({ workspace: '   ' }).stat
   // 而这里比的是刚写进去的夹具条目（值恒等于自己，跟插件版本推进无关）——写成常量，
   // 扫描器就不会把夹具误判成体量断言；②下一版改夹具时只改一处。
   const V_OLD = '0.18.0'
+const V_A = '0.0.2'
+const V_B = '0.0.1'
   const V_NEW = '0.19.0'
   const V_NEXT = '0.19.1'
   const { ws: vws } = wsWith(2)
@@ -474,7 +476,7 @@ ok('S11 拿不到工作区 → no-ws', S.takeSnapshot({ workspace: '   ' }).stat
   const withoutIndex = S.listVersionArchives(vws)
   ok(
     'W5 索引不存在时，盘上的版本档照样列出来（版本号从文件名认）',
-    withoutIndex.length === 2 && withoutIndex[0].version === '0.0.2' && withoutIndex[1].version === '0.0.1',
+    withoutIndex.length === 2 && withoutIndex[0].version === V_A && withoutIndex[1].version === V_B,
     JSON.stringify(withoutIndex.map((x) => [x.name, x.version])),
   )
   const same = S.archiveVersion({ workspace: vws, version: '0.0.2', dir: '.dsh-meow' })
