@@ -60,6 +60,7 @@ const STEPS = [
     'tools/probe-blueprint-ui.mjs',
     '蓝图 UI 契约：无原生 prompt/confirm、空态不挡画布、保存队列不丢最后一笔、选中/镜头保留、深链坏 id 有出口',
   ],
+  ['tools/probe-blueprint-validity.mjs', '蓝图发布的时间版本账：首次发布不凭空造 validity 行、改正文补 baseline + blueprint 两段、区间首尾相接、as_of 在发布前后各读到各的版本、工具改过之后仍能闭合开放区间、正文没改重发不多记（2026-12-13 P74）'],
   [
     'tools/probe-hull.mjs',
     '星图项目凹包（纯函数）：三点闭合、面积为正、多项目各出一条且 key 不串、空输入不炸、pad 越大面积单调增、静态白名单只放行 star-hull.js',
@@ -145,6 +146,7 @@ const STEPS = [
   ['tools/probe-nebula-routes.mjs', '星图前后端路由对齐：面板每个调用在后端都有落点（点了不会 404）'],
   ['tools/probe-route-prefix.mjs', '路由前缀围栏：只认 /api/memory-nebula 本身与 PREFIX/ 开头，假前缀与无关路径一律 null（2026-12-13 修 slice 越界命中）'],
   ['tools/probe-ctx-hidden.mjs', '上下文邻居的可见性：memory_search 的 context=N 带出来的前后行也要过 hidden（别人的 private 不许带着 200 字正文进回执）；顺带钉住邻居正文按码点截断（2026-12-13 P71）'],
+  ['tools/probe-bench-source.mjs', '评测读数要出处：写进 hit@N / MRR / recall@N 的数字却没说是哪把尺子量的，回执要提醒（remember 与 update 两条写路径都认）；普通数字、日期、版本号不吵（2026-12-13 P75）'],
   ['tools/probe-private.mjs', 'private 权限账：整条读、短 id 歧义清单、memory_update 写路径三条都要过 hidden——别人的 private 不许读出、不许列进 candidates、不许按 id 改动（2026-12-13 修读路径晚期过滤与写路径零校验）'],
   ['tools/probe-engine-close.mjs', '同进程多引擎：关掉一个引擎不许关掉别人工作区的库（closeAllDbs 是进程级的）；换全局目录只选目录、不许把旧目录搬走——临时 home 与临时库，不碰真库'],
   ['tools/probe-p3-sec.mjs', '外壳与边界（P3 批）：CSP 与 ?api= 收窄、断连结算、UNC 拒绝、快照 key 归一、口令命中文件轮转、注入截断不劈代理对、路径解析、服务卸载幂等——纯函数与临时目录，不装引擎不联网'],
@@ -270,6 +272,7 @@ const GROUPS = {
     "tools/probe-p3-sec.mjs",
     "tools/probe-route-prefix.mjs",
     "tools/probe-ctx-hidden.mjs",
+    "tools/probe-bench-source.mjs",
     "tools/probe-private.mjs",
     "tools/probe-engine-close.mjs",
     "tools/probe-fusion.mjs"
@@ -394,6 +397,7 @@ const GROUPS = {
     "tools/probe-blueprint.mjs",
     "tools/smoke-blueprint.mjs",
     "tools/probe-blueprint-ui.mjs",
+    "tools/probe-blueprint-validity.mjs",
     "tools/probe-hull.mjs",
     "tools/probe-regions.mjs",
     "tools/probe-nebula.mjs",

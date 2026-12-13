@@ -11062,6 +11062,20 @@ function conflictCandidates(rows, content, project, limit = CONFLICT_MAX) {
   out.sort((a, b) => b.sim - a.sim);
   return out.slice(0, limit);
 }
+// [local-patch 2026-12-13 P75] 「读数没有出处」：库里的评测数字会被当成事实引用，
+// 可数字离开口径就是错的（英文纯词法 hit@1 0.4840、中文稠密打包 0.5696 是两个尺子）。
+// 只认评测读数的形状（hit@N / recall@N / MRR / p50 / p95 且带小数），并要求正文里点了出处；
+// 普通数字、日期、版本号不吵。
+const BENCH_READ_RE = /(hit@\d+|recall@\d+|\bMRR\b|\bp50\b|\bp95\b)/i;
+const BENCH_NUM_RE = /\d\.\d/;
+const BENCH_SOURCE_RE = /(README|docs[\\/]|CHANGELOG|INTERNAL|BENCH-|bench-[a-z-]+\.mjs|baselines\.json|:[0-9]{1,5}\b|见\s*\S+)/;
+function benchSourceNote(content) {
+  const text = String(content ?? "");
+  if (!BENCH_READ_RE.test(text)) return "";
+  if (!BENCH_NUM_RE.test(text)) return "";
+  if (BENCH_SOURCE_RE.test(text)) return "";
+  return "这条里有评测读数（hit@… / MRR / recall@…），但没写是哪把尺子量的、在哪能看到。数字换一版就变（英文纯词法 hit@1 0.4840、中文稠密打包 0.5696 是两个口径），下一个人照着引用就会错——建议在正文末尾补「见 README:<行>」或「见 docs/EVAL-CLAIMS.md」，再改一次这条。";
+}
 function conflictWarn(list, db, mode) {
   if (!Array.isArray(list) || list.length === 0) return "";
   const kindOf = (k) => k === "\u7248\u672c" ? safeKeyed("conflict.kindVersion", "\u7248\u672c") : k === "\u65e5\u671f" ? safeKeyed("conflict.kindDate", "\u65e5\u671f") : String(k ?? "");
@@ -11669,7 +11683,7 @@ function rememberTool(dir) {
         ...docPatch.doc_id ? { docId: docPatch.doc_id } : {},
         ...docPatch.doc_title ? { docTitle: docPatch.doc_title } : {},
         dropped,
-        note: noteOf([versionNote, crossNote, conflictNote].filter((s) => s.length > 0).join("\n"))
+        note: noteOf([versionNote, crossNote, conflictNote, benchSourceNote(content)].filter((s) => s.length > 0).join("\n"))
       };
     },
     presentCall(args) {
@@ -12970,7 +12984,9 @@ function updateTool(dir) {
           conflictNote = "";
         }
       }
-      const said = conflictNote.length > 0 ? `${note}\n${conflictNote}` : note;
+      const said = [note, conflictNote, typeof patch.content === 'string' ? benchSourceNote(patch.content) : '']
+        .filter((s) => s.length > 0)
+        .join('\n')
       return { ok, id: found.row.id, level: found.level, changed, dropped, note: said };
 
     },

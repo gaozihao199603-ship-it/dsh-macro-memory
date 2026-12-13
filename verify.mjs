@@ -10268,7 +10268,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     'FB 源码: 回执把版本并存 / 跨层提醒与冲突提醒都带上（F41 之后三句一起进 note）',
-    meowSrc136.includes('note: noteOf([versionNote, crossNote, conflictNote].filter((s) => s.length > 0).join("\\n"))'),
+    meowSrc136.includes('note: noteOf([versionNote, crossNote, conflictNote, benchSourceNote(content)]'),
   )
 
   const pkg136 = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
@@ -10313,7 +10313,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     'FC 源码: 冲突提醒与「已更新」拼在同一个 note 里出去（不许只报一个）',
-    meowSrc137.includes('const said = conflictNote.length > 0 ? `${note}\\n${conflictNote}` : note;'),
+    meowSrc137.includes('const said = [note, conflictNote, typeof patch.content === ') && meowSrc137.includes('benchSourceNote(patch.content) : '),
   )
 
   const need137 = ['conflict.item', 'conflict.head', 'conflict.headUpdate', 'conflict.kindVersion', 'conflict.kindDate', 'conflict.join']

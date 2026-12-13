@@ -169,7 +169,9 @@
     "tools/probe-append-torn.mjs": 6,
     "tools/probe-clip.mjs": 16,
     "tools/probe-ctx-hidden.mjs": 8,
-    "tools/probe-session-cap.mjs": 7
+    "tools/probe-session-cap.mjs": 7,
+    "tools/probe-blueprint-validity.mjs": 9,
+    "tools/probe-bench-source.mjs": 4
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -338,7 +340,9 @@
     "tools/probe-append-torn.mjs": 77,
     "tools/probe-clip.mjs": 83,
     "tools/probe-ctx-hidden.mjs": 676,
-    "tools/probe-session-cap.mjs": 410
+    "tools/probe-session-cap.mjs": 410,
+    "tools/probe-blueprint-validity.mjs": 5340,
+    "tools/probe-bench-source.mjs": 5250
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -507,6 +511,8 @@
     "tools/probe-append-torn.mjs": 30000,
     "tools/probe-clip.mjs": 30000,
     "tools/probe-ctx-hidden.mjs": 30000,
-    "tools/probe-session-cap.mjs": 30000
+    "tools/probe-session-cap.mjs": 30000,
+    "tools/probe-blueprint-validity.mjs": 30000,
+    "tools/probe-bench-source.mjs": 30000
   }
 }
