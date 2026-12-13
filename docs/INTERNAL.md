@@ -140,6 +140,15 @@
 
 # 内部日志（INTERNAL）
 
+## P201 · 写记忆时 scope 拼错一个字母，边界就悄悄放宽了（2026-12-14）
+
+`memory_remember({..., scope: "privet"})` 以前照写：`lib/macro/defs/remember.js` 把 `args.scope` 原样交给 `recordOwnerFor`，`lib/core/owner.js` 的 `normalizeScope` 对认不出的值**退回该层默认**（fact → workspace），回执只说「记忆已写入」。用户以为收窄成只有自己看得见，实际同工作区所有 agent 都能搜到；`scope: 3` 同样不吭声。
+
+- 病：`normalizeScope` 的「给不出合法值就退回默认（不猜、不报错）」在**写入路径**上是错的口径——宽与窄不是同一个默认。
+- 改法（标 `[local-patch 2026-12-14 P201]`）：`execute` 入口先验 `args.scope`——非字符串说形状、不在 `private/workspace/global` 里直接回「这次没写」；schema 补上 `scope` 三值枚举（以前模型根本不知道有这个口子）。
+- 判据：`probe-arg-shape` 86→90（P201a 拼错拒绝、P201b 真没落库、P201c 数字说形状、P201d 合法 private 正对照）。红证：抽掉 `remember.js` 的守卫，a/b/c 三条转红。
+
+
 ## P200 · 单字问句明明命中，却被报「只覆盖了 0%」（2026-12-14）
 
 `literalFallback`（单字兜底：问句只有一个汉字、切不出词时按原文子串找）命中的每一条都把 `cover` 写死成 0。弱命中判定拿 `cover < 0.34` 当「只沾到」的门槛，于是「鲸」这种**整句就一个字、字也确实在正文里**的查询，回执开头却在说「这次弱命中：榜首只覆盖了这条问句的 0%」。

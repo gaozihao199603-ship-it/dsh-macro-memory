@@ -246,6 +246,16 @@ ok(hopsStr.text.includes('maxHops 给的是「x」') && hopsStr.text.includes('�
 const hopsNum = await call('memory_link', { action: 'path', a: id, b: topicId, maxHops: 3 })
 ok(!hopsNum.text.includes('maxHops 给的是'), 'P199e maxHops 给数字不多话（正对照）', hopsNum.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P201] scope 拼错一个字母，以前静默退回 workspace 照写，回执不提。
+const scopeTypo = await call('memory_remember', { content: 'P201 拼错 scope 的一条', project: 'p201', keywords: ['甲'], importance: 2, scope: 'privet' })
+ok(scopeTypo.text.includes('scope 只认 private') && scopeTypo.text.includes('这次没写'), 'P201a scope 拼错要拒绝且说清没写', scopeTypo.text.slice(0, 260))
+const scopeAfter = await call('memory_search', { query: 'P201 拼错 scope 的一条' })
+ok(!scopeAfter.text.includes('P201 拼错 scope 的一条'), 'P201b 被拒绝的那条真的没落库', scopeAfter.text.slice(0, 200))
+const scopeNum = await call('memory_remember', { content: 'P201 scope 给数字', project: 'p201', keywords: ['甲'], importance: 2, scope: 3 })
+ok(scopeNum.text.includes('scope 要给成字符串') && scopeNum.text.includes('number'), 'P201c scope 给数字要说形状', scopeNum.text.slice(0, 240))
+const scopeOk = await call('memory_remember', { content: 'P201 合法的 private 一条', project: 'p201', keywords: ['乙'], importance: 2, scope: 'private' })
+ok(scopeOk.text.includes('记忆已写入') && !scopeOk.text.includes('scope 只认'), 'P201d 合法 scope 照常写（正对照）', scopeOk.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
