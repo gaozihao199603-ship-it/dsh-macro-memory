@@ -105,7 +105,12 @@ function hostProcesses() {
 
 // ── 源库体检 ────────────────────────────────────────────────────────────────
 say(`源库 ${source}`)
-if (!existsSync(source)) die(`找不到源库（用 --source 指定；默认位置是 ${join('.dsh-meow', 'restore', '20261125-restored-memory.db')}）`)
+if (!existsSync(source)) die('找不到源库：用 --source 指出要放回的那份库（脚本不会替你猜）')
+// [local-patch 2026-12-13 P122] 源库指到活库本身时，唯一效果是先删 -wal/-shm 再自己拷自己：
+// 还没落盘的写入就这么没了。这种姿势要当场拦住。
+if (resolve(source).toLowerCase() === resolve(liveDb).toLowerCase()) {
+  die('源库就是活库本身（--source 指到了 .dsh-meow/memory.db）：这样只会删掉 -wal/-shm、把还没落盘的写入丢掉。要复原请指向备份目录里那份库。')
+}
 const srcSize = sizeOf(source) ?? 0
 say(`源库大小 ${fmt(srcSize)} 字节`)
 if (srcSize < 1024 * 1024) die(`源库只有 ${fmt(srcSize)} 字节，像空壳库，不像整顿过的那份`)
@@ -123,6 +128,55 @@ if (pids.length) {
   const who = `${pids.length} 个进程（${pids.join(',')}）`
   if (dryRun) say(`提示：DSH 在跑（${who}），真复原前要退出`)
   else die(`DSH 还在跑（${who}）——先完全退出 DSH 再跑本脚本`)
+}
+
+// ── 1.5 源库体检：必须在覆盖之前 ─────────────────────────────────────────────
+// [local-patch 2026-12-13 P122] 以前 integrity_check 放在覆盖之后：源库自身坏了、或者根本
+// 不是这个插件的库（缺七层表），活库已经被盖掉才发现。这里先只读开一遍源库。
+let DatabaseSyncCtor = null
+try {
+  const mod = await import('node:sqlite')
+  DatabaseSyncCtor = mod.DatabaseSync ?? null
+} catch {
+  DatabaseSyncCtor = null
+}
+const inspectDb = (file) => {
+  if (!DatabaseSyncCtor) return { skipped: true }
+  let db = null
+  try {
+    db = new DatabaseSyncCtor(file, { readOnly: true })
+    const verdict = Object.values(db.prepare('PRAGMA integrity_check').get() ?? {})[0]
+    const counts = {}
+    let total = 0
+    for (const t of LEVELS) {
+      const n = Number(db.prepare(`SELECT count(*) AS n FROM ${t}`).get()?.n ?? 0)
+      counts[t] = n
+      total += n
+    }
+    return { verdict, counts, total }
+  } catch (err) {
+    return { error: String(err?.message ?? err) }
+  } finally {
+    try {
+      db?.close()
+    } catch {
+      /* 关不掉不影响结论 */
+    }
+  }
+}
+if (DatabaseSyncCtor) {
+  const pre = inspectDb(source)
+  if (pre.error) {
+    die(`源库打不开：${pre.error}——它不像这个插件的记忆库（缺七层表？）。活库一个字没动。`)
+  } else if (String(pre.verdict) !== 'ok') {
+    die(`源库 integrity_check 是「${pre.verdict}」——它自身就有问题，盖上去只是把坏库换进来。活库一个字没动。`)
+  } else if (pre.total === 0) {
+    die('源库七层加起来一条记忆都没有——像是空壳库，别拿它覆盖活库。活库一个字没动。')
+  } else {
+    say(`源库体检通过：integrity ok，七层合计 ${pre.total} 条`)
+  }
+} else {
+  say('这台机器的 Node 取不到 node:sqlite：跳过源库 SQL 体检（只核了文件头）')
 }
 
 // ── 现有活库长什么样 ────────────────────────────────────────────────────────
@@ -162,16 +216,12 @@ for (const f of ['memory.db-shm', 'memory.db-wal']) {
   say(`已删除 ${f}`)
 }
 copyFileSync(source, liveDb)
-say(`已覆盖 memory.db（${fmt(sizeOf(liveDb) ?? 0)} 字节）`)
+// [local-patch 2026-12-13 P122] copyFileSync 成功不等于字节一样：核一遍大小再往下走。
+const copied = sizeOf(liveDb) ?? 0
+if (copied !== srcSize) die(`覆盖后大小不对：源库 ${fmt(srcSize)} 字节，活库现在是 ${fmt(copied)} 字节。备份在 ${backupDir}，先还原它。`)
+say(`已覆盖 memory.db（${fmt(copied)} 字节，与源库一致）`)
 
 // ── 4. 自检：只读打开 + integrity_check + 七层计数 ────────────────────────
-let DatabaseSyncCtor = null
-try {
-  const mod = await import('node:sqlite')
-  DatabaseSyncCtor = mod.DatabaseSync ?? null
-} catch {
-  DatabaseSyncCtor = null
-}
 if (!DatabaseSyncCtor) {
   say('这台机器的 Node 取不到 node:sqlite，跳过 SQL 自检（大小已核对）')
 } else {
