@@ -1,0 +1,67 @@
+// [local-patch 2026-12-14 P175] scope 以前改不了：private 写错就永远锁死，回执却教人「把 scope 改成
+// workspace」。这里把「谁能改、改成什么、别人还能不能看见」钉住。
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { at } from './_root.mjs'
+
+const home = mkdtempSync(join(tmpdir(), 'p175-scope-home-'))
+const ws = mkdtempSync(join(tmpdir(), 'p175-scope-ws-'))
+process.env.DSH_HOME = home
+const { createMacroEngine } = await import(pathToFileURL(at('lib', 'core', 'engine.js')).href)
+const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+await eng.trust(ws)
+const A = { cwd: ws, agentId: 'A', sessionId: 'sa' }
+const B = { cwd: ws, agentId: 'B', sessionId: 'sb' }
+const text = (r) => String(r?.text ?? r ?? '')
+const call = async (name, args, who) => {
+  try {
+    return { ok: true, text: text(await eng.call(name, args, who)) }
+  } catch (err) {
+    return { ok: false, text: String(err?.message ?? err) }
+  }
+}
+const results = []
+const ok = (cond, name, extra = '') => results.push({ cond: Boolean(cond), name, extra })
+
+const w = await call('memory_remember', { content: 'P175 甲：底价 120 万，先别外传。', level: 'fact', project: 'p175s', keywords: ['底价'], importance: 3, scope: 'private' }, A)
+const id = /id=([0-9a-z-]+)/.exec(w.text)?.[1] ?? ''
+ok(id !== '', 'P175 前置：A 写一条 private 并拿到 id', w.text.slice(0, 160))
+
+const bBefore = await call('memory_search', { query: 'P175 甲', k: 10 }, B)
+ok(!bBefore.text.includes('底价 120 万'), 'P175a private 时 B 搜不到正文', bBefore.text.slice(0, 160))
+
+const promote = await call('memory_update', { id, scope: 'workspace' }, A)
+ok(promote.text.includes('已改成 workspace') && promote.text.includes('正文没动'), 'P175b A 能把自己的 private 改成 workspace', promote.text.slice(0, 200))
+
+const bAfter = await call('memory_read', { id }, B)
+ok(bAfter.text.includes('底价 120 万'), 'P175c 改成 workspace 后 B 读得到', bAfter.text.slice(0, 160))
+
+const steal = await call('memory_update', { id, scope: 'private' }, B)
+ok(steal.text.includes('只有写它的那个 agent') && steal.text.includes('A'), 'P175d B 改不了别人条目的可见范围', steal.text.slice(0, 200))
+
+const back = await call('memory_update', { id, scope: 'private' }, A)
+ok(back.text.includes('已改成 private'), 'P175e A 能改回 private', back.text.slice(0, 200))
+const bAgain = await call('memory_read', { id }, B)
+ok(bAgain.text.includes('不给你看'), 'P175f 改回 private 后 B 又看不到了', bAgain.text.slice(0, 160))
+
+const combined = await call('memory_update', { id, scope: 'workspace', status: 'stale' }, A)
+ok(combined.text.includes('已改成 workspace') && combined.text.includes('已更新'), 'P175g 改范围可以和改状态一起做', combined.text.slice(0, 240))
+
+const same = await call('memory_update', { id, scope: 'workspace' }, A)
+ok(same.text.includes('已经是 workspace'), 'P175h 同值不假装改过', same.text.slice(0, 160))
+
+const bad = await call('memory_update', { id, scope: 'public' }, A)
+ok(bad.text.includes('只认 private / workspace / global'), 'P175i 非法取值要说清三个选项', bad.text.slice(0, 160))
+const shape = await call('memory_update', { id, scope: ['workspace'] }, A)
+ok(shape.text.includes('scope 要给成字符串'), 'P175j 形状不对要说清', shape.text.slice(0, 160))
+
+const failed = results.filter((one) => !one.cond)
+for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
+await eng.close()
+if (failed.length > 0) {
+  console.log(`\nFAILURES: ${failed.length}`)
+  process.exit(1)
+}
+console.log(`\nALL PASS — ${results.length} passed`)

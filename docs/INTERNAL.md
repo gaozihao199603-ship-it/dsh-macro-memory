@@ -1,5 +1,19 @@
 # 内部日志（INTERNAL）
 
+## P175 · 可见范围原本改不了，回执却在教人改（2026-12-14）
+
+- 病：`memory_update` 的 schema 没有 `scope`，payload 也只挑 id/content/status/importance/goal/project/keywords。
+  private 条目写错就永远锁死，而拒绝别人的回执还写着「让写它的那个 agent 把 scope 改成 workspace」——
+  一条根本走不通的路。实测 `memory_update({id, scope:'workspace'})` 回「什么都没改：（只给了 id）」。
+- 处方（`lib/macro/defs/update.js`，标 P175）：schema 加 `scope`（三态 enum）；
+  在 hiddenRow 之后校验形状与取值；只给 scope 时读当前行 → 用 `ownerStoreFor(...).ownersOf` 查作者，
+  只有作者（或没有归属记录的老条目）能改，别人回「这条是 X 写的」；同值回「已经是 X，没有动」；
+  改成功写入 `mem_owner.scope` 并回一行「🔒 / 🔓 / 🌐 可见范围已改成…（正文没动，updated_at 也没动）」。
+  与 status 等字段一起给时，先照常更新正文/状态，再把那一行拼进回执。
+- 判据 `tools/probe-scope-change.mjs` 11 条（P175a–j）；红证 stash update.js → 8 红，恢复 11/11。
+- 记账：207 支 / 8,126 条断言。
+
+
 ## P174 · patch 给了但形状不对，别说成「只给了 id」（2026-12-14）
 
 - 病：`lib/macro/defs/update.js` 用 `Array.isArray(args.patch) ? filter(...) : []` 收 patch。
