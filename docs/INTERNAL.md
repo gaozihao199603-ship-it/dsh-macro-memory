@@ -10,9 +10,10 @@
   search 在 `runSearchCore` 入口先挡 query / mode；link 的 `linkActionOf` 与 `missingEnds`
   把「形状」单列一格（`shape: true`，不再混进 missing），`badActionText` / `missingEndsText` 各自点名；
   audit 在 `askedScope` 之前拒绝非字符串 scope；remember 在 execute 入口拒绝非字符串 content。
-- 判据：`tools/probe-arg-shape.mjs` 8→15（P167a–g，逐字段断言「要给成字符串」且不出现
+- 判据：`tools/probe-arg-shape.mjs` 8→18（P167a–g、P168a–c，逐字段断言「要给成字符串」且不出现
   「需要 query」「没给 action」「缺 a」这些「没给」的话）。红证：stash 五个 lib 文件 → 7 红，恢复 15/15。
-- 记账：**204 支 / 8,087 条断言**；README 三处、EVAL 首插 P167、CHANGELOG 160 项、SKELETON 重生成。
+- P168 追加：`docScope` 收到数组同样被当成「没给」，`runSearchCore` 的守卫在 list 模式外也够不到，实际照样跑普通关键词检索；守卫上提到 `execute` 入口，另加 P168a–c 三条。
+- 记账：**204 支 / 8,090 条断言**；README 三处、EVAL 首插 P167、CHANGELOG 160 项、SKELETON 重生成。
 
 
 ## 0.67.0 · 看不见的不算不存在，时间与开关给出合同（2026-12-13）

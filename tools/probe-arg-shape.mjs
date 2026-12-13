@@ -59,6 +59,13 @@ ok(scopeArr.text.includes('scope 要给成字符串') && !scopeArr.text.includes
 const contentNum = await call('memory_remember', { content: 123, project: 'shape167', importance: 2, keywords: ['p167'] })
 ok(contentNum.text.includes('content 要给成字符串') && !contentNum.text.includes('必填'), 'P167g remember 的 content 收到数字不许说成没填', contentNum.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P168] docScope 给数组时，以前被当成「没给」，照样跑普通检索。
+const docArr = await call('memory_search', { query: 'P149 甲', docScope: ['shape149'] })
+ok(docArr.text.includes('docScope 要给成字符串') && docArr.text.includes('一条都没查'), 'P168a docScope 收到数组要说形状', docArr.text.slice(0, 200))
+ok(!docArr.text.includes('关于：p149'), 'P168b 形状不对不许照样跑普通检索', docArr.text.slice(0, 200))
+const listDocArr = await call('memory_search', { mode: 'list', docScope: ['shape149'] })
+ok(listDocArr.text.includes('docScope 要给成字符串'), 'P168c list 模式同样不许忽略 docScope 的形状', listDocArr.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
