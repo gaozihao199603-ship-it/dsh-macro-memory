@@ -140,6 +140,15 @@
 
 # 内部日志（INTERNAL）
 
+## P203 · 整段换正文绕过「别把一条记忆删成一句」（2026-12-14）
+
+schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认拦下，防『改一句』变成『整段删』）」，但 `shrinkGuard` 只在 patch/append 分支里调用；`memory_update({id, content: "短"})` 把 280 字正文一次换成 1 个字，回执写「✅ 已更新」。同时 `allowShrink: "no"` 按真值算——用户明确说「不许缩短」，反而把门打开了。
+
+- 病：`lib/macro/defs/update.js` 的 `if (known && wantsLocal)` 块管 patch/append；整段 `content` 走另一条路，只经过 `rewriteGuard`（只挡 lesson ≥120 字），shrinker 根本没跑。
+- 改法（标 `[local-patch 2026-12-14 P203]`）：整段替换前补一次 `shrinkGuard(before, content, boolArg(...))`；`allowShrink`/`rewrite` 统一走 `boolArg`（"yes"/"no"/"true"/"false" 认，别的一律拒绝），不再按 JS 真值算。
+- 判据：`probe-arg-shape` 95→99（P203a "no" 拦下、P203b 正文没变、P203c 认不出的词拒绝、P203d `true` 放行）；P183f（"true" 放行）仍绿。红证：抽掉 `update.js` 的改动，a/b/c 三条转红。
+
+
 ## P202 · 可选字段给错形状，回执当没这回事（2026-12-14）
 
 `memory_remember({..., docId: 5})` 写进去了，但「整篇取回」的分组没建；`docTitle: 7` 同理。`overwrite: "yes"`、`corrected: "yes"` 也不吭声——前者是「允许压缩正文」的逃生口、后者是「来自用户纠正」的标记，错形状被静默忽略时，调用方以为开关拨了。

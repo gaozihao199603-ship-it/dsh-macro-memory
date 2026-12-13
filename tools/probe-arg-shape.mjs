@@ -268,6 +268,18 @@ ok(corrStr.text.includes('corrected 要给成') && corrStr.text.includes('boolea
 const docOk = await call('memory_remember', { content: 'P202 docId 给字符串', project: 'p202', keywords: ['乙'], importance: 2, docId: 'doc-202' })
 ok(docOk.text.includes('记忆已写入') && !docOk.text.includes('要给成'), 'P202e docId 给字符串照常（正对照）', docOk.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P203] 整段换正文以前绕过 shrinkGuard；allowShrink 的字符串按真值算。
+const p203 = await call('memory_remember', { content: 'P203 长正文 '.repeat(60), project: 'p203', keywords: ['长'], importance: 2 })
+const p203id = /id=([0-9a-z-]+)/.exec(p203.text)?.[1] ?? ''
+const shrinkStr = await call('memory_update', { id: p203id, content: '短', allowShrink: 'no' })
+ok(!shrinkStr.text.includes('已更新') && shrinkStr.text.includes('不像改一句'), 'P203a allowShrink:"no" 不再被当真，整段缩短要拦下', shrinkStr.text.slice(0, 260))
+const after = await call('memory_read', { id: p203id })
+ok(after.text.includes('P203 长正文'), 'P203b 被拦下的那次真的没缩短正文', after.text.slice(0, 160))
+const shrinkJunk = await call('memory_update', { id: p203id, content: '短', allowShrink: 'maybe' })
+ok(shrinkJunk.text.includes('allowShrink 要给成布尔值') && shrinkJunk.text.includes('这次没照它做'), 'P203c allowShrink 给认不出的字符串要拒绝', shrinkJunk.text.slice(0, 240))
+const shrinkOk = await call('memory_update', { id: p203id, content: 'P203 短版', allowShrink: true })
+ok(shrinkOk.text.includes('已更新') && !shrinkOk.text.includes('要给成'), 'P203d allowShrink:true 照常放行（正对照）', shrinkOk.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
