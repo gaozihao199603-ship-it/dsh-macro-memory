@@ -22,9 +22,13 @@ const check = (name, fn) => {
 }
 
 try {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   const secret = idOf(await eng.call('memory_remember', { content: 'P139 甲的秘密：抽屉钥匙在花盆底下。', level: 'fact', project: 'p139', scope: 'private', keywords: ['甲', '秘密', '钥匙', 'p139i', 'x', 'y', 'z', 'w'], importance: 3 }, as('A')))
+  // 两条 id 都带毫秒时间戳；同一毫秒写下的两条前 8 位会撞，遮掉别人那条时会把公开那条一起遮掉。
+  await sleep(30)
   const open = idOf(await eng.call('memory_remember', { content: 'P139 乙的公开事：周会改到周四。', level: 'fact', project: 'p139', keywords: ['乙', '公开', '周会', 'p139i', 'x', 'y', 'z', 'w'], importance: 1 }, as('B')))
   assert.ok(secret !== '' && open !== '', '两条记忆都要写进库')
+  assert.ok(secret.slice(0, 8) !== open.slice(0, 8), `两条 id 前缀要能分开，实得 ${secret.slice(0, 8)} / ${open.slice(0, 8)}`)
 
   mkdirSync(join(ws, '.dsh-meow'), { recursive: true })
   const line =
