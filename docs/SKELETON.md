@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 17 | 170.8 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1072.4 KB |
+| `lib/macro` | 60 | 1074.0 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -75,7 +75,7 @@
 | `lib/macro/ledgerroute.js` | 5.3 | `installLedgerRoute:73` |
 | `lib/macro/leverage.js` | 10.6 | `LEVERAGE_WINDOW_DEF:27` `leverageRows:46` `readLeveragePanel:120` |
 | `lib/macro/linkflow.js` | 27.8 | `LINK_NOTE:10` `LINKS_SCHEMA:13` `linkArgs:39` `normalizeLinks:69` `linkDropNote:79` `saysMissing:109` `LINK_AMBIGUOUS_LINE:122` `LINK_UNAVAILABLE_LINE:124` `LINK_MISSING_LINE:126` `FLUSH_LINKS_BUDGET_MS:136` `FLUSH_LINKS_LIMIT:137` `FLUSH_NOW_BUDGET_MS:138` `FLUSH_NOW_LIMIT:139` `POLL_STEP_MS:142` `createLinkFlow:149` |
-| `lib/macro/links.js` | 26.8 | `PENDING_REASONS:28` `REASON_ORDER:42` `reasonCounts:51` `PENDING_MAX:66` `PENDING_TTL_MS:68` `MISSING_GRACE_MS:83` `readPending:97` `queuePending:177` `dropPending:191` `pendingCount:202` `MIN_STEP_MS:221` `LINK_CALL_MS:232` `LINKS_PER_WRITE:242` `LINK_BATCH_MS:250` `isTimedOut:256` `describeMs:264` `withBudget:273` `flushPending:300` `pendingReport:398` `isLinkedText:452` `isSelfPairText:463` `saysMissingNodes:473` `isNotReady:487` `planFixDebts:524` `retargetPending:550` `dropDeadPending:564` |
+| `lib/macro/links.js` | 27.7 | `PENDING_REASONS:29` `REASON_ORDER:43` `reasonCounts:52` `PENDING_MAX:67` `PENDING_TTL_MS:69` `MISSING_GRACE_MS:84` `readPending:98` `queuePending:178` `dropPending:192` `pendingCount:203` `MIN_STEP_MS:222` `LINK_CALL_MS:233` `LINKS_PER_WRITE:243` `LINK_BATCH_MS:251` `isTimedOut:257` `describeMs:265` `withBudget:274` `flushPending:301` `pendingReport:401` `isLinkedText:461` `isSelfPairText:472` `saysMissingNodes:482` `isNotReady:496` `planFixDebts:533` `retargetPending:559` `dropDeadPending:573` |
 | `lib/macro/list.js` | 18.4 | `LIST_LEVELS:23` `LIST_SORTS:24` `LIST_STATUSES:25` `LIST_DEFAULT_LIMIT:27` `LIST_MAX_LIMIT:28` `LIST_MAX_OFFSET:29` `LIST_PREVIEW_DEFAULT:30` `LIST_PREVIEW_MAX:31` `listPage:129` `libraryCounts:225` `renderListPage:311` `runList:340` `listModeNotes:345` |
 | `lib/macro/neighbor.js` | 58.3 | `NEIGHBOR_DEFAULT_MAX:24` `NEIGHBOR_DEFAULT_CHARS:26` `NEIGHBOR_MIN_QUERY:28` `NEIGHBOR_SEEN_MAX:30` `NEIGHBOR_SCAN_MAX:32` `NEIGHBOR_OFFTOPIC_KEEP:44` `NEIGHBOR_OFFTOPIC_SCORE:52` `NEIGHBOR_MIN_SCORE:59` `NEIGHBOR_TAIL_RESERVE:72` `NEIGHBOR_UNRELATED_MARK:78` `NEIGHBOR_SUSPECT_TURNS:91` `NEIGHBOR_SUSPECT_MAX:93` `NEIGHBOR_SUSPECT_DECAY:100` `NEIGHBOR_FIX_MAX:106` `NEIGHBOR_FIX_KEEP_DAYS:112` `NEIGHBOR_TURN_MAX_CHARS:122` `NEIGHBOR_TURN_MIN_BLOCK:130` `NEIGHBOR_SOLO_EDGE_SCORE:140` `appendNeighborLog:154` `neighborSourceIdOf:172` `readSuspectLedger:185` `clearSuspectEdge:231` `readNeighborFixLedger:259` `recordNeighborFix:323` `readNeighborFixes:348` `dropNeighborFix:366` `readSuspectPanel:388` `NEIGHBOR_TOOL:461` `NEIGHBOR_SOURCE_KIND:463` `neighborQueryOf:471` `neighborTokens:504` `injectedIdsOf:543` `injectedCharsOf:575` `neighborBlockOf:625` `createNeighborInjector:804` |
 | `lib/macro/panel.js` | 5.0 | `PANEL_BRAND:17` `panelHead:20` `panelText:27` `stripHead:38` `limitOf:58` `CARD_DETAIL_MAX:90` `cardTitle:92` |
@@ -92,7 +92,7 @@
 | `lib/macro/render.js` | 1.1 | `errText:9` `renderToolText:15` |
 | `lib/macro/revisions.js` | 12.4 | `currentRow:61` `applyPatches:99` `appendTo:124` `shrinkGuard:136` `REWRITE_MIN:155` `rewriteGuard:157` `saveRevision:172` `revisionCount:201` `listRevisions:213` `revisionContent:234` `revisionNote:256` |
 | `lib/macro/secret.js` | 5.5 | `secretKindLabel:46` `recordSecretHits:62` `secretNote:87` `importSecretNote:110` |
-| `lib/macro/shared.js` | 5.2 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `safeJson:28` `pick:37` `countParam:59` `neighborSection:88` `neighborGapNote:102` |
+| `lib/macro/shared.js` | 5.9 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `hiddenHit:30` `safeJson:43` `pick:52` `countParam:74` `neighborSection:103` `neighborGapNote:117` |
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
 | `lib/macro/slots.js` | 12.3 | `clausesOf:64` `timeOnlyOf:72` `timeInOf:80` `conclusionOf:86` `slotsOf:100` `SLOT_LABELS:152` `slotsLineOf:160` `saveSlots:187` `deleteSlots:216` `readSlots:232` `slotsNote:277` |
 | `lib/macro/snapshot.js` | 53.0 | `sqliteAvailable:70` `sqliteReason:75` `SNAPSHOT_KEEP:88` `SNAPSHOT_GAP_MS:90` `stampOf:97` `snapshotDir:113` `listSnapshots:147` `pruneSnapshots:174` `dataMtimeOf:195` `takeSnapshot:214` `VERSION_KEEP:294` `versionDir:297` `listVersionArchives:344` `pluginVersion:390` `archiveVersion:405` `humanBytes:468` `restoreHint:484` `SNAPSHOT_LEVELS:520` `openReadOnly:523` `withReadOnly:566` `readShape:584` `shapeDiff:618` `pickSnapshot:637` `compareWithLive:680` `pickByStamp:783` `restorePlan:812` `restoreMissingNote:912` `levelTally:921` `compareLines:940` `snapshotScope:990` `humanStamp:999` `readSnapshotPanel:1019` `createSnapshotGuard:1137` |
@@ -207,7 +207,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 213.2 |
+| `docs/EVAL-CLAIMS.md` | 213.3 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2092.4 |
 | `docs/INTRO.md` | 9.5 |

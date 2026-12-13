@@ -47,6 +47,20 @@ try {
   check('L4 主人自己那份不许出现「不在你的可见范围」', () => {
     assert.doesNotMatch(own, /不在你的可见范围/)
   })
+  const ownPanel = text(await eng.call('memory_admin', { action: 'links' }, as('A')))
+  const otherPanel = text(await eng.call('memory_admin', { action: 'links' }, as('B')))
+  check('L6 面板这条门也一样：别人看不到那两条 id', () => {
+    assert.ok(!otherPanel.includes(h1.slice(0, 8)), '面板漏出 h1：' + otherPanel.slice(0, 240))
+    assert.ok(!otherPanel.includes(h2.slice(0, 8)), '面板漏出 h2：' + otherPanel.slice(0, 240))
+  })
+  check('L7 面板少列了要说清是可见范围之外，不是「没有欠账」', () => {
+    assert.match(otherPanel, /不在你的可见范围/)
+    assert.doesNotMatch(otherPanel, /待补连线：0 条/)
+  })
+  check('L8 主人自己的面板照旧列出这两条', () => {
+    assert.ok(ownPanel.includes(h1.slice(0, 8)) && ownPanel.includes(h2.slice(0, 8)), ownPanel.slice(0, 300))
+  })
+
   check('L5 别人那份不许把这些欠账算成「你这个工作区的待补连线」', () => {
     assert.doesNotMatch(other, /条连线还在待补队列里/)
   })
