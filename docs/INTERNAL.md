@@ -1,5 +1,19 @@
 # 内部日志（INTERNAL）
 
+## P177 · 清 private 旧版时别把公开历史一起删了（2026-12-14）
+
+- 病：P176 的 `dropPrivateEraHistory` 整条删两本账。实测「公开第一版 → 公开第二版 → 改 private →
+  写私密草稿 → 改回 workspace」之后，private 之前的公开历史（第一版、第二版）也一起没了；
+  回执却说「private 时期留下的」。
+- 处方（`lib/core/owner.js`、`lib/macro/revisions.js`、`lib/macro/defs/update.js`，标 P177）：
+  `mem_owner` 补 `private_since` 列（进 private 记起点、离开清空，普通更新沿用原起点）；
+  `dropPrivateEraHistory` 接 `since`，只删 `saved_at >= private_since` 的留底与区间；
+  清完调 `resyncValidityCurrent`：闭合还开着的区间，按当前正文补一段 `scope-public`，
+  让历史里的「当前」与真正正文一致。
+- 判据 `tools/probe-scope-change.mjs` 13→16（P177a 公开历史要留着、P177b 私密草稿只当当前正文、
+  P177c 回执只清 private 那一段）；红证 stash 三个文件 → P177a 红；恢复 16/16。
+- 记账：207 支 / 8,131 条断言。
+
 ## P176 · private 改成 workspace，旧草稿跟着公开（2026-12-14）
 
 - 病：P175 让可见范围可以改之后，private 条目改成 workspace，别人立刻能读。但历史不是只有「当前正文」：

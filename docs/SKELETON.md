@@ -21,9 +21,9 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 312.4 KB |
-| `lib/core` | 18 | 176.0 KB |
+| `lib/core` | 18 | 177.2 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1109.6 KB |
+| `lib/macro` | 60 | 1111.4 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -50,7 +50,7 @@
 | `lib/core/jsonl.js` | 2.0 | `appendLine:38` |
 | `lib/core/migrate.js` | 3.3 | `SCHEMA_VERSION:16` `readSchemaVersion:26` `stampSchema:40` `checkSchema:53` `schemaRefusalText:62` |
 | `lib/core/mini-host.js` | 10.3 | `createMiniHost:62` |
-| `lib/core/owner.js` | 16.2 | `SCOPES:17` `DEFAULT_SCOPE_BY_LEVEL:20` `defaultScopeOf:51` `normalizeScope:56` `createOwnerStore:65` `tagOwners:284` `labelOf:326` `buildVisibility:347` |
+| `lib/core/owner.js` | 17.3 | `SCOPES:17` `DEFAULT_SCOPE_BY_LEVEL:20` `defaultScopeOf:52` `normalizeScope:57` `createOwnerStore:66` `tagOwners:306` `labelOf:348` `buildVisibility:369` |
 | `lib/core/paths.js` | 5.0 | `APP_DIR_NAME:21` `defaultDataDir:33` `resolveDataDir:58` `dbDirOf:75` `detectHomeDir:96` `CONFIG_FILE:109` |
 | `lib/core/serve.js` | 21.9 | `startServe:126` `serveStats:533` |
 | `lib/core/trust.js` | 9.7 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:134` `listTrusted:144` `ensureTrust:187` |
@@ -91,7 +91,7 @@
 | `lib/macro/reclaim.js` | 11.5 | `SESSIONS_DIR:25` `SESSIONS_ARCHIVE_DIR:27` `SESSIONS_KEEP_DAYS:29` `SESSIONS_MAX_FILES:31` `SESSIONS_PROTECT_MS:33` `sessionsRoot:42` `stampText:50` `sessionsArchiveRoot:62` `planSessionPrune:88` `applySessionPrune:168` `reclaimText:233` |
 | `lib/macro/redact.js` | 8.0 | `REDACT_MODES:17` `REDACT_TOOLS:23` `REDACT_RULE_COUNT:69` `scanSecrets:82` `redactText:114` `maybeRedact:151` |
 | `lib/macro/render.js` | 1.1 | `errText:9` `renderToolText:15` |
-| `lib/macro/revisions.js` | 14.0 | `dropPrivateEraHistory:54` `currentRow:82` `applyPatches:120` `appendTo:145` `shrinkGuard:157` `REWRITE_MIN:176` `rewriteGuard:178` `saveRevision:193` `revisionCount:232` `listRevisions:244` `revisionContent:265` `revisionNote:287` |
+| `lib/macro/revisions.js` | 15.6 | `dropPrivateEraHistory:54` `resyncValidityCurrent:78` `currentRow:115` `applyPatches:153` `appendTo:178` `shrinkGuard:190` `REWRITE_MIN:209` `rewriteGuard:211` `saveRevision:226` `revisionCount:265` `listRevisions:277` `revisionContent:298` `revisionNote:320` |
 | `lib/macro/secret.js` | 5.5 | `secretKindLabel:46` `recordSecretHits:62` `secretNote:87` `importSecretNote:110` |
 | `lib/macro/shared.js` | 7.0 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `hiddenHit:30` `shapeOf:52` `shapeArgError:60` `safeJson:66` `pick:75` `countParam:97` `neighborSection:126` `neighborGapNote:140` |
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
@@ -128,7 +128,7 @@
 | `memory_read` | `lib/macro/defs/read.js:43` |
 | `memory_remember` | `lib/macro/defs/remember.js:409` |
 | `memory_search` | `lib/macro/defs/search.js:1363` |
-| `memory_update` | `lib/macro/defs/update.js:85` |
+| `memory_update` | `lib/macro/defs/update.js:86` |
 
 ## 5. HTTP 路由面
 
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 807.0 |
+| `docs/CHANGELOG.md` | 807.2 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 221.8 |
+| `docs/EVAL-CLAIMS.md` | 222.0 |
 | `docs/GLOSSARY.md` | 15.6 |
-| `docs/INTERNAL.md` | 2120.6 |
+| `docs/INTERNAL.md` | 2121.6 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

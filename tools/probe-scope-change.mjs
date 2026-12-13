@@ -66,6 +66,19 @@ const bHist = await call('memory_read', { id: id2, history: true }, B)
 ok(!bHist.text.includes('xyz-175k'), 'P175k 改成 workspace 后 B 看不到 private 时期留底的旧草稿', bHist.text.slice(0, 200))
 ok(promote2.text.includes('旧版正文已清掉') && promote2.text.includes('看不到你私下的草稿'), 'P175l 改范围的回执要说清清掉了哪些旧版', promote2.text.slice(0, 240))
 
+// [local-patch 2026-12-14 P177] 只清 private 那一段，private 之前的公开历史要留着；当前版要跟正文一致
+const w3 = await call('memory_remember', { content: 'P177 公开第一版', project: 'p175s', keywords: ['历史'], importance: 2 }, A)
+const id3 = /id=([0-9a-z-]+)/.exec(w3.text)?.[1] ?? ''
+await call('memory_update', { id: id3, content: 'P177 公开第二版' }, A)
+await call('memory_update', { id: id3, scope: 'private' }, A)
+await call('memory_update', { id: id3, content: 'P177 私密草稿' }, A)
+const back3 = await call('memory_update', { id: id3, scope: 'workspace' }, A)
+const aHist = await call('memory_read', { id: id3, history: true }, A)
+ok(aHist.text.includes('P177 公开第一版'), 'P177a private 之前的公开历史要留着', aHist.text.slice(0, 260))
+const restorePart = aHist.text.split('可 restore 的旧版')[1] ?? ''
+ok(!restorePart.includes('P177 私密草稿') && aHist.text.includes('P177 私密草稿　←当前'), 'P177b private 草稿只作为当前正文出现，不许进可退旧版', aHist.text.slice(0, 260))
+ok(back3.text.includes('private 时期留下的旧版正文已清掉'), 'P177c 回执只清 private 那一段', back3.text.slice(0, 220))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 await eng.close()
