@@ -12472,7 +12472,11 @@ function searchTool(dir, view) {
       const verdict = verdictOn ? verdictOf(docs, searchQuery, reordered, { dropped: Number(ranked.trimmed) || 0, libraryCount }) : null;
       // 三句文案各自对应一种真相，措辞里必须带上「该做什么」，否则读者拿到的还是同一句空手。
       const emptyLibNote = verdict !== null && verdict.kind === "emptyLib"
-        ? (verdict.libraryCount > 0
+        ? (asOfOn && verdict.libraryCount > 0
+          // [local-patch 2026-12-13 P92] as_of 早于写入时间时也是「空手」，但原因不是过滤条件：
+          // 原先一律说成「project / status / days 过滤掉了」，用户根本没给这些参数。
+          ? `按 as_of=${String(parsed.as_of).trim()} 回溯：那一刻没有可检索的记忆（现在的库里有 ${verdict.libraryCount} 条）。不是词没对上——要么 as_of 落在这些记忆写进去之前，要么你同时给的 project / status / days 把它们过滤掉了；把 as_of 往后挪、或去掉过滤再看。`
+          : verdict.libraryCount > 0
           ? `库里有 ${verdict.libraryCount} 条记忆，但这次带了过滤条件（project / status / days 等），过滤后一条都没剩下。这不是「工作区没有记忆」：project 是硬过滤，项目名写错或条目属于别的项目都会零命中；先确认项目名 / 状态 / 天数，或者去掉过滤再搜同一句。`
           : "这个工作区还没有记忆（0 条）：不是这个词没找到，是库里一条都没有。写一条再查——用 memory_remember（记得给 project 与 keywords），或者先 memory_stats 看一眼别的层。")
         : "";

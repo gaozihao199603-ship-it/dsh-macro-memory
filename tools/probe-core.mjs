@@ -902,7 +902,18 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   check('C23d CLI 层名写错也退非 0', badLevel64.status === 2, `status=${badLevel64.status}`)
   const empty64 = cli64(['search', '这段词一条也匹配不上 xyzzy', '--cwd', wsA, '--k', '1'])
   check('C23e 真查了但没命中仍然是 0（不是把所有空结果都当错）', empty64.status === 0, `status=${empty64.status}`)
-  await eng64.close().catch(() => {})
+  // [local-patch 2026-12-13 P92] as_of 早于写入时间也是空手，但原因不是「过滤条件」。
+const c92a = await eng64.call('memory_search', { query: '预发库', as_of: '2026-06-01', k: 3 }, e64)
+const t92a = String(c92a?.text ?? '')
+check('C28a as_of 早于创建时点明「as_of 太早」这条路', t92a.includes('按 as_of=2026-06-01 回溯') && t92a.includes('as_of 落在这些记忆写进去之前'), t92a.split('\n')[0].slice(0, 140))
+const c92b = await eng64.call('memory_search', { query: '预发库', as_of: '2026-12-13', project: 'nope', k: 3 }, e64)
+const t92b = String(c92b?.text ?? '')
+check('C28b 同时给了过滤时要把过滤这条路也说上（正对照）', t92b.includes('project / status / days'), t92b.split('\n')[0].slice(0, 140))
+const c92c = await eng64.call('memory_search', { query: 'ZZQQXX', as_of: '2026-12-13', k: 3 }, e64)
+const t92c = String(c92c?.text ?? '')
+check('C28c as_of 之后的零命中照旧说「这个词没出现过」（别被新分支吞掉）', t92c.includes('这个词在库里一次都没出现过'), t92c.split('\n')[0].slice(0, 140))
+
+await eng64.close().catch(() => {})
 }
 
 // ── C24 正文一字不差地「再更新一次」：不许假装改了，也不许把 updated_at 拨新（P79） ──
