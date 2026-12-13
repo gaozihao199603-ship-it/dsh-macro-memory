@@ -1,3 +1,11 @@
+## 0.66.0 · 形状不对按形状说，写成的东西不许被回执否认（2026-12-13）
+
+0.66.0 收的是「回执替调用方改写事实」这一类：把「你给错了」说成「你没给」，把「到期账已经写了」说成「什么都没改」。
+
+- **参数形状（P149）**：vendor `memory_read` / `memory_update` / `memory_find_similar` 的 `id`、macro `memory_project` 的 `project`，过去空值分支只判「不是字符串就当没给」——`{id:["0mx"]}` 会回「id 不能为空」，`{project:["p"]}` 先把数组拍平成 `"p"`，名字对不上就说这个项目没有记忆。现在四处共用 `shapeArgError`：数组 / 数字 / 对象各自显示原形（`数组（"0mx"）` / `number（42）`），并明说「形状不对，不是没给」，这次没有读 / 改 / 查。判据 `tools/probe-arg-shape.mjs` **8 条**（含「真空串仍说不能为空」「真 id 照常」两条对照）。
+- **只改到期提示（P150）**：`macro-memory update <id> --expires 2026-12-20` 先打「这次什么都没改：一个能写进库的字段都没有。（只给了 id…）…这不是『已经更新好了』」，紧接「⏳ 记下到期时间」，并以退出码 2 结束——到期账在 `memory_expiry` 旁表，确实已经落库。现在前一句改成「库里的字段这次一个都没写……到期提醒不在这张表里，是另存的——下面那条就是已经记下的结果」，CLI 退 0；库里字段没动这一事实仍然保留。判据 `tools/probe-expiry-only.mjs` **7 条**。
+- **判据与读数**：全量 **197 支 / 7,970 条断言**，`verify` ALL PASS、`doctor` ALL PASS、`skeleton --check` 同步。
+
 ## 0.64.0 · 设计层收口：同源边界、遥测读口、按 dataDir 分开的计划任务、AA 对比度（2026-12-13）
 
 0.64.0 处理的是「逻辑能跑、设计站不住」的四件事，改动集中在 `vendor/dsh-memory-nebula/lib/host/{http,store}.js`、`lib/core/daemon.js` 与 `vendor/dsh-memory-nebula/lib/web/tokens.css`，外加 `tools/probe-{regions,nebula,mac}.mjs` 三支探针。设计取舍与外部参照（Jupyter 全端点 token、amd/gaia #8761、apfel、Fiber 的 Host/Origin/token 三层）记在 `reports/DESIGN-2026-12-13.md`。
