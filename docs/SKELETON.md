@@ -26,7 +26,7 @@
 | `lib/macro` | 60 | 1103.5 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
-| `lib/ui` | 2 | 28.0 KB |
+| `lib/ui` | 2 | 29.3 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1293.6 KB |
 | `vendor/meow-memory` | 2 | 1201.7 KB |
@@ -113,7 +113,7 @@
 | `lib/rerank/provider.js` | 29.5 | `defaultModelDir:29` `sharedModelRoot:46` `modelCandidates:58` `resolveModelDir:70` `defaultCjkModelDir:81` `cjkModelCandidates:90` `resolveCjkModelDir:100` `textModeOf:113` `pairText:121` `skipReasonOf:162` `pickRerankLang:180` `createRerank:186` `RERANK_DEPTH_FACTOR:554` `capRerankHits:555` |
 | `lib/rerank/runtime.js` | 9.8 | `MODEL_FILES:18` `SP_MODEL_FILES:27` `tokenizerKindOf:34` `modelFilePathOf:45` `modelFilesOf:58` `modelReady:61` `openRuntime:117` |
 | `lib/rerank/tokenizer.js` | 6.9 | `WordPieceTokenizer:109` |
-| `lib/ui/page.js` | 19.3 | `PAGE_HTML:11` |
+| `lib/ui/page.js` | 20.6 | `PAGE_HTML:11` |
 | `lib/ui/server.js` | 8.7 | `startUi:79` |
 
 ## 4. 工具面（memory_* 注册点）
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 805.8 |
+| `docs/CHANGELOG.md` | 806.0 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 220.4 |
+| `docs/EVAL-CLAIMS.md` | 220.7 |
 | `docs/GLOSSARY.md` | 14.7 |
-| `docs/INTERNAL.md` | 2114.4 |
+| `docs/INTERNAL.md` | 2115.5 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |
