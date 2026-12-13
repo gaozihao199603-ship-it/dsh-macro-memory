@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 16 | 167.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 59 | 1025.8 KB |
+| `lib/macro` | 59 | 1027.0 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -63,7 +63,7 @@
 | `lib/macro/cost.js` | 10.1 | `recordCall:54` `costScope:103` `readCost:135` `costReport:230` `withCost:235` |
 | `lib/macro/dreamledger.js` | 76.9 | `workspaceOfExec:20` `readDreamPanel:1166` |
 | `lib/macro/evidence.js` | 4.3 | `evidenceOn:17` `degreesOf:25` `degreeFor:48` `fetchDegrees:71` |
-| `lib/macro/expiry.js` | 15.5 | `expiryOn:23` `parseExpiryHint:140` `inferExpiry:201` `expiryOf:220` `expiryStateOf:231` `expiryDateOf:245` `expiryNote:256` `saveExpiry:283` `clearExpiry:301` `readExpiry:316` `readExpiries:363` `expiryNoteFor:387` `expiryAfterWrite:395` |
+| `lib/macro/expiry.js` | 16.3 | `expiryOn:23` `parseExpiryHint:140` `inferExpiry:201` `expiryOf:220` `expiryClockOf:233` `expiryStateOf:250` `expiryDateOf:264` `expiryNote:275` `saveExpiry:302` `clearExpiry:320` `readExpiry:335` `readExpiries:382` `expiryNoteFor:406` `expiryAfterWrite:414` |
 | `lib/macro/facade.js` | 4.2 | `createFacade:15` `wrapPlugin:127` |
 | `lib/macro/fakesites.js` | 4.9 | `EMPTY_DB_WAL_BYTES:15` `judgeEmptyDb:22` `judgeVersionDrift:45` `judgeConfigStale:65` `judgeMcpWorkspace:85` |
 | `lib/macro/fusion.js` | 10.1 | `RRF_K:10` `graphNodesOf:29` `uidOf:65` `fuseRanked:85` `routeOf:156` `fusedText:173` |
@@ -124,7 +124,7 @@
 | `memory_project` | `lib/macro/defs/project.js:327` |
 | `memory_read` | `lib/macro/defs/read.js:43` |
 | `memory_remember` | `lib/macro/defs/remember.js:391` |
-| `memory_search` | `lib/macro/defs/search.js:1264` |
+| `memory_search` | `lib/macro/defs/search.js:1268` |
 | `memory_update` | `lib/macro/defs/update.js:83` |
 
 ## 5. HTTP 路由面
@@ -205,9 +205,9 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 205.7 |
+| `docs/EVAL-CLAIMS.md` | 205.8 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2085.0 |
+| `docs/INTERNAL.md` | 2085.2 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

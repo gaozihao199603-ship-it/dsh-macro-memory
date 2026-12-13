@@ -293,6 +293,32 @@ check('F3 过期条仍在榜上', demoted.rows.length === 2 && demoted.rows[1]?.
   )
 }
 
+
+// ── H. as_of 回溯：到期账按「当时」算（P83） ───────────────────────
+{
+  const { createMacroEngine } = await import(pathToFileURL(at('lib', 'core', 'engine.js')).href)
+  const engine = await createMacroEngine({ dataDir: join(home, 'p83-data'), homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await engine.trust(workspace)
+  const exec83 = { cwd: workspace, agentId: 'p83', sessionId: 'sess-p83' }
+  const made = await engine.call('memory_remember', { content: 'P83 历史条目：发布窗口在凌晨两点', level: 'fact', project: 'p83', keywords: ['发布窗口'], importance: 2 }, exec83)
+  const id83 = String(made?.id ?? String(made?.text ?? '').match(/id=([0-9a-z-]+)/i)?.[1] ?? '')
+  const edb83 = Meow.getDb(workspace, '.dsh-meow')
+  const born83 = new Date(2023, 4, 1, 12, 0, 0).getTime()
+  edb83.p('UPDATE fact SET created_at = ?, updated_at = ? WHERE id = ?').run(born83, born83, id83)
+  expiry.saveExpiry({ workspace, dir: '.dsh-meow', id: id83, at: new Date(2024, 0, 1, 23, 59, 59, 999).getTime(), source: 'explicit' })
+  const ask83 = async (asOf) => String((await engine.call('memory_search', { query: '发布窗口', k: 3, ...(asOf === '' ? {} : { as_of: asOf }) }, exec83))?.text ?? '')
+  const past83 = await ask83('2023-06-01')
+  const future83 = await ask83('2025-06-01')
+  const now83 = await ask83('')
+  check('H1 回溯到过期之前：那条当时还活着，不许说「已过期」', /发布窗口/.test(past83) && !/已过期/.test(past83), past83.split('\n').slice(-1)[0]?.slice(0, 140))
+  check('H1b 回溯时那句提醒要说明是按回溯时刻算的', /按回溯时刻算/.test(past83) === false, past83.split('\n').slice(-1)[0]?.slice(0, 140))
+  check('H2 回溯到过期之后：当时确实过期了，要标明（阳性对照）', /已过期/.test(future83), future83.split('\n').slice(-1)[0]?.slice(0, 140))
+  check('H2b 回溯到过期之后，提醒里点明按回溯时刻算', /按回溯时刻算/.test(future83), future83.split('\n').slice(-1)[0]?.slice(0, 140))
+  check('H3 不传 as_of 照旧按现在算：这条现在已过期，回执要说（阳性对照）', /已过期/.test(now83) && !/按回溯时刻算/.test(now83), now83.split('\n').slice(-1)[0]?.slice(0, 140))
+  check('H4 expiryClockOf 认日期取当天结束、认不出的返回 null', expiry.expiryClockOf('2023-06-01') === new Date(2023, 5, 1, 23, 59, 59, 999).getTime() && expiry.expiryClockOf('2023-02-30') === null && expiry.expiryClockOf('') === null)
+  engine.close?.()
+}
+
 console.log('---')
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILURE(S)`)
 console.log(`临时 DSH_HOME：${home}`)
