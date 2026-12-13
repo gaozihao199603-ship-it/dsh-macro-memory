@@ -973,6 +973,26 @@ await eng64.close().catch(() => {})
   await eng79.close().catch(() => {})
 }
 
+// ── C31 零命中时只提真正给了的过滤条件（P118） ──
+{
+  const ws118 = mkdtempSync(join(tmp, 'p118-ws-'))
+  const eng118 = await createMacroEngine({ dataDir: join(tmp, 'p118-data'), homeDir: home, projectDir: '.dsh-meow', withNebula: false })
+  await eng118.trust(ws118)
+  const e118 = { cwd: ws118, agentId: 'p118', sessionId: 'sess-p118-core' }
+  const w118 = await eng118.call('memory_remember', { content: '青鸟独占词ZQ118：归档条目不该被当成不存在', level: 'fact', project: '归档项目', keywords: ['p118'], importance: 2 }, e118)
+  const id118 = (String(w118.text ?? '').match(/id=([^\s）]+)/) || [])[1] ?? ''
+  await eng118.call('memory_update', { id: id118, status: 'archived' }, e118)
+  const arch118 = String((await eng118.call('memory_search', { query: '青鸟独占词ZQ118', expand: false }, e118)).text ?? '')
+  check('C31a 词只在归档条目里时说清是 status 挡的', arch118.includes('status 默认只看 active'), arch118.split('\n')[0].slice(0, 120))
+  check('C31b 没给 project 就不许先教人核对项目名', !arch118.includes('project='), arch118.split('\n')[0].slice(0, 160))
+  check('C31c 并给出去掉 status 的具体写法', arch118.includes('status:"all"'), arch118.split('\n').slice(-2)[0]?.slice(0, 160))
+  const proj118 = String((await eng118.call('memory_search', { query: '青鸟独占词ZQ118', status: 'all', project: '别的项目', expand: false }, e118)).text ?? '')
+  check('C31d 真给了 project 就点名它', proj118.includes('project=别的项目'), proj118.split('\n')[0].slice(0, 120))
+  const all118 = String((await eng118.call('memory_search', { query: '青鸟独占词ZQ118', status: 'all', expand: false }, e118)).text ?? '')
+  check('C31e status:all 照旧能读到归档那条（正对照）', all118.includes('归档条目不该被当成不存在'), all118.split('\n')[0].slice(0, 120))
+  await eng118.close().catch(() => {})
+}
+
 await eng.close().catch(() => {})
 try {
   rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })

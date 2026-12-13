@@ -12501,7 +12501,15 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
       // 「工作区空库」会把「项目名写错、过滤后 0 条」说成「这个工作区还没有记忆」。
       // 只在真的零候选时数一次全库，把「库里有东西」和「这次过滤掉了」分开。
       const libraryCount = docs.length === 0 ? LEVELS.reduce((n, lv) => n + db.count(lv), 0) : 0;
-      const verdict = verdictOn ? verdictOf(docs, searchQuery, reordered, { dropped: Number(ranked.trimmed) || 0, libraryCount }) : null;
+      // [local-patch 2026-12-13 P118] 词只出现在被过滤掉的条目里时，verdictOf 会判成
+      // 「这个词一次都没出现过」——它其实出现过，只是 project / status / days 把它挡在候选之外。
+      const filterOn = String(parsed.project ?? "").trim() !== ""
+        || String(parsed.status ?? "").trim() !== "all"
+        || Number(parsed.days) > 0;
+      const forcedEmptyLib = docs.length === 0 && libraryCount > 0 && filterOn;
+      const verdict = verdictOn
+        ? (forcedEmptyLib ? { kind: "emptyLib", libraryCount } : verdictOf(docs, searchQuery, reordered, { dropped: Number(ranked.trimmed) || 0, libraryCount }))
+        : null;
       // 三句文案各自对应一种真相，措辞里必须带上「该做什么」，否则读者拿到的还是同一句空手。
       const emptyLibNote = verdict !== null && verdict.kind === "emptyLib"
         ? (asOfOn && verdict.libraryCount > 0
@@ -12509,11 +12517,36 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
           // 原先一律说成「project / status / days 过滤掉了」，用户根本没给这些参数。
           ? `按 as_of=${String(parsed.as_of).trim()} 回溯：那一刻没有可检索的记忆（现在的库里有 ${verdict.libraryCount} 条）。不是词没对上——要么 as_of 落在这些记忆写进去之前，要么你同时给的 project / status / days 把它们过滤掉了；把 as_of 往后挪、或去掉过滤再看。`
           : verdict.libraryCount > 0
-          ? `库里有 ${verdict.libraryCount} 条记忆，但这次带了过滤条件（project / status / days 等），过滤后一条都没剩下。这不是「工作区没有记忆」：project 是硬过滤，项目名写错或条目属于别的项目都会零命中；先确认项目名 / 状态 / 天数，或者去掉过滤再搜同一句。`
+          // [local-patch 2026-12-13 P118] 只提真正给了的过滤条件：以前无论给没给 project，
+          // 都先把人推去核对项目名，而真实原因常常是「默认只看 active，命中的那条已归档」。
+          ? (() => {
+            const on = [];
+            const projGiven = String(parsed.project ?? "").trim();
+            if (projGiven !== "") on.push(`project=${projGiven}`);
+            const stRaw = String(parsed.status ?? "").trim();
+            if (stRaw !== "" && stRaw !== "all") on.push(`status=${stRaw}`);
+            if (stRaw === "") on.push("status=active（默认）");
+            const daysGiven = Number(parsed.days);
+            if (Number.isFinite(daysGiven) && daysGiven > 0) on.push(`days=${daysGiven}`);
+            const shown = on.length > 0 ? on.join(" / ") : "没认出具体是哪一项";
+            const stHint = stRaw === "all"
+              ? ""
+              : "另外 status 默认只看 active：被归档（archived）或已完结（stale）的条目不会出现——同一句加 status:\"all\" 就能把它们一起看。";
+            const whyHard = projGiven !== ""
+              ? "project 是硬过滤，项目名写错或条目属于别的项目都会零命中"
+              : "这几项都是硬过滤，值写错、或条目落在别的项目 / 状态里都会零命中";
+            return `库里有 ${verdict.libraryCount} 条记忆，但这次带了过滤条件（${shown}），过滤后一条都没剩下。这不是「工作区没有记忆」：${whyHard}；先核对上面这几项，或者去掉过滤再搜同一句。${stHint}`;
+          })()
           : "这个工作区还没有记忆（0 条）：不是这个词没找到，是库里一条都没有。写一条再查——用 memory_remember（记得给 project 与 keywords），或者先 memory_stats 看一眼别的层。")
         : "";
+      // [local-patch 2026-12-13 P118] 零命中不一定是「没这个词」：status 默认只看 active，
+      // 只存在于 archived / stale 条目里的词会被挡掉，回执却断言「一次都没出现过」。
+      const statusHintOn = String(parsed.status ?? "").trim() !== "all";
+      const statusHint = statusHintOn
+        ? `（status 默认只看 active：若这个词只出现在已归档（archived）或已完结（stale）的条目里，它会被挡住——加 status:"all" 再搜一次。）`
+        : "";
       const noSuchWordNote = verdict !== null && verdict.kind === "noSuchWord"
-        ? `这个词在库里一次都没出现过：这次问句里的实词（${String(query ?? "").trim().slice(0, 40)}）在这 ${verdict.docCount} 条记忆里一条都对不上，所以不是「排得靠后」，是根本没进候选。换词再查——用库里实际用的说法（条目名 / 项目名 / 专有名词），别用同义改写。`
+        ? `这个词在库里一次都没出现过：这次问句里的实词（${String(query ?? "").trim().slice(0, 40)}）在这 ${verdict.docCount} 条记忆里一条都对不上，所以不是「排得靠后」，是根本没进候选。换词再查——用库里实际用的说法（条目名 / 项目名 / 专有名词），别用同义改写。${statusHint}`
         : "";
       const notRankedNote = verdict !== null && verdict.kind === "notRanked"
         ? `找到 ${verdict.found} 条弱匹配（${verdict.dropped > 0 ? `其中 ${verdict.dropped} 条被收口折掉、` : ""}回执里一条强档都没有），可能不是你要的：这几条只沾了一两个词。想硬看候选就传 band_keep: false（配合 min_rel: 0 才是真全量），或者换个更具体的词。`
