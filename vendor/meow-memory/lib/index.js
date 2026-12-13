@@ -12009,9 +12009,9 @@ function searchTool(dir, view) {
           ? `这几个状态值没生效：${statusBad.join("、")}（不在 ${STATUS_VALUES.join(" / ")} 里）——这次只按 ${statusList.join(" / ")} 过滤。`
           : "";
       const daysNote = daysGiven && days === null ? `days 给的是「${String(parsed.days)}」，不是正数，这个「最近 N 天」的过滤没生效——等于查了全部时段。` : "";
-      const kNote = kClamped ? `k 给的是「${String(parsed.k)}」，超出 1–50，这次按 ${k} 条处理。` : "";
-      const cmNote = cmClamped ? `content_max 给的是「${String(parsed.content_max)}」，超出 0–5000，这次按 ${contentMax} 处理。` : "";
-      const relClampNote = relClamped ? `min_rel 给的是「${String(parsed.min_rel)}」，不在 0–1 里，这次按 ${minRel} 处理。` : "";
+      const kNote = kClamped ? (kRaw === void 0 ? `k 给的是「${String(parsed.k)}」，不是数字，这次按默认的 ${k} 条处理。` : `k 给的是「${String(parsed.k)}」，超出 1–50，这次按 ${k} 条处理。`) : "";
+      const cmNote = cmClamped ? (cmRaw === void 0 ? `content_max 给的是「${String(parsed.content_max)}」，不是数字，这次按默认的 ${contentMax} 处理。` : `content_max 给的是「${String(parsed.content_max)}」，超出 0–5000，这次按 ${contentMax} 处理。`) : "";
+      const relClampNote = relClamped ? (relRaw === void 0 ? `min_rel 给的是「${String(parsed.min_rel)}」，不是数字，这次按默认的 ${minRel} 处理。` : `min_rel 给的是「${String(parsed.min_rel)}」，不在 0–1 里，这次按 ${minRel} 处理。`) : "";
       let rows = statusDead ? [] : levels.flatMap((lv) => {
         if (asOfOn) return db.list(lv); // 历史查询不能只看“现在活着”的：当时活着、现在归档的也要能回溯。
         if (statusList.includes("all")) return db.list(lv);

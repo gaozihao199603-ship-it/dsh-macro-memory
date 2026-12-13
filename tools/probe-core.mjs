@@ -734,6 +734,35 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   }
 }
 
+// ── C21 条数/窗口/相关度给脏了：先说「不是数字」，不许说成「超出范围」（P53） ──
+{
+  // 单独装配：C11/C13/C20 换过全局目录，前面那个共享 eng 已经被收掉，不能复用。
+  const wsC53 = join(tmp, 'ws-c53')
+  mkdirSync(wsC53, { recursive: true })
+  const g53 = await createMacroEngine({ dataDir: join(tmp, 'data-c53'), homeDir: join(tmp, 'home-c53'), projectDir: '.dsh-meow', withNebula: false, meow: { autoMigrate: false } })
+  await g53.trust(wsC53)
+  const e53 = { cwd: wsC53, agentId: 'probe53', sessionId: 'probe53-1' }
+  const wrote = await g53.call('memory_remember', {
+    content: 'P53 探针：k 与 content_max 给的不是数字时，回执要说不是数字',
+    project: '全局',
+    keywords: ['P53', '探针', '条数', '窗口', '相关度', '脏参数', '说明', '边界', '测试', '口径', '11', '12'],
+    importance: 2,
+  }, e53)
+  check('C21a 夹具写入成功', wrote.refused !== true && String(wrote.text ?? '').includes('记忆已写入'), String(wrote.text ?? '').split('\n')[0].slice(0, 80))
+  const kBad = await g53.call('memory_search', { query: 'P53 探针', k: 'abc' }, e53)
+  const kText = String(kBad.text ?? '')
+  check('C21b k 给的不是数字时说「不是数字」，不说「超出 1–50」', kText.includes('不是数字') && !kText.includes('超出 1–50'), kText.split('\n').filter((l) => l.includes('给的是')).join(' | ').slice(0, 120))
+  const cmBad = await g53.call('memory_search', { query: 'P53 探针', content_max: 'abc' }, e53)
+  const cmText = String(cmBad.text ?? '')
+  check('C21c content_max 给的不是数字时说「不是数字」，不说「超出 0–5000」', cmText.includes('不是数字') && !cmText.includes('超出 0–5000'), cmText.split('\n').filter((l) => l.includes('给的是')).join(' | ').slice(0, 120))
+  const relBad = await g53.call('memory_search', { query: 'P53 探针', min_rel: 'abc' }, e53)
+  const relText = String(relBad.text ?? '')
+  check('C21d min_rel 给的不是数字时说「不是数字」，不说「不在 0–1 里」', relText.includes('不是数字') && !relText.includes('不在 0–1 里'), relText.split('\n').filter((l) => l.includes('给的是')).join(' | ').slice(0, 120))
+  const kRange = await g53.call('memory_search', { query: 'P53 探针', k: 999 }, e53)
+  check('C21e 真超范围的 k 仍照旧说「超出 1–50」', String(kRange.text ?? '').includes('超出 1–50'), String(kRange.text ?? '').split('\n').filter((l) => l.includes('给的是')).join(' | ').slice(0, 120))
+  await g53.close().catch(() => {})
+}
+
 await eng.close().catch(() => {})
 try {
   rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
