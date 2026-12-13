@@ -12235,12 +12235,16 @@ function searchTool(dir, view) {
       let scopedRows = filtered;
       let docResolvedId = null;
       let docResolvedTitle = null;
+      // [local-patch 2026-12-13 P93] 同一个 docTitle 可能对应多篇 docId：原样只报第一条的 docId，
+      // 抬头就成了「同名文档（doc-beta）共 2 条」——读者以为是 doc-beta 那一篇，其实两篇都在。
+      let docIdsMatched = [];
       let docTotal = 0;
       if (docScopeOn) {
         const matched = filtered.filter((r) => String(r.doc_id ?? "").toLowerCase() === docKey || String(r.doc_title ?? "").toLowerCase() === docKey);
         docTotal = matched.length;
         docResolvedId = matched.length > 0 ? String(matched[0].doc_id ?? "") || null : null;
         docResolvedTitle = matched.length > 0 ? String(matched[0].doc_title ?? "") || null : null;
+        docIdsMatched = [...new Set(matched.map((r) => String(r.doc_id ?? "")).filter((x) => x !== ""))];
         scopedRows = matched;
       }
       const searchQuery = query || docResolvedTitle || docResolvedId || docScopeAsked;
@@ -12448,12 +12452,15 @@ function searchTool(dir, view) {
       const docLabel = docResolvedTitle !== null
         ? `${docResolvedTitle}（${docResolvedId ?? docScopeAsked}）`
         : docResolvedId !== null ? docResolvedId : docScopeAsked;
+      const docLabelP93 = docResolvedTitle !== null && docIdsMatched.length > 1
+        ? `${docResolvedTitle}（同名跨 ${docIdsMatched.length} 个 docId：${docIdsMatched.slice(0, 4).join(" / ")}${docIdsMatched.length > 4 ? " …" : ""}）`
+        : docLabel;
       const docNote = docScopeOn
         ? docTotal === 0
           ? asOfOn
             ? `文档视图（as_of=${String(parsed.as_of).trim()}）：那一刻没有「${docScopeAsked}」这篇文档——可能它当时还没写，或 docId 拼错了。去掉 as_of 看现在有哪些（memory_project(group:"docs")）；这不是「全库没有相关记忆」。` // [local-patch 2026-12-13 P84] 回溯时不存在不等于拼错
             : `文档视图：没有找到「${docScopeAsked}」这篇文档。确认 docId 拼写，或先用 memory_project(group:"docs") 看有哪些文档；这不是「全库没有相关记忆」。`
-          : `文档视图：${docLabel} 共 ${docTotal} 条，这次按${query ? "文档内相关度" : "写入时间"}排序列出 ${hits.length} 条${docTotal > effectiveK ? `（超过单次上限 ${effectiveK} 条，余下 ${docTotal - effectiveK} 条请缩小 docScope 或分批读）` : "（整篇，不受 k / min_rel / band_keep / dedupe 裁剪）"}。`
+          : `文档视图：${docLabelP93} 共 ${docTotal} 条，这次按${query ? "文档内相关度" : "写入时间"}排序列出 ${hits.length} 条${docTotal > effectiveK ? `（超过单次上限 ${effectiveK} 条，余下 ${docTotal - effectiveK} 条请缩小 docScope 或分批读）` : "（整篇，不受 k / min_rel / band_keep / dedupe 裁剪）"}。`
         : "";
       // [macro-memory 0.9.2 · W1] 三种「不知道」：先把空手分成哪一路，再决定 plain 该说什么。
       // 只在「真的空手、也不是层名/状态值/闸门写错」时才判定——那几种错误已经各有一句，

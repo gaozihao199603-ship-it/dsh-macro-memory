@@ -913,6 +913,18 @@ const c92c = await eng64.call('memory_search', { query: 'ZZQQXX', as_of: '2026-1
 const t92c = String(c92c?.text ?? '')
 check('C28c as_of 之后的零命中照旧说「这个词没出现过」（别被新分支吞掉）', t92c.includes('这个词在库里一次都没出现过'), t92c.split('\n')[0].slice(0, 140))
 
+// [local-patch 2026-12-13 P93] 同名文档跨多个 docId 时，抬头不能只报第一条的 id。
+const kw93 = ['文档', '同名', '解析', '夹具', '甲', '乙']
+await eng64.call('memory_remember', { content: '甲文档正文：发布窗口在周四', project: '全局', level: 'fact', importance: 2, keywords: kw93, docId: 'doc-alpha', docTitle: '同名文档' }, e64)
+await eng64.call('memory_remember', { content: '乙文档正文：回滚窗口在周五', project: '全局', level: 'fact', importance: 2, keywords: kw93, docId: 'doc-beta', docTitle: '同名文档' }, e64)
+const d93a = await eng64.call('memory_search', { query: '窗口', docScope: '同名文档' }, e64)
+const t93a = String(d93a?.text ?? '')
+check('C29a 同名跨两个 docId 时抬头把两个都列出来', t93a.includes('同名跨 2 个 docId') && t93a.includes('doc-alpha') && t93a.includes('doc-beta'), t93a.split('\n')[0].slice(0, 150))
+check('C29b 确实按标题取到了两篇（不是只给一篇）', t93a.includes('甲文档正文') && t93a.includes('乙文档正文') && t93a.includes('共 2 条'), t93a.split('\n')[0].slice(0, 120))
+const d93c = await eng64.call('memory_search', { query: '窗口', docScope: 'doc-beta' }, e64)
+const t93c = String(d93c?.text ?? '')
+check('C29c 用 docId 精确取一篇时不许多说「同名跨」', t93c.includes('（doc-beta）') && !t93c.includes('同名跨') && t93c.includes('共 1 条'), t93c.split('\n')[0].slice(0, 130))
+
 await eng64.close().catch(() => {})
 }
 
