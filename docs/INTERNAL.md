@@ -1,3 +1,11 @@
+## P189 · context 被 Number() 成 1，as_of 给数字被当成没给（2026-12-14）
+
+**病。** `memory_search({query, context:true})`：`contextClampNote` 用 `Number(raw)`，`Number(true)=1` 通过有限性检查、又是整数、落在 0–3 内，于是静默铺了 1 条邻居，一个字不说。`memory_search({query, as_of:20260101})`：所有分支都只看 `typeof args.as_of === 'string'`，数字被当成「没给」，照样查现在——调用方以为在看历史版本。
+
+**改法。** ①`contextClampNote` 在 `Number()` 前判形状：布尔 / 数组 / 对象写「context 要给成整数（0–3），你给的是 boolean（true）——这次没铺开邻居（按 0 算）」（标 P189）。②`execute` 入口、`modeOf` 之前加 `as_of` 形状守卫：非字符串直接 `shapeArgError('memory_search','as_of',…,'一条都没查')`，list / graph 的既有语义检查保持在后。
+
+**判据。** `tools/probe-arg-shape.mjs` 64→68：P189a `context:true` 含「context 要给成整数」与「按 0」；P189b `as_of:20260101` 抛错且含「as_of 要给成」；P189c `context:0` 不多话；P189d `as_of:'2026-01-01'` 照常（两条正对照）。红证：stash `search.js` → P189a/b 两红，恢复 68/68。
+
 ## P188 · importance 给布尔还说「必填」，supersedes 里的数字被吞（2026-12-14）
 
 **病。** 两处都在 `memory_remember`：①`importance:true` 被 `coerceNumber` 判成 undefined，回执照抄 `remember.error.importance`——「importance 参数必填…请补充后重试」，调用方明明给了，读起来像自己漏了字段。②`supersedeAskedOf` 对非字符串项直接 `continue`：`supersedes:5` 与 `supersedes:["旧 id",7]` 都不报错、不取代，回执只说「✅ 已写入…无需重复调用本工具」。

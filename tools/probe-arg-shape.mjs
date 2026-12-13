@@ -188,6 +188,16 @@ ok(supMix.text.includes('第 2 项') && supMix.text.includes('number'), 'P188c s
 const supEmpty = await call('memory_remember', { content: 'P188 空数组取代（正对照）', project: 'p188', keywords: ['丁'], importance: 2, supersedes: [] })
 ok(!supEmpty.text.includes('supersedes 要给成'), 'P188d 空数组不多话（正对照）', supEmpty.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P189] context:true 被 Number() 成 1；as_of 给数字被当成没给。
+const ctxTrue = await call('memory_search', { query: 'P149', context: true })
+ok(ctxTrue.text.includes('context 要给成整数') && ctxTrue.text.includes('按 0'), 'P189a context:true 要说形状且不铺邻居', ctxTrue.text.slice(0, 240))
+const asOfNum = await call('memory_search', { query: 'P149', as_of: 20260101 })
+ok(!asOfNum.ok && asOfNum.text.includes('as_of 要给成'), 'P189b as_of 给数字要说形状', asOfNum.text.slice(0, 240))
+const ctxZero = await call('memory_search', { query: 'P149', context: 0 })
+ok(!ctxZero.text.includes('context 要给成'), 'P189c context:0 不多话（正对照）', ctxZero.text.slice(0, 160))
+const asOfStr = await call('memory_search', { query: 'P149', as_of: '2026-01-01' })
+ok(!asOfStr.text.includes('as_of 要给成'), 'P189d as_of 给字符串照常（正对照）', asOfStr.text.slice(0, 160))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
