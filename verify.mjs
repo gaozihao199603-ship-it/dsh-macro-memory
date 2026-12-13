@@ -9136,11 +9136,12 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     auditSrc117.includes("'memory_remember': ['links', 'supersedes', 'expires_hint']"),
   )
   check(
-    '取代: 归一先去非字符串 / 空串 / 重复，再截 5 条，超出的原样报回（不许静默截断）',
+    '取代: 归一先去非字符串 / 空串 / 重复，再截 5 条，超出的原样报回（不许静默截断；非字符串要点名）',
     remSrc117.includes('function supersedeAskedOf(raw) {') &&
-      remSrc117.includes("if (typeof one !== 'string') continue") &&
+      remSrc117.includes('const notes = []') &&
+      remSrc117.includes('notes.push(') &&
       remSrc117.includes('if (!asked.includes(id)) asked.push(id)') &&
-      remSrc117.includes('return { ids: asked.slice(0, SUPERSEDE_MAX), extra: asked.slice(SUPERSEDE_MAX) }'),
+      remSrc117.includes('return { ids: asked.slice(0, SUPERSEDE_MAX), extra: asked.slice(SUPERSEDE_MAX), notes }'),
   )
   check(
     '取代: 那半句只写事实（谁顶掉的、哪天），不写判决——正文归 caller',

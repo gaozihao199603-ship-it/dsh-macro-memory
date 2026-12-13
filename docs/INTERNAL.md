@@ -1,3 +1,11 @@
+## P188 · importance 给布尔还说「必填」，supersedes 里的数字被吞（2026-12-14）
+
+**病。** 两处都在 `memory_remember`：①`importance:true` 被 `coerceNumber` 判成 undefined，回执照抄 `remember.error.importance`——「importance 参数必填…请补充后重试」，调用方明明给了，读起来像自己漏了字段。②`supersedeAskedOf` 对非字符串项直接 `continue`：`supersedes:5` 与 `supersedes:["旧 id",7]` 都不报错、不取代，回执只说「✅ 已写入…无需重复调用本工具」。
+
+**改法。** ①`vendor/meow-memory/lib/index.js` 在 `coerceNumber` 为 undefined 且原值非空时抛「importance 要给成 1–4 的数字，你给的是 布尔值（true）——这跟「没给」不是一回事，这次一条都没写。」（标 P188）。②`lib/macro/defs/remember.js` 的 `supersedeAskedOf` 收集 `notes`：非字符串项写「supersedes 要给成 id 数组（["旧条 id", …]），第 2 项给的是 number——这一项没算，别的照旧」，合法 id 继续走 `markSuperseded`；回执在取代块之前把 notes 拼进去。
+
+**判据。** `tools/probe-arg-shape.mjs` 60→64：P188a `importance:true` 含「importance 要给成」且不含「参数必填」；P188b `supersedes:5` 含「supersedes 要给成」与 `number`；P188c 混进数字点名「第 2 项」；P188d 空数组不多话（正对照）。红证：stash `remember.js` 与 vendor 文件 → P188a/b/c 三红（a 回「参数必填」、b/c 静默成功），恢复后 64/64。
+
 ## P187 · 星图的数值参数也吃 Number()（2026-12-14）
 
 **病。** `vendor/dsh-memory-nebula/lib/index.js` 的 `numParam` 用 `Number(raw)` 起头：`Number(true)=1`、`Number(['3'])=3`，两者都通过 `Number.isFinite` 且落在区间内，于是 `nebula_hygiene({limit:true})` 静默按 1 条、`nebula_inspect({neighbors:['3']})` 静默按 3 条算，回执一句说明都没有。空数组 `Number([])=0` 则被夹到下限并说「超出 1–20」——理由也不对，它不是越界。

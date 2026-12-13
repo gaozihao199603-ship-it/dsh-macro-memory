@@ -11685,7 +11685,13 @@ function rememberTool(dir) {
         throw new Error(missing ? L("remember.error.keywords") : L("remember.error.keywordsEmpty", { received: describeArg(parsed.keywords) }));
       }
       const importanceRaw = coerceNumber(parsed.importance);
-      if (importanceRaw === void 0) throw new Error(L("remember.error.importance"));
+      if (importanceRaw === void 0) {
+        // [local-patch 2026-12-14 P188] 给了 true / 数组时还说「参数必填」——那是「没给」的说法
+        if (parsed.importance !== void 0 && parsed.importance !== null) {
+          throw new Error(`memory_remember: importance 要给成 1–4 的数字，你给的是 ${describeArg(parsed.importance)}——这跟「没给」不是一回事，这次一条都没写。`);
+        }
+        throw new Error(L("remember.error.importance"));
+      }
       // [macro-fusion 0.2.50] 七个参数原来被过滤得一声不响：层名写错直接落进 fact，
       // subcategory / goal / corrected 给错层就丢，importance 小数被四舍五入。回执只说「✅ 记忆已写入（fact…）」，
       // 读起来像「按你说的写好了」，真实是「按我改过的写法写好了」。

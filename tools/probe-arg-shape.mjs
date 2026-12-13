@@ -176,6 +176,18 @@ ok(nbShapeNum.value === 5 && nbShapeNum.note === '', 'P187c 真数字照办且�
 const nbShapeZero = nb('min_weight', 0, { min: 0, max: 1, def: 0.5 })
 ok(nbShapeZero.value === 0 && nbShapeZero.note === '', 'P187d 权重给 0 照办 0（正对照）', JSON.stringify(nbShapeZero))
 
+// [local-patch 2026-12-14 P188] importance:true、supersedes:5 都被静默吞掉。
+const impTrue = await call('memory_remember', { content: 'P188 重要性布尔', project: 'p188', keywords: ['甲'], importance: true })
+ok(impTrue.text.includes('importance 要给成') && !impTrue.text.includes('参数必填'), 'P188a importance:true 要说形状，不许说成没给', impTrue.text.slice(0, 240))
+const supNum = await call('memory_remember', { content: 'P188 单条数字取代', project: 'p188', keywords: ['甲'], importance: 2, supersedes: 5 })
+ok(supNum.text.includes('supersedes 要给成') && supNum.text.includes('number'), 'P188b supersedes:5 要说形状且不假装做过', supNum.text.slice(0, 260))
+const oldOne = await call('memory_remember', { content: 'P188 将被取代的旧条', project: 'p188', keywords: ['乙'], importance: 2 })
+const oldId = /id=([0-9a-z-]+)/.exec(oldOne.text)?.[1] ?? ''
+const supMix = await call('memory_remember', { content: 'P188 混形状取代', project: 'p188', keywords: ['丙'], importance: 2, supersedes: [oldId, 7] })
+ok(supMix.text.includes('第 2 项') && supMix.text.includes('number'), 'P188c supersedes 混进数字要点名第几项', supMix.text.slice(0, 300))
+const supEmpty = await call('memory_remember', { content: 'P188 空数组取代（正对照）', project: 'p188', keywords: ['丁'], importance: 2, supersedes: [] })
+ok(!supEmpty.text.includes('supersedes 要给成'), 'P188d 空数组不多话（正对照）', supEmpty.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

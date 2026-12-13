@@ -23,13 +23,13 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 178.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1117.3 KB |
+| `lib/macro` | 60 | 1117.8 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1294.1 KB |
-| `vendor/meow-memory` | 2 | 1204.2 KB |
+| `vendor/meow-memory` | 2 | 1204.6 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
 ## 3. 模块清单（lib/**，导出名:行号）
@@ -126,7 +126,7 @@
 | `memory_link` | `lib/macro/defs/link.js:242` |
 | `memory_project` | `lib/macro/defs/project.js:343` |
 | `memory_read` | `lib/macro/defs/read.js:43` |
-| `memory_remember` | `lib/macro/defs/remember.js:409` |
+| `memory_remember` | `lib/macro/defs/remember.js:417` |
 | `memory_search` | `lib/macro/defs/search.js:1376` |
 | `memory_update` | `lib/macro/defs/update.js:86` |
 
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 809.2 |
+| `docs/CHANGELOG.md` | 809.4 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 224.5 |
+| `docs/EVAL-CLAIMS.md` | 224.8 |
 | `docs/GLOSSARY.md` | 15.6 |
-| `docs/INTERNAL.md` | 2133.5 |
+| `docs/INTERNAL.md` | 2135.0 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |
