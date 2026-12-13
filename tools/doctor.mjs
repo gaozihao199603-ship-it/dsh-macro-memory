@@ -262,7 +262,7 @@ const PATCHES = [
       "判据刻意窄：只吃硬事实五类——版本号不同、日期不同、状态词反转（一边「已落地」一边「未开始」）、同一单位的数值不同、同一文件名换了目录。不吃「读起来像」：宁可漏报，也不能把两条说的是不同对象的话判成互相顶掉（误杀会让人丢掉一条真结论，漏报只是少一条建议）。",
       "两处门槛不是一回事：相似度 SUPERSEDE_SIM = 0.3（跟 meow 的 CONFLICT_SIM 同值，低于这个连候选都不算）；数值与路径两类另要 SUPERSEDE_REPEAT = 0.5（逐字重复度）——因为「3 条」「tools/x.mjs」这种 token 满库都是，光靠相似度会天天撞。版本/日期/状态不吃第二道门槛：它们是硬事实，重复度低也照样是改口。",
       "VERSION_TOKEN 与 DATE_TOKEN 与 meow 里那两条逐字相同（verify 的 as: 判据直接把两侧字面量抓出来比）。为什么不去 import meow 的：那两个是模块内私有常量、没导出，复制一份再钉住字面量，比让它导出一个新 API 更小的改动面。",
-      "三态开关 autoSupersede：off 连检索那一枪都不打（关一个开关不该仍收成本）；suggest（默认）只把建议贴在回执尾部、一个字不动库，并给可照抄的 supersedes 写法；apply 才真走 markSuperseded。写错的值一律当 off——这个开关会改别人记忆的状态，配错必须退到最保守那一档（与 consolidateMode 同一条纪律）。",
+      "三态开关 autoSupersede：off 连检索那一枪都不打（关一个开关不该仍收成本）；suggest（显式指定）只把建议贴在回执尾部；默认是 apply、一个字不动库，并给可照抄的 supersedes 写法；apply 才真走 markSuperseded。写错的值一律当 off——这个开关会改别人记忆的状态，配错必须退到最保守那一档（与 consolidateMode 同一条纪律）。",
       "skip 集同时认完整 id 与短 id：人已经用 supersedes 点名的那几条不再出现在建议里（他刚处置过），刚写的这条也不能建议取代自己。",
       "上限 3 条：多出来的不硬塞进回执，也不假装处置了。",
       "位置在 lib/macro/defs/remember.js 的 execute 里：人点名的 markSuperseded 之后、applyLinks 之前、巩固之前——巩固材料里不该出现刚被顶掉的那条（与 0.2.x 的顺序理由同源）。",

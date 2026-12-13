@@ -166,7 +166,7 @@ L0 越长，每轮固定成本越高；L2 不占常驻预算。
 - 合并：两条高度重复的条目并成一条，旧正文留底，`reason=merge-overwrite`；
 - 取代：新条目顶掉旧条目，旧条标 `stale` 并在正文留“已被取代”的句子，不删除。
 
-`consolidate`/`autoSupersede` 默认 `suggest`，只建议不自动执行。
+`consolidate`/`autoSupersede` 默认 `write`/`apply`（自动落地）；显式设 `suggest` 才只建议不动手，`off` 全关；旧配置里的 `auto` 仍按自动执行。
 
 ### dream
 

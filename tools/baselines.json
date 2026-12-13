@@ -29,7 +29,7 @@
     "tools/probe-cli-surface.mjs": 5,
     "tools/probe-client-ui.mjs": 34,
     "tools/probe-cold.mjs": 10,
-    "tools/probe-consolidate.mjs": 13,
+    "tools/probe-consolidate.mjs": 15,
     "tools/probe-context.mjs": 64,
     "tools/probe-cooc.mjs": 28,
     "tools/probe-core.mjs": 109,
@@ -126,7 +126,7 @@
     "tools/probe-sea.mjs": 20,
     "tools/probe-serve.mjs": 30,
     "tools/probe-sessions.mjs": 18,
-    "tools/probe-settings.mjs": 34,
+    "tools/probe-settings.mjs": 38,
     "tools/probe-share.mjs": 50,
     "tools/probe-signature.mjs": 10,
     "tools/probe-sigrow.mjs": 6,
@@ -137,7 +137,7 @@
     "tools/probe-snapshot.mjs": 62,
     "tools/probe-spend.mjs": 25,
     "tools/probe-stats-cli.mjs": 21,
-    "tools/probe-supersede.mjs": 31,
+    "tools/probe-supersede.mjs": 33,
     "tools/probe-terms.mjs": 22,
     "tools/probe-tools.mjs": 24,
     "tools/probe-toolsize.mjs": 5,
@@ -204,7 +204,8 @@
     "tools/probe-dream-unsent.mjs": 8,
     "tools/probe-reflect-settle.mjs": 18,
     "tools/probe-revision-rotate.mjs": 10,
-    "tools/probe-foreign-private.mjs": 17
+    "tools/probe-foreign-private.mjs": 17,
+    "tools/probe-cmd-stuck.mjs": 10
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -233,7 +234,7 @@
     "tools/probe-cli-surface.mjs": 56,
     "tools/probe-client-ui.mjs": 96,
     "tools/probe-cold.mjs": 111,
-    "tools/probe-consolidate.mjs": 90,
+    "tools/probe-consolidate.mjs": 103,
     "tools/probe-context.mjs": 188,
     "tools/probe-cooc.mjs": 118,
     "tools/probe-core.mjs": 40063,
@@ -330,7 +331,7 @@
     "tools/probe-sea.mjs": 14718,
     "tools/probe-serve.mjs": 17370,
     "tools/probe-sessions.mjs": 340,
-    "tools/probe-settings.mjs": 165,
+    "tools/probe-settings.mjs": 188,
     "tools/probe-share.mjs": 987,
     "tools/probe-signature.mjs": 134,
     "tools/probe-sigrow.mjs": 103,
@@ -341,7 +342,7 @@
     "tools/probe-snapshot.mjs": 8104,
     "tools/probe-spend.mjs": 1053,
     "tools/probe-stats-cli.mjs": 65216,
-    "tools/probe-supersede.mjs": 450,
+    "tools/probe-supersede.mjs": 452,
     "tools/probe-terms.mjs": 184,
     "tools/probe-tools.mjs": 16635,
     "tools/probe-toolsize.mjs": 67,
@@ -408,7 +409,8 @@
     "tools/probe-dream-unsent.mjs": 400,
     "tools/probe-reflect-settle.mjs": 81,
     "tools/probe-revision-rotate.mjs": 508,
-    "tools/probe-foreign-private.mjs": 1076
+    "tools/probe-foreign-private.mjs": 1076,
+    "tools/probe-cmd-stuck.mjs": 87
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -612,6 +614,7 @@
     "tools/probe-dream-unsent.mjs": 30000,
     "tools/probe-reflect-settle.mjs": 30000,
     "tools/probe-revision-rotate.mjs": 30000,
-    "tools/probe-foreign-private.mjs": 30000
+    "tools/probe-foreign-private.mjs": 30000,
+    "tools/probe-cmd-stuck.mjs": 30000
   }
 }

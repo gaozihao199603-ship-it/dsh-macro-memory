@@ -134,6 +134,26 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
 }
 
+// ── S2b–S2c：不配 = apply（默认自动）；面板从前的 'auto' 也要认 ───────────────────
+{
+  const hits = [hit('aaaaaaaa-1', 'fact', '当前 0.4.0，判据全绿', 0.62, 0.42)]
+  const readRows = readMap([rowOf('aaaaaaaa-1', '当前 0.4.0，判据全绿')])
+  const dflt = await run({ hits, readRows })
+  check(
+    'S2b 不配就是 apply：默认真把旧条标 stale（不是只给建议）',
+    dflt.flow.updates.length === 1 &&
+      dflt.flow.updates[0].status === 'stale' &&
+      dflt.text.includes('自动取代（autoSupersede: apply）'),
+    `updates=${dflt.flow.updates.length}`,
+  )
+  const alias = await run({ config: { autoSupersede: 'auto' }, hits, readRows })
+  check(
+    "S2c 旧配置里的 'auto' 也按 apply 执行（从前面板写的就是这个词）",
+    alias.flow.updates.length === 1 && alias.flow.updates[0].status === 'stale',
+    `updates=${alias.flow.updates.length}`,
+  )
+}
+
 // ── S3–S4：apply 真动库、人点过的不重复建议 ───────────────
 {
   const hits = [hit('aaaaaaaa-1', 'fact', '当前 0.4.0，判据全绿', 0.62, 0.42)]
@@ -203,11 +223,11 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
 
 // ── S6–S11：五类判据的阳性与阴性对照 ───────────────
 {
-  const low = await run({ config: {}, hits: [hit('aaaaaaaa-1', 'fact', '当前 0.4.0，判据全绿', 0.1, 0.9)] })
+  const low = await run({ config: { autoSupersede: 'suggest' }, hits: [hit('aaaaaaaa-1', 'fact', '当前 0.4.0，判据全绿', 0.1, 0.9)] })
   check('S6 相似度不足 0.3 的一条不算候选（只是「都在讲版本」，不是同一件事）', !low.text.includes('aaaaaaaa'), 'sim=0.1')
 
   const numLow = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: '现在 27 支 suite，判据全绿' },
     hits: [hit('bbbbbbbb-2', 'fact', '现在 26 支 suite', 0.55, 0.31)],
   })
@@ -217,31 +237,31 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
     'repeat=0.31',
   )
   const numOk = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: '现在 27 支 suite，判据全绿' },
     hits: [hit('bbbbbbbb-3', 'fact', '现在 26 支 suite', 0.55, 0.51)],
   })
   check('S8 同一句话的改写里数字变了才报（repeat 0.51）', numOk.text.includes('bbbbbbbb') && numOk.text.includes('26'), 'repeat=0.51')
 
   const cross = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: '现在 27 支 suite，判据全绿' },
     hits: [hit('cccccccc-4', 'fact', '现在 26 条断言', 0.6, 0.9)],
   })
   check('S9 跨单位不比：27 支 vs 26 条不是同一件事', !cross.text.includes('cccccccc'), '支 vs 条')
 
-  const ver = await run({ config: {}, hits: [hit('dddddddd-5', 'fact', '当前 0.4.0，判据全绿', 0.62, 0.42)] })
+  const ver = await run({ config: { autoSupersede: 'suggest' }, hits: [hit('dddddddd-5', 'fact', '当前 0.4.0，判据全绿', 0.62, 0.42)] })
   check('S10 版本号漂移不看重复度也报（0.42 也认——版本是硬事实）', ver.text.includes('dddddddd') && ver.text.includes('0.4.0'), 'repeat=0.42')
 
   const state = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: 'P3 已落地，判据全绿' },
     hits: [hit('eeeeeeee-6', 'fact', 'P3 未开始', 0.5, 0.2)],
   })
   check('S11 状态词反转照报（一边做完、一边没做，这是结论互斥）', state.text.includes('eeeeeeee') && state.text.includes('未开始'), 'repeat=0.2')
 
   const path = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: '落点在 tools/probe-p3.mjs' },
     hits: [hit('ffffffff-7', 'fact', '落点在 lib/probe-p3.mjs', 0.7, 0.8)],
   })
@@ -253,7 +273,7 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
 // 这组用「同主体该报、不同主体不该报、一边没主体仍报」三向对照钉住闸门，宁可漏、不可误杀。
 {
   const sameVer = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: '插件版本 0.4.1，判据全绿' },
     hits: [hit('gggggggg-8', 'fact', '插件版本 0.4.0，判据全绿', 0.62, 0.42)],
   })
@@ -264,7 +284,7 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
 
   const diffVer = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: '插件版本 0.4.1，判据全绿' },
     hits: [hit('hhhhhhhh-9', 'fact', '宿主版本 0.3.2，判据全绿', 0.62, 0.42)],
   })
@@ -275,7 +295,7 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
 
   const diffNum = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: 'macOS 上 27 支 suite' },
     hits: [hit('iiiiiiii-10', 'fact', 'Linux 上 26 支 suite', 0.72, 0.9)],
   })
@@ -286,7 +306,7 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
 
   const sameNum = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: 'macOS 上 27 支 suite' },
     hits: [hit('jjjjjjjj-11', 'fact', 'macOS 上 26 支 suite', 0.72, 0.9)],
   })
@@ -297,7 +317,7 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
 
   const diffDate = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: '上线日期 2026-11-23，判据全绿' },
     hits: [hit('kkkkkkkk-12', 'fact', '回滚日期 2026-11-22，判据全绿', 0.66, 0.42)],
   })
@@ -308,7 +328,7 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
 
   const sameDate = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: '插件发布日期 2026-11-23' },
     hits: [hit('llllllll-13', 'fact', '插件发布日期 2026-11-22', 0.66, 0.42)],
   })
@@ -319,7 +339,7 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
 
   const oneSide = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: '当前 0.4.1，判据全绿' },
     hits: [hit('mmmmmmmm-14', 'fact', '插件版本 0.4.0，判据全绿', 0.62, 0.42)],
   })
@@ -330,7 +350,7 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
 
   const diffEvent = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: '插件 0.4.1 发布' },
     hits: [hit('nnnnnnnn-15', 'fact', '插件 0.4.0 回滚', 0.62, 0.42)],
   })
@@ -341,7 +361,7 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
 
   const sameEvent = await run({
-    config: {},
+    config: { autoSupersede: 'suggest' },
     args: { content: '插件 0.4.1 发布' },
     hits: [hit('oooooooo-16', 'fact', '插件 0.4.0 发布', 0.62, 0.42)],
   })
@@ -415,7 +435,7 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
     has: () => false,
     get: () => undefined,
   }
-  const tools = toolsMod.createUnifiedTools({ bridge, config: {}, meowDir: () => '.dsh-meow' })
+  const tools = toolsMod.createUnifiedTools({ bridge, config: { autoSupersede: 'suggest' }, meowDir: () => '.dsh-meow' })
   const defOf = (name) => tools.find((t) => t.name === name)
   const caught = async (name, args) => {
     try {

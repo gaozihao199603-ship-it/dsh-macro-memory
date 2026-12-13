@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 自检：不启动 DSH，验证融合后的两个半侧都能成立。
  *
  *   A. 宿主侧：import('./lib/index.js') 拿到的必须是「融合层」的形状——
@@ -3849,9 +3849,10 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
   const sig = (patch = {}) => co.consolidateSignals({ hits: three, semanticHits: [], newId: '0coNEW00', keywords: mine, cap: 8, ...patch })
 
   check(
-    'co: 开关默认 suggest（只贴材料，库不动），三档归一，写错当 off',
-    /consolidate: 'suggest'/.test(indexSrcCo) &&
-      co.consolidateMode({}) === 'suggest' &&
+    'co: 开关默认 write（自动落地），三档归一 + auto 别名，写错当 off',
+    /consolidate: 'write'/.test(indexSrcCo) &&
+      co.consolidateMode({}) === 'write' &&
+      co.consolidateMode({ consolidate: 'auto' }) === 'write' &&
       co.consolidateMode({ consolidate: 'off' }) === 'off' &&
       co.consolidateMode({ consolidate: ' WRITE ' }) === 'write' &&
       co.consolidateMode({ consolidate: 'on' }) === 'off',
@@ -4096,8 +4097,9 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
   const sp = await import(pathToFileURL(join(root, 'lib', 'macro', 'supersede.js')).href)
 
   check(
-    'as: autoSupersede 三态：没配是 suggest，写错退到 off（这个开关会改别人记忆的状态，配错必须最保守）',
-    sp.supersedeMode({}) === 'suggest' &&
+    'as: autoSupersede 三态：没配是 apply（默认自动），auto 别名，写错退到 off（配错必须最保守）',
+    sp.supersedeMode({}) === 'apply' &&
+      sp.supersedeMode({ autoSupersede: 'auto' }) === 'apply' &&
       sp.supersedeMode({ autoSupersede: 'apply' }) === 'apply' &&
       sp.supersedeMode({ autoSupersede: ' APPLY ' }) === 'apply' &&
       sp.supersedeMode({ autoSupersede: 'off' }) === 'off' &&
@@ -4243,7 +4245,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
   )
   check(
     'as: 配置三处同值（默认 / 白名单 / schema）：加一处漏一处，模型要么配不上、要么配了被 schema 打回',
-    /autoSupersede: 'suggest'/.test(libSrcAs) &&
+    /autoSupersede: 'apply'/.test(libSrcAs) &&
       (() => {
         const m = libSrcAs.match(/const MACRO_KEYS = \[([^\]]*)\]/)
         const keys = m ? m[1].split(',').map((x) => x.trim().replace(/['"\s]/g, '')).filter(Boolean) : []

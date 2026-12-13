@@ -701,8 +701,8 @@ const DEFAULTS_BLOCK = `  /** 0.6.42：两个注入闸门的出厂值＝引擎�
   rerankCjkWeight: '1.3',
   rerankCjkPool: 40,
   rerankCjkModelDir: '',
-  consolidate: 'suggest',
-  autoSupersede: 'suggest',
+  consolidate: 'write',
+  autoSupersede: 'apply',
   /** guideMaxChars 的默认值＝lib/macro/prompt.js 的 GUIDE_MAX_CHARS。 */
   guideMaxChars: 1400,
   /** 0.37.0：「读取出口脱敏」出厂关——它会改用户原文在回执里的样子，不替所有人决定。 */
@@ -732,8 +732,8 @@ const BASE_BLOCK = `,
 
 /** 0.6.74：反思组补两行（旧账收口：合并与冲突取代）。 */
 const REFLECT_BLOCK = `,
-      { key: "consolidate", label: "settings.field.consolidate.label", type: "select", hint: "settings.field.consolidate.hint", options: [["suggest", "settings.opt.suggest"], ["auto", "settings.opt.auto"], ["off", "settings.opt.off"]] },
-      { key: "autoSupersede", label: "settings.field.autoSupersede.label", type: "select", hint: "settings.field.autoSupersede.hint", options: [["suggest", "settings.opt.suggest"], ["auto", "settings.opt.auto"], ["off", "settings.opt.off"]] }`
+      { key: "consolidate", label: "settings.field.consolidate.label", type: "select", hint: "settings.field.consolidate.hint", options: [["suggest", "settings.opt.suggest"], ["write", "settings.opt.auto"], ["off", "settings.opt.off"]] },
+      { key: "autoSupersede", label: "settings.field.autoSupersede.label", type: "select", hint: "settings.field.autoSupersede.hint", options: [["suggest", "settings.opt.suggest"], ["apply", "settings.opt.auto"], ["off", "settings.opt.off"]] }`
 
 /** 0.6.74：新开「精排」一组，插在邻域之后、反思之前。 */
 const RERANK_GROUP_BLOCK = `  {

@@ -26,6 +26,8 @@ const client = readFileSync(clientPath, 'utf8')
 const meowSrc = readFileSync(join(root, 'vendor', 'meow-memory', 'lib', 'client.js'), 'utf8')
 const macroSrc = readFileSync(join(root, 'lib', 'index.js'), 'utf8')
 const NB = await import(pathToFileURL(join(root, 'lib', 'macro', 'neighbor.js')).href)
+const REM = await import(pathToFileURL(join(root, 'lib', 'macro', 'defs', 'remember.js')).href)
+const SUP = await import(pathToFileURL(join(root, 'lib', 'macro', 'supersede.js')).href)
 const ENG = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
 
 let pass = 0
@@ -70,6 +72,23 @@ const defaults = configDefaultsOf(client)
     !meowSrc.includes('settings.field.neighborMax.label') && !meowSrc.includes('injectBodyMax:'),
     meowSrc.includes('settings.field.neighborMax.label') ? 'vendor 里出现了新字段' : 'vendor 干净')
   ok('S0 CONFIG_DEFAULTS 能解析出来', defaults !== null)
+}
+
+// ── S0b 两个「自动」开关：面板默认 = 运行时默认 = 自动那一档 ────────────────
+{
+  ok('S0b 面板默认值是「自动」：consolidate=write / autoSupersede=apply',
+    defaults?.consolidate === 'write' && defaults?.autoSupersede === 'apply',
+    `面板 ${defaults?.consolidate} / ${defaults?.autoSupersede}`)
+  ok('S0b 不配时运行时也落到同一档',
+    REM.consolidateMode({}) === 'write' && SUP.supersedeMode({}) === 'apply',
+    `运行时 ${REM.consolidateMode({})} / ${SUP.supersedeMode({})}`)
+  ok("S0b 下拉的取值是规范词 write / apply，不写 'auto'",
+    client.includes('["write", "settings.opt.auto"]') &&
+      client.includes('["apply", "settings.opt.auto"]') &&
+      !client.includes('["auto", "settings.opt.auto"]'))
+  ok("S0b 旧配置里的 'auto' 仍按自动执行（存量用户不被静默关掉）",
+    REM.consolidateMode({ consolidate: 'auto' }) === 'write' &&
+      SUP.supersedeMode({ autoSupersede: 'auto' }) === 'apply')
 }
 
 // ── S1 字段真在 FIELDS 里，分组与类型对 ────────────────────────────────────

@@ -1,5 +1,22 @@
 # 内部日志（INTERNAL）
 
+## P162 · 轮次反思被设置骗了、命令退出码不进事故账、两个「自动」开关默认不动手（2026-12-13）
+
+- **轮次反思为什么不落地**：`reflectNeed` 在 0.2.134 的改动里只剩「事故 / 纠正」这一条，
+  `reflectAllowed` 对正常轮次直接返回 false；设置里的「反思触发轮数」只影响软档，写 3 也一轮都不会跑。
+  现在恢复三档节奏（默认 7、被纠正 3、事故 1），`reflect: false` 仍只放行事故/纠正；
+  反思摘录预算 2,000→12,000 字（主人原话「在记忆反思上要大刀阔斧直接给充足预算」）。
+- **命令退出码没人看**：宿主的 `tool/result` 对非零退出不置 `isError`，事故账里一次都数不到。
+  `scanTurn` 现在额外数 `exitFails / worstExitStreak / exitFailTool`（按工具名配对、连续 5 次才算
+  `cmd-stuck`；实测 79 轮里连续 3 次 35 轮、4 次 23 轮，门槛定 3 会撞上正常调试）。
+  探针 `tools/probe-cmd-stuck.mjs` 10 条、`probe-fusion` 的 RI4b/RI6/RI7 同步改写。
+- **两个「自动」开关**：设置面板存的值是 `auto`，`consolidateMode` 只认 `suggest|write|off`、
+  `supersedeMode` 只认 `off|suggest|apply`，写错退到 `off` ——选「自动」等于关掉；出厂值本身也是
+  `suggest`。现在默认 `consolidate: 'write'` / `autoSupersede: 'apply'`，`auto` 作别名继续认，
+  面板选项值改成规范词并重建 `lib/client.js`。探针：`probe-consolidate` 13→15、
+  `probe-supersede` 31→33、`probe-settings` 34→38。
+- **读数**：基线 **203 支 / 8,059 条断言**；红证：轮次/退出码抽掉修复后 8 条红，默认档抽掉后三支
+  4 / 2 / 2 条红。
 ## P161 · B8 改了重排入口的形状，C2 还按旧写法找（2026-12-13）
 
 - 病：`tools/probe-breadcrumb.mjs` 的 C2 断言源码里逐字出现

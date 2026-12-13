@@ -15197,6 +15197,12 @@ function scanTurn(events) {
   let worstTool;
   let memoryWrites = 0;
   let memoryWriteFails = 0;
+  // [local-patch 2026-12-13 P162] DSH 不把「命令退出码非 0」标成 isError，只把工具自己崩了标 true。
+  // 于是「同一条命令连挂三次」这种最像卡死的情形从来没进过事故账：转录里 1,053 条非零退出、0 条 isError。
+  let exitFails = 0;
+  let worstExitStreak = 0;
+  let exitFailTool;
+  const exitStreak = /* @__PURE__ */ new Map();
   const callNames = /* @__PURE__ */ new Map();
   const failByTool = /* @__PURE__ */ new Map();
   const texts = [];
@@ -15244,17 +15250,33 @@ function scanTurn(events) {
       if (typeof callId2 === "string" && typeof name3 === "string") callNames.set(callId2, name3);
     } else if (e?.type === "tool/result") {
       const res = e.data?.message;
+      const called = callNames.get(res?.toolCallId);
+      const name4 = typeof called === "string" ? called : typeof e.data?.name === "string" ? e.data.name : void 0;
+      if (SHELL_TOOL_NAMES.has(name4)) {
+        const body = (res?.content ?? []).map((b) => typeof b?.text === "string" ? b.text : "").join("").trimEnd();
+        const exit = /\[exit code: (\d+)\]$/.exec(body);
+        if (exit !== null && Number(exit[1]) !== 0) {
+          exitFails++;
+          const streak = (exitStreak.get(name4) ?? 0) + 1;
+          exitStreak.set(name4, streak);
+          if (streak > worstExitStreak) {
+            worstExitStreak = streak;
+            exitFailTool = name4;
+          }
+        } else {
+          exitStreak.set(name4, 0);
+        }
+      }
       if (res?.isError === true) {
         toolErrors++;
-        const called = callNames.get(res.toolCallId);
-        const name4 = typeof called === "string" ? called : typeof e.data?.name === "string" ? e.data.name : keyedValue("labels", "reflect.unknownTool");
-        const seen = (failByTool.get(name4) ?? 0) + 1;
-        failByTool.set(name4, seen);
-        if (name4.startsWith("memory_")) memoryErrors++;
-        if (name4 === "memory_remember" || name4 === "memory_update") memoryWriteFails++;
+        const name5 = typeof name4 === "string" ? name4 : keyedValue("labels", "reflect.unknownTool");
+        const seen = (failByTool.get(name5) ?? 0) + 1;
+        failByTool.set(name5, seen);
+        if (name5.startsWith("memory_")) memoryErrors++;
+        if (name5 === "memory_remember" || name5 === "memory_update") memoryWriteFails++;
         if (seen > worstFail) {
           worstFail = seen;
-          worstTool = name4;
+          worstTool = name5;
         }
       }
     }
@@ -15271,8 +15293,12 @@ function scanTurn(events) {
     memoryWrites,
     memoryWriteFails,
     memoryWritesOk: Math.max(0, memoryWrites - memoryWriteFails),
+    exitFails,
+    worstExitStreak,
+    exitFailTool,
     failedTools: [...failByTool.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4),
-    turnText: texts.join("\n").slice(-2e3),
+    // [local-patch 2026-12-13 P162] 反思要看到整轮怎么干的，不再只留最后 2,000 字。
+    turnText: texts.join("\n").slice(-12e3),
     userText: userTexts.join("\n").slice(-2e3),
     replyText: replyTexts.join("\n").slice(-2e3)
   };
@@ -15321,23 +15347,34 @@ function reflectCueHit(text) {
 var INCIDENT_BURST = 3;
 var INCIDENT_RETRY = 2;
 var INCIDENT_SOFT_NEED = 3;
+// [local-patch 2026-12-13 P162] 命令自己的退出码是第三种失败：不是工具崩了（isError 恒 false），
+// 也不该按单次抖动处理。门槛取 5：拿本会话 79 轮实测，连续 3 次的占 35 轮、4 次 23 轮——正常调试
+// 也会连挂几次；5 次（14 轮）才像真卡住，再高就只剩极端情况了。
+var INCIDENT_CMD_STUCK = 5;
+var SHELL_TOOL_NAMES = /* @__PURE__ */ new Set(["pwsh", "bash", "sh", "shell", "exec", "cmd", "powershell"]);
 function incidentOf(turn, endReason) {
   const info = turn ?? {};
   const toolErrors = Number(info.toolErrors ?? 0);
   const memoryErrors = Number(info.memoryErrors ?? 0);
   const worstFail = Number(info.worstFail ?? 0);
+  const exitFails = Number(info.exitFails ?? 0);
+  const worstExitStreak = Number(info.worstExitStreak ?? 0);
   const cue = Number(info.cue ?? 0);
   const kinds = [];
   if (memoryErrors > 0) kinds.push("memory-error");
   if (endReason === "error") kinds.push("turn-error");
   if (worstFail >= INCIDENT_RETRY) kinds.push("retry-storm");
   if (toolErrors >= INCIDENT_BURST) kinds.push("error-burst");
+  if (worstExitStreak >= INCIDENT_CMD_STUCK) kinds.push("cmd-stuck");
   if (cue > 0) kinds.push("user-cue");
   const base = {
     toolErrors,
     memoryErrors,
     worstFail,
     worstTool: info.worstTool,
+    exitFails,
+    worstExitStreak,
+    exitFailTool: info.exitFailTool,
     failedTools: Array.isArray(info.failedTools) ? info.failedTools : []
   };
   if (kinds.length > 0) return { ...base, level: 2, kinds };
@@ -15345,14 +15382,21 @@ function incidentOf(turn, endReason) {
   return { ...base, level: 0, kinds: [] };
 }
 function reflectNeed(incident, turns) {
+  // [local-patch 2026-12-13 P162] 设置里的「反思触发轮数」一直是摆设：0.2.134 把无事故轮次挡在
+  // reflectAllowed 之外，`reflectTurns` 只能影响软档的 min(3, cadence)。现在恢复成设置承诺的语义：
+  // 无事按用户设的轮数走，零星失败压到 3 步，事故/纠正当场 1 步。
   const cadence = Number.isFinite(turns) && turns > 0 ? Math.floor(turns) : 7;
   if ((incident?.level ?? 0) >= 2) return 1;
   if ((incident?.level ?? 0) === 1) return Math.min(INCIDENT_SOFT_NEED, cadence);
   return cadence;
 }
-// 只有事故或用户纠正才算「有东西可反思」；正常干活不按步数硬凑。
-function reflectAllowed(incident, cue) {
-  return (incident?.level ?? 0) > 0 || Number(cue) > 0;
+// 设置里的「自动反思」开关决定无事轮次反不反思；事故与纠正语气不受开关影响。
+function reflectAllowed(incident, cue, resolved) {
+  const hard = (incident?.level ?? 0) > 0 || Number(cue) > 0;
+  if (resolved !== void 0 && resolved !== null && resolved.reflect === false) return hard;
+  // [local-patch 2026-12-13 P162] 打开时每轮都放行到「轮数」判定——原来这里直接返回 false，
+  // 于是设置里写 3 轮、界面也显示「已覆盖」，实际一轮都不会反思。
+  return true;
 }
 // 事故文案走 labels，但用户改过 prompts 覆盖目录时缺键不许把整轮反思炸掉。
 function safeKeyed(key, fallback, params) {
@@ -15369,6 +15413,9 @@ function incidentLines(incident, repeat) {
   if (incident.toolErrors > 0) {
     const detail = (incident.failedTools ?? []).map(([n, c]) => `${n} \u00d7${c}`).join("\u3001");
     lines.push(safeKeyed("reflect.incidentTools", "\u00b7 工具失败 {count} 次{detail}", { count: incident.toolErrors, detail: detail ? safeKeyed("reflect.incidentDetail", "\uff08{detail}\uff09", { detail }) : "" }));
+  }
+  if (Number(incident.exitFails ?? 0) > 0) {
+    lines.push(safeKeyed("reflect.incidentCmd", "\u00b7 \u547d\u4ee4\u975e\u96f6\u9000\u51fa {count} \u6b21\uff08\u6700\u957f\u8fde\u7eed {streak} \u6b21\uff1a{tool}\uff09\u2014\u2014\u5bbf\u4e3b\u4e0d\u628a\u9000\u51fa\u7801\u5f53\u5de5\u5177\u9519\u8bef\uff0c\u8fd9\u6761\u662f\u5355\u72ec\u6570\u51fa\u6765\u7684\u3002", { count: incident.exitFails, streak: incident.worstExitStreak ?? 0, tool: incident.exitFailTool ?? "?" }));
   }
   if (incident.kinds.includes("turn-error")) lines.push(safeKeyed("reflect.incidentTurnError", "\u00b7 这一轮以错误收场（endReason=error）。"));
   if (incident.kinds.includes("user-cue")) lines.push(safeKeyed("reflect.incidentCue", "\u00b7 用户用了纠正或事故语气，可能刚发生了他不想再见到的事。"));
@@ -15586,7 +15633,9 @@ function settleReflect(workspace, dir, info = {}, now = Date.now()) {
   recordUnfixed(workspace, dir, { ...pending, why }, now);
   return { ok: false, kinds: pending.kinds, tool: pending.tool, writes, writesOk, writesFailed, why };
 }
-const REFLECT_EXCERPT_CAP = 3000;
+// [local-patch 2026-12-13 P162] 反思预算：原来只摘最后 3,000 字，长轮次（改十几个文件、跑几支探针）
+// 只剩结尾几句。主人明确要求「反思上给足预算」，抬到 12,000 字——一次反思的输入仍远小于一次全量回归。
+const REFLECT_EXCERPT_CAP = 12000;
 // [local-patch 2026-12-13 P156 - issue #2 B10] 反思轮明确回「无需记忆」不是「没跟进」。
 function reflectSaysNoNeed(replyText) {
   const raw = String(replyText ?? "").trim();
@@ -17251,7 +17300,7 @@ ${e.stack ?? ""}` : String(e)}
     // 哪怕整轮只碰过 memory_*，也要当场反思——那正是最该被记住的一次。
     const INC = incidentOf({ ...turnInfo, cue: CUE }, endReason);
     // 没有事故、也没有用户纠正，说明这轮没有需要反思的新东西；不再按步数硬凑。
-    if (!reflectAllowed(INC, CUE)) return;
+    if (!reflectAllowed(INC, CUE, resolved)) return;
     if (!sawToolCall && INC.level === 0) return;
     // [macro-fusion 0.2.133] 老写法是「最后一步是 memory_* 就整轮免反思」——而一轮活干完，
     // 收尾那步几乎总是 memory_remember / memory_update。等于「刚把记忆写进去的那一轮，

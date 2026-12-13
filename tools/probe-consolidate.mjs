@@ -91,17 +91,17 @@ const ARGS = {
 
 async function run(config, flowOpts) {
   const flow = makeFlow(flowOpts)
-  // [macro-fusion 0.4.0] 取代（P3）默认 suggest 会自己打一枪 memory_search，把「巩固发了几枪」数乱：
+  // [macro-fusion 0.4.0] 取代（P3）任何档都会自己打一枪 memory_search（这里显式 off），把「巩固发了几枪」数乱：
   // 这一支量的是巩固，取代一律关掉，别让两个功能的调用混在同一张账上。
   const tool = createRemember({ flow, config: { autoSupersede: 'off', ...config } })
   const text = await tool.execute(ARGS, {})
   return { text, flow }
 }
 
-// ── 1. 不配 = 默认 suggest，且一个字不写库 ───────────────────────────────────────────
-const base = await run({})
+// ── 1. 不配 = 默认 write（自动落地）；显式 suggest 才只建议 ─────────────────────────
+const base = await run({ consolidate: 'suggest' })
 check(
-  'P1 不配就是 suggest（默认那一档），回执里有「该巩固了」和现成的调用形状',
+  'P1 显式 suggest：回执里有「该巩固了」和现成的调用形状',
   base.text.includes('— 同一件事已经写了 3 条，该巩固了 —') &&
     base.text.includes("memory_remember(content:") &&
     base.text.includes('库里这一个字都没动'),
@@ -118,6 +118,21 @@ check(
   'P3 语义层那一次带了 level=rules,fact（否则「空位」是拿全层数当分子，判不准）',
   base.flow.of('memory_search').some((one) => one.payload?.level === 'rules,fact'),
   base.flow.of('memory_search').map((one) => one.payload?.level ?? '—').join(' / '),
+)
+
+// ── 1b. 不配 = write（默认自动）；面板从前写的 'auto' 是同一个档 ────────────────────
+const dflt = await run({})
+check(
+  'P1b 不配就是 write：默认自动落一条 topic 摘要',
+  dflt.flow.of('memory_remember').length === 1 &&
+    String(dflt.flow.of('memory_remember')[0]?.payload?.level ?? '') === 'topic',
+  `${dflt.flow.of('memory_remember').length} remember`,
+)
+const autoAlias = await run({ consolidate: 'auto' })
+check(
+  "P1c 旧配置里的 'auto' 也按 write 执行（面板从前给的就是这个词，不能被当成非法值退成 off）",
+  autoAlias.flow.of('memory_remember').length === 1 && autoAlias.text.includes('已巩固进'),
+  `${autoAlias.flow.of('memory_remember').length} remember`,
 )
 
 // ── 2. off：连 search 都不发，回执与没有这个功能逐字节相同 ───────────────────────────

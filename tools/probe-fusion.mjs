@@ -6558,11 +6558,12 @@ check(
     all.map((x) => `${x.level}:${x.kinds.join('+') || '-'}`).join(' | '),
   )
   check(
-    'RI4b 反思门槛：没有事故也没有纠正时不反思，有其一才放行',
-    Meow.reflectAllowed(clean, 0) === false &&
-      Meow.reflectAllowed(soft, 0) === true &&
-      Meow.reflectAllowed(clean, 1) === true,
-    `${Meow.reflectAllowed(clean, 0)}/${Meow.reflectAllowed(soft, 0)}/${Meow.reflectAllowed(clean, 1)}`,
+    'RI4b 反思门槛：自动反思打开时按轮数放行，关掉后只剩事故/纠正',
+    Meow.reflectAllowed(clean, 0, { reflect: true }) === true &&
+      Meow.reflectAllowed(clean, 0, { reflect: false }) === false &&
+      Meow.reflectAllowed(soft, 0, { reflect: false }) === true &&
+      Meow.reflectAllowed(clean, 1, { reflect: false }) === true,
+    `${Meow.reflectAllowed(clean, 0, { reflect: true })}/${Meow.reflectAllowed(clean, 0, { reflect: false })}/${Meow.reflectAllowed(soft, 0, { reflect: false })}`,
   )
   const taskTurn = [ev('turn/start', {}), ev('user/message', { source: { kind: 'plugin:macro-memory' }, content: [{ type: 'text', text: '[meow-memory-reflect] 回顾' }] })]
   const userTurn = [ev('turn/start', {}), ev('user/message', { source: { kind: 'user' }, content: [{ type: 'text', text: '[meow-memory-reflect] 回顾' }] })]
@@ -6581,12 +6582,12 @@ check(
     `${mem.kinds} / ${retry.kinds} / ${burst.kinds}`,
   )
   check(
-    'RI6 阈值：硬档当场 1 步、软档 3 步、没事照旧 cadence',
+    'RI6 阈值：事故一步就走、软档 min(3,cadence)、无事按 cadence（1/3/7）',
     Meow.reflectNeed(retry, 7) === 1 && Meow.reflectNeed(soft, 7) === 3 && Meow.reflectNeed(clean, 7) === 7,
     `${Meow.reflectNeed(retry, 7)}/${Meow.reflectNeed(soft, 7)}/${Meow.reflectNeed(clean, 7)}`,
   )
   check(
-    'RI7 阈值：软档不许反过来比 cadence 慢（cadence=2 还是 2）',
+    'RI7 cadence 仍参与软档与常规档（2 / 1 / 0 按 2 / 1 / 默认 7）',
     Meow.reflectNeed(soft, 2) === 2 && Meow.reflectNeed(soft, 1) === 1 && Meow.reflectNeed(clean, 0) === 7,
   )
   const lines = Meow.incidentLines({ level: 2, kinds: ['retry-storm'], toolErrors: 2, worstFail: 2, worstTool: 'pwsh', failedTools: [['pwsh', 2]] })
