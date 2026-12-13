@@ -315,6 +315,11 @@ check('F3 过期条仍在榜上', demoted.rows.length === 2 && demoted.rows[1]?.
   check('H2 回溯到过期之后：当时确实过期了，要标明（阳性对照）', /已过期/.test(future83), future83.split('\n').slice(-1)[0]?.slice(0, 140))
   check('H2b 回溯到过期之后，提醒里点明按回溯时刻算', /按回溯时刻算/.test(future83), future83.split('\n').slice(-1)[0]?.slice(0, 140))
   check('H3 不传 as_of 照旧按现在算：这条现在已过期，回执要说（阳性对照）', /已过期/.test(now83) && !/按回溯时刻算/.test(now83), now83.split('\n').slice(-1)[0]?.slice(0, 140))
+  const read83 = async (asOf) => String((await engine.call('memory_read', { id: id83, ...(asOf === '' ? {} : { as_of: asOf }) }, exec83))?.text ?? '')
+  const readPast83 = await read83('2023-06-01')
+  const readNow83 = await read83('')
+  check('H5 读旧版本时，到期提醒也按那一刻算：2023 年它还活着，不许说「已过期」', /发布窗口/.test(readPast83) && !/已过期/.test(readPast83), readPast83.split('\n').slice(-2).join(' | ').slice(0, 160))
+  check('H6 不回溯照旧按现在算（阳性对照）', /已过期/.test(readNow83), readNow83.split('\n').slice(-2).join(' | ').slice(0, 160))
   check('H4 expiryClockOf 认日期取当天结束、认不出的返回 null', expiry.expiryClockOf('2023-06-01') === new Date(2023, 5, 1, 23, 59, 59, 999).getTime() && expiry.expiryClockOf('2023-02-30') === null && expiry.expiryClockOf('') === null)
   engine.close?.()
 }

@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 16 | 167.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 59 | 1027.0 KB |
+| `lib/macro` | 59 | 1027.1 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
