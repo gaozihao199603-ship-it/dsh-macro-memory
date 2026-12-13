@@ -197,7 +197,7 @@
     "tools/probe-update-private.mjs": 13,
     "tools/probe-link-visibility.mjs": 10,
     "tools/probe-project-scope.mjs": 13,
-    "tools/probe-project-alias.mjs": 10
+    "tools/probe-project-alias.mjs": 15
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -394,7 +394,7 @@
     "tools/probe-update-private.mjs": 753,
     "tools/probe-link-visibility.mjs": 56846,
     "tools/probe-project-scope.mjs": 912,
-    "tools/probe-project-alias.mjs": 5320
+    "tools/probe-project-alias.mjs": 5410
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,

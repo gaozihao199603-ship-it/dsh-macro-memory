@@ -74,6 +74,25 @@ const aLegacy = text(await eng.call('memory_admin', { action: 'projects', apply:
 ok(projectOf('P146 丙') === 'legacy146c', 'P146i 老格式别名照旧生效', projectOf('P146 丙'))
 ok(!aLegacy.includes('这条别名是'), 'P146j 没有 by 时不假称作者', aLegacy.slice(0, 320))
 
+// [local-patch 2026-12-13 P147] 同一个旧名给了两个目标：后一条会静默盖掉前一条。
+await eng.call('memory_remember', {
+  content: 'P147 甲：同一旧名给两个目标时要说明哪一条生效', project: 'dup147', importance: 2, keywords: ['p147'], scope: 'workspace',
+}, A)
+const dup = text(await eng.call('memory_admin', {
+  action: 'projects', aliases: [{ from: 'dup147', to: 'dupA147' }, { from: 'dup147', to: 'dupB147' }], apply: false,
+}, A))
+ok(dup.includes('被盖住了'), 'P147a 后一条盖掉前一条要说清', dup.slice(0, 420))
+ok(dup.includes('dupA147') && dup.includes('dupB147'), 'P147b 被盖掉的目标与生效的目标都要点名', dup.slice(0, 420))
+const dupSame = text(await eng.call('memory_admin', {
+  action: 'projects', aliases: [{ from: 'dup147', to: 'dupA147' }, { from: 'dup147', to: 'dupA147' }], apply: false,
+}, A))
+ok(dupSame.includes('合并成一条'), 'P147c 同一条给两次要说合并', dupSame.slice(0, 320))
+ok(!dupSame.includes('被盖住了'), 'P147d 目标相同不许多说「被盖住」', dupSame.slice(0, 320))
+const single = text(await eng.call('memory_admin', {
+  action: 'projects', aliases: [{ from: 'dup147', to: 'dupC147' }], apply: false,
+}, A))
+ok(!single.includes('被盖住了') && !single.includes('合并成一条'), 'P147e 单条别名不多话', single.slice(0, 260))
+
 const failed = results.filter((one) => !one.ok)
 for (const one of results) {
   const mark = one.ok ? 'PASS' : 'FAIL'
