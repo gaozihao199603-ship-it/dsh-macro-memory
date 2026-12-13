@@ -13293,15 +13293,27 @@ function projectTool(dir) {
             ].join('\n')
           };
         }
+        // [local-patch 2026-12-13 P145] 这个人眼前有没有别人看不见的条目：有的话，
+        // 「库里没有」这种绝对话一句都不能说，只能按「你看得见的范围」说。
+        const hiddenCount = hidden === null ? 0 : (typeof hidden.size === 'number' ? hidden.size : (Array.isArray(hidden) ? hidden.length : 1));
+        const scoped = hiddenCount > 0;
         if (!matched) {
           const sample = known.slice(0, 12);
+          // [local-patch 2026-12-13 P145] hidden 非空时，上面那句「七层表里没有任何一条」是假的：
+          // 别人的 private 记忆正好在这七层里，只是不在这个人的可见范围。牌子（一条都对不上）
+          // 保留给 CLI / 契约判定，后面紧跟一句限定，别让它读成「库里确实没有这个名字」。
           return {
             project,
             text: [
-              `【项目：${project}】这个名字在库里一条都对不上——七层表里没有任何一条记忆的 project 字段写着它。`,
+              `【项目：${project}】这个名字在库里一条都对不上` +
+                (scoped
+                  ? `——这句只按你看得见的部分算：你看得见的七层记忆里没有一条的 project 字段写着它；别人的 private 记忆不在这个范围里，所以不是「库里确实没有这个名字」。`
+                  : `——七层表里没有任何一条记忆的 project 字段写着它。`),
               sample.length > 0
                 ? `库里现有的项目名：${sample.join(' / ')}${known.length > sample.length ? ` …（共 ${known.length} 个）` : ''}。`
-                : '库里现在一个项目名都还没有（所有记忆都没有项目标签）。',
+                : scoped
+                  ? '在你可见的范围里还没有任何项目名（你看得见的记忆都没有项目标签）。'
+                  : '库里现在一个项目名都还没有（所有记忆都没有项目标签）。',
               `这不是「这个项目没有记忆」，是名字没对上——大小写、空格、中英文混写都可能让同一个项目变成两个名字。` +
                 `也可以直接 memory_search(query=…) 全库检索。`
             ].join('\n')
@@ -13309,7 +13321,12 @@ function projectTool(dir) {
         }
         return {
           project,
-          text: [L("project.empty", { name: project }), '查过七层表：project 字段正好写着这个名字的 active 条目是 0 条，这次是真没有（已归档/已完结的不算）。'].join('\n')
+          text: [
+            L("project.empty", { name: project }),
+            scoped
+              ? '查过你看得见的七层表：project 字段正好写着这个名字的 active 条目是 0 条——别人的 private 记忆不在这个范围里，所以这是「你看不见它的条目」，不是「库里一条都没有」。'
+              : '查过七层表：project 字段正好写着这个名字的 active 条目是 0 条，这次是真没有（已归档/已完结的不算）。'
+          ].join('\n')
         };
       }
       return { project, text };
