@@ -162,6 +162,90 @@ function savePublishRevision(target, row, level) {
     .run(String(row.id), String(row.id))
 }
 
+// [local-patch 2026-12-13 P74] 蓝图发布是第二个往 meow 主表写正文的人（见 AGENTS.md 不变量 1），
+// 但它原先只写 memory_revisions、不碰 memory_validity，于是 as_of 回溯看不到这次发布：
+// 从没被工具改过的条目没有版本账，validityAt() 退成「当前正文」（历史被静默改写）；
+// 被工具改过的条目开放区间还停在旧正文，as_of 在发布之后仍读到旧版（旧版被无限续命）。
+// 这里按 meow 的同一套 schema 与语义补写：无账先补 baseline（改动前那一行）、
+// 有开放区间先闭合，再开一版 reason='blueprint'。
+const VALIDITY_TABLE = 'memory_validity'
+const VALIDITY_FIELDS = [
+  'id', 'level', 'title', 'content', 'keywords', 'project', 'subcategory', 'goal',
+  'status', 'importance', 'corrected', 'source_session', 'hit_count',
+  'created_at', 'updated_at', 'last_accessed_at',
+]
+const VALIDITY_SEMANTIC = [
+  'content', 'title', 'status', 'importance', 'keywords', 'project',
+  'subcategory', 'goal', 'corrected',
+]
+function ensureValidityTable(target) {
+  target.exec(`CREATE TABLE IF NOT EXISTS ${VALIDITY_TABLE} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  memory_id TEXT NOT NULL,
+  level TEXT,
+  valid_from INTEGER NOT NULL,
+  valid_until INTEGER,
+  doc TEXT NOT NULL,
+  reason TEXT,
+  saved_at INTEGER NOT NULL
+)`)
+  target.exec(`CREATE INDEX IF NOT EXISTS ${VALIDITY_TABLE}_memory_from ON ${VALIDITY_TABLE}(memory_id, valid_from DESC, id DESC)`)
+}
+/** sqlite 原始行 → meow 的 fromRow 形状（keywords 解成数组、数字归一），版本账里存的就是这个形状。 */
+function validityRowOf(level, row) {
+  if (!row) return null
+  return {
+    id: String(row.id),
+    level,
+    title: row.title == null ? null : String(row.title),
+    content: String(row.content ?? ''),
+    importance: Number(row.importance ?? 1),
+    keywords: Array.isArray(parseJson(row.keywords, [])) ? parseJson(row.keywords, []) : [],
+    status: String(row.status ?? 'active'),
+    corrected: Number(row.corrected ?? 0),
+    project: row.project == null ? null : String(row.project),
+    subcategory: row.subcategory == null ? null : String(row.subcategory),
+    goal: row.goal == null ? null : String(row.goal),
+    source_session: row.source_session == null ? null : String(row.source_session),
+    hit_count: Number(row.hit_count ?? 0),
+    created_at: Number(row.created_at) || 0,
+    updated_at: Number(row.updated_at) || 0,
+    last_accessed_at: row.last_accessed_at == null ? null : Number(row.last_accessed_at),
+  }
+}
+function validityDocOf(row) {
+  const doc = {}
+  for (const key of VALIDITY_FIELDS) {
+    if (row?.[key] !== void 0) doc[key] = row[key]
+  }
+  return JSON.stringify(doc)
+}
+function validityChanged(prior, next) {
+  if (!prior || !next) return false
+  return VALIDITY_SEMANTIC.some(
+    (key) => JSON.stringify(prior[key] ?? null) !== JSON.stringify(next[key] ?? null),
+  )
+}
+/** 调用方已在事务里：这里只发三条语句，不再自己 BEGIN。 */
+function saveValidityChange(target, prior, next, now) {
+  const want = String(prior?.id ?? '').trim()
+  if (want === '') return false
+  ensureValidityTable(target)
+  const existing = target.prepare(`SELECT id FROM ${VALIDITY_TABLE} WHERE memory_id = ? LIMIT 1`).get(want)
+  if (!existing) {
+    const from = Math.min(Number(prior.created_at) || now, now)
+    target
+      .prepare(`INSERT INTO ${VALIDITY_TABLE} (memory_id, level, valid_from, valid_until, doc, reason, saved_at) VALUES (?,?,?,?,?,?,?)`)
+      .run(want, String(prior.level ?? ''), from, now, validityDocOf(prior), 'baseline', now)
+  } else {
+    target.prepare(`UPDATE ${VALIDITY_TABLE} SET valid_until = ? WHERE memory_id = ? AND valid_until IS NULL`).run(now, want)
+  }
+  target
+    .prepare(`INSERT INTO ${VALIDITY_TABLE} (memory_id, level, valid_from, valid_until, doc, reason, saved_at) VALUES (?,?,?,?,?,?,?)`)
+    .run(want, String(next.level ?? prior.level ?? ''), now, null, validityDocOf(next), 'blueprint', now)
+  return true
+}
+
 function parseJson(raw, fallback) {
   try {
     const value = JSON.parse(String(raw ?? ''))
@@ -1830,6 +1914,15 @@ export function publishBlueprint(blueprintId, opts = {}) {
               .prepare(`UPDATE ${level} SET title = ?, content = ?, importance = ?, keywords = ?, status = ?, updated_at = ? WHERE id = ?`)
               .run(payload.title, payload.content, keepImportance, mergedKeywords, nextStatus, payload.updated_at, existingId)
             const after = target.prepare(`SELECT * FROM ${level} WHERE id = ?`).get(existingId)
+            // [local-patch 2026-12-13 P74] 语义字段真的变了才记一版；记不上也不让这次发布失败
+            // （版本账是保险，不是发布的前置条件——与 meow 的 db.update 同一口径）。
+            try {
+              const priorDoc = validityRowOf(level, row)
+              const nextDoc = validityRowOf(level, after)
+              if (validityChanged(priorDoc, nextDoc)) saveValidityChange(target, priorDoc, nextDoc, ts)
+            } catch {
+              // 版本账写不进去时，发布照旧；as_of 会退回旧口径，但记忆本身没丢。
+            }
             backups.push({ nodeId: node.id, memoryId: existingId, level, adopted: false, created: false, before: row, afterHash: rowDigest(after) })
             updatedCount += 1
           } else {
