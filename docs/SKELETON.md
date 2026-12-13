@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.65.0`
 - 入口：`lib/index.js`
-- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 179 支
+- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 180 支
 
 ## 1. 发布面
 
@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 17 | 170.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1050.4 KB |
+| `lib/macro` | 60 | 1052.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -80,7 +80,7 @@
 | `lib/macro/neighbor.js` | 57.8 | `NEIGHBOR_DEFAULT_MAX:24` `NEIGHBOR_DEFAULT_CHARS:26` `NEIGHBOR_MIN_QUERY:28` `NEIGHBOR_SEEN_MAX:30` `NEIGHBOR_SCAN_MAX:32` `NEIGHBOR_OFFTOPIC_KEEP:44` `NEIGHBOR_OFFTOPIC_SCORE:52` `NEIGHBOR_MIN_SCORE:59` `NEIGHBOR_TAIL_RESERVE:72` `NEIGHBOR_UNRELATED_MARK:78` `NEIGHBOR_SUSPECT_TURNS:91` `NEIGHBOR_SUSPECT_MAX:93` `NEIGHBOR_SUSPECT_DECAY:100` `NEIGHBOR_FIX_MAX:106` `NEIGHBOR_FIX_KEEP_DAYS:112` `NEIGHBOR_TURN_MAX_CHARS:122` `NEIGHBOR_TURN_MIN_BLOCK:130` `NEIGHBOR_SOLO_EDGE_SCORE:140` `appendNeighborLog:154` `neighborSourceIdOf:172` `readSuspectLedger:185` `clearSuspectEdge:231` `readNeighborFixLedger:259` `recordNeighborFix:323` `readNeighborFixes:348` `dropNeighborFix:366` `readSuspectPanel:388` `NEIGHBOR_TOOL:455` `NEIGHBOR_SOURCE_KIND:457` `neighborQueryOf:465` `neighborTokens:498` `injectedIdsOf:537` `injectedCharsOf:569` `neighborBlockOf:619` `createNeighborInjector:798` |
 | `lib/macro/panel.js` | 5.0 | `PANEL_BRAND:17` `panelHead:20` `panelText:27` `stripHead:38` `limitOf:58` `CARD_DETAIL_MAX:90` `cardTitle:92` |
 | `lib/macro/platform.js` | 9.1 | `PLATFORMS:27` `currentPlatform:35` `pathFor:44` `isWindows:48` `isMac:53` `isLinux:58` `currentArch:63` `udsMaxPathBytes:71` `normalizePathNFC:80` `browserOpenSpec:88` `macGuiPath:104` `platformName:129` `SAMPLE_HOME:140` `homeFor:150` `defaultDshHome:163` `resolveMacroHome:174` `resolveMemoryHome:186` `HOME_HINT:191` `hostFacts:197` |
-| `lib/macro/portability.js` | 33.0 | `LEVELS:33` `portableDbPath:80` `nebulaDbPath:91` `collectEntries:100` `normalizeEntry:127` `readLinkRows:154` `parseNodeId:189` `workspaceKeyOf:199` `attachLinks:233` `entryToLine:257` `toJsonl:267` `humanTime:274` `toMarkdown:285` `cardIinOk:342` `luhnOk:357` `cnIdOk:375` `scanSensitive:400` `sensitiveReport:430` `importStamp:444` `parseJsonl:452` `importJsonl:605` `restoreLinks:738` `exportMemories:787` `writeExportFile:815` `readImportFile:835` |
+| `lib/macro/portability.js` | 34.9 | `LEVELS:33` `portableDbPath:80` `nebulaDbPath:91` `collectEntries:100` `normalizeEntry:127` `readLinkRows:154` `parseNodeId:189` `workspaceKeyOf:199` `attachLinks:233` `entryToLine:262` `toJsonl:272` `humanTime:279` `toMarkdown:290` `cardIinOk:347` `luhnOk:362` `cnIdOk:380` `scanSensitive:405` `sensitiveReport:435` `importStamp:449` `parseJsonl:457` `importJsonl:610` `restoreLinks:760` `exportMemories:832` `writeExportFile:861` `readImportFile:881` |
 | `lib/macro/precomputed.js` | 12.4 | `hiddenSignature:60` `precomputedMode:69` `precomputedFile:74` `precomputedKey:118` `precomputedWatermark:152` `precomputedValid:166` `precomputedLookup:206` `precomputedBump:224` `precomputedStore:250` `PRECOMPUTED_HIT_THRESHOLD:297` `PRECOMPUTED_WINDOW_MS:298` |
 | `lib/macro/project-registry.js` | 32.2 | `PROJECT_REGISTRY_FILE:22` `PROJECT_REGISTRY_VERSION:23` `PROJECT_ALIAS_MAX:24` `projectVariantKey:36` `isGlobalProjectName:49` `projectPathBareName:58` `projectRegistryPath:69` `readProjectRegistry:82` `writeProjectRegistry:146` `resolveProjectName:178` `projectGroups:217` `projectRepairPlan:353` `applyProjectRepair:597` `projectRepairText:670` `projectRepairSummary:744` `canonicalizeProjectField:752` `projectCanonicalNote:779` |
 | `lib/macro/projectprofile.js` | 10.2 | `PROFILE_MAX_CHARS:18` `PROFILE_GROUP_ORDER:21` `profileHead:44` `versionsIn:88` `releaseVersions:105` `buildProjectProfile:136` |
@@ -191,7 +191,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 179 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 180 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -202,14 +202,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 799.0 |
+| `docs/CHANGELOG.md` | 799.1 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 210.8 |
+| `docs/EVAL-CLAIMS.md` | 211.0 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2088.2 |
+| `docs/INTERNAL.md` | 2088.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

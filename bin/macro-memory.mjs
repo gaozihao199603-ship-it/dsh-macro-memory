@@ -1287,7 +1287,7 @@ async function cmdExport(args) {
     `导出（${format}）· 工作区 ${cwd}`,
     `  库：      ${r.dbPath}`,
     `  条目：    ${r.entries} 条${status === 'all' ? '' : `（只导 ${status}）`} · ${layers}`,
-    `  连线：    ${r.links} 条${r.linkError ? `（星图读不了：${r.linkError}）` : ''}`,
+    `  连线：    ${r.links} 条${r.linkDropped > 0 ? `（另有 ${r.linkDropped} 条另一端不在导出范围里，没带出去）` : ''}${r.linkError ? `（星图读不了：${r.linkError}）` : ''}`,
     `  内容：    ${r.bytes.toLocaleString('en-US')} B${saved ? ` → ${saved.file}` : '（打到屏幕）'}`,
     P.sensitiveReport(r.sensitive, r.text.split('\n').length),
   ]
@@ -1386,6 +1386,13 @@ async function cmdImport(args) {
     r.secretNote,
     ...importRewriteNote(r),
     r.links > 0 ? '  连线已写进星图 sidecar，下一轮巡检（约 12 秒）会把它们收进图里。' : '',
+    r.linkFromLibrary > 0 ? `  其中 ${r.linkFromLibrary} 条的对面是库里已经有的记忆（不在这次文件里）。` : '',
+    Array.isArray(r.linkMissing) && r.linkMissing.length > 0
+      ? `  有 ${r.linkMissing.length} 条连线接不上：对面那条在文件和库里都找不到（${r.linkMissing.slice(0, 3).map((m) => m.peer).join('、')}${r.linkMissing.length > 3 ? '…' : ''}）`
+      : '',
+    r.linkSelfSkipped > 0 ? `  自指的连线跳过 ${r.linkSelfSkipped} 条（一条记忆连自己没意义）。` : '',
+    r.linkDuplicates > 0 ? `  文件里重复的连线合并掉 ${r.linkDuplicates} 条。` : '',
+    r.linkError ? `  连线没写进星图：${r.linkError}` : '',
   ].filter((x) => x !== '').join('\n'))
   process.exit(0)
 }

@@ -184,7 +184,8 @@
     "tools/probe-mute-missing.mjs": 3,
     "tools/probe-admin-frac.mjs": 3,
     "tools/probe-link-pending.mjs": 5,
-    "tools/probe-import-coerce.mjs": 12
+    "tools/probe-import-coerce.mjs": 12,
+    "tools/probe-import-links.mjs": 13
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -368,7 +369,8 @@
     "tools/probe-mute-missing.mjs": 6004,
     "tools/probe-admin-frac.mjs": 4836,
     "tools/probe-link-pending.mjs": 6290,
-    "tools/probe-import-coerce.mjs": 485
+    "tools/probe-import-coerce.mjs": 485,
+    "tools/probe-import-links.mjs": 1105
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -552,6 +554,7 @@
     "tools/probe-mute-missing.mjs": 30000,
     "tools/probe-admin-frac.mjs": 30000,
     "tools/probe-link-pending.mjs": 30000,
-    "tools/probe-import-coerce.mjs": 30000
+    "tools/probe-import-coerce.mjs": 30000,
+    "tools/probe-import-links.mjs": 30000
   }
 }
