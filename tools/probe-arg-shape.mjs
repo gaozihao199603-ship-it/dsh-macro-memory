@@ -1,0 +1,53 @@
+// [local-patch 2026-12-13 P149] id / project 收到数组、数字、对象时，以前一律说「不能为空」——
+// 调用方明明给了东西，回执却说没给。形状不对与没给要分开说。
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { at } from './_root.mjs'
+
+const home = mkdtempSync(join(tmpdir(), 'p149-shape-home-'))
+const ws = mkdtempSync(join(tmpdir(), 'p149-shape-ws-'))
+process.env.DSH_HOME = home
+const { createMacroEngine } = await import(pathToFileURL(at('lib', 'core', 'engine.js')).href)
+const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+await eng.trust(ws)
+const exec = { cwd: ws, agentId: 'A', sessionId: 'p149' }
+const text = (r) => String(r?.text ?? r ?? '')
+const call = async (name, args) => {
+  try {
+    return { ok: true, text: text(await eng.call(name, args, exec)) }
+  } catch (err) {
+    return { ok: false, text: String(err?.message ?? err) }
+  }
+}
+const results = []
+const ok = (cond, name, extra = '') => results.push({ cond: Boolean(cond), name, extra })
+
+const wrote = await call('memory_remember', {
+  content: 'P149 甲：参数形状不对时要说清，不许说成没给', project: 'shape149', importance: 2, keywords: ['p149', 'shape'],
+})
+const id = /id=([0-9a-z-]+)/.exec(wrote.text)?.[1] ?? ''
+ok(id !== '', 'P149 前置：写到一条记忆并拿到 id', wrote.text.slice(0, 160))
+
+const arrId = await call('memory_read', { id: [id] })
+ok(!arrId.ok && arrId.text.includes('要给成字符串'), 'P149a 数组 id 要说形状不对', arrId.text.slice(0, 200))
+ok(!arrId.text.includes('不能为空'), 'P149b 形状不对不许说成「不能为空」', arrId.text.slice(0, 200))
+const numId = await call('memory_read', { id: 42 })
+ok(!numId.ok && numId.text.includes('要给成字符串') && numId.text.includes('number'), 'P149c 数字 id 同样说清类型', numId.text.slice(0, 200))
+const upd = await call('memory_update', { id: [id], importance: 3 })
+ok(!upd.ok && upd.text.includes('要给成字符串'), 'P149d update 的 id 也要说形状', upd.text.slice(0, 200))
+const proj = await call('memory_project', { project: ['shape149'] })
+ok(proj.text.includes('要给成字符串') && proj.text.includes('一条都没查'), 'P149e project 收到数组要说形状', proj.text.slice(0, 200))
+const blank = await call('memory_read', { id: '  ' })
+ok(!blank.ok && blank.text.includes('不能为空'), 'P149f 真空串仍说「不能为空」（正对照）', blank.text.slice(0, 160))
+const real = await call('memory_read', { id })
+ok(real.ok && real.text.includes('P149 甲'), 'P149g 真 id 照常读到（正对照）', real.text.slice(0, 160))
+
+const failed = results.filter((one) => !one.cond)
+for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
+if (failed.length > 0) {
+  console.log(`\nFAILURES: ${failed.length}`)
+  process.exit(1)
+}
+console.log(`\nALL PASS — ${results.length} passed`)

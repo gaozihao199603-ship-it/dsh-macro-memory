@@ -10636,6 +10636,15 @@ var toolGate;
 function setMemoryToolGate(gate) {
   toolGate = gate;
 }
+function shapeArgError(tool, field, raw, did = '什么都没做') {
+  // [local-patch 2026-12-13 P149] 数组 / 数字 / 对象传进 id、project 时，以前一律说成
+  // 「不能为空」——调用方明明给了东西，回执却说没给。形状不对与没给要分开说。
+  const shown = Array.isArray(raw)
+    ? `\u6570\u7EC4\uFF08${raw.map((one) => JSON.stringify(one)).join('\u3001')}\uFF09`
+    : typeof raw
+  return new Error(`${tool}\uFF1A${field} \u8981\u7ED9\u6210\u5B57\u7B26\u4E32\uFF0C\u4F60\u7ED9\u7684\u662F ${shown}\u2014\u2014\u8FD9\u8DDF\u300C\u6CA1\u7ED9\u300D\u4E0D\u662F\u4E00\u56DE\u4E8B\uFF0C\u8FD9\u6B21${did}\u3002`)
+}
+
 function refuseOrThrow(kind, exec) {
   if (toolGate === void 0) return;
   const workspace = workspaceOf(exec);
@@ -12805,7 +12814,10 @@ function findSimilarTool(dir) {
       refuseOrThrow("read", exec);
       const parsed = args;
       const id = typeof parsed.id === "string" ? parsed.id.trim() : "";
-      if (!id) throw new Error("memory_find_similar: id \u4E0D\u80FD\u4E3A\u7A7A");
+      if (!id) {
+        if (parsed.id !== undefined && parsed.id !== null && typeof parsed.id !== "string") throw shapeArgError("memory_find_similar", "id", parsed.id, "\u6CA1\u6709\u627E");
+        throw new Error("memory_find_similar: id \u4E0D\u80FD\u4E3A\u7A7A");
+      }
       const workspace = workspaceOf(exec);
       if (!workspace) throw new Error("memory_find_similar: \u65E0\u6CD5\u786E\u5B9A\u5DE5\u4F5C\u533A\uFF08\u4F1A\u8BDD\u65E0 cwd\uFF09\u2014\u2014\u8BB0\u5FC6\u5DE5\u5177\u9700\u5728\u6709\u5DE5\u4F5C\u533A cwd \u7684\u4F1A\u8BDD\u5185\u8C03\u7528\uFF0C\u5916\u90E8/\u65E0\u4F1A\u8BDD\u8C03\u7528\u94FE\u4E0D\u53D7\u652F\u6301\uFF08#94\uFF09");
       const db = getDb(workspace, dir);
@@ -12978,7 +12990,10 @@ function readTool(dir) {
       refuseOrThrow("read", exec);
       const parsed = args;
       const id = typeof parsed.id === "string" ? parsed.id.trim() : "";
-      if (!id) throw new Error("memory_read: id \u4E0D\u80FD\u4E3A\u7A7A");
+      if (!id) {
+        if (parsed.id !== undefined && parsed.id !== null && typeof parsed.id !== "string") throw shapeArgError("memory_read", "id", parsed.id, "\u6CA1\u6709\u8BFB");
+        throw new Error("memory_read: id \u4E0D\u80FD\u4E3A\u7A7A");
+      }
       const workspace = workspaceOf(exec);
       if (!workspace) throw new Error("memory_read: \u65E0\u6CD5\u786E\u5B9A\u5DE5\u4F5C\u533A\uFF08\u4F1A\u8BDD\u65E0 cwd\uFF09\u2014\u2014\u8BB0\u5FC6\u5DE5\u5177\u9700\u5728\u6709\u5DE5\u4F5C\u533A cwd \u7684\u4F1A\u8BDD\u5185\u8C03\u7528\uFF0C\u5916\u90E8/\u65E0\u4F1A\u8BDD\u8C03\u7528\u94FE\u4E0D\u53D7\u652F\u6301\uFF08#94\uFF09");
       const db = getDb(workspace, dir);
@@ -13131,7 +13146,10 @@ function updateTool(dir) {
       refuseOrThrow("write", exec);
       const parsed = args;
       const id = typeof parsed.id === "string" ? parsed.id.trim() : "";
-      if (!id) throw new Error("memory_update: id \u4E0D\u80FD\u4E3A\u7A7A");
+      if (!id) {
+        if (parsed.id !== undefined && parsed.id !== null && typeof parsed.id !== "string") throw shapeArgError("memory_update", "id", parsed.id, "\u6CA1\u6709\u6539");
+        throw new Error("memory_update: id \u4E0D\u80FD\u4E3A\u7A7A");
+      }
       const workspace = workspaceOf(exec);
       if (!workspace) throw new Error("memory_update: \u65E0\u6CD5\u786E\u5B9A\u5DE5\u4F5C\u533A\uFF08\u4F1A\u8BDD\u65E0 cwd\uFF09\u2014\u2014\u8BB0\u5FC6\u5DE5\u5177\u9700\u5728\u6709\u5DE5\u4F5C\u533A cwd \u7684\u4F1A\u8BDD\u5185\u8C03\u7528\uFF0C\u5916\u90E8/\u65E0\u4F1A\u8BDD\u8C03\u7528\u94FE\u4E0D\u53D7\u652F\u6301\uFF08#94\uFF09");
       const db = getDb(workspace, dir);
@@ -13253,7 +13271,10 @@ function projectTool(dir) {
       refuseOrThrow("read", exec);
       const parsed = args;
       const project = typeof parsed.project === "string" ? parsed.project.trim() : "";
-      if (!project) throw new Error("memory_project: project \u4E0D\u80FD\u4E3A\u7A7A");
+      if (!project) {
+        if (parsed.project !== undefined && parsed.project !== null && typeof parsed.project !== "string") throw shapeArgError("memory_project", "project", parsed.project, "\u6CA1\u6709\u67E5");
+        throw new Error("memory_project: project \u4E0D\u80FD\u4E3A\u7A7A");
+      }
       const workspace = workspaceOf(exec);
       if (!workspace) throw new Error("memory_project: \u65E0\u6CD5\u786E\u5B9A\u5DE5\u4F5C\u533A\uFF08\u4F1A\u8BDD\u65E0 cwd\uFF09\u2014\u2014\u8BB0\u5FC6\u5DE5\u5177\u9700\u5728\u6709\u5DE5\u4F5C\u533A cwd \u7684\u4F1A\u8BDD\u5185\u8C03\u7528\uFF0C\u5916\u90E8/\u65E0\u4F1A\u8BDD\u8C03\u7528\u94FE\u4E0D\u53D7\u652F\u6301\uFF08#94\uFF09");
       const db = getDb(workspace, dir);
