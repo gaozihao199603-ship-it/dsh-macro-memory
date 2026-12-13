@@ -12,10 +12,15 @@ assert.match(normal, /token 刷新/)
 assert.match(normal, /⚠️ 这一轮出了事故/)
 assert.doesNotMatch(normal, /undefined/)
 
-const long = composeReflectText('p', `HEAD-${'x'.repeat(5000)}-TAIL`)
+const long = composeReflectText('p', `HEAD-${'x'.repeat(13000)}-TAIL`)
 assert.match(long, /-TAIL$/)
 assert.doesNotMatch(long, /HEAD-/)
-assert.ok(long.length < 3200, `excerpt should be capped, got ${long.length}`)
+assert.ok(long.length < 14000, `excerpt should be capped near the 12k budget, got ${long.length}`)
+
+// P162 把反思摘录预算提到 12k：5k 的对话要整段带进去（不再砍头），只有超过预算才从头截。
+const medium = composeReflectText('p', `HEAD-${'x'.repeat(5000)}-TAIL`)
+assert.match(medium, /HEAD-/)
+assert.match(medium, /-TAIL/)
 
 const emptyTurn = composeReflectText('p', '   ')
 assert.match(emptyTurn, /本轮没有可摘录的对话文本/)

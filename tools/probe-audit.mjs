@@ -279,7 +279,8 @@ function cleanState({ hygiene = '记忆体检：共 0 项（只诊断，不动�
   // 落后：库刚写过，最新可用快照停在 10 天前 → 退回去会丢这 10 天。
   const dbFile = join(ws, '.dsh-meow', 'memory.db')
   utimesSync(dbFile, new Date(), new Date())
-  utimesSync(goodSnap, new Date(Date.now() - 10 * 86400000), new Date(Date.now() - 10 * 86400000))
+  // 多给一小时：从设置时间到审计读时间会漂几毫秒，正好 10 天会被算成「9 天多」（慢机器上偶发假红）。
+  utimesSync(goodSnap, new Date(Date.now() - 10 * 86400000 - 3600000), new Date(Date.now() - 10 * 86400000 - 3600000))
   const out4 = String(await audit.execute({ scope: 'snapshot' }, exec))
   const stale = (jsonOf(out4)?.findings ?? []).find((x) => x.code === 'snapshot_stale')
   check('P129e 快照比库落后一周以上：说清会丢几天', Boolean(stale) && /落后 10 天/.test(String(stale?.detail ?? '')), JSON.stringify(codesOf(out4)))
