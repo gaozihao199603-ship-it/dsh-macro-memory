@@ -138,12 +138,12 @@ ok((await run(LONG, {}, { projectMaxChars: 0 })) === LONG, 'P8 projectMaxChars=0
 
 // P9 组名写错：给原样 + 一句「这次没按组筛」，不许静默换组。
 const bad = await run(LONG, { group: 'nothing' })
-ok(bad.startsWith(LONG) && bad.includes('这次没按组筛'), 'P9 group 写错：原样 + 明说没筛')
+ok(bad.includes('不认识') && bad.includes('这次一条都没查'), 'P9 group 写错：点名合法组并说清一条都没查')
 
 // P9b 原文本来就装得下时，组名写错也不许静默忽略（P59）
 const shortText = '【探针项目】短原文：这里只有一句话。'
 const badShort = await run(shortText, { group: 'nothing' })
-ok(badShort.startsWith(shortText) && badShort.includes('这次没按组筛'), 'P9b 短文 + group 写错：同样明说没筛')
+ok(badShort.includes('不认识') && badShort.includes('这次一条都没查'), 'P9b 短文 + group 写错：同样点名并说清没查')
 
 // P86 budget/limit 给脏了，不许静默按「全量 / 不限」跑（P86）
 const p86a = await run(shortText, { budget: 'abc' })
@@ -839,6 +839,29 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   ok(ghost.includes('一条记忆都没有') && ghost.includes('查无此项目'), 'P109b 目标名库里一条都没有时要提醒（rename 会真落盘）', ghost.split('\n').slice(0, 8).join(' / '))
   const fine = await admin({ action: 'projects', aliases: [{ from: '丙项目', to: '丙项目' }], apply: true })
   ok(!fine.includes('没被采用') && !fine.includes('一条记忆都没有'), 'P109c 合法别名不多话（正对照）', fine.split('\n').slice(0, 4).join(' / '))
+  eng.close()
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
+
+// ── P111 group 写错在最前面的几个出口被静默忽略：回执像「这一组是空的」 ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-group-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-group-ws-'))
+  const eng = await createMacroEngine({ dataDir: join(home, 'data'), homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 's1' }
+  const kw = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']
+  await eng.call('memory_remember', { content: '组名夹具', project: 'projG', keywords: kw, importance: 2 }, exec)
+  const page = (args) => eng.call('memory_project', args, exec).then((r) => String(r?.text ?? ''))
+  const bad = await page({ project: 'projG', group: 'xyz' })
+  ok(bad.includes('不认识') && bad.includes('不是「这一组是空的」'), 'P111a group 写错要点名合法组，不许装成「这一组是空的」', bad.split('\n')[0])
+  const good = await page({ project: 'projG', group: 'overview' })
+  ok(!good.includes('不认识'), 'P111b 合法组名不多话（正对照）', good.split('\n')[0])
+  const docs = await page({ project: 'projG', group: 'docs' })
+  ok(!docs.includes('不认识'), 'P111c docs 这个特殊组照旧放行（正对照）', docs.split('\n')[0])
   eng.close()
   try { rmSync(home, { recursive: true, force: true }) } catch {}
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
