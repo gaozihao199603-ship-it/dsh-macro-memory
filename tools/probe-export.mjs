@@ -243,6 +243,24 @@ const expiryAfter = E.readExpiry({ workspace: wsD, id: sideId })
 check('E12 覆盖导入后旧槽位不再挂着', sideOver.replaced === 1 && slotsAfter.missing === 'not-found' && !slotsAfter.slots, JSON.stringify(slotsAfter))
 check('E12 覆盖导入后旧截止日不再挂着', expiryAfter.missing === 'not-found' && !expiryAfter.expiry, JSON.stringify(expiryAfter))
 
+// ---------- E13 到期日随导出/导入走（P128）----------
+// 病：JSONL 只带主表那几列，memory_expiry 不跟过去。换台机器导入之后，2020 年就该过期的
+// 条目变成永不过期，而回执照样说「无损」。
+const wsF = join(home, 'ws-f')
+const wsG = join(home, 'ws-g')
+const storeF = Meow.getDb(wsF, '.dsh-meow')
+const expId = storeF.insert({ level: 'fact', content: 'E13：这条 2020 年就过期了', project: '全局', importance: 2, keywords: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] }).id
+const expAt = Date.parse('2020-01-01T00:00:00Z')
+E.saveExpiry({ workspace: wsF, dir: '.dsh-meow', id: expId, at: expAt, hint: '2020-01-01', source: 'hint' })
+const expText = P.exportMemories({ workspace: wsF, format: 'jsonl' }).text
+check('E13 导出行里带 expires_at', expText.includes(`"expires_at":${expAt}`), expText.slice(-80))
+check('E13 没有到期日的条目写 null（不假装）', P.exportMemories({ workspace: wsB, format: 'jsonl' }).text.includes('"expires_at":null'), '')
+const expPre = P.importJsonl({ workspace: wsG, text: expText })
+const expDone = P.importJsonl({ workspace: wsG, text: expText, dryRun: false, apply: expPre.stamp })
+check('E13 预览就说清有几条到期日要写回', expPre.expiry === 1, JSON.stringify([expPre.expiry, expPre.expiryWritten]))
+check('E13 导入后旁表真写回去了', expDone.expiryWritten === 1 && Number(E.readExpiry({ workspace: wsG, id: expId }).expiry?.at) === expAt, JSON.stringify([expDone.expiry, expDone.expiryWritten]))
+check('E13 回导逐字节相同（到期日也一致）', P.exportMemories({ workspace: wsG, format: 'jsonl' }).text === expText, '')
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}
