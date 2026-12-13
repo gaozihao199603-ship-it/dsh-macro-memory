@@ -179,7 +179,8 @@
     "tools/probe-arg-owners.mjs": 7,
     "tools/probe-db-corrupt.mjs": 19,
     "tools/probe-docscope-budget.mjs": 3,
-    "tools/probe-bool-args.mjs": 6
+    "tools/probe-bool-args.mjs": 6,
+    "tools/probe-round-args.mjs": 4
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -358,7 +359,8 @@
     "tools/probe-arg-owners.mjs": 756,
     "tools/probe-db-corrupt.mjs": 1131,
     "tools/probe-docscope-budget.mjs": 772,
-    "tools/probe-bool-args.mjs": 749
+    "tools/probe-bool-args.mjs": 749,
+    "tools/probe-round-args.mjs": 5756
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -537,6 +539,7 @@
     "tools/probe-arg-owners.mjs": 30000,
     "tools/probe-db-corrupt.mjs": 30000,
     "tools/probe-docscope-budget.mjs": 30000,
-    "tools/probe-bool-args.mjs": 30000
+    "tools/probe-bool-args.mjs": 30000,
+    "tools/probe-round-args.mjs": 30000
   }
 }

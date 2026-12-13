@@ -1,0 +1,38 @@
+﻿import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { root } from './_root.mjs'
+
+let pass = 0
+const fails = []
+const ok = (cond, name, extra = '') => {
+  if (cond) { pass += 1; console.log('PASS ' + name) }
+  else { fails.push(name); console.log('FAIL ' + name + (extra ? ' ' + extra : '')) }
+}
+
+const home = mkdtempSync(join(tmpdir(), 'probe-round-'))
+const ws = mkdtempSync(join(tmpdir(), 'probe-round-ws-'))
+const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+const eng = await createMacroEngine({ dataDir: join(home, 'data'), homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+await eng.trust(ws)
+const exec = { cwd: ws, agentId: 'tester', sessionId: 's1' }
+const kw = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']
+await eng.call('memory_remember', { content: '轮换夹具：季度预算表放在共享盘', project: '圆', keywords: kw, importance: 2 }, exec)
+const run = (args) => eng.call('memory_search', { query: '预算', ...args }, exec).then((r) => String(r?.text ?? ''))
+
+const frac = await run({ k: 1.7 })
+ok(frac.includes('只能是整数条数') && frac.includes('零头不算'), 'R1 k 给小数要说清按几条算', frac.split('\n')[1])
+ok(!frac.includes('不是数字'), 'R1b 小数不许说成「不是数字」', frac.split('\n')[1])
+
+const cm = await run({ content_max: 120.5 })
+ok(cm.includes('只能是整数字数') && cm.includes('零头不算'), 'R2 content_max 给小数要说清按多少字算', cm.split('\n')[1])
+
+const clean = await run({ k: 2, content_max: 200 })
+ok(!clean.includes('零头不算'), 'R3 整数参数不多话（正对照）', clean.split('\n')[1])
+
+eng.close()
+try { rmSync(home, { recursive: true, force: true }) } catch {}
+try { rmSync(ws, { recursive: true, force: true }) } catch {}
+console.log(fails.length === 0 ? 'ALL PASS' : 'FAILURES: ' + fails.length)
+if (fails.length !== 0) process.exitCode = 1

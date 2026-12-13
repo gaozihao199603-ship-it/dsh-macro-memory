@@ -12126,10 +12126,13 @@ function searchTool(dir, view) {
       // 整篇文档最多按 50 条取（与 k 的上限一致）；文档条目多于 50 时在回执里明说截断。
       const effectiveK = docScopeOn ? Math.max(k, 50) : k;
       const kClamped = kGiven && (kRaw === void 0 || kRaw < 1 || kRaw > 50);
+// [local-patch 2026-12-13 P112] k / content_max 给小数时 Math.round 静默抹掉零头，回执一个字不说。
+const kFrac = kGiven && kRaw !== void 0 && !Number.isInteger(kRaw);
       const cmRaw = coerceNumber(parsed.content_max);
       const cmGiven = parsed.content_max !== void 0 && parsed.content_max !== null && String(parsed.content_max).trim().length > 0;
       const contentMax = cmRaw !== void 0 ? Math.max(0, Math.min(5e3, Math.round(cmRaw))) : 300;
       const cmClamped = cmGiven && (cmRaw === void 0 || cmRaw < 0 || cmRaw > 5e3);
+const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
       // [0.50.0 · F13] 长条目读时摘要：默认开；false 逐位回到旧的截断路径。
       // 只在 content_max >= 100 且正文 > 400 字时生效——摘要本身有 60–100 字，
       // 比它更窄的窗口不该被摘要撑破；content_max=0（全文）更不能摘要。
@@ -12162,8 +12165,8 @@ function searchTool(dir, view) {
           ? `这几个状态值没生效：${statusBad.join("、")}（不在 ${STATUS_VALUES.join(" / ")} 里）——这次只按 ${statusList.join(" / ")} 过滤。`
           : "";
       const daysNote = daysGiven && days === null ? `days 给的是「${String(parsed.days)}」，不是正数，这个「最近 N 天」的过滤没生效——等于查了全部时段。` : "";
-      const kNote = kClamped ? (kRaw === void 0 ? `k 给的是「${String(parsed.k)}」，不是数字，这次按默认的 ${k} 条处理。` : `k 给的是「${String(parsed.k)}」，超出 1–50，这次按 ${k} 条处理。`) : "";
-      const cmNote = cmClamped ? (cmRaw === void 0 ? `content_max 给的是「${String(parsed.content_max)}」，不是数字，这次按默认的 ${contentMax} 处理。` : `content_max 给的是「${String(parsed.content_max)}」，超出 0–5000，这次按 ${contentMax} 处理。`) : "";
+      const kNote = kClamped ? (kRaw === void 0 ? `k 给的是「${String(parsed.k)}」，不是数字，这次按默认的 ${k} 条处理。` : `k 给的是「${String(parsed.k)}」，超出 1–50，这次按 ${k} 条处理。`) : kFrac ? `k 给的是「${String(parsed.k)}」，只能是整数条数，这次按 ${k} 条处理（零头不算）。` : "";
+      const cmNote = cmClamped ? (cmRaw === void 0 ? `content_max 给的是「${String(parsed.content_max)}」，不是数字，这次按默认的 ${contentMax} 处理。` : `content_max 给的是「${String(parsed.content_max)}」，超出 0–5000，这次按 ${contentMax} 处理。`) : cmFrac ? `content_max 给的是「${String(parsed.content_max)}」，只能是整数字数，这次按 ${contentMax} 处理（零头不算）。` : "";
       const relClampNote = relClamped ? (relRaw === void 0 ? `min_rel 给的是「${String(parsed.min_rel)}」，不是数字，这次按默认的 ${minRel} 处理。` : `min_rel 给的是「${String(parsed.min_rel)}」，不在 0–1 里，这次按 ${minRel} 处理。`) : "";
       let rows = statusDead ? [] : levels.flatMap((lv) => {
         if (asOfOn) return db.list(lv); // 历史查询不能只看“现在活着”的：当时活着、现在归档的也要能回溯。
