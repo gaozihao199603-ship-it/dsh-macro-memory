@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 178.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1122.4 KB |
+| `lib/macro` | 60 | 1122.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -97,7 +97,7 @@
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
 | `lib/macro/slots.js` | 12.3 | `clausesOf:64` `timeOnlyOf:72` `timeInOf:80` `conclusionOf:86` `slotsOf:100` `SLOT_LABELS:152` `slotsLineOf:160` `saveSlots:187` `deleteSlots:216` `readSlots:232` `slotsNote:277` |
 | `lib/macro/snapshot.js` | 54.4 | `sqliteAvailable:70` `sqliteReason:75` `SNAPSHOT_KEEP:88` `SNAPSHOT_GAP_MS:90` `stampOf:97` `snapshotDir:113` `listSnapshots:147` `pruneSnapshots:174` `dataMtimeOf:195` `takeSnapshot:214` `VERSION_KEEP:294` `versionDir:297` `listVersionArchives:344` `pluginVersion:390` `archiveVersion:405` `humanBytes:468` `restoreHint:484` `SNAPSHOT_LEVELS:520` `openReadOnly:523` `withReadOnly:566` `readShape:584` `shapeDiff:622` `pickSnapshot:641` `compareWithLive:684` `pickByStamp:808` `restorePlan:837` `restoreMissingNote:937` `levelTally:946` `compareLines:965` `snapshotScope:1017` `humanStamp:1026` `readSnapshotPanel:1046` `createSnapshotGuard:1164` |
-| `lib/macro/spend.js` | 14.1 | `WASTE_MIN_HITS:33` `readSpend:84` `readSpendPanel:161` |
+| `lib/macro/spend.js` | 14.5 | `WASTE_MIN_HITS:35` `readSpend:86` `readSpendPanel:165` |
 | `lib/macro/store.js` | 12.1 | `macroHome:31` `dirKeyOf:50` `ledgerPath:67` `pendingPath:72` `neighborSeenPath:86` `neighborSuspectPath:102` `neighborFixesPath:116` `NEIGHBOR_SEEN_MAX_IDS:128` `pruneNeighborSeen:145` `readJsonlDetail:209` `readJsonl:244` `appendJsonlDetail:253` `appendJsonl:259` |
 | `lib/macro/supersede.js` | 18.2 | `SUPERSEDE_ROWS:15` `SUPERSEDE_MAX:16` `SUPERSEDE_SIM:17` `SUPERSEDE_REPEAT:18` `tokensOf:40` `conflictOf:186` `supersedeMode:230` `conflictCandidatesOf:240` `supersedeSuggestNote:281` `supersedeApplyLead:292` `DUP_HEAD:309` `DUP_TITLE:312` `duplicateCandidatesOf:322` `supersedeAdvice:360` |
 | `lib/macro/tokencost.js` | 4.9 | `COST_SHOW_MIN:24` `COST_HINT_MIN:27` `BUDGET_MIN:30` `estTokens:33` `fmtTokens:41` `budgetOf:56` `costSentence:81` `readCostTail:90` |
@@ -120,7 +120,7 @@
 
 | 工具 | 位置 |
 | --- | --- |
-| `memory_admin` | `lib/macro/defs/admin.js:595` |
+| `memory_admin` | `lib/macro/defs/admin.js:597` |
 | `memory_audit` | `lib/macro/defs/audit.js:872` |
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
 | `memory_link` | `lib/macro/defs/link.js:242` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 810.5 |
+| `docs/CHANGELOG.md` | 810.8 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 226.3 |
+| `docs/EVAL-CLAIMS.md` | 226.4 |
 | `docs/GLOSSARY.md` | 15.6 |
-| `docs/INTERNAL.md` | 2142.9 |
+| `docs/INTERNAL.md` | 2144.2 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

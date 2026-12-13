@@ -1,3 +1,13 @@
+## P196 · 额度账把别人 private 的标题、id 与注入次数都印出来（2026-12-14）
+
+**病。** `memory_admin(action="budget")` 直接按工作区读全库：`readSpend` 遍历七层、每行带 `id/title/content/hit_count/read_count`，面板原样念标题、`id=`、`22 字/条 × 9 次`，还给出「从没读过：`memory_update(id=…, status="archived")`」的出路建议。A 写的 private fact 在 B 眼里就是一段带 id 的完整账单——`memory_admin` 的 `inject` 面板早就传了 `hidden`，`budget` 这一支漏了。
+
+**改法**（`lib/macro/spend.js`、`lib/macro/defs/admin.js`，标 P196）：
+1. `readSpend(handle, { hidden })` 在算账前用 `hiddenHit` 跳过看不见的行——连「几条 / 多少字 / 注入过几次」都不进合计；`readSpendPanel` 增 `hidden` 并透传。
+2. `admin.js` 的 `budget` 传 `exec?.visibility?.hidden ?? null`，与 `inject` 同一个口径。
+
+**判据。** `tools/probe-spend.mjs` 25→28：K25 直调时 hidden 里的条目连标题带数字都不进榜（5 条 9,375 → 4 条 7,525）；K26 `memory_admin` 走 `exec.visibility.hidden` 同样过滤；K27 隐藏账里存 8 位短 id 也挡得住、且不误伤别的行。红证：stash 两个文件 → K25/K26/K27 三红（回执逐字含「贵的短条」与 9,375），恢复 28/28；引擎夹具里 B 调额度账从 `title: true id8: true` 变成 `false / false`。
+
 ## P195 · 巩固摘要把 private 材料的小标题带进了工作区（2026-12-14）
 
 **病。** A 写了 4 条 private lesson、关键词相同，自动巩固把它们的 `head` 拼成一条 topic 摘要。摘要按层默认（topic → workspace）落库，而且 `flow.tryCall('memory_remember')` 走的是上游工具本身、不经过本工具的 execute，`recordOwnerFor` 没被调用——摘要连 `mem_owner` 行都没有，读侧只能按默认放行。B 一搜就拿到「2026-12-14 · 巩固（p195）… - P195 私密三…」整段。

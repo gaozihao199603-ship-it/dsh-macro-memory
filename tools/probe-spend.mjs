@@ -229,6 +229,30 @@ ok('K21 拿不到工作区 → 独立文案，不装成「没花过」', S.readS
   )
 }
 
+// ── K25–K27 可见范围：别处 private 的条目不进这本账 ──────────────────────
+{
+  // [local-patch 2026-12-14 P196] 额度账原来只按工作区读全库：标题、id、注入次数都会印出来
+  const row = db.p("SELECT id FROM fact WHERE content LIKE '贵的短条%'").get()
+  const one = S.readSpendPanel({ workspace: ws, hidden: new Set([row.id]) })
+  ok(
+    'K25 hidden 里的条目连标题带数字都不进榜、不进合计（5 条 9,375 → 4 条 7,525）',
+    !one.body.includes('贵的短条') && !one.body.includes('1,850 字（估）') && one.body.includes('4 条 ·') && one.body.includes('7,525 字'),
+    one.body.split('\n')[1]?.trim(),
+  )
+  const viaAdmin = String(await adminOf().execute({ action: 'budget' }, { ...wsOf(ws), visibility: { hidden: new Set([row.id]) } }) ?? '')
+  ok(
+    'K26 memory_admin(action="budget") 按 exec.visibility.hidden 过滤，不是只在直调时生效',
+    !viaAdmin.includes('贵的短条') && viaAdmin.includes('4 条 ·'),
+    viaAdmin.split('\n')[1]?.trim(),
+  )
+  // 同毫秒写入的 id 前 8 位会撞（本夹具前几条就是），短 id 用例必须单独造一行
+  await new Promise((r) => setTimeout(r, 20))
+  db.insert({ level: 'fact', content: '短 id 用例：单独一行', project: '全局' })
+  const freshId = db.p("SELECT id FROM fact WHERE content = '短 id 用例：单独一行'").get().id
+  const short = S.readSpendPanel({ workspace: ws, hidden: new Set([freshId.slice(0, 8)]) })
+  ok('K27 隐藏账里存 8 位短 id 也挡得住（回执印的就是短 id），且不误伤别人', !short.body.includes('短 id 用例') && short.body.includes('贵的短条') && short.body.includes('5 条 ·'), `${freshId.slice(0, 8)} | ${short.body.split('\n')[1]?.trim()}`)
+}
+
 Meow.closeAllDbs?.()
 if (fail > 0) {
   console.log('\n失败清单：\n  - ' + bad.join('\n  - '))
