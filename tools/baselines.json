@@ -189,7 +189,8 @@
     "tools/probe-restore-live.mjs": 9,
     "tools/probe-dream-supersedes.mjs": 6,
     "tools/probe-dream-panel.mjs": 8,
-    "tools/probe-ambient-view.mjs": 6
+    "tools/probe-ambient-view.mjs": 6,
+    "tools/probe-audit-hidden.mjs": 5
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -378,7 +379,8 @@
     "tools/probe-restore-live.mjs": 5822,
     "tools/probe-dream-supersedes.mjs": 768,
     "tools/probe-dream-panel.mjs": 268,
-    "tools/probe-ambient-view.mjs": 540
+    "tools/probe-ambient-view.mjs": 540,
+    "tools/probe-audit-hidden.mjs": 5816
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -567,6 +569,7 @@
     "tools/probe-restore-live.mjs": 30000,
     "tools/probe-dream-supersedes.mjs": 30000,
     "tools/probe-dream-panel.mjs": 30000,
-    "tools/probe-ambient-view.mjs": 30000
+    "tools/probe-ambient-view.mjs": 30000,
+    "tools/probe-audit-hidden.mjs": 30000
   }
 }
