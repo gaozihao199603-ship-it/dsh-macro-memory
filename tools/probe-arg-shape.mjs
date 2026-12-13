@@ -97,6 +97,18 @@ ok(actArr2.text.includes('action 要给成字符串') && actArr2.text.includes('
 const actMissing = await call('memory_admin', {})
 ok(actMissing.text.includes('缺少必填参数 action') && !actMissing.text.includes('[object Object]'), 'P180c 真没给由必填校验说清（正对照）', actMissing.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P181] project / group / kind / since / until：数组被 String() 拍平后看起来像真筛了。
+const sProj = await call('memory_search', { query: 'P149 甲', project: ['shape149'] })
+ok(sProj.text.includes('project 给的是数组：按里面的「shape149」查了'), 'P181a search 的单元素 project 数组要带说明转换', sProj.text.slice(0, 200))
+const pGroup = await call('memory_project', { project: 'shape149', group: ['docs'] })
+ok(pGroup.text.includes('group 要给成字符串') && pGroup.text.includes('组名不是列表'), 'P181b project 的 group 收到数组既有守卫仍生效（正对照）', pGroup.text.slice(0, 200))
+const aKind = await call('memory_admin', { action: 'hygiene', kind: ['stale'] })
+ok(aKind.text.includes('kind 要给成字符串'), 'P181c hygiene 的 kind 收到数组要说形状', aKind.text.slice(0, 200))
+const aSince = await call('memory_admin', { action: 'dream', since: [2026] })
+ok(aSince.text.includes('since 要给成字符串'), 'P181d 整理账的 since 收到数组要说形状', aSince.text.slice(0, 200))
+const aUntil = await call('memory_admin', { action: 'dream', until: { d: 1 } })
+ok(aUntil.text.includes('until 要给成字符串'), 'P181e 整理账的 until 收到对象要说形状', aUntil.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

@@ -1,5 +1,12 @@
 # 内部日志（INTERNAL）
 
+## P181 · 体检与整理账的过滤参数被 String() 拍平（2026-12-14）
+
+- 病：`memory_admin({action:"hygiene", kind:["stale"]})` 以前 `String()` 成「stale」照样跑；`{action:"dream", since:[2026]}` 拍平成「2026」再报「按时间筛的写法被打回」。两种都像用户给的名字，实际是形状不对。
+- 改法：`lib/macro/defs/admin.js` 的 `guardHygiene` 与 `dream` 分支在 `String()` 前判 `kind`/`since`/`until`，非字符串抛 `shapeArgError`（「这次体检没有跑」/「没有翻整理账」）。
+- 顺带核对（不是缺陷）：`memory_search` 的 `project` 单元素数组由 `normalizeFilterArgs` 带说明转串、多元素直接拒；`memory_project` 的 `group` 数组早有「组名不是列表」守卫。两条都写成正对照，防止以后被改掉。
+- 判据：`tools/probe-arg-shape.mjs` 31→36（P181a–e）。红证 stash `lib/macro/defs/admin.js` → P181c/d/e 红，恢复 36/36。
+
 ## P180 · admin 的 action 收到对象，印成「[object Object]」（2026-12-14）
 
 - 病：`memory_admin({action:{a:1}})` 在 `execute` 里先 `String(args.action)`，回执成了「未知 action=[object Object]」——读者会以为那是自己给的名字，实际是形状不对的占位符。数组同样被拍平成 `hygiene`，看起来像认识。
