@@ -83,6 +83,25 @@ check('C2b 点名的正是接手那条', String(late?.text ?? '').includes(idNew
 const now = await call('memory_read', { id: idOld })
 check('C3 不带 as_of 仍按现在算', String(now?.text ?? '').includes('已被人接手'))
 
+// ── P97：as_of 的邻居也要按那一刻取 ───────────────────────────────────────
+const p97 = { project: 'p97', importance: 2, keywords: ['回溯邻居', 'as_of', '邻居', '时间线'] }
+const mk = (content) => call('memory_remember', { ...p97, content })
+await mk('回溯邻居甲：发布窗口在凌晨两点。')
+await new Promise((r) => setTimeout(r, 40))
+const r97b = await mk('回溯邻居乙（旧文）：回滚演练在周五。')
+const id97b = idOf(r97b?.text)
+await new Promise((r) => setTimeout(r, 60))
+const p97b = Date.now()
+await new Promise((r) => setTimeout(r, 40))
+await mk('回溯邻居丙：这条写于回溯时刻之后。')
+await call('memory_update', { id: id97b, content: '回溯邻居乙（新文）：回滚演练改到周六。' })
+const p97B = await call('memory_search', { query: '回溯邻居', as_of: new Date(p97b).toISOString(), context: 2, k: 5, min_rel: 0 })
+const p97BText = String(p97B?.text ?? '')
+check('N1 as_of 的回执里不许出现回溯时刻之后才写的邻居', !p97BText.includes('回溯邻居丙'), p97BText.split('\n').find((l) => l.includes('回溯邻居丙')) ?? '')
+check('N2 as_of 的邻居要按那一刻的版本：旧文在、新文不在', p97BText.includes('旧文') && !p97BText.includes('新文'), p97BText.split('\n').find((l) => l.includes('回溯邻居乙')) ?? '')
+const p97Now = await call('memory_search', { query: '回溯邻居', context: 2, k: 5 })
+check('N3 不带 as_of 时照旧带邻居（正对照）', String(p97Now?.text ?? '').includes('回溯邻居丙'))
+
 engine.close()
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILURE(S)`)
 process.exit(failures === 0 ? 0 : 1)

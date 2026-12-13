@@ -173,7 +173,7 @@
     "tools/probe-blueprint-validity.mjs": 9,
     "tools/probe-bench-source.mjs": 4,
     "tools/probe-read-history.mjs": 8,
-    "tools/probe-chain-asof.mjs": 8
+    "tools/probe-chain-asof.mjs": 11
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -346,7 +346,7 @@
     "tools/probe-blueprint-validity.mjs": 5257,
     "tools/probe-bench-source.mjs": 5266,
     "tools/probe-read-history.mjs": 5238,
-    "tools/probe-chain-asof.mjs": 853
+    "tools/probe-chain-asof.mjs": 1071
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,

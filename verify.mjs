@@ -9472,7 +9472,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   const probeSrc123 = readFileSync(join(root, 'tools', 'probe-fusion.mjs'), 'utf8')
   check(
     'CT 上下文窗口: 只按 rowid 相邻取同层 active 行（不跨层、不把作废的邻居拼回来）',
-    meowSrc123.includes('adjacentWindows(entries, span = 1, hidden = null)') &&
+    meowSrc123.includes('adjacentWindows(entries, span = 1, hidden = null, asOfMs = null)') &&
       meowSrc123.includes("WHERE rowid < ? AND rowid >= ? AND status = 'active'") &&
       meowSrc123.includes("WHERE rowid > ? AND rowid <= ? AND status = 'active'"),
   )
@@ -9480,9 +9480,9 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     'CT 上下文窗口: 邻居每条只截 CTX_CHARS=200 字（上下文不是全文搬运）',
     meowSrc123.includes('var CTX_CHARS = 200;') &&
       meowSrc123.includes('chars.length > CTX_CHARS ? safeCut(full, CTX_CHARS - 1) + "…" : full') &&
-      meowSrc123.includes('adjacentWindows(entries, span = 1, hidden = null)') &&
+      meowSrc123.includes('adjacentWindows(entries, span = 1, hidden = null, asOfMs = null)') &&
       meowSrc123.includes('db.adjacentWindows(') &&
-      meowSrc123.includes('ctxSpan, hiddenOf(exec))'),
+      meowSrc123.includes('ctxSpan, hiddenOf(exec), asOfOn ? asOfMs : null)'),
   )
   check(
     'CT 上下文窗口: context 上限 3、默认 0（默认不查库、不拼字符串）',
@@ -9589,8 +9589,8 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     'DW 日期: 邻居窗口带 updated_at 并落 day（↑↓ 行才有日期可印）',
-    meowSrc125.includes('SELECT id, content, updated_at FROM ${table} WHERE rowid < ?') &&
-      meowSrc125.includes('day: stampDay(r.updated_at),'),
+    meowSrc125.includes('SELECT id, content, updated_at, created_at FROM ${table} WHERE rowid < ?') &&
+      meowSrc125.includes('day: stampDay(Number((at ?? r).updated_at) || Number(r.updated_at)),'),
   )
   check(
     'DW 日期: 版本与文档一起走（9.129 / 135）',
