@@ -166,7 +166,8 @@
     "tools/probe-cost-rotate.mjs": 7,
     "tools/probe-dream-empty.mjs": 10,
     "tools/probe-similar-hidden.mjs": 7,
-    "tools/probe-append-torn.mjs": 6
+    "tools/probe-append-torn.mjs": 6,
+    "tools/probe-clip.mjs": 12
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -332,7 +333,8 @@
     "tools/probe-cost-rotate.mjs": 70,
     "tools/probe-dream-empty.mjs": 728,
     "tools/probe-similar-hidden.mjs": 316,
-    "tools/probe-append-torn.mjs": 77
+    "tools/probe-append-torn.mjs": 77,
+    "tools/probe-clip.mjs": 65
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -498,6 +500,7 @@
     "tools/probe-cost-rotate.mjs": 30000,
     "tools/probe-dream-empty.mjs": 30000,
     "tools/probe-similar-hidden.mjs": 30000,
-    "tools/probe-append-torn.mjs": 30000
+    "tools/probe-append-torn.mjs": 30000,
+    "tools/probe-clip.mjs": 30000
   }
 }

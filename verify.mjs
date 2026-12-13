@@ -4613,7 +4613,8 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
       /export function cardTitle\(label, detail\)/.test(panelSrc60) &&
       /detail\.replace\(\/\\s\+\/g, ' '\)\.trim\(\)/.test(panelSrc60) &&
       /if \(flat\.length === 0\) return prefix/.test(panelSrc60) &&
-      /flat\.slice\(0, CARD_DETAIL_MAX\)/.test(panelSrc60) &&
+      /const short = clipText\(flat, CARD_DETAIL_MAX\)/.test(panelSrc60) &&
+      panelSrc60.includes("import { clipText } from './clip.js'") &&
       panelSrc60.includes('`${prefix}：${short}`'),
     'cardTitle',
   )
@@ -7474,7 +7475,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     'dream 展开: 原文照账本念（摘要 / 备注 / changes JSON），超长截断并报真实长度',
     panelSrc.includes('变化原文：') &&
       panelSrc.includes('const CAP = 1200') &&
-      panelSrc.includes('（前 ${CAP} 字符，共 ${raw.length} 字符）') &&
+      panelSrc.includes('（前 ${CAP} 字符，共 ${charCount(raw)} 字符）') &&
       panelSrc.includes("'（这一条没有摘要）'") &&
       panelSrc.includes("'（这一条没写备注）'"),
   )
@@ -8628,7 +8629,8 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     !readSrc112.includes('said.slice') &&
       !readSrc112.includes('picked.text.slice') &&
       !readSrc112.includes('withTail.slice') &&
-      readSrc112.includes('${first.slice(0, SKELETON_HEAD)}…'),
+      readSrc112.includes('const head = clipText(first, SKELETON_HEAD)') &&
+      readSrc112.includes("import { clipText } from '../clip.js'"),
   )
   check(
     '读预算: 正文装不下就只给骨架，并把缺口与三条出路写清（多少字、≥多少、先搜摘要）',
