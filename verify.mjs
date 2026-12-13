@@ -9194,7 +9194,8 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     '取代: dream 的催办不再只劝，还给出一行能照抄的调用样子（劝办要给得起的动作）',
-    ledgerSrc117.includes('一次做完：memory_remember(…, supersedes: ["') &&
+    ledgerSrc117.includes('一次做完：${supersedeCommandOf(worst.p.a)}') &&
+      ledgerSrc117.includes('supersedes: ["${String(id ?? \'\')}"]') &&
       ledgerSrc117.includes('旧条目不会消失，反悔可改回 active。') &&
       ledgerSrc117.includes('同一对不会因为多报几次变得清楚'),
   )

@@ -186,7 +186,8 @@
     "tools/probe-link-pending.mjs": 5,
     "tools/probe-import-coerce.mjs": 12,
     "tools/probe-import-links.mjs": 13,
-    "tools/probe-restore-live.mjs": 9
+    "tools/probe-restore-live.mjs": 9,
+    "tools/probe-dream-supersedes.mjs": 6
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -372,7 +373,8 @@
     "tools/probe-link-pending.mjs": 6290,
     "tools/probe-import-coerce.mjs": 485,
     "tools/probe-import-links.mjs": 1105,
-    "tools/probe-restore-live.mjs": 5822
+    "tools/probe-restore-live.mjs": 5822,
+    "tools/probe-dream-supersedes.mjs": 768
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -558,6 +560,7 @@
     "tools/probe-link-pending.mjs": 30000,
     "tools/probe-import-coerce.mjs": 30000,
     "tools/probe-import-links.mjs": 30000,
-    "tools/probe-restore-live.mjs": 30000
+    "tools/probe-restore-live.mjs": 30000,
+    "tools/probe-dream-supersedes.mjs": 30000
   }
 }
