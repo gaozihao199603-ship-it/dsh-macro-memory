@@ -314,6 +314,26 @@ ok('S11 拿不到工作区 → no-ws', S.takeSnapshot({ workspace: '   ' }).stat
       !blindPanel.body.includes('别人的私事') && blindPanel.body.includes('可见条目') && openPanel.body.includes('别人的私事'),
       blindPanel.body.split('\n').filter((l) => l.includes('新写的例如')).join(' | ').slice(0, 160),
     )
+
+    // [P141] 加了/少了多少条也按可见性算：原来 live.total 是整库 4 条，
+    // 「一致：4 条」里混着别人的 private，既多报数又和「新写 1 条」对不上账。
+    ok(
+      'P141a 对比的总数按可见性收窄：现库 3 条 / 快照 2 条，并标 scoped',
+      blind.live.total === 3 && blind.snapshot.total === 2 && blind.scoped === true && open.live.total === 4 && !open.scoped,
+      JSON.stringify({ blindLive: blind.live?.total, blindSnap: blind.snapshot?.total, scoped: blind.scoped, openLive: open.live?.total }),
+    )
+    const blindLines = S.compareLines(blind).join('\n')
+    const openLines = S.compareLines(open).join('\n')
+    ok(
+      'P141b 面板说清条数口径，且不再出现整库的 4 条',
+      blindLines.includes('按你能看到的算') && !blindLines.includes('现库 4 条') && openLines.includes('现库 4 条'),
+      blindLines.slice(0, 200),
+    )
+    ok(
+      'P141c 没有隐藏账时不加口径说明（正对照）',
+      !openLines.includes('按你能看到的算') && openLines.includes('之后新写 2 条'),
+      openLines.slice(0, 160),
+    )
   }
 
   // 一份都没有 / 一份都打不开
