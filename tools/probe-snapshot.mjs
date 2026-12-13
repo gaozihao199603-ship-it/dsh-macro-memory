@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 探针：记忆库快照（0.6.68）
  *
  * 为什么要有这一支：9.267 那次事故里，插件的记忆库被一个开发脚本用自己的空壳 fixture 盖掉，
@@ -23,6 +23,10 @@ import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+
+// W 段的夹具版本号（历史值，与插件当前版本无关）
+const V_A = '0.0.2'
+const V_B = '0.0.1'
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'macro-probe-snapshot-'))
 process.env.DSH_HOME = join(tmpRoot, 'home')
