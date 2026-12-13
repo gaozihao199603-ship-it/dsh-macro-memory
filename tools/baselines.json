@@ -173,7 +173,8 @@
     "tools/probe-blueprint-validity.mjs": 9,
     "tools/probe-bench-source.mjs": 4,
     "tools/probe-read-history.mjs": 8,
-    "tools/probe-chain-asof.mjs": 11
+    "tools/probe-chain-asof.mjs": 11,
+    "tools/probe-asof-scope.mjs": 9
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -346,7 +347,8 @@
     "tools/probe-blueprint-validity.mjs": 5257,
     "tools/probe-bench-source.mjs": 5266,
     "tools/probe-read-history.mjs": 5238,
-    "tools/probe-chain-asof.mjs": 1071
+    "tools/probe-chain-asof.mjs": 1071,
+    "tools/probe-asof-scope.mjs": 5225
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -519,6 +521,7 @@
     "tools/probe-blueprint-validity.mjs": 30000,
     "tools/probe-bench-source.mjs": 30000,
     "tools/probe-read-history.mjs": 30000,
-    "tools/probe-chain-asof.mjs": 30000
+    "tools/probe-chain-asof.mjs": 30000,
+    "tools/probe-asof-scope.mjs": 30000
   }
 }
