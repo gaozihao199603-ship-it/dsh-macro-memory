@@ -109,6 +109,25 @@ ok(aSince.text.includes('since 要给成字符串'), 'P181d 整理账的 since �
 const aUntil = await call('memory_admin', { action: 'dream', until: { d: 1 } })
 ok(aUntil.text.includes('until 要给成字符串'), 'P181e 整理账的 until 收到对象要说形状', aUntil.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P183] 布尔开关的字符串词：expand:"false" 以前按默认（开）算，history:"true" 被当没给。
+const sFalse = await call('memory_search', { query: 'P149 甲', expand: 'false' })
+ok(sFalse.text.includes('expand 给的是「false」，按 false 处理了'), 'P183a expand 的 "false" 按字面关掉', sFalse.text.slice(0, 240))
+ok(!sFalse.text.includes('expand 给的是「false」，不是 true/false'), 'P183b 不许把明确的 false 说成没给', sFalse.text.slice(0, 240))
+const sMaybe = await call('memory_search', { query: 'P149 甲', expand: 'maybe' })
+ok(sMaybe.text.includes('不是 true/false') && sMaybe.text.includes('按默认处理'), 'P183c 含糊的值仍按默认并说明（正对照）', sMaybe.text.slice(0, 240))
+const longText = 'P183 缩小夹具：这一版正文故意写长一些，后面要把它改短三成以上'
+const shortW = await call('memory_remember', { content: longText, project: 'shape149', keywords: ['p183'], importance: 2 })
+const shortId = /id=([0-9a-z-]+)/.exec(shortW.text)?.[1] ?? ''
+await call('memory_update', { id: shortId, content: 'P183 第二版：短一些但仍算正文。' })
+const histTrue = await call('memory_read', { id: shortId, history: 'true', neighbors: 0 })
+ok(histTrue.text.includes('版本历史'), 'P183d read 的 history:"true" 要真的取历史', histTrue.text.slice(0, 240))
+const histFalse = await call('memory_read', { id: shortId, history: 'false', neighbors: 0 })
+ok(!histFalse.text.includes('版本历史'), 'P183e history:"false" 不许当没给', histFalse.text.slice(0, 240))
+const shrink = await call('memory_update', { id: shortId, content: '短', allowShrink: 'true' })
+ok(shrink.text.includes('已更新'), 'P183f allowShrink:"true" 要真的放行', shrink.text.slice(0, 240))
+const badProf = await call('memory_project', { project: 'shape149', profile: 'maybe' })
+ok(badProf.text.includes('要给成布尔值') && badProf.text.includes('布尔值'), 'P183g 含糊的 profile 要说清形状', badProf.text.slice(0, 240))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

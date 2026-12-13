@@ -10024,9 +10024,11 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   check('EY 三条补丁都能单独关掉回退', meowSrc133.includes('opts.coord === false') && meowSrc133.includes('opts.fieldBoost !== false') && meowSrc133.includes('opts.lengthOnBody === false'))
   check(
     'EY 星图扩散: 默认就扩散，只有 expand:false、as_of 回溯或 docScope 单篇才关；本地过滤交给节点核对',
-    searchSrc133.includes('const wantExpand = !asOfQuery && !docScopeOn && args.expand !== false') &&
+    searchSrc133.includes("const wantExpand = !asOfQuery && !docScopeOn && boolArg('memory_search', 'expand', args.expand, true)") &&
       searchSrc133.includes('filterGraphNodes(rawNodes, { filters, rows: loaded.rows })') &&
-      !searchSrc133.includes('args.expand === true || (args.expand !== false && hits === 0)'),
+      !searchSrc133.includes('args.expand === true || (args.expand !== false && hits === 0)') &&
+      searchSrc133.includes("boolArg('memory_search', 'expand', args.expand, true)") &&
+      /words\.get\(raw\.toLowerCase\(\)\)/.test(searchSrc133),
   )
 
   check('EY 反思·闸门: 不再因为「最后一步是 memory_* 」整轮免反思', !meowSrc133.includes('if (lastToolName !== void 0 && lastToolName.startsWith("memory_")) return;') && meowSrc133.includes('if (!sawNonMemory && INC.level === 0) return;'))

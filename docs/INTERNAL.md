@@ -1,3 +1,11 @@
+## P183 · 布尔开关收到字符串时静默反着做（2026-12-14）
+
+**病。** 五个入口各写各的布尔判断：`memory_search` 的 `expand:"false"` 被 `normalizeBoolArgs` 按默认（开）算，等于「关掉扩散」反而打开；`memory_read` 的 `history:"true"` 被 `=== true` 当成没给；`memory_update` 的 `allowShrink:"true"` / `rewrite:"true"` 与 `memory_admin` 的 `apply:"true"` 同样被 `=== true` 挡掉；`memory_project` 的 `profile:"maybe"` 在项目为空时从更早的出口直接返回，校验根本没跑到。
+
+**改法。** `lib/macro/shared.js` 新增 `boolArg(tool, field, raw, fallback)`：认布尔本身与 true/false/1/0/yes/no/on/off（忽略大小写与空白），含糊的值抛出「要给成布尔值」并说这次没照它做。`search.js` 的 `normalizeBoolArgs` 先按字面词认，含糊的才退回默认并在回执里点名；`expand` / `abstract` 的读取也走 `boolArg`。`read.js` 的 `history`、`update.js` 的 `allowShrink`/`rewrite`、`admin.js` 的 `apply`、`project.js` 的 `profile` 都改走同一个入口；`profile` 的形状校验上提到 project 的 execute 入口，早退分支不再绕过。
+
+**判据。** `tools/probe-arg-shape.mjs` 36→43：P183a/b 钉 `expand:"false"` 真关且不说成没给、P183c 含糊值按默认并说明（正对照）、P183d/e 钉 `history` 的 "true"/"false"、P183f 钉 `allowShrink:"true"`、P183g 钉 `profile` 含糊值在项目为空时也被拒。红证：stash 六个源码文件 → 4 红（a/b/d/g），恢复后 43/43。
+
 # 内部日志（INTERNAL）
 
 ## P181 · 体检与整理账的过滤参数被 String() 拍平（2026-12-14）
