@@ -115,6 +115,22 @@ async function ask(tool, extra = {}) {
   check('P1f 缓存同时记命中 id 与回执正文', raw.includes(ID1) && raw.includes('缓存探针正文一'))
 }
 
+// ── P7 库里新写一条：旧缓存必须立刻作废（P54）────────────────────
+{
+  const tool = toolWith('on')
+  const before = localCalls
+  db.insert({ id: 'pc000003aaaaaaaaaaaaaaaaaaaaaaaaaaa', level: 'fact', content: '缓存探针新增：部署窗口改到凌晨四点。', keywords: ['缓存', '新增'], importance: 2, status: 'active' })
+  const after = await ask(tool)
+  check('P7a 新写一条之后不再返回旧缓存', !after.includes('cached'), after.slice(0, 120))
+  check('P7b 失效后确实重查了一次', localCalls === before + 1, `calls=${localCalls}`)
+  const raw = existsSync(cacheFile) ? readFileSync(cacheFile, 'utf8') : ''
+  // 失效后同一问句又问了一次，会立刻按新库重新攒一份缓存：正文重新出现是对的，
+  // 要验的是这一份记下了库的写水位（老口径的条目没有这两项，下次读到时判不出来）。
+  const again = raw === '' ? {} : JSON.parse(raw).entries ?? {}
+  const fresh = Object.values(again).find((one) => one?.q === '缓存问句') ?? null
+  check('P7c 重建的缓存记下了条数与写水位', Number.isFinite(Number(fresh?.lib_count)) && Number.isFinite(Number(fresh?.lib_at)) && Number(fresh?.lib_count) > 0, JSON.stringify(fresh?.lib_count ?? null))
+}
+
 // ── P2 不同参数不能串用同一份缓存 ─────────────────────────────────
 {
   const tool = toolWith('on')
@@ -228,7 +244,17 @@ async function ask(tool, extra = {}) {
     visibility: { hidden: new Set([ID1.slice(0, 8)]) },
   }
   const row1 = db.findById(ID1)?.row ?? {}
+  // P54：合法记录还要带库的写水位；这里按当前库现拍一张，免得夹具本身被判失效。
+  let libCount = 0
+  let libAt = 0
+  for (const table of ['soul', 'user', 'project', 'fact', 'lesson', 'topic', 'rules']) {
+    const got = db.p(`SELECT COUNT(*) AS c, MAX(updated_at) AS m FROM ${table}`).get()
+    libCount += Number(got?.c ?? 0)
+    libAt = Math.max(libAt, Number(got?.m ?? 0))
+  }
   const rec = {
+    lib_count: libCount,
+    lib_at: libAt,
     at: Date.now(),
     workspace,
     // 前面几段跑过 dream：水位要取当前值，否则这里是 0，合法记录也会被判「整理跑过了」。
