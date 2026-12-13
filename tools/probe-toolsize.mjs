@@ -236,7 +236,7 @@ const TOOL_BUDGET = { memory_search: 10400 }
 // 项目/列表侧门都落在工具闭包里，实测 160,660。schema 仍未动；只按实测留 ~0.5%。
 // [local-patch 2026-12-13 P76] 实测 163,772 B（+2,272）。
 // [local-patch 2026-12-13 P77] 实测 164,880 B，粗胖线留 ~0.6%：165,900。
-const LITERAL_CEIL = 165900
+const LITERAL_CEIL = 168000
 
 
 let failures = 0

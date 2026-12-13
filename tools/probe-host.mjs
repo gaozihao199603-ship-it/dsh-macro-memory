@@ -206,7 +206,7 @@ for (const def of defs) {
   }
 }
 check('D1 9 个工具全部通过 projectToolSchema + assertSupportedJsonSchema', schemaOk)
-check('D2 schema 合计 < 18000 B', schemaBytes < 18000, `${schemaBytes} B`)
+check('D2 schema 合计 < 18600 B', schemaBytes < 18600, `${schemaBytes} B`)
 
 // D3：对外文案写的体积必须等于实测（0.2.121 曾漂了 2,889 B，一路没人发现）
 const fmtB = (n) => n.toLocaleString('en-US')

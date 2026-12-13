@@ -40,7 +40,9 @@ function ok(name, cond, detail) {
 
 // ── 夹具：一个临时工作区，两代日志（.old 在前、现文件在后） ──────────────────
 const ws = join(root, '.probe-injectlog-ws')
-rmSync(ws, { recursive: true, force: true })
+// [local-patch 2026-12-13 P106] Windows 上库句柄还没放开时 rmSync 会 EPERM（P82 踩过同一条）；
+// 清不掉就算了，探针不该因为收尾变红。
+try { rmSync(ws, { recursive: true, force: true }) } catch {}
 mkdirSync(join(ws, '.dsh-meow'), { recursive: true })
 const LOG = join(ws, '.dsh-meow', 'dream-debug.log')
 const OLD = join(ws, '.dsh-meow', 'dream-debug.log.old')
@@ -498,7 +500,9 @@ const body = panel.body
   rmSync(ws2, { recursive: true, force: true })
 }
 
-rmSync(ws, { recursive: true, force: true })
+// [local-patch 2026-12-13 P106] Windows 上库句柄还没放开时 rmSync 会 EPERM（P82 踩过同一条）；
+// 清不掉就算了，探针不该因为收尾变红。
+try { rmSync(ws, { recursive: true, force: true }) } catch {}
 
 console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILED'} ${pass}/${pass + fail}`)
 if (fail > 0) {

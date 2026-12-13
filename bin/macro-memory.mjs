@@ -1438,6 +1438,29 @@ async function cmdStats(args) {
   // 库账与星图账是两本账：先数库（只读条数），再问星图（可选面板）。
   const { libraryCounts, LIST_LEVELS } = await import('../lib/macro/list.js')
   const lib = libraryCounts(cwd, dir)
+  const dbPath = path.join(cwd, dir, 'memory.db')
+  // [local-patch 2026-12-13 P106] stats 说自己是只读的，但 loadEngine 会顺手把空库建出来：
+  // 空工作区跑一次 stats 就多一个 4 KB 的 memory.db，S1b 判据当场红。
+  // 库文件不在时连引擎都不起——要看的东西一样都没有，先把「不建库」这条守住。
+  if (!fs.existsSync(dbPath)) {
+    const missingNote = '库还没建，星图这次也没问（没有条目可连）。'
+    if (args.json === true) {
+      out(JSON.stringify({ version: readVersion(), workspace: cwd, dir, db: { path: dbPath, bytes: null }, library: lib, engine: null, panel: '', panelNote: missingNote }, null, 2))
+      return
+    }
+    out([
+      '宏记忆 · 库概况',
+      `  版本     ${readVersion()}`,
+      `  工作区   ${cwd}`,
+      `  库       ${dbPath}（文件还没建）`,
+      '  条数     0 条，库还没建——写第一条：macro-memory remember "……" --project 项目名',
+      '  引擎     没启动（库还没建：stats 只看不建，不为你看一眼就落一个空库）',
+      '',
+      '星图（宏记忆 · 星图）——这是「条目之间连过线」的图，不是库的条数账：',
+      `  ${missingNote}`,
+    ].join('\n'))
+    return
+  }
   const eng = await loadEngine(args)
   const engine = eng.stats()
   let panel = ''
@@ -1452,7 +1475,6 @@ async function cmdStats(args) {
       panelNote = `星图这次没取到：${String(err?.message ?? err)}`
     }
   }
-  const dbPath = path.join(cwd, dir, 'memory.db')
   let bytes = null
   try {
     bytes = fs.statSync(dbPath).size
