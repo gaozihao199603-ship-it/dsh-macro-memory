@@ -1,4 +1,4 @@
-﻿import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -42,6 +42,22 @@ const empty = await upd({ content: '' })
 ok(empty.includes('只有空白') && !empty.includes('只给了 id'), 'R5 空串同样说清，不许说只给了 id', empty.split('\n')[0])
 const real = await upd({ status: 'archived' })
 ok(real.includes('已更新') && !real.includes('只有空白'), 'R6 改状态照旧成功（正对照）', real.split('\n')[0])
+
+// ── P117 数组形态的过滤参数不许被静默忽略 ──
+const arrLevel = await run({ level: ['lesson'], expand: false })
+ok(!arrLevel.includes('轮换夹具') && arrLevel.includes('只在 lesson 层'), 'R7 level 给数组要真的只查那一层', arrLevel.split('\n')[0])
+ok(arrLevel.includes('数组') && arrLevel.includes('lesson'), 'R7b 并且说清「你是数组、按逗号串处理」', arrLevel.split('\n').slice(-2)[0])
+
+const emptyLevel = await run({ level: [], expand: false })
+ok(emptyLevel.includes('空数组') && emptyLevel.includes('轮换夹具'), 'R8 level 给空数组要说是「按没给算」', emptyLevel.split('\n').slice(-2)[0])
+
+const arrProject = await run({ project: ['圆'], expand: false })
+ok(arrProject.includes('轮换夹具') && arrProject.includes('按里面的「圆」'), 'R9 project 给单元素数组按那个项目查', arrProject.split('\n')[0])
+const twoProjects = await run({ project: ['圆', '方'], expand: false }).catch((err) => 'THROW ' + err.message)
+ok(twoProjects.startsWith('THROW') && twoProjects.includes('只认一个项目名'), 'R9b project 给多个要报错，不许悄悄挑一个', twoProjects.slice(0, 80))
+
+const listArr = await eng.call('memory_search', { query: '', mode: 'list', level: ['fact'], k: 5 }, exec).then((r) => String(r?.text ?? ''))
+ok(listArr.includes('level=fact') && listArr.includes('数组'), 'R10 mode=list 也认数组形态的 level', listArr.split('\n')[0])
 
 eng.close()
 try { rmSync(home, { recursive: true, force: true }) } catch {}
