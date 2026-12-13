@@ -118,6 +118,25 @@ check(
   wrote.status === 200 && String(wrote.json?.text ?? '').includes('已写入') && String(seen.text).includes('蓝鲸在深海'),
   String(wrote.json?.text ?? '').slice(0, 40).replace(/\n/g, ' '),
 )
+
+// [local-patch 2026-12-13 P72] 记忆必须能在界面里改：读原文、改正文、改完自己读得到。
+// 只加「改正文」这一条写入口（层/项目/状态不在这里动），因为它对应用户最常做的纠正。
+check(
+  'U11 详情里有改正文的入口（不是只能读的黑箱）',
+  page.text.includes('id="edtext"') && page.text.includes('id="edsave"') && page.text.includes('改这条的正文'),
+  'edtext / edsave / 标题都在',
+)
+const found = await postJson('/api/call', { tool: 'memory_search', args: { query: '蓝鲸', k: 5 } })
+const hitId = String(found.json?.text ?? '').match(/\[([0-9a-z]{8})[0-9a-z-]*\]/)?.[1] ?? ''
+const edited = hitId
+  ? await postJson('/api/call', { tool: 'memory_update', args: { id: hitId, content: '界面改过的：蓝鲸把键盘敲进了海底，宿主该读到这一句。' } })
+  : { status: 0, json: {} }
+const after = hitId ? await postJson('/api/call', { tool: 'memory_search', args: { query: '蓝鲸', k: 5 } }) : { json: {} }
+check(
+  'U12 改正文真的落到库里（回执与随后的检索都说新的）',
+  hitId !== '' && edited.status === 200 && String(after.json?.text ?? '').includes('界面改过的') && !String(after.json?.text ?? '').includes('蓝鲸在深海里敲了一下键盘'),
+  `id ${hitId || '无'} · ${String(edited.json?.text ?? '').slice(0, 40).replace(/\n/g, ' ')}`,
+)
 check('U7 界面自己起的服务不写发现文件', !existsSync(join(dataDir, 'serve.json')), `serve.json 不存在（upstream ${state.upstream?.mode}）`)
 
 // 借现成 serve：起一个真服务，界面应切成 shared；关界面不许把别人的服务带走
