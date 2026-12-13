@@ -699,6 +699,14 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   const plainDb = join(wsQ, '.dsh-meow', 'memory.db')
   const ownerPlain = existsSync(plainDb) ? ownerOf(plainDb, 'P38 旧默认探针') : ''
   check('C19c 没配置 agent.id 时沿用旧默认 cli（老库归属不换人）', ownerPlain === 'cli', ownerPlain || '（库里没有这条）')
+
+  // [P52] `--agent` 是所有子命令都收的旗标，以前只有 init / attach 真读它。
+  runCliCfg(cfgCodex, ['remember', 'P52 旗标探针：显式 --agent 要盖过配置', '--project', '全局', '--keywords', '探针,归属', '--agent', 'reviewer'], wsP)
+  const ownerFlag = existsSync(memX) ? ownerOf(memX, 'P52 旗标探针') : ''
+  check('C19d 显式 --agent 盖过配置里的 agent.id（这次归属是 reviewer）', ownerFlag === 'reviewer', ownerFlag || '（库里没有这条）')
+  runCliCfg(cfgPlain, ['remember', 'P52 旗标探针：没配置时显式 --agent 也生效', '--project', '全局', '--keywords', '探针,归属', '--agent', 'reviewer'], wsQ)
+  const ownerFlagPlain = existsSync(plainDb) ? ownerOf(plainDb, 'P52 旗标探针') : ''
+  check('C19e 没配置 agent.id 时，显式 --agent 也不许落回 cli', ownerFlagPlain === 'reviewer', ownerFlagPlain || '（库里没有这条）')
 }
 
 // ── C20 全局目录不接受「含糊的路径」：相对路径当场拒绝，被拒的绝对路径要报实况（P39） ──

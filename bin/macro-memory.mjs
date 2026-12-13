@@ -167,7 +167,7 @@ update / forget 选项：
   --install-agent     serve：装成用户级后台服务（launchd / systemd --user / 计划任务）
   --uninstall-agent   serve：卸掉后台服务（只删服务定义，不碰记忆库）
   --open              ui：打开系统默认浏览器
-  --agent <名字>      attach 时自报的名字（同一份库靠它区分谁写的）
+  --agent <名字>      这次调用自报的名字（remember/update/search 等都认；不给就用配置里的 agent.id）
   --label <名字>      init / trust 时写进配置的 agent 标签
   --force             snapshot now：库没变也打一份；serve：明知上一个 serve 还答得动也要接管（危险）
   --version           只打版本号就退出（脚本里判断装的是哪一版）
@@ -405,8 +405,12 @@ function engineOptions(args) {
   const homeDir = typeof args['home-dir'] === 'string' ? args['home-dir'] : config.homeDir
   if (typeof homeDir === 'string' && homeDir.length > 0) opts.homeDir = homeDir
   // 配置了 agent.id 就以它为准；没配置的沿用旧默认 cli，老库里记在 cli 名下的条目不会平白换人。
+  // [local-patch 2026-12-13 P52] `--agent` 是所有子命令都收的旗标（help 里也印着），但以前只有
+  // init / attach 真读它，remember / update / search 传了会被静默丢掉——自报的身份不生效，
+  // 归属还是配置里那个。这里按「旗标 > 配置 > 默认」排，显式给了就以显式为准。
+  const flagAgent = typeof args.agent === 'string' ? args.agent.trim() : ''
   const configuredAgent = config.agent && typeof config.agent.id === 'string' ? config.agent.id.trim() : ''
-  opts.agentId = configuredAgent !== '' ? configuredAgent : 'cli'
+  opts.agentId = flagAgent !== '' ? flagAgent : configuredAgent !== '' ? configuredAgent : 'cli'
   if (config.engines && config.engines.meow && typeof config.engines.meow === 'object') opts.meow = { ...config.engines.meow }
   if (config.macro && typeof config.macro === 'object') opts.macro = { ...config.macro }
   if (args['no-nebula'] === true) opts.withNebula = false
