@@ -66,6 +66,16 @@ ok(!docArr.text.includes('关于：p149'), 'P168b 形状不对不许照样跑普
 const listDocArr = await call('memory_search', { mode: 'list', docScope: ['shape149'] })
 ok(listDocArr.text.includes('docScope 要给成字符串'), 'P168c list 模式同样不许忽略 docScope 的形状', listDocArr.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P174] patch 给错形状时，以前 filter 成空数组，回执说「只给了 id」。
+const patchStr = await call('memory_update', { id, patch: '旧句=>新句' })
+ok(patchStr.text.includes('patch 要给成数组') && !patchStr.text.includes('只给了 id'), 'P174a patch 收到字符串要说形状', patchStr.text.slice(0, 200))
+const patchEmpty = await call('memory_update', { id, patch: [] })
+ok(patchEmpty.text.includes('空数组') && !patchEmpty.text.includes('只给了 id'), 'P174b 空数组要说清没有一句要改', patchEmpty.text.slice(0, 200))
+const patchMixed = await call('memory_update', { id, patch: [{ find: 'P149 甲', replace: 'P149 甲' }, '旧=>新'] })
+ok(patchMixed.text.includes('不是「{find') && patchMixed.text.includes('1 条'), 'P174c 数组里混了非对象要指出来', patchMixed.text.slice(0, 200))
+const patchOk = await call('memory_update', { id, patch: [{ find: 'P149 甲', replace: 'P149 乙' }] })
+ok(patchOk.text.includes('已更新'), 'P174d 正常 patch 照旧生效（正对照）', patchOk.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
