@@ -209,6 +209,13 @@ const topicW = await call('memory_remember', { content: 'P190 目标句正对照
 const topicId = /id=([0-9a-z-]+)/.exec(topicW.text)?.[1] ?? ''
 const goalOk = await call('memory_update', { id: topicId, goal: '新目标句' })
 ok(!goalOk.text.includes('goal 要给成'), 'P190d goal 给字符串照常（正对照）', goalOk.text.slice(0, 200))
+// [local-patch 2026-12-14 P192] status 同值不许假装改过、顶 updated_at。
+const stSame = await call('memory_update', { id, status: 'active' })
+ok(stSame.text.includes('status 已经是 active') && !stSame.text.includes('✅ 已更新'), 'P192a status 同值要说没动', stSame.text.slice(0, 220))
+const stReal = await call('memory_update', { id, status: 'stale' })
+ok(stReal.text.includes('✅ 已更新') && stReal.text.includes('status'), 'P192b 真改 status 照常（正对照）', stReal.text.slice(0, 200))
+const stStale = await call('memory_update', { id, status: 'stale' })
+ok(stStale.text.includes('status 已经是 stale'), 'P192c 再给同一个值仍说没动', stStale.text.slice(0, 200))
 
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)

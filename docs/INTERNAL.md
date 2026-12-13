@@ -1,3 +1,11 @@
+## P192 · status 给的是同一个值，也被当成「改过了」（2026-12-14）
+
+**病。** `memory_update({id, status:'active'})` 对一条本来就是 active 的行照样走写库，回「✅ 已更新（fact …）：status。」——`updated_at` 被顶到当前，`memory_search({mode:'list', sort:'recent'})` 把这条排到前面，读起来像「刚改过」。同值重试（网络抖动后重发）会反复制造这种假更新。
+
+**改法。** `lib/macro/defs/update.js` 在 payload 之前读当前行（标 P192）：`status` 与库里一致且没带别的字段 → 直接回「这次没改：status 已经是 X，没有重复写一遍（updated_at 也没动）」；带了别的字段 → 只把 status 从 payload 里去掉，其余照写。`lib/macro/revisions.js` 的 `currentRow` 行对象补一个 `status` 字段（只增不改，别的调用方读取不受影响）。
+
+**判据。** `tools/probe-arg-shape.mjs` 72→75：P192a 同值说没动且不含「✅ 已更新」；P192b 真改（active→stale）照常回「✅ 已更新」；P192c 再给同一个 stale 仍说没动。红证：stash `update.js` + `revisions.js` → P192a/c 两红（逐字回「✅ 已更新」），恢复 75/75。
+
 ## P190 · update 把「改不了的字段」说成「没给」（2026-12-14）
 
 **病。** `memory_update({id, subcategory:7})`、`{docId:8}`、`{docTitle:9}`、`{corrected:'yes'}`、`{goal:456}`、`{expires_hint:123}` 六种都给同一句「这次什么都没改：一个能写进库的字段都没有。（只给了 id，别的字段一个都没带。）」。但 where：前四个 field 根本不在 update 的 payload 里（只有 remember 能定），`goal` 是合法字段但数字被层校验挡下、`expires_hint` 只认字符串——三种完全不同的原因被压成同一句「没给」。

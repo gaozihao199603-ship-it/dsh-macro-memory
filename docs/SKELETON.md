@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 178.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1119.7 KB |
+| `lib/macro` | 60 | 1120.6 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -91,7 +91,7 @@
 | `lib/macro/reclaim.js` | 11.5 | `SESSIONS_DIR:25` `SESSIONS_ARCHIVE_DIR:27` `SESSIONS_KEEP_DAYS:29` `SESSIONS_MAX_FILES:31` `SESSIONS_PROTECT_MS:33` `sessionsRoot:42` `stampText:50` `sessionsArchiveRoot:62` `planSessionPrune:88` `applySessionPrune:168` `reclaimText:233` |
 | `lib/macro/redact.js` | 8.0 | `REDACT_MODES:17` `REDACT_TOOLS:23` `REDACT_RULE_COUNT:69` `scanSecrets:82` `redactText:114` `maybeRedact:151` |
 | `lib/macro/render.js` | 1.1 | `errText:9` `renderToolText:15` |
-| `lib/macro/revisions.js` | 15.6 | `dropPrivateEraHistory:54` `resyncValidityCurrent:78` `currentRow:115` `applyPatches:153` `appendTo:178` `shrinkGuard:190` `REWRITE_MIN:209` `rewriteGuard:211` `saveRevision:226` `revisionCount:265` `listRevisions:277` `revisionContent:298` `revisionNote:320` |
+| `lib/macro/revisions.js` | 15.6 | `dropPrivateEraHistory:54` `resyncValidityCurrent:78` `currentRow:115` `applyPatches:154` `appendTo:179` `shrinkGuard:191` `REWRITE_MIN:210` `rewriteGuard:212` `saveRevision:227` `revisionCount:266` `listRevisions:278` `revisionContent:299` `revisionNote:321` |
 | `lib/macro/secret.js` | 5.5 | `secretKindLabel:46` `recordSecretHits:62` `secretNote:87` `importSecretNote:110` |
 | `lib/macro/shared.js` | 8.3 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `hiddenHit:30` `shapeOf:52` `shapeArgError:60` `boolArg:74` `safeJson:86` `pick:95` `countParam:117` `neighborSection:150` `neighborGapNote:164` |
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 809.9 |
+| `docs/CHANGELOG.md` | 810.1 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 225.4 |
+| `docs/EVAL-CLAIMS.md` | 225.7 |
 | `docs/GLOSSARY.md` | 15.6 |
-| `docs/INTERNAL.md` | 2137.7 |
+| `docs/INTERNAL.md` | 2138.9 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

@@ -10447,8 +10447,8 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     'FQ 口径: 它们只在融合层消费，不进 pick 白名单（vendor 的 schema 是 additionalProperties:false，传下去会被打回）',
-    updSrc157.includes("pick({ ...args, content, project: projectArg }, ['id', 'content', 'status', 'importance', 'goal', 'project', 'keywords'])") &&
-      !/'patch'/.test(updSrc157.slice(updSrc157.indexOf('pick({ ...args, content, project: projectArg }'))),
+    updSrc157.includes("pick(payloadArgs, ['id', 'content', 'status', 'importance', 'goal', 'project', 'keywords'])") &&
+      !/'patch'/.test(updSrc157.slice(updSrc157.indexOf('pick(payloadArgs, ['), updSrc157.indexOf('pick(payloadArgs, [') + 400)),
   )
   check(
     'FQ 留底: 写之前先留底（写成功而留底失败＝改坏了没退路）',
