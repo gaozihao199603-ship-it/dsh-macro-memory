@@ -248,6 +248,26 @@ check(
     existsSync(join(pendingDir, client.DEAD_FILE)),
   `refused=${flushRefused.refused} dead=${flushRefused.dead}`,
 )
+// V9 [2026-12-13 P78] 死信不能只写不读：补交彻底失败的行要数得出来，
+// 下一次调用的回执也得自己说清「这几笔已经没写进库」，别等人以为队列迟早会补上。
+const deadDir = join(tmp, 'pending-f')
+mkdirSync(deadDir, { recursive: true })
+client.writeServeInfo(deadDir, { ...rogueInfo, pid: 424242 })
+client.enqueuePending(deadDir, { requestId: 'probe-f-1', tool: 'memory_remember', args: {}, at: Date.now() })
+const deadCall = await client.sharedCall({
+  dataDir: deadDir,
+  tool: 'memory_search',
+  args: { query: '死信探针' },
+  cwd: ws,
+  agentId: 'codex',
+  sessionId: 'probe-p78',
+})
+check('V9 死信条数数得出来', client.deadLetterCount(deadDir) === 1, `dead=${client.deadLetterCount(deadDir)}`)
+check(
+  'V9b 回执自己说清死信',
+  /另有 1 笔补交彻底失败/.test(String(deadCall.text)) && /pending\.dead\.jsonl/.test(String(deadCall.text)),
+  String(deadCall.text).split('\n').slice(-2).join(' / '),
+)
 await new Promise((resolve) => rogue.close(resolve))
 
 // V7：服务回来 → 补交

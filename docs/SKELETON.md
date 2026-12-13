@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 311.1 KB |
-| `lib/core` | 16 | 166.1 KB |
+| `lib/core` | 16 | 167.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
 | `lib/macro` | 59 | 1023.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -39,7 +39,7 @@
 | `lib/client.js` | 260.3 | — |
 | `lib/core/agents-file.js` | 4.8 | `DEFAULT_TARGETS:15` `resolveTargets:18` `applyBlock:76` `removeBlock:99` `inspectBlock:114` |
 | `lib/core/breadcrumb.js` | 6.6 | `BREADCRUMB_REL:26` `BREADCRUMB_CAP:27` `HEARTBEAT_MS:28` `breadcrumbFile:37` `makeBreadcrumbs:56` |
-| `lib/core/client.js` | 20.8 | `SERVE_FILE:27` `PENDING_FILE:29` `DEDUP_WINDOW:35` `DEAD_FILE:39` `serveFilePath:46` `pendingFilePath:50` `readServeInfo:55` `writeServeInfo:68` `removeServeInfo:98` `makeRequestId:110` `request:147` `discover:181` `enqueuePending:216` `readPending:231` `rewritePending:240` `pendingCount:255` `appendDeadLetter:263` `readOnlyOfflineText:277` `flushPending:295` `modeNote:358` `offlineText:363` `backlogText:377` `sharedCall:391` |
+| `lib/core/client.js` | 21.7 | `SERVE_FILE:27` `PENDING_FILE:29` `DEDUP_WINDOW:35` `DEAD_FILE:39` `serveFilePath:46` `pendingFilePath:50` `readServeInfo:55` `writeServeInfo:68` `removeServeInfo:98` `makeRequestId:110` `request:147` `discover:181` `enqueuePending:216` `readPending:231` `rewritePending:240` `pendingCount:255` `deadLetterCount:263` `appendDeadLetter:279` `readOnlyOfflineText:293` `flushPending:311` `modeNote:374` `offlineText:379` `backlogText:393` `sharedCall:407` |
 | `lib/core/config.js` | 8.2 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:133` `saveConfig:157` |
 | `lib/core/daemon.js` | 15.7 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:314` `daemonStatus:392` |
 | `lib/core/engine.js` | 28.8 | `DEFAULT_TOOL_WAIT_MS:36` `CORE_NAME:39` `makeExec:48` `createMacroEngine:107` |
@@ -200,14 +200,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 796.0 |
+| `docs/CHANGELOG.md` | 796.3 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 205.0 |
+| `docs/EVAL-CLAIMS.md` | 205.2 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2084.4 |
+| `docs/INTERNAL.md` | 2084.5 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

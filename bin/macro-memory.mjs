@@ -1668,6 +1668,9 @@ async function cmdAttach(args) {
     `  写者：      pid ${info.pid}`,
     `  这次补交：  ${done.sent} 条${done.left > 0 ? `，还剩 ${done.left} 条（服务那边还没写进去，下次再试）` : ''}`,
     `  队列：      ${client.pendingCount(dataDir)} 条待补交`,
+    ...(client.deadLetterCount(dataDir) > 0
+      ? [`  死信：      ${client.deadLetterCount(dataDir)} 条（${path.join(dataDir, client.DEAD_FILE)}）——补交彻底失败或服务端拒写，不会自动重试`]
+      : []),
   ].join('\n'))
   process.exit(0)
 }
@@ -1719,11 +1722,15 @@ async function cmdShare(args) {
     }
   }
   lines.push(`  待补交：    ${pending} 条${pending > 0 ? `（${path.join(dataDir, client.PENDING_FILE)}）` : ''}`)
+  const deadCount = client.deadLetterCount(dataDir)
+  if (deadCount > 0) {
+    lines.push(`  死信：      ${deadCount} 条（${path.join(dataDir, client.DEAD_FILE)}）——补交彻底失败或被拒写，不会自动重试`)
+  }
   if (mode === 'standalone') {
     lines.push('')
     lines.push('直连模式：功能一条不少，只是没有一个统一的写队列。要共享就 macro-memory serve。')
   }
-  out(args.json === true ? JSON.stringify({ mode, dataDir, info: info ? { pid: info.pid, url: info.url, startedAt: info.startedAt } : null, stats: found.stats ?? null, pending, reason: found.reason ?? null }, null, 2) : lines.join('\n'))
+  out(args.json === true ? JSON.stringify({ mode, dataDir, info: info ? { pid: info.pid, url: info.url, startedAt: info.startedAt } : null, stats: found.stats ?? null, pending, dead: deadCount, reason: found.reason ?? null }, null, 2) : lines.join('\n'))
   process.exit(mode === 'readonly' ? 1 : 0)
 }
 
