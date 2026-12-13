@@ -1,3 +1,11 @@
+## P190 · update 把「改不了的字段」说成「没给」（2026-12-14）
+
+**病。** `memory_update({id, subcategory:7})`、`{docId:8}`、`{docTitle:9}`、`{corrected:'yes'}`、`{goal:456}`、`{expires_hint:123}` 六种都给同一句「这次什么都没改：一个能写进库的字段都没有。（只给了 id，别的字段一个都没带。）」。但 where：前四个 field 根本不在 update 的 payload 里（只有 remember 能定），`goal` 是合法字段但数字被层校验挡下、`expires_hint` 只认字符串——三种完全不同的原因被压成同一句「没给」。
+
+**改法。** `lib/macro/defs/update.js` 在 patch 校验之后、payload 之前（标 P190）：①`WRITE_ONLY` 表（`subcategory` / `docId` / `docTitle` / `corrected` / `overwrite`）——给了就回「只在 memory_remember 写入时能定，memory_update 改不了它——这跟「没给」不是一回事，别的字段这次也一条没动」。②`goal` 非字符串 → 「goal 要给成字符串（新的目标句），你给的是 number」。③`expires_hint` 非字符串 → 「expires_hint 要给成字符串（到期提示，none 表示清除），你给的是 number」。
+
+**判据。** `tools/probe-arg-shape.mjs` 68→72：P190a `goal:456` 说形状且不含「只给了 id」；P190b `expires_hint:123` 同理；P190c `subcategory:7` 含「只在 memory_remember」；P190d `goal` 给字符串照常（正对照）。红证：stash `update.js` → P190a/b/c 三红（b/c 逐字回「只给了 id」），恢复 72/72。
+
 ## P189 · context 被 Number() 成 1，as_of 给数字被当成没给（2026-12-14）
 
 **病。** `memory_search({query, context:true})`：`contextClampNote` 用 `Number(raw)`，`Number(true)=1` 通过有限性检查、又是整数、落在 0–3 内，于是静默铺了 1 条邻居，一个字不说。`memory_search({query, as_of:20260101})`：所有分支都只看 `typeof args.as_of === 'string'`，数字被当成「没给」，照样查现在——调用方以为在看历史版本。

@@ -198,6 +198,18 @@ ok(!ctxZero.text.includes('context 要给成'), 'P189c context:0 不多话（正
 const asOfStr = await call('memory_search', { query: 'P149', as_of: '2026-01-01' })
 ok(!asOfStr.text.includes('as_of 要给成'), 'P189d as_of 给字符串照常（正对照）', asOfStr.text.slice(0, 160))
 
+// [local-patch 2026-12-14 P190] update 的写死字段与非字符串 goal / expires_hint 以前被静默丢掉。
+const goalNum = await call('memory_update', { id, goal: 456 })
+ok(goalNum.text.includes('goal 要给成') && !goalNum.text.includes('只给了 id'), 'P190a goal 给数字要说形状', goalNum.text.slice(0, 220))
+const expNum = await call('memory_update', { id, expires_hint: 123 })
+ok(expNum.text.includes('expires_hint 要给成') && !expNum.text.includes('只给了 id'), 'P190b expires_hint 给数字要说形状', expNum.text.slice(0, 220))
+const subNum = await call('memory_update', { id, subcategory: 7 })
+ok(subNum.text.includes('只在 memory_remember') && !subNum.text.includes('只给了 id'), 'P190c 写入专属字段要说「改不了」而不是「没给」', subNum.text.slice(0, 220))
+const topicW = await call('memory_remember', { content: 'P190 目标句正对照', project: 'p190', keywords: ['甲'], importance: 2, level: 'topic', goal: '原目标' })
+const topicId = /id=([0-9a-z-]+)/.exec(topicW.text)?.[1] ?? ''
+const goalOk = await call('memory_update', { id: topicId, goal: '新目标句' })
+ok(!goalOk.text.includes('goal 要给成'), 'P190d goal 给字符串照常（正对照）', goalOk.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
