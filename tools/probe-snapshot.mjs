@@ -473,6 +473,39 @@ ok('S11 拿不到工作区 → no-ws', S.takeSnapshot({ workspace: '   ' }).stat
   )
 }
 
+// ── P125 老快照里没有那几张表：不许念成「快照之后新写 N 条」 ──────────────────
+{
+  const { ws: ows, db: odb } = wsWith(2)
+  odb.insert({ level: 'rules', content: '规则甲：先备份再动手', project: '全局' })
+  odb.insert({ level: 'rules', content: '规则乙：删之前列清单', project: '全局' })
+  const snapDir = S.snapshotDir(ows)
+  mkdirSync(snapDir, { recursive: true })
+  const oldFile = join(snapDir, 'memory-20260101-000000.db')
+  const old = new DatabaseSync(oldFile)
+  old.exec('CREATE TABLE fact (id TEXT PRIMARY KEY, title TEXT, content TEXT, updated_at INTEGER)')
+  const facts = odb.db.prepare('SELECT id, title, content, updated_at FROM fact').all()
+  const ins = old.prepare('INSERT INTO fact (id, title, content, updated_at) VALUES (?,?,?,?)')
+  for (const f of facts) ins.run(f.id, f.title ?? '', f.content ?? '', Number(f.updated_at) || 0)
+  old.close()
+  const cmp = S.compareWithLive({ workspace: ows, dir: '.dsh-meow', file: oldFile })
+  ok(
+    'P125a 老快照缺 rules 表：这两条进 liveWithoutTable，不算「之后新写」',
+    cmp.status === 'ok' && cmp.liveWithoutTable?.total === 2 && cmp.added?.total === 0,
+    JSON.stringify({ added: cmp.added?.total, without: cmp.liveWithoutTable?.total, missing: cmp.snapshot?.missing }),
+  )
+  const text = S.compareLines(cmp, { stamp: '2026-01-01 00:00' }).join('\n')
+  ok('P125b 面板说清「快照里根本没这几张表」，不许出现「之后新写」', text.includes('快照没有的层里') && !text.includes('之后新写'), text)
+  // 正对照：一份齐全 schema 的快照不该出现这句话
+  const good = S.takeSnapshot({ workspace: ows, dir: '.dsh-meow', force: true })
+  const cmp2 = S.compareWithLive({ workspace: ows, dir: '.dsh-meow', file: good.file })
+  const text2 = S.compareLines(cmp2, { stamp: '齐全' }).join('\n')
+  ok(
+    'P125c 齐全 schema 的快照不多这句（正对照）',
+    cmp2.status === 'ok' && cmp2.liveWithoutTable === undefined && !text2.includes('快照没有的层里'),
+    text2,
+  )
+}
+
 // ── P123 最新那份快照坏了，不许继续拿它当「库没变」的基线 ─────────────────────
 {
   const { ws: bws, db: bdb } = wsWith(2)
