@@ -68,6 +68,12 @@ ok('C5b 并明说星图数字为空不代表库空', st.includes('星图数字�
 const statsGood = String((await engine.call('memory_admin', { action: 'stats' }, good))?.text ?? '')
 ok('C5c 正对照：好库的星图面板不加这句', !statsGood.includes('记忆库打不开'))
 
+const amb = engine.ambient({ cwd: badWs })
+ok('C6 坏库的注入取数不抛，退化为空', String(amb?.text ?? '') === '')
+ok('C6b 并说清「记忆库打不开、这次不注入」', String(amb?.why ?? '').includes('记忆库打不开') && String(amb?.why ?? '').includes('这次不注入'))
+const ambGood = engine.ambient({ cwd: goodWs })
+ok('C6c 正对照：好库的注入照常出内容或明确空库理由', String(ambGood?.why ?? '').includes('记忆库打不开') === false)
+
 engine.close()
 console.log(`\n${fails.length === 0 ? 'ALL PASS' : `${fails.length} failed`} — ${pass} passed`)
 process.exit(fails.length === 0 ? 0 : 1)
