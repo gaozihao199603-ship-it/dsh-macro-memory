@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { root } from './_root.mjs'
 
-const root = mkdtempSync(join(tmpdir(), 'p105-'))
-const home = join(root, 'home')
-const ws = join(root, 'ws')
+const box = mkdtempSync(join(tmpdir(), 'p105-'))
+const home = join(box, 'home')
+const ws = join(box, 'ws')
 mkdirSync(home, { recursive: true })
 mkdirSync(ws, { recursive: true })
 process.env.DSH_HOME = home
