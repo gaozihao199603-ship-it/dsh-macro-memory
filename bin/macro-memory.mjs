@@ -1357,7 +1357,7 @@ async function cmdImport(args) {
     process.exit(1)
   }
   if (r.status === 'need-apply') {
-    out(`${r.why}\n\n预览结果：会写 ${r.wouldInsert ?? '?'} 条，跳过 ${r.skipped} 条（同 id 已存在）`)
+    out([`${r.why}`, '', `预览结果：会写 ${r.wouldInsert ?? '?'} 条，跳过 ${r.skipped} 条（同 id 已存在）`, ...importRewriteNote(r)].join('\n'))
     process.exit(1)
   }
   if (r.status === 'empty') {
@@ -1374,6 +1374,7 @@ async function cmdImport(args) {
       `  会写：    ${r.wouldInsert ?? '?'} 条`,
       `  会跳过：  ${r.skipped} 条${r.skipped > 0 ? `（同 id 已经在库里${args.overwrite === true ? '' : '；要替换加 --overwrite'}）` : ''}`,
       `  印：      ${r.stamp}`,
+      ...importRewriteNote(r),
       '',
       `真写：macro-memory import "${file}" --apply=${r.stamp}`,
     ].join('\n'))
@@ -1383,9 +1384,27 @@ async function cmdImport(args) {
     `导入完成：写进 ${r.inserted} 条 · 跳过 ${r.skipped} 条${r.replaced > 0 ? ` · 替换 ${r.replaced} 条` : ''} · 连线 ${r.links} 条`,
     `  库：${r.dbPath}`,
     r.secretNote,
+    ...importRewriteNote(r),
     r.links > 0 ? '  连线已写进星图 sidecar，下一轮巡检（约 12 秒）会把它们收进图里。' : '',
   ].filter((x) => x !== '').join('\n'))
   process.exit(0)
+}
+
+// [local-patch 2026-12-13 P120] 导入时被兜底改写的字段与同文件重复的 id：逐行说清楚。
+function importRewriteNote(r) {
+  const lines = []
+  const co = Array.isArray(r.coerced) ? r.coerced : []
+  if (co.length > 0) {
+    lines.push(`  字段被改写：${co.length} 处（不是原样进库）`)
+    for (const c of co.slice(0, 8)) lines.push(`    第 ${c.line} 行 ${c.field}：${String(c.given)} → ${String(c.used)}（${c.why}）`)
+    if (co.length > 8) lines.push(`    另有 ${co.length - 8} 处没逐条列出`)
+  }
+  const dup = Array.isArray(r.duplicates) ? r.duplicates : []
+  if (dup.length > 0) {
+    lines.push(`  文件里同 id 重复：${dup.length} 条（只写第一条；--overwrite 也不会替换同一文件里刚写进去的那条）`)
+    for (const d of dup.slice(0, 5)) lines.push(`    第 ${d.line} 行：${d.id}`)
+  }
+  return lines
 }
 
 async function cmdDoctor(args) {

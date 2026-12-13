@@ -1,0 +1,62 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { root } from './_root.mjs'
+
+let pass = 0
+const fails = []
+const ok = (cond, name, extra = '') => {
+  if (cond) { pass += 1; console.log('PASS ' + name) }
+  else { fails.push(name); console.log('FAIL ' + name + (extra ? ' ' + extra : '')) }
+}
+
+const home = mkdtempSync(join(tmpdir(), 'probe-impc-'))
+process.env.DSH_HOME = home
+const ws = mkdtempSync(join(tmpdir(), 'probe-impc-ws-'))
+const ws2 = mkdtempSync(join(tmpdir(), 'probe-impc-ws2-'))
+const P = await import(pathToFileURL(join(root, 'lib', 'macro', 'portability.js')).href)
+const M = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
+
+const lines = [
+  JSON.stringify({ level: 'fact', content: 'P120 夹具一：状态写成 done', status: 'done', importance: 2.6 }),
+  JSON.stringify({ level: 'fact', content: 'P120 夹具二：状态带尾空格', status: 'archived ', importance: 99 }),
+  JSON.stringify({ level: 'fact', content: 'P120 夹具三：字段类型全不对', importance: 'abc', created_at: 'abc', keywords: 'k1,k2' }),
+  JSON.stringify({ level: 'fact', id: 'p120dup-0001', content: 'P120 夹具四：同 id 第一条', importance: 3 }),
+  JSON.stringify({ level: 'fact', id: 'p120dup-0001', content: 'P120 夹具四：同 id 第二条不该覆盖第一条', importance: 3 }),
+]
+const text = lines.join('\n') + '\n'
+const dry = P.importJsonl({ workspace: ws, text, dryRun: true })
+const co = dry.coerced ?? []
+const why = (field, line) => co.filter((c) => c.field === field && (line === undefined || c.line === line))
+
+ok(co.length === 7, 'I1 七处兜底全部记账（status×2 / importance×3 / keywords / created_at）', 'got ' + co.length + ' -> ' + JSON.stringify(co.map((c) => c.field)))
+ok(why('status', 1).some((c) => c.used === 'active' && String(c.given) === 'done'), 'I2 status:done 说清按 active 处理', JSON.stringify(why('status')))
+ok(why('status', 2).some((c) => c.used === 'archived' && c.why.includes('空白')), 'I3 status 带空白去掉后仍认得 archived', JSON.stringify(why('status', 2)))
+ok(why('importance').some((c) => c.given === 2.6 && c.used === 3 && c.why.includes('不是整数')), 'I4 importance 2.6 按整数 3 写并说明', JSON.stringify(why('importance')))
+ok(why('importance').some((c) => c.given === 99 && c.used === 5 && c.why.includes('1–5')), 'I5 importance 99 夹到 5 并说明', JSON.stringify(why('importance')))
+ok(why('keywords', 3).length === 1 && why('created_at', 3).length === 1, 'I6 keywords / created_at 类型不对各有交代', JSON.stringify(co.filter((c) => c.line === 3)))
+ok((dry.duplicates ?? []).length === 1 && dry.duplicates[0].line === 5, 'I7 同一文件里 id 重复要单独报，不混进「同 id 已存在」', JSON.stringify(dry.duplicates))
+
+const real = P.importJsonl({ workspace: ws, text, dryRun: false, apply: dry.stamp })
+const db = M.getDb(ws, '.dsh-meow')
+const rows = db.db.prepare('SELECT id, status, importance, keywords, created_at, content FROM fact ORDER BY rowid').all()
+const second = rows.find((r) => String(r.status) === 'archived')
+ok(real.status === 'imported' && real.coerced.length === 7, 'I8 真写的回执同样带七处改写', JSON.stringify({ status: real.status, n: (real.coerced ?? []).length }))
+ok(second && Number(second.importance) === 5, 'I9 尾空格那条真的进了 archived 层且重要度夹到 5', JSON.stringify(second))
+const dupRow = rows.filter((r) => String(r.content).includes('P120 夹具四'))
+ok(dupRow.length === 1 && String(dupRow[0].content).includes('第一条'), 'I10 同文件重复 id 只写第一条，第二条没覆盖它', JSON.stringify(dupRow.map((r) => r.content)))
+
+const roundTrip = P.exportMemories({ workspace: ws, format: 'jsonl' })
+const back = P.importJsonl({ workspace: ws2, text: roundTrip, dryRun: true })
+ok((back.coerced ?? []).length === 0, 'I11 自己导出的文件再导入不该有任何改写（正对照）', JSON.stringify((back.coerced ?? []).slice(0, 3)))
+
+const file = join(ws, 'p120-import.jsonl')
+writeFileSync(file, text, 'utf8')
+const out = execFileSync(process.execPath, [join(root, 'bin', 'macro-memory.mjs'), 'import', file], { cwd: ws, env: { ...process.env, DSH_HOME: home }, encoding: 'utf8' })
+ok(out.includes('字段被改写：7 处') && out.includes('第 1 行 status') && out.includes('文件里同 id 重复：1 条'), 'I12 CLI 预览把改写与重复逐行印出来', out.replace(/\n/g, ' | ').slice(0, 260))
+
+for (const d of [ws, ws2, home]) { try { rmSync(d, { recursive: true, force: true }) } catch {} }
+console.log(fails.length === 0 ? 'ALL PASS' : 'FAILURES: ' + fails.length)
+if (fails.length !== 0) process.exitCode = 1
