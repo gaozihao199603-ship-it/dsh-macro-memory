@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 175.7 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1099.6 KB |
+| `lib/macro` | 60 | 1103.1 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -93,7 +93,7 @@
 | `lib/macro/render.js` | 1.1 | `errText:9` `renderToolText:15` |
 | `lib/macro/revisions.js` | 12.9 | `currentRow:61` `applyPatches:99` `appendTo:124` `shrinkGuard:136` `REWRITE_MIN:155` `rewriteGuard:157` `saveRevision:172` `revisionCount:211` `listRevisions:223` `revisionContent:244` `revisionNote:266` |
 | `lib/macro/secret.js` | 5.5 | `secretKindLabel:46` `recordSecretHits:62` `secretNote:87` `importSecretNote:110` |
-| `lib/macro/shared.js` | 6.3 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `hiddenHit:30` `safeJson:50` `pick:59` `countParam:81` `neighborSection:110` `neighborGapNote:124` |
+| `lib/macro/shared.js` | 7.0 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `hiddenHit:30` `shapeOf:52` `shapeArgError:60` `safeJson:66` `pick:75` `countParam:97` `neighborSection:126` `neighborGapNote:140` |
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
 | `lib/macro/slots.js` | 12.3 | `clausesOf:64` `timeOnlyOf:72` `timeInOf:80` `conclusionOf:86` `slotsOf:100` `SLOT_LABELS:152` `slotsLineOf:160` `saveSlots:187` `deleteSlots:216` `readSlots:232` `slotsNote:277` |
 | `lib/macro/snapshot.js` | 54.4 | `sqliteAvailable:70` `sqliteReason:75` `SNAPSHOT_KEEP:88` `SNAPSHOT_GAP_MS:90` `stampOf:97` `snapshotDir:113` `listSnapshots:147` `pruneSnapshots:174` `dataMtimeOf:195` `takeSnapshot:214` `VERSION_KEEP:294` `versionDir:297` `listVersionArchives:344` `pluginVersion:390` `archiveVersion:405` `humanBytes:468` `restoreHint:484` `SNAPSHOT_LEVELS:520` `openReadOnly:523` `withReadOnly:566` `readShape:584` `shapeDiff:622` `pickSnapshot:641` `compareWithLive:684` `pickByStamp:808` `restorePlan:837` `restoreMissingNote:937` `levelTally:946` `compareLines:965` `snapshotScope:1017` `humanStamp:1026` `readSnapshotPanel:1046` `createSnapshotGuard:1164` |
@@ -123,11 +123,11 @@
 | `memory_admin` | `lib/macro/defs/admin.js:577` |
 | `memory_audit` | `lib/macro/defs/audit.js:872` |
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
-| `memory_link` | `lib/macro/defs/link.js:222` |
+| `memory_link` | `lib/macro/defs/link.js:242` |
 | `memory_project` | `lib/macro/defs/project.js:343` |
 | `memory_read` | `lib/macro/defs/read.js:43` |
 | `memory_remember` | `lib/macro/defs/remember.js:409` |
-| `memory_search` | `lib/macro/defs/search.js:1355` |
+| `memory_search` | `lib/macro/defs/search.js:1363` |
 | `memory_update` | `lib/macro/defs/update.js:83` |
 
 ## 5. HTTP 路由面
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 805.4 |
+| `docs/CHANGELOG.md` | 805.5 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 219.4 |
+| `docs/EVAL-CLAIMS.md` | 219.7 |
 | `docs/GLOSSARY.md` | 14.7 |
-| `docs/INTERNAL.md` | 2111.3 |
+| `docs/INTERNAL.md` | 2112.6 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

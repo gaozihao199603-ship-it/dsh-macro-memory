@@ -44,6 +44,21 @@ ok(!blank.ok && blank.text.includes('不能为空'), 'P149f 真空串仍说「�
 const real = await call('memory_read', { id })
 ok(real.ok && real.text.includes('P149 甲'), 'P149g 真 id 照常读到（正对照）', real.text.slice(0, 160))
 
+// [local-patch 2026-12-14 P167] 其它工具的同一种错：给了但形状不对，不许说成「没给」。
+const qArr = await call('memory_search', { query: ['形状'] })
+ok(qArr.text.includes('要给成字符串') && qArr.text.includes('一条都没查'), 'P167a search 的 query 收到数组要说形状', qArr.text.slice(0, 200))
+ok(!qArr.text.includes('本地检索需要 query'), 'P167b 形状不对不许说成「需要 query」', qArr.text.slice(0, 200))
+const modeNum = await call('memory_search', { query: '形状', mode: 1 })
+ok(modeNum.text.includes('mode 要给成字符串'), 'P167c search 的 mode 收到数字要说形状', modeNum.text.slice(0, 200))
+const actArr = await call('memory_link', { action: ['link'], a: id, b: id })
+ok(actArr.text.includes('action 要给成字符串') && !actArr.text.includes('：没给 action。'), 'P167d link 的 action 收到数组不许说成没给', actArr.text.slice(0, 200))
+const aNum = await call('memory_link', { action: 'link', a: 123, b: id })
+ok(aNum.text.includes('a 要给成字符串') && !aNum.text.includes('：缺 a（'), 'P167e link 的 a 收到数字不许说成缺 a', aNum.text.slice(0, 200))
+const scopeArr = await call('memory_audit', { scope: ['links'] })
+ok(scopeArr.text.includes('scope 要给成字符串') && !scopeArr.text.includes('scope 给的是'), 'P167f audit 的 scope 收到数组要说形状', scopeArr.text.slice(0, 200))
+const contentNum = await call('memory_remember', { content: 123, project: 'shape167', importance: 2, keywords: ['p167'] })
+ok(contentNum.text.includes('content 要给成字符串') && !contentNum.text.includes('必填'), 'P167g remember 的 content 收到数字不许说成没填', contentNum.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

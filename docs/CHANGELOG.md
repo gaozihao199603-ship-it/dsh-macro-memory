@@ -3,10 +3,10 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
-> **0.67.0 里程碑** · 全面审查 159 项：别人的 private 不许被算成「不存在」，时间与开关各归其位
+> **0.67.0 里程碑** · 全面审查 160 项：别人的 private 不许被算成「不存在」，时间与开关各归其位
 > **一、病：看不见的东西被写成了「没有」，写得成的东西又被回执否认。** 星图把注册表里所有工作区的库索引进同一张图，可见性账却只算本工作区，别处的 private 顺着扩散原样印出来；节点 id 带工作区前缀，裸 id 的前缀比较从来没挡住过任何 private 节点。注入账本、待补队列、错边账、快照对比、项目别名各有一份工作区级文件，别人 private 的 id 或行会漏进去，修死链还会把别人的一对当死链摘掉。反思轮照提示词回「无需记忆」被判成「上次反思白做」，写成一成一半也只按「有没有条数」算成功。`memory_project` 极小预算只回画像、不说原文多大；`rerank:false` 仍注册一个永远返回 null 的 provider，稠密融合把票让给一个关掉的 CE。命令行连续卡住时没有任何提醒，整理轮次靠人记得开。
 > **二、改法：可见性补到跨库与每一份旁账，时间与开关给出可核对的合同。** 新增 `lib/core/foreign-private.js` 扫别的工作区 `mem_owner` 里 private 的 id 并进 hidden（只读、缓存 60s），星图节点 id 取最后一段比前缀；待补队列、注入账本、错边账、快照总数、项目别名都按 hidden 收窄，列不出时只报数并说清「不是账空的」。反思卡按「窗口 + 轮次」结账并认「无需记忆」与部分成功；ambient 缓存键带上库目录；dream 下一组没送出去时记 `dreamunsent` 并在下一拍补送。`consolidate` / `autoSupersede` 默认改成自动、面板取值写规范词、旧配置的 `auto` 继续认；`injectMaxChars` 从 meow 段进得了面板，显式 0 说成「不按字数截」；`rerank:false` 不再注册 provider。命令连续非零退出 5 次触发一次反思，反思摘录预算给到 12k，`reflect:false` 真正生效。新增 `docs/LIFECYCLE.md`：created_at 只在写入时定、updated_at 随改动前进、dream 封存只许往前推、到期提醒另存旁表不改 status。
-> **三、判据与读数。** 新增 `probe-foreign-private` 16 条、`probe-cmd-stuck` 10 条、`probe-dream-unsent` 8 条、`probe-revision-warn` 6 条、`probe-revision-rotate` 10 条、`probe-reflect-settle` 18 条、`probe-lifecycle-times` 11 条；全量基线 **204 支 / 8,080 条断言**，`verify`、`doctor`、`skeleton --check` 全绿。CI 的发布面改成「先全量、后发布体检」，缺 deep.json 时明说「没跑到全量」，不再让一支体检红掉整个全量。
+> **三、判据与读数。** 新增 `probe-foreign-private` 16 条、`probe-cmd-stuck` 10 条、`probe-dream-unsent` 8 条、`probe-revision-warn` 6 条、`probe-revision-rotate` 10 条、`probe-reflect-settle` 18 条、`probe-lifecycle-times` 11 条；全量基线 **204 支 / 8,087 条断言**，`verify`、`doctor`、`skeleton --check` 全绿。CI 的发布面改成「先全量、后发布体检」，缺 deep.json 时明说「没跑到全量」，不再让一支体检红掉整个全量。P167 复计：`probe-arg-shape` 8→15 条——「给了但形状不对」不再被说成「没给」，读数 **8,087 条**。
 
 > **0.66.0 里程碑** · 全面审查 159 项：「给错了」与「没给」分开说，写下的东西不许被回执否认
 > **一、病：回执常常在替调用方改写事实。** `memory_read({id:["0mx"]})` 明明给了东西，却报「id 不能为空」；`memory_project({project:["p"]})` 把数组拍平成 `"p"`，名字对不上就说这个项目没有记忆；`--expires 2026-12-20` 先打「这次什么都没改：只给了 id」，紧跟着又打「⏳ 记下到期时间」，并以 exit 2 结束——到期账其实已经落库，脚本却当它没写。

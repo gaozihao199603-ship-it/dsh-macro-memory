@@ -1,5 +1,20 @@
 # 内部日志（INTERNAL）
 
+## P167 · 形状不对与「没给」分开说（2026-12-14）
+
+- 病：八个工具里只有 `memory_read` / `memory_update` / `memory_project` / `memory_remember` 的 id 与 content
+  过 P149 的形状守卫；`memory_search` 的 `query`/`mode`、`memory_link` 的 `action`/`a`/`b`、
+  `memory_audit` 的 `scope` 仍是「非字符串 = 没给」：`query: 123` 报「本地检索需要 query」、
+  `mode: 1` 静默按 local、`action: ['link']` 报「没给 action」、`scope: ['links']` 静默扫 all。
+- 处方：`lib/macro/shared.js` 新增 `shapeOf(raw)` / `shapeArgError(tool, field, raw, did)`；
+  search 在 `runSearchCore` 入口先挡 query / mode；link 的 `linkActionOf` 与 `missingEnds`
+  把「形状」单列一格（`shape: true`，不再混进 missing），`badActionText` / `missingEndsText` 各自点名；
+  audit 在 `askedScope` 之前拒绝非字符串 scope；remember 在 execute 入口拒绝非字符串 content。
+- 判据：`tools/probe-arg-shape.mjs` 8→15（P167a–g，逐字段断言「要给成字符串」且不出现
+  「需要 query」「没给 action」「缺 a」这些「没给」的话）。红证：stash 五个 lib 文件 → 7 红，恢复 15/15。
+- 记账：**204 支 / 8,087 条断言**；README 三处、EVAL 首插 P167、CHANGELOG 160 项、SKELETON 重生成。
+
+
 ## 0.67.0 · 看不见的不算不存在，时间与开关给出合同（2026-12-13）
 
 - 这一版把 issue #2 / #3 的条目按「能核对的才做」收口：跨工作区 private（P158）、注入账本与待补队列（P137–P139）、
