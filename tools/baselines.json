@@ -210,7 +210,8 @@
     "tools/probe-fresh-visibility.mjs": 11,
     "tools/probe-timestamps.mjs": 6,
     "tools/probe-scope-change.mjs": 19,
-    "tools/probe-library-count.mjs": 4
+    "tools/probe-library-count.mjs": 4,
+    "tools/probe-consolidate-scope.mjs": 6
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -420,7 +421,8 @@
     "tools/probe-fresh-visibility.mjs": 472,
     "tools/probe-timestamps.mjs": 1914,
     "tools/probe-scope-change.mjs": 5264,
-    "tools/probe-library-count.mjs": 896
+    "tools/probe-library-count.mjs": 896,
+    "tools/probe-consolidate-scope.mjs": 964
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -630,6 +632,7 @@
     "tools/probe-fresh-visibility.mjs": 30000,
     "tools/probe-timestamps.mjs": 30000,
     "tools/probe-scope-change.mjs": 30000,
-    "tools/probe-library-count.mjs": 30000
+    "tools/probe-library-count.mjs": 30000,
+    "tools/probe-consolidate-scope.mjs": 30000
   }
 }

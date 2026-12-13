@@ -1,3 +1,13 @@
+## P195 · 巩固摘要把 private 材料的小标题带进了工作区（2026-12-14）
+
+**病。** A 写了 4 条 private lesson、关键词相同，自动巩固把它们的 `head` 拼成一条 topic 摘要。摘要按层默认（topic → workspace）落库，而且 `flow.tryCall('memory_remember')` 走的是上游工具本身、不经过本工具的 execute，`recordOwnerFor` 没被调用——摘要连 `mem_owner` 行都没有，读侧只能按默认放行。B 一搜就拿到「2026-12-14 · 巩固（p195）… - P195 私密三…」整段。
+
+**改法**（`lib/macro/defs/remember.js`，标 P195）：
+1. `consolidateAfterWrite` 接 `scope` 与 `meowDir`：先用 `ownerStoreFor(exec, meowDir).ownersOf([newId, ...rows])` 读材料的归属；材料里有一条 private（或刚写的这条就是 private），摘要 `scope` 只能是 `private`，否则 `workspace`。
+2. `memory_remember` 落摘要时带上 `scope: summaryScope`；拿到 id 后补一次 `recordOwnerFor(exec, meowDir, {id, level:'topic', scope: summaryScope})`——内部写入不走 execute，这一步不能省。
+
+**判据。** `tools/probe-consolidate-scope.mjs` 6 条：P195a private 材料也真的落了摘要；P195b 别人搜不到这些 private 正文；P195c 摘要本身也不在别人眼里；P195d 写它的 agent 自己看得到（正对照）；P195e/P195f 公开材料照常落摘要、跨 agent 可见（正对照）。红证：stash `remember.js` → b/c 两红（逐字印出 private 小标题），恢复 6/6；`probe-consolidate` 15/15 仍绿。
+
 ## P194 · 零命中的「库里有 N 条」把别人 private 的行也数进去了（2026-12-14）
 
 **病。** 工作区里只有一条别人写的 private 记忆时，B 搜任何词都得到「库里有 1 条记忆，但这次带了过滤条件（status=active（默认）），过滤后一条都没剩下」。两个错：①把 B 看不见的行算进 N，等于确认「库里有一条你看不见的记忆」；②原因被推给 status/project，而真相是可见性。
