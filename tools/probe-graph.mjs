@@ -480,6 +480,26 @@ check('G2 拿到第一条的完整 id', typeof firstId === 'string' && firstId.l
   check('AN7 合法 maxHops 一句都不加（防狼来了）', !pOk.includes('maxHops 给的是'), pOk.split('\n').slice(-1)[0])
 }
 
+// ── P110 action 表里有驼峰 fixDebt，归一化却先 toLowerCase：真实调用永远被拒 ──
+{
+  // [local-patch 2026-12-13 P110] 回执写着「只认 …/fixDebt」，但 `name = raw.trim().toLowerCase()`
+  // 之后是 "fixdebt"，永远不在表里——文档里那个动作根本调不动。
+  const camel = text(await run('memory_link', { action: 'fixDebt' }))
+  check(
+    'P110a action="fixDebt" 能被认出（不再掉进坏动作）',
+    !camel.includes('只认 link') && camel.includes('待补连线'),
+    camel.split('\n')[0],
+  )
+  const upper = text(await run('memory_link', { action: 'FIXDEBT' }))
+  check('P110b 大小写不敏感照样认（action="FIXDEBT"）', !upper.includes('只认 link') && upper.includes('待补连线'), upper.split('\n')[0])
+  const bogus = text(await run('memory_link', { action: 'nope' }))
+  check(
+    'P110c 真坏的 action 仍旧被拒，并列全合法值（含 fixDebt）',
+    bogus.includes('只认 link') && bogus.includes('fixDebt'),
+    bogus.split('\n')[0],
+  )
+}
+
 // ── HD. 体检的条数账：抬头、正文、尾注得是同一本账（0.2.74）
 // 列表有两道闸：引擎每类最多留 40 条（payload 有上限），参数 limit 再截一道。
 // 老写法三处各报一个数——抬头按引擎那本账写「这里只列前 40 条」、正文按 limit 列 6 行、

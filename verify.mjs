@@ -4507,7 +4507,9 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     linkSrc59.includes("const LINK_ACTIONS = ['link', 'unlink', 'mute', 'unmute', 'path', 'fixDebt']") &&
       /function linkActionOf\(args\)/.test(linkSrc59) &&
       /raw\.trim\(\)\.toLowerCase\(\)/.test(linkSrc59) &&
-      /name, bad: !LINK_ACTIONS\.includes\(name\), missing: false, raw: String\(raw\)/.test(linkSrc59) &&
+      // [local-patch 2026-12-13 P110] 表里有驼峰 fixDebt：归一化后要认回规范名，不能再拿小写去 includes。
+  /const canonical = LINK_ACTIONS\.find\(\(one\) => one\.toLowerCase\(\) === name\)/.test(linkSrc59) &&
+  /name: canonical \?\? name, bad: canonical === undefined, missing: false, raw: String\(raw\)/.test(linkSrc59) &&
       linkSrc59.includes('没给 action'),
     'linkActionOf',
   )
