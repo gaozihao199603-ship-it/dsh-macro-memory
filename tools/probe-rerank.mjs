@@ -63,6 +63,19 @@ const CE = new Map([
 // R1：显式关闭 + 给了分数 —— 必须逐位等于默认（关就是关，不看有没有分数）
 const off = Meow.search(query, docs, { ...baseOpts, rerank: false, rerankScores: CE })
 check('R1 显式 rerank:false 与默认逐位相同', ids(off) === ids(plain) && scores(off) === scores(plain), ids(off))
+// [issue #2 B8] 关掉重排时插件不许再注册「永远返回 null」的 provider：引擎的融合闸门只看
+// provider 在不在，注册着就等于宣称 CE 在场，稠密并票会被永久让位。
+{
+  const src = readFileSync(at('lib', 'index.js'), 'utf8')
+  check('R1b 关掉重排时插件把 provider 撤成 null', src.includes('Meow.setRerankProvider(macroCfg.rerank === false ? null :'))
+  Meow.setRerankProvider(() => null)
+  await Meow.searchHybrid(query, docs, { ...baseOpts })
+  const registered = Meow.denseCallInfo().arm
+  Meow.setRerankProvider(null)
+  await Meow.searchHybrid(query, docs, { ...baseOpts })
+  const cleared = Meow.denseCallInfo().arm
+  check('R1c provider 一注册就让位（ce），撤掉才回到并票/词法', registered === 'ce' && cleared !== 'ce', registered + ' -> ' + cleared)
+}
 
 // R2：没给分数 —— 逐位等于默认（绝大多数调用路径属于这一档）
 const noScores = Meow.search(query, docs, { ...baseOpts })

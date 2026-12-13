@@ -119,6 +119,7 @@ ok((lim.match(/^- \[0mprojdec\d\]/gm) ?? []).length === 1, 'P5 limit=1 每组只
 const tiny = await run(LONG, { budget: 200 })
 ok(/明细被预算收掉/.test(tiny) || /连一条目录都排不下/.test(tiny) || /还有 \d+ 条没列/.test(tiny), 'P6 上限过小时明说「明细装不下 / 还有几条没列」')
 ok(tiny.length < 500, 'P6 极小上限的回执也短', `${tiny.length} 字`)
+ok(/原文 \d+ 字/.test(tiny), 'P6b 极小上限也要报原文多少字，不假装这就是全景', tiny)
 
 // P7 三类空回答本身不压缩；nameNotFound 会另加近似项目提示（P15）。
 for (const [tag, mark] of [

@@ -20,10 +20,10 @@
 
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
-| `lib` | 2 | 311.8 KB |
+| `lib` | 2 | 312.1 KB |
 | `lib/core` | 17 | 171.1 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1093.8 KB |
+| `lib/macro` | 60 | 1094.2 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -54,7 +54,7 @@
 | `lib/core/serve.js` | 21.9 | `startServe:126` `serveStats:533` |
 | `lib/core/trust.js` | 9.7 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:134` `listTrusted:144` `ensureTrust:187` |
 | `lib/dense/provision.js` | 5.5 | `DENSE_REPO:24` `DENSE_FILES:31` `denseModelReady:40` `pickDenseDir:58` `provisionDense:95` |
-| `lib/index.js` | 51.5 | `name:46` `version:47` `inject:48` `parseCjkWeight:51` `MACRO_DEFAULTS:60` `isVolatileRef:310` `readConfigRoot:318` `Config:341` `resolveConfig:432` `surfaceConfig:457` `apply:465` |
+| `lib/index.js` | 51.8 | `name:46` `version:47` `inject:48` `parseCjkWeight:51` `MACRO_DEFAULTS:60` `isVolatileRef:310` `readConfigRoot:318` `Config:341` `resolveConfig:432` `surfaceConfig:457` `apply:465` |
 | `lib/macro/ambient.js` | 18.3 | `AMBIENT_NAME:29` `AMBIENT_ORDER:31` `AMBIENT_MAX_CHARS:33` `AMBIENT_MAX_CHARS_HARD:40` `AMBIENT_TTL_MS:42` `AMBIENT_RULE_MAX:44` `AMBIENT_RULE_CHARS:46` `AMBIENT_PROJECT_MAX:48` `AMBIENT_TODO_MAX:50` `AMBIENT_TODO_CHARS:51` `AMBIENT_TODO_FRESH_DAYS:53` `AMBIENT_TAIL_MARK:55` `AMBIENT_WIDE_CHARS:63` `ambientAllowed:75` `ambientEnabledOf:116` `ambientCharsOf:121` `cutByCodePoint:141` `buildAmbient:171` `createAmbient:315` |
 | `lib/macro/argnotes.js` | 2.2 | `asOfNote:10` `privacyNote:21` `ownerNote:29` `argNotes:40` |
 | `lib/macro/brand.js` | 4.0 | `BRAND_MAP:13` `brandText:33` `nameHints:44` `ORIGINAL_MARK:50` `withNameHints:61` `brandDeep:73` |
@@ -207,9 +207,9 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 217.3 |
+| `docs/EVAL-CLAIMS.md` | 217.6 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2100.7 |
+| `docs/INTERNAL.md` | 2101.3 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |
