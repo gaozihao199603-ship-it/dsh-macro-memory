@@ -57,8 +57,21 @@ try {
     assert.match(otherPanel, /不在你的可见范围/)
     assert.doesNotMatch(otherPanel, /待补连线：0 条/)
   })
-  check('L8 主人自己的面板照旧列出这两条', () => {
-    assert.ok(ownPanel.includes(h1.slice(0, 8)) && ownPanel.includes(h2.slice(0, 8)), ownPanel.slice(0, 300))
+  // 自己那一轮会顺手补连，队列可能被消化掉——所以这里钉的是「不把可见的算成不可见」，
+  // 而不是「一定还列着这两条」。是否列得出来由 L1 的审计面板负责。
+  check('L8 主人自己的面板不把看得见的条目说成可见范围之外', () => {
+    assert.doesNotMatch(ownPanel, /不在你的可见范围/)
+  })
+
+  const ownFix = text(await eng.call('memory_link', { action: 'fixDebt' }, as('A')))
+  const otherFix = text(await eng.call('memory_link', { action: 'fixDebt' }, as('B')))
+  check('L9 别人跑 fixDebt 不许碰、也不许点名你看不见的那一对', () => {
+    assert.ok(!otherFix.includes(h1.slice(0, 8)), 'fixDebt 漏出 h1：' + otherFix.slice(0, 240))
+    assert.ok(!otherFix.includes(h2.slice(0, 8)), 'fixDebt 漏出 h2：' + otherFix.slice(0, 240))
+  })
+  check('L10 fixDebt 少扫了要说清是可见范围之外、一条都没动', () => {
+    assert.match(otherFix, /不在你的可见范围/)
+    assert.match(otherFix, /一条都没动/)
   })
 
   check('L5 别人那份不许把这些欠账算成「你这个工作区的待补连线」', () => {

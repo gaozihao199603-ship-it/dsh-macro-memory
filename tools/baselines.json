@@ -190,7 +190,7 @@
     "tools/probe-dream-supersedes.mjs": 6,
     "tools/probe-dream-panel.mjs": 8,
     "tools/probe-ambient-view.mjs": 6,
-    "tools/probe-audit-hidden.mjs": 8
+    "tools/probe-audit-hidden.mjs": 10
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -380,7 +380,7 @@
     "tools/probe-dream-supersedes.mjs": 768,
     "tools/probe-dream-panel.mjs": 268,
     "tools/probe-ambient-view.mjs": 540,
-    "tools/probe-audit-hidden.mjs": 5280
+    "tools/probe-audit-hidden.mjs": 7270
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
