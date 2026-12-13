@@ -231,6 +231,29 @@ const base = { workspace, dir, now: NOW }
   check('P10e 正常值不许多话（days=7 没有夹值说明）', !fine.includes('按 7 天算') && !fine.includes('没生效'), fine.split('\n').slice(-1)[0])
 }
 
+// ── P11 标题/首句按码点截断：不能让 emoji 变成半个代理对 ───────────────
+{
+  const loneHigh = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/
+  const loneLow = /(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/
+  const gid = 'ls000007aaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  // 47 个字符之后正好是高代理：旧写法 slice(0, 47) 会把它单独留下。
+  db.insert({
+    id: gid,
+    level: 'fact',
+    title: `${'A'.repeat(46)}😀掉在边界上`,
+    content: `${'B'.repeat(34)}😀首句也被切开`,
+    importance: 2,
+    project: 'emoji',
+    keywords: ['emoji', '边界'],
+    status: 'active',
+    created_at: at(7),
+    updated_at: at(7),
+  })
+  const text = runList({ ...base, project: 'emoji', limit: 5 })
+  check('P11a 标题截断处没有孤立代理（emoji 要么整个留、要么整个走）', !loneHigh.test(text) && !loneLow.test(text), text.split('\n').slice(0, 2).join(' / '))
+  check('P11b 截断仍然真的截了（有省略号、没把整段标题塞进去）', text.includes('…') && !text.includes('掉在边界上'), text.split('\n')[1] ?? '')
+}
+
 db.close?.()
 rmSync(sandboxHome, { recursive: true, force: true })
 console.log(`\n${pass} passed, ${fail} failed`)

@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 16 | 166.1 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 58 | 1020.4 KB |
+| `lib/macro` | 58 | 1020.6 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 26.4 KB |
@@ -73,7 +73,7 @@
 | `lib/macro/leverage.js` | 10.6 | `LEVERAGE_WINDOW_DEF:27` `leverageRows:46` `readLeveragePanel:120` |
 | `lib/macro/linkflow.js` | 27.8 | `LINK_NOTE:10` `LINKS_SCHEMA:13` `linkArgs:39` `normalizeLinks:69` `linkDropNote:79` `saysMissing:109` `LINK_AMBIGUOUS_LINE:122` `LINK_UNAVAILABLE_LINE:124` `LINK_MISSING_LINE:126` `FLUSH_LINKS_BUDGET_MS:136` `FLUSH_LINKS_LIMIT:137` `FLUSH_NOW_BUDGET_MS:138` `FLUSH_NOW_LIMIT:139` `POLL_STEP_MS:142` `createLinkFlow:149` |
 | `lib/macro/links.js` | 26.8 | `PENDING_REASONS:28` `REASON_ORDER:42` `reasonCounts:51` `PENDING_MAX:66` `PENDING_TTL_MS:68` `MISSING_GRACE_MS:83` `readPending:97` `queuePending:177` `dropPending:191` `pendingCount:202` `MIN_STEP_MS:221` `LINK_CALL_MS:232` `LINKS_PER_WRITE:242` `LINK_BATCH_MS:250` `isTimedOut:256` `describeMs:264` `withBudget:273` `flushPending:300` `pendingReport:398` `isLinkedText:452` `isSelfPairText:463` `saysMissingNodes:473` `isNotReady:487` `planFixDebts:524` `retargetPending:550` `dropDeadPending:564` |
-| `lib/macro/list.js` | 17.3 | `LIST_LEVELS:22` `LIST_SORTS:23` `LIST_STATUSES:24` `LIST_DEFAULT_LIMIT:26` `LIST_MAX_LIMIT:27` `LIST_MAX_OFFSET:28` `LIST_PREVIEW_DEFAULT:29` `LIST_PREVIEW_MAX:30` `listPage:125` `libraryCounts:211` `renderListPage:297` `runList:324` `listModeNotes:329` |
+| `lib/macro/list.js` | 17.5 | `LIST_LEVELS:22` `LIST_SORTS:23` `LIST_STATUSES:24` `LIST_DEFAULT_LIMIT:26` `LIST_MAX_LIMIT:27` `LIST_MAX_OFFSET:28` `LIST_PREVIEW_DEFAULT:29` `LIST_PREVIEW_MAX:30` `listPage:128` `libraryCounts:214` `renderListPage:300` `runList:327` `listModeNotes:332` |
 | `lib/macro/neighbor.js` | 57.8 | `NEIGHBOR_DEFAULT_MAX:23` `NEIGHBOR_DEFAULT_CHARS:25` `NEIGHBOR_MIN_QUERY:27` `NEIGHBOR_SEEN_MAX:29` `NEIGHBOR_SCAN_MAX:31` `NEIGHBOR_OFFTOPIC_KEEP:43` `NEIGHBOR_OFFTOPIC_SCORE:51` `NEIGHBOR_MIN_SCORE:58` `NEIGHBOR_TAIL_RESERVE:71` `NEIGHBOR_UNRELATED_MARK:77` `NEIGHBOR_SUSPECT_TURNS:90` `NEIGHBOR_SUSPECT_MAX:92` `NEIGHBOR_SUSPECT_DECAY:99` `NEIGHBOR_FIX_MAX:105` `NEIGHBOR_FIX_KEEP_DAYS:111` `NEIGHBOR_TURN_MAX_CHARS:121` `NEIGHBOR_TURN_MIN_BLOCK:129` `NEIGHBOR_SOLO_EDGE_SCORE:139` `appendNeighborLog:153` `neighborSourceIdOf:171` `readSuspectLedger:184` `clearSuspectEdge:230` `readNeighborFixLedger:258` `recordNeighborFix:322` `readNeighborFixes:347` `dropNeighborFix:365` `readSuspectPanel:387` `NEIGHBOR_TOOL:454` `NEIGHBOR_SOURCE_KIND:456` `neighborQueryOf:464` `neighborTokens:497` `injectedIdsOf:536` `injectedCharsOf:568` `neighborBlockOf:618` `createNeighborInjector:797` |
 | `lib/macro/panel.js` | 5.0 | `PANEL_BRAND:15` `panelHead:18` `panelText:25` `stripHead:36` `limitOf:56` `CARD_DETAIL_MAX:88` `cardTitle:90` |
 | `lib/macro/platform.js` | 9.1 | `PLATFORMS:27` `currentPlatform:35` `pathFor:44` `isWindows:48` `isMac:53` `isLinux:58` `currentArch:63` `udsMaxPathBytes:71` `normalizePathNFC:80` `browserOpenSpec:88` `macGuiPath:104` `platformName:129` `SAMPLE_HOME:140` `homeFor:150` `defaultDshHome:163` `resolveMacroHome:174` `resolveMemoryHome:186` `HOME_HINT:191` `hostFacts:197` |
@@ -199,12 +199,12 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 794.4 |
+| `docs/CHANGELOG.md` | 794.5 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 203.3 |
+| `docs/EVAL-CLAIMS.md` | 203.5 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2083.0 |
 | `docs/INTRO.md` | 9.5 |
