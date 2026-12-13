@@ -40,7 +40,16 @@ function sandbox(tag = 'exit') {
   return { home, ws }
 }
 
+function jsonFrom(text) {
+  const at = String(text ?? '').indexOf('{')
+  if (at < 0) return null
+  if (at > 0) console.log('  · --json 的 stdout 前面还有 ' + at + ' 个字符：' + String(text).slice(0, 80).replace(/\s+/g, ' '))
+  try { return JSON.parse(String(text).slice(at)) } catch { return null }
+}
+
 function run(ctx, argv) {
+  // [local-patch 2026-12-13] stdout / stderr 分开取：--json 判据只能解析 stdout，
+  // 否则 node 往 stderr 打的实验特性提示会把合法 JSON 弄成解析失败（CI Linux 实测）。
   const env = { ...process.env, DSH_HOME: ctx.home }
   try {
     const text = execFileSync(process.execPath, [bin, '--cwd', ctx.ws, ...argv], {
@@ -49,9 +58,9 @@ function run(ctx, argv) {
       timeout: 120000,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
-    return { code: 0, text }
+    return { code: 0, out: text, err: '', text }
   } catch (e) {
-    return { code: e.status ?? -1, text: `${e.stdout ?? ''}${e.stderr ?? ''}` }
+    return { code: e.status ?? -1, out: String(e.stdout ?? ''), err: String(e.stderr ?? ''), text: `${e.stdout ?? ''}${e.stderr ?? ''}` }
   }
 }
 
@@ -70,7 +79,7 @@ try {
     const r = run(c, ['read', 'does-not-exist', '--json'])
     ok('E2 read --json 找不到退 2', r.code === 2, `code=${r.code}`)
     let parsed = null
-    try { parsed = JSON.parse(r.text) } catch {}
+    parsed = jsonFrom(r.out)
     ok('E2b --json 仍是合法 JSON 且带原话',
       parsed !== null && String(parsed.text ?? '').includes('这个工作区里一条都没有'))
   }
@@ -85,7 +94,7 @@ try {
     const r = run(c, ['project', 'no-such-project', '--json'])
     ok('E4 project --json 查无此名退 2', r.code === 2, `code=${r.code}`)
     let parsed = null
-    try { parsed = JSON.parse(r.text) } catch {}
+    parsed = jsonFrom(r.out)
     ok('E4b --json 是合法 JSON', parsed !== null && typeof parsed.text === 'string')
   }
 

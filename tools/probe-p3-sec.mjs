@@ -121,9 +121,11 @@ check(
 // ── P3-27 数据目录解析成绝对路径 ────────────────────────────────
 {
   const rel = defaultDataDir({ platform: 'win32', env: { MACRO_MEMORY_HOME: 'relative-data' }, home: 'C:/Users/x' })
-  check('P3-27 相对 MACRO_MEMORY_HOME 解析成绝对路径', path.isAbsolute(rel), rel)
+  // [local-patch 2026-12-13] 目标平台是 win32，判别也要用 win32 口径：Linux 的 posix
+  // path.isAbsolute 不认 `\tmp\...`，会把正确解析判红。
+  check('P3-27 相对 MACRO_MEMORY_HOME 解析成绝对路径', path.win32.isAbsolute(rel), rel)
   const explicit = resolveDataDir({ platform: 'win32', dir: 'rel/dir', env: {}, home: 'C:/Users/x' })
-  check('P3-27 显式 dir 也解析成绝对路径', path.isAbsolute(explicit), explicit)
+  check('P3-27 显式 dir 也解析成绝对路径', path.win32.isAbsolute(explicit), explicit)
 }
 
 // ── P3-32 服务安装结果与卸载幂等 ────────────────────────────────
