@@ -1,6 +1,6 @@
 // [local-patch 2026-12-13 P149] id / project 收到数组、数字、对象时，以前一律说「不能为空」——
 // 调用方明明给了东西，回执却说没给。形状不对与没给要分开说。
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -161,6 +161,20 @@ const limBool = await call('memory_admin', { action: 'cost', limit: true })
 ok(limBool.text.includes('limit 要给成数字'), 'P186c 面板的 limit:true 要说形状', limBool.text.slice(0, 260))
 const budBool = await call('memory_read', { id: shortId, budget: true })
 ok(budBool.text.includes('budget 要给成数字'), 'P186d budget:true 要说形状', budBool.text.slice(0, 260))
+
+// [local-patch 2026-12-14 P187] 星图侧 numParam：Number(true)=1、Number(['3'])=3。
+const nebSrc = readFileSync(at('vendor', 'dsh-memory-nebula', 'lib', 'index.js'), 'utf8')
+const nebFn = nebSrc.match(/function numParam\([\s\S]*?\n}\n/)
+const numParam = nebFn ? new Function(`${nebFn[0]}\nreturn numParam`)() : null
+const nb = (name, raw, opt) => (numParam ? numParam(name, raw, opt) : { value: NaN, note: '' })
+const nbShapeTrue = nb('limit', true, { min: 1, max: 20, def: 6, int: true })
+ok(nbShapeTrue.value === 6 && nbShapeTrue.note.includes('布尔值'), 'P187a 星图 limit:true 按默认且说形状', JSON.stringify(nbShapeTrue))
+const nbShapeArr = nb('neighbors', ['3'], { min: 1, max: 40, def: 12, int: true })
+ok(nbShapeArr.value === 12 && nbShapeArr.note.includes('数组'), 'P187b 星图 neighbors:["3"] 按默认且说形状', JSON.stringify(nbShapeArr))
+const nbShapeNum = nb('limit', 5, { min: 1, max: 20, def: 6, int: true })
+ok(nbShapeNum.value === 5 && nbShapeNum.note === '', 'P187c 真数字照办且不多话（正对照）', JSON.stringify(nbShapeNum))
+const nbShapeZero = nb('min_weight', 0, { min: 0, max: 1, def: 0.5 })
+ok(nbShapeZero.value === 0 && nbShapeZero.note === '', 'P187d 权重给 0 照办 0（正对照）', JSON.stringify(nbShapeZero))
 
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)

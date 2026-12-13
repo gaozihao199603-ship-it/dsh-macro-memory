@@ -1,3 +1,13 @@
+## P187 · 星图的数值参数也吃 Number()（2026-12-14）
+
+**病。** `vendor/dsh-memory-nebula/lib/index.js` 的 `numParam` 用 `Number(raw)` 起头：`Number(true)=1`、`Number(['3'])=3`，两者都通过 `Number.isFinite` 且落在区间内，于是 `nebula_hygiene({limit:true})` 静默按 1 条、`nebula_inspect({neighbors:['3']})` 静默按 3 条算，回执一句说明都没有。空数组 `Number([])=0` 则被夹到下限并说「超出 1–20」——理由也不对，它不是越界。
+
+**改法。** 在 `Number()` 之前先判形状（标 `[local-patch 2026-12-14 P187]`）：布尔 / 数组 / 对象一律退回默认并写明——
+`${name} 给的是 布尔值（true）／数组（N 项）／对象，不是数字——这次按默认 ${def} 算，不是你给的那个值。`
+字符串数字与真数字照旧；0 仍照办（`min_weight:0` 不会被换成 0.5）。
+
+**判据。** `tools/probe-arg-shape.mjs` 56→60：P187a `limit:true`→默认 6 且说「布尔值」、P187b `neighbors:['3']`→默认 12 且说「数组」、P187c 真数字 5 照办且不多话（正对照）、P187d `min_weight:0` 照办 0（正对照）。探针从源码里取出 `numParam` 直接调用，不依赖星图节点。红证：stash vendor 文件 → `FAIL P187a {"value":1,"note":""}`、`FAIL P187b {"value":3,"note":""}`，恢复后 60/60。
+
 ## P186 · 条数与预算参数收到布尔 / 数组时被 Number() 悄悄转成数字（2026-12-14）
 
 **病。** `countParam`（read 的 neighbors、search 的部分条数）、`limitOf`（面板的 limit）、`budgetOf`（budget）都以 `Number(raw)` 开头：`Number(true)=1`、`Number(['0'])=0`、`Number(['3'])=3`。于是 `neighbors:true` 静默变成「带 1 条邻居」，`neighbors:['0']` 静默等于「不带邻居」，`limit:true` 静默按 1 条、`budget:true` 静默按 1 token 再判「比最小预算还小」。回执里没有一句说明，读者会以为按自己给的数算了。
