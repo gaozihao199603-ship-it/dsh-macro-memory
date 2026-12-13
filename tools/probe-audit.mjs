@@ -10,7 +10,7 @@
  *
  * 全部在临时目录里做，不碰真实库。用法：node tools/probe-audit.mjs
  */
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -230,6 +230,40 @@ function cleanState({ hygiene = '记忆体检：共 0 项（只诊断，不动�
   const out2 = String(await audit.execute({ scope: 'snapshot' }, exec))
   const still = (jsonOf(out2)?.findings ?? []).some((x) => x.code === 'snapshot_missing')
   check('I4 有快照后不再报缺失', !still, JSON.stringify(codesOf(out2)))
+
+  // [local-patch 2026-12-13 P129] 「有一份快照」不等于「有一份能用的快照」：上面那份 'fake' 就是
+  // 打不开的残片，I4 只要求「不再报缺失」——以前这里同样一个字不提，全坏时审计说没事。
+  const unreadable = (jsonOf(out2)?.findings ?? []).find((x) => x.code === 'snapshot_unreadable')
+  check('P129a 只有坏快照时点名「没有一份读得动」', Boolean(unreadable), JSON.stringify(codesOf(out2)))
+  check('P129b 坏快照的等级与建议都对', unreadable?.severity === 'medium' && unreadable?.suggestedArgs?.action === 'snapshot' && /文件头不是 SQLite/.test(String(unreadable?.evidence ?? '')), `${unreadable?.severity} / ${String(unreadable?.evidence ?? '').slice(0, 60)}`)
+
+  // 一份真 SQLite + 一份更新的坏文件：最新那份读不出来，但还有能用的，要说清「能用的是谁」。
+  const { DatabaseSync } = await import('node:sqlite')
+  const goodSnap = join(dir, 'memory-20261211-120000.db')
+  const g = new DatabaseSync(goodSnap)
+  g.exec('CREATE TABLE fact (id TEXT)')
+  g.close()
+  const brokenNew = join(dir, 'memory-20261212-120000.db')
+  writeFileSync(brokenNew, 'not-a-db', 'utf8')
+  const t0 = Date.now() - 3 * 86400000
+  utimesSync(goodSnap, new Date(t0), new Date(t0))
+  utimesSync(brokenNew, new Date(t0 + 86400000), new Date(t0 + 86400000))
+  const out3 = String(await audit.execute({ scope: 'snapshot' }, exec))
+  const newestBad = (jsonOf(out3)?.findings ?? []).find((x) => x.code === 'snapshot_newest_unreadable')
+  check('P129c 最新那份坏了但还有能用的：点名可用的是哪一份', Boolean(newestBad) && /memory-20261211-120000\.db/.test(String(newestBad?.detail ?? '')), JSON.stringify(codesOf(out3)))
+  check('P129d 这时不再说「一份都读不动」', !codesOf(out3).includes('snapshot_unreadable'), JSON.stringify(codesOf(out3)))
+
+  // 落后：库刚写过，最新可用快照停在 10 天前 → 退回去会丢这 10 天。
+  const dbFile = join(ws, '.dsh-meow', 'memory.db')
+  utimesSync(dbFile, new Date(), new Date())
+  utimesSync(goodSnap, new Date(Date.now() - 10 * 86400000), new Date(Date.now() - 10 * 86400000))
+  const out4 = String(await audit.execute({ scope: 'snapshot' }, exec))
+  const stale = (jsonOf(out4)?.findings ?? []).find((x) => x.code === 'snapshot_stale')
+  check('P129e 快照比库落后一周以上：说清会丢几天', Boolean(stale) && /落后 10 天/.test(String(stale?.detail ?? '')), JSON.stringify(codesOf(out4)))
+  utimesSync(goodSnap, new Date(), new Date())
+  utimesSync(brokenNew, new Date(Date.now() - 86400000), new Date(Date.now() - 86400000))
+  const out5 = String(await audit.execute({ scope: 'snapshot' }, exec))
+  check('P129f 快照跟得上时这三条都不报', !codesOf(out5).some((c) => c === 'snapshot_stale' || c === 'snapshot_unreadable'), JSON.stringify(codesOf(out5)))
 }
 
 // ── 八、scope 与 limit ───────────────────────────────────────────────────────
