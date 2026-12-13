@@ -1967,6 +1967,38 @@ try {
     check('F6 成功不排队', links.pendingCount() === 0, String(links.pendingCount()))
   }
 
+  // F9: 星图在、但它回「找不到这两条记忆」（节点还没建进图）：必须排队，不能原样丢回去
+  resetQueue()
+  {
+    const { bridge, calls } = stubShortId()
+    bridge.get('nebula_link').def.execute = async (args) => {
+      calls.push(args)
+      return `nebula_link 没做成：找不到这两条记忆：${args.a} / ${args.b}`
+    }
+    const tool = createUnifiedTools({ bridge, config: { toolWaitMs: 10, linkWaitMs: 10, flushThrottleMs: 0 } }).find(
+      (t) => t.name === 'memory_link',
+    )
+    const out = await tool.execute({ action: 'link', a: FULL_A, b: FULL_B, note: 'n' }, {})
+    check('F9 星图说「找不到这两条记忆」时连线仍排队（节点还没建进图）', links.pendingCount() === 1, String(links.pendingCount()))
+    check(
+      'F9 回执说「星图还没建到」，不把这次连线说成记忆没了',
+      out.includes('星图还没建到这两条记忆') && !out.includes('找不到这两条记忆：'),
+      out.split('\n')[0],
+    )
+  }
+  // F9b: 两端是同一条：本地就拦下，不去问星图，也不排一条自连的欠账
+  resetQueue()
+  {
+    const { bridge, calls } = stubShortId()
+    const tool = createUnifiedTools({ bridge, config: { toolWaitMs: 10, linkWaitMs: 10, flushThrottleMs: 0 } }).find(
+      (t) => t.name === 'memory_link',
+    )
+    const out = await tool.execute({ action: 'link', a: FULL_A, b: FULL_A, note: 'n' }, {})
+    check('F9b 自己连自己当场拒绝', out.includes('不能把一条记忆和它自己配成一对'), out.split('\n')[0])
+    check('F9b 没有去问星图', calls.length === 0, String(calls.length))
+    check('F9b 不排自连的欠账', links.pendingCount() === 0, String(links.pendingCount()))
+  }
+
   // F7: 永远连不上的（记忆已被删/合并）当场摘掉，不留在队列里烂 7 天
   resetQueue()
   {
