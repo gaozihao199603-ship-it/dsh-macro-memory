@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.65.0`
 - 入口：`lib/index.js`
-- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 185 支
+- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 186 支
 
 ## 1. 发布面
 
@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 17 | 170.8 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1075.0 KB |
+| `lib/macro` | 60 | 1077.4 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -71,11 +71,11 @@
 | `lib/macro/fusion.js` | 10.1 | `RRF_K:10` `graphNodesOf:29` `uidOf:65` `fuseRanked:85` `routeOf:156` `fusedText:173` |
 | `lib/macro/graphfilter.js` | 6.3 | `GRAPH_FILTER_KEYS:20` `GRAPH_LEVELS:23` `graphFiltersOf:38` `projectCoversAny:64` `filterGraphNodes:83` `graphFilterNote:129` |
 | `lib/macro/injectbudget.js` | 10.2 | `readInjectionBudgetPanel:77` `setInjectionBudget:125` `injectBudgetDreamReport:201` |
-| `lib/macro/injectledger.js` | 48.1 | `parseInjectLog:181` `readInjectPanel:315` |
+| `lib/macro/injectledger.js` | 49.4 | `parseInjectLog:181` `readInjectPanel:339` |
 | `lib/macro/ledgerroute.js` | 5.3 | `installLedgerRoute:73` |
 | `lib/macro/leverage.js` | 10.6 | `LEVERAGE_WINDOW_DEF:27` `leverageRows:46` `readLeveragePanel:120` |
 | `lib/macro/linkflow.js` | 27.8 | `LINK_NOTE:10` `LINKS_SCHEMA:13` `linkArgs:39` `normalizeLinks:69` `linkDropNote:79` `saysMissing:109` `LINK_AMBIGUOUS_LINE:122` `LINK_UNAVAILABLE_LINE:124` `LINK_MISSING_LINE:126` `FLUSH_LINKS_BUDGET_MS:136` `FLUSH_LINKS_LIMIT:137` `FLUSH_NOW_BUDGET_MS:138` `FLUSH_NOW_LIMIT:139` `POLL_STEP_MS:142` `createLinkFlow:149` |
-| `lib/macro/links.js` | 27.7 | `PENDING_REASONS:29` `REASON_ORDER:43` `reasonCounts:52` `PENDING_MAX:67` `PENDING_TTL_MS:69` `MISSING_GRACE_MS:84` `readPending:98` `queuePending:178` `dropPending:192` `pendingCount:203` `MIN_STEP_MS:222` `LINK_CALL_MS:233` `LINKS_PER_WRITE:243` `LINK_BATCH_MS:251` `isTimedOut:257` `describeMs:265` `withBudget:274` `flushPending:301` `pendingReport:401` `isLinkedText:461` `isSelfPairText:472` `saysMissingNodes:482` `isNotReady:496` `planFixDebts:533` `retargetPending:559` `dropDeadPending:573` |
+| `lib/macro/links.js` | 28.5 | `PENDING_REASONS:29` `REASON_ORDER:43` `reasonCounts:52` `PENDING_MAX:67` `PENDING_TTL_MS:69` `MISSING_GRACE_MS:84` `hiddenPendingCount:100` `readPending:105` `queuePending:185` `dropPending:199` `pendingCount:210` `MIN_STEP_MS:229` `LINK_CALL_MS:240` `LINKS_PER_WRITE:250` `LINK_BATCH_MS:258` `isTimedOut:264` `describeMs:272` `withBudget:281` `flushPending:308` `pendingReport:412` `isLinkedText:472` `isSelfPairText:483` `saysMissingNodes:493` `isNotReady:507` `planFixDebts:544` `retargetPending:570` `dropDeadPending:584` |
 | `lib/macro/list.js` | 18.4 | `LIST_LEVELS:23` `LIST_SORTS:24` `LIST_STATUSES:25` `LIST_DEFAULT_LIMIT:27` `LIST_MAX_LIMIT:28` `LIST_MAX_OFFSET:29` `LIST_PREVIEW_DEFAULT:30` `LIST_PREVIEW_MAX:31` `listPage:129` `libraryCounts:225` `renderListPage:311` `runList:340` `listModeNotes:345` |
 | `lib/macro/neighbor.js` | 58.3 | `NEIGHBOR_DEFAULT_MAX:24` `NEIGHBOR_DEFAULT_CHARS:26` `NEIGHBOR_MIN_QUERY:28` `NEIGHBOR_SEEN_MAX:30` `NEIGHBOR_SCAN_MAX:32` `NEIGHBOR_OFFTOPIC_KEEP:44` `NEIGHBOR_OFFTOPIC_SCORE:52` `NEIGHBOR_MIN_SCORE:59` `NEIGHBOR_TAIL_RESERVE:72` `NEIGHBOR_UNRELATED_MARK:78` `NEIGHBOR_SUSPECT_TURNS:91` `NEIGHBOR_SUSPECT_MAX:93` `NEIGHBOR_SUSPECT_DECAY:100` `NEIGHBOR_FIX_MAX:106` `NEIGHBOR_FIX_KEEP_DAYS:112` `NEIGHBOR_TURN_MAX_CHARS:122` `NEIGHBOR_TURN_MIN_BLOCK:130` `NEIGHBOR_SOLO_EDGE_SCORE:140` `appendNeighborLog:154` `neighborSourceIdOf:172` `readSuspectLedger:185` `clearSuspectEdge:231` `readNeighborFixLedger:259` `recordNeighborFix:323` `readNeighborFixes:348` `dropNeighborFix:366` `readSuspectPanel:388` `NEIGHBOR_TOOL:461` `NEIGHBOR_SOURCE_KIND:463` `neighborQueryOf:471` `neighborTokens:504` `injectedIdsOf:543` `injectedCharsOf:575` `neighborBlockOf:625` `createNeighborInjector:804` |
 | `lib/macro/panel.js` | 5.0 | `PANEL_BRAND:17` `panelHead:20` `panelText:27` `stripHead:38` `limitOf:58` `CARD_DETAIL_MAX:90` `cardTitle:92` |
@@ -119,7 +119,7 @@
 
 | 工具 | 位置 |
 | --- | --- |
-| `memory_admin` | `lib/macro/defs/admin.js:568` |
+| `memory_admin` | `lib/macro/defs/admin.js:572` |
 | `memory_audit` | `lib/macro/defs/audit.js:868` |
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
 | `memory_link` | `lib/macro/defs/link.js:222` |
@@ -191,7 +191,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 185 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 186 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -207,9 +207,9 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 213.3 |
+| `docs/EVAL-CLAIMS.md` | 213.5 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2092.4 |
+| `docs/INTERNAL.md` | 2092.5 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |
