@@ -66,6 +66,24 @@ writeReflectPending(ws, dir, { kinds: ['turn-error'] }, 'sess-A', 10)
 const none = settleReflect(ws, dir, { session: 'sess-A', turn: 11, writes: 0, writesOk: 0, writesFailed: 0 })
 ok(none?.ok === false && none?.why === 'no-write', 'B10g 一次都没调用判成没写', JSON.stringify(none))
 
+// [issue #2 B10] 反思轮自己回「无需记忆」= 有结论地不写，不是「没跟进」
+const n2 = ledgerRows().length
+writeReflectPending(ws, dir, { kinds: ['tool-error'] }, 'sess-A', 12)
+const na = settleReflect(ws, dir, { session: 'sess-A', turn: 13, writes: 0, writesOk: 0, writesFailed: 0, noNeed: true })
+ok(na?.ok === true && na?.na === true && na?.why === 'no-need', 'B10h 反思轮明确说「无需记忆」判有结论，不算没跟进', JSON.stringify(na))
+ok(ledgerRows().length === n2, 'B10h2 无需记忆不记 no-followup')
+
+// 部分成功：写进去一条、也失败一条——算跟进过，但要把失败那半说清
+writeReflectPending(ws, dir, { kinds: ['tool-error'] }, 'sess-A', 14)
+const part = settleReflect(ws, dir, { session: 'sess-A', turn: 15, writes: 2, writesOk: 1, writesFailed: 1 })
+ok(part?.ok === true && part?.partial === true, 'B10i 一成一败算部分成功，不冒充全成功', JSON.stringify(part))
+ok(ledgerRows().length === n2, 'B10i2 部分成功也不记 no-followup')
+
+// 无需记忆只在「一条都没写成」时成立：真写进去了就不该拿它当挡箭牌
+writeReflectPending(ws, dir, { kinds: ['tool-error'] }, 'sess-A', 16)
+const naOver = settleReflect(ws, dir, { session: 'sess-A', turn: 17, writes: 1, writesOk: 1, writesFailed: 0, noNeed: true })
+ok(naOver?.ok === true && naOver?.na === void 0 && naOver?.partial === false, 'B10j 真写了就不按「无需记忆」算', JSON.stringify(naOver))
+
 try { rmSync(box, { recursive: true, force: true }) } catch {}
 console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILURES'} — ${pass} passed, ${fail} failed`)
 process.exit(fail === 0 ? 0 : 1)

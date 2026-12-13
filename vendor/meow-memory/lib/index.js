@@ -15201,6 +15201,7 @@ function scanTurn(events) {
   const failByTool = /* @__PURE__ */ new Map();
   const texts = [];
   const userTexts = [];
+  const replyTexts = [];
   for (let i = startIdx; i < events.length; i++) {
     const e = events[i];
     if (e?.type === "user/message") {
@@ -15226,6 +15227,7 @@ function scanTurn(events) {
           if (typeof callId === "string") callNames.set(callId, block.name);
         } else if (block.type === "text" && block.text) {
           texts.push(block.text);
+          replyTexts.push(block.text);
         }
       }
     } else if (e?.type === "tool/ptc-dispatch") {
@@ -15271,7 +15273,8 @@ function scanTurn(events) {
     memoryWritesOk: Math.max(0, memoryWrites - memoryWriteFails),
     failedTools: [...failByTool.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4),
     turnText: texts.join("\n").slice(-2e3),
-    userText: userTexts.join("\n").slice(-2e3)
+    userText: userTexts.join("\n").slice(-2e3),
+    replyText: replyTexts.join("\n").slice(-2e3)
   };
 }
 function consecutiveToolSteps(events) {
@@ -15563,6 +15566,7 @@ function recordUnfixed(workspace, dir, pending, now = Date.now()) {
 // 别的窗口的卡不替它结账（留着给它的主人），过期就说过期，不冒充「无需写」。
 function settleReflect(workspace, dir, info = {}, now = Date.now()) {
   const pending = readReflectPending(workspace, dir);
+  const noNeed = info?.noNeed === true;
   if (!pending) return void 0;
   const session = typeof info?.session === "string" ? info.session : "";
   const writes = Math.max(0, Number(info?.writes ?? 0) || 0);
@@ -15576,12 +15580,19 @@ function settleReflect(workspace, dir, info = {}, now = Date.now()) {
     return { ok: void 0, foreign: true, kinds: pending.kinds, session: pending.session };
   }
   clearReflectPending(workspace, dir);
-  if (writesOk > 0) return { ok: true, kinds: pending.kinds, writes, writesOk };
+  if (writesOk === 0 && noNeed) return { ok: true, na: true, why: "no-need", kinds: pending.kinds, writes, writesOk };
+  if (writesOk > 0) return { ok: true, partial: writesFailed > 0, kinds: pending.kinds, writes, writesOk, writesFailed };
   const why = writesFailed > 0 ? "writes-failed" : writes > 0 ? "writes-unknown" : "no-write";
   recordUnfixed(workspace, dir, { ...pending, why }, now);
   return { ok: false, kinds: pending.kinds, tool: pending.tool, writes, writesOk, writesFailed, why };
 }
 const REFLECT_EXCERPT_CAP = 3000;
+// [local-patch 2026-12-13 P156 - issue #2 B10] 反思轮明确回「无需记忆」不是「没跟进」。
+function reflectSaysNoNeed(replyText) {
+  const raw = String(replyText ?? "").trim();
+  if (raw === "") return false;
+  return /^(无需记忆|無需記憶|no memory needed|nothing to remember)[。.!！\s]*$/im.test(raw);
+}
 function reflectLabel(key, fallback) {
   try {
     return keyedValue("labels", key);
@@ -17224,7 +17235,7 @@ ${e.stack ?? ""}` : String(e)}
       reflectQueuedTurn.delete(sidTs);
       // [local-patch 2026-12-13 P153 - issue #2 B10] 反思那一轮自己就是「跟着写」的那一轮：
       // 它写进去的记忆必须当场算数，不能等下一轮——下一轮没写就把它判成「没跟进」是冤案。
-      const self = settleReflect(ws, resolved.projectDir, { session: sidTs, turn, writes: turnInfo.memoryWrites, writesOk: turnInfo.memoryWritesOk, writesFailed: turnInfo.memoryWriteFails });
+      const self = settleReflect(ws, resolved.projectDir, { session: sidTs, turn, writes: turnInfo.memoryWrites, writesOk: turnInfo.memoryWritesOk, writesFailed: turnInfo.memoryWriteFails, noNeed: reflectSaysNoNeed(turnInfo.replyText) });
       if (self && (self.ok === true || self.ok === false || self.expired === true)) {
         try {
           appendDreamLog(ws, resolved.projectDir, `[${(/* @__PURE__ */ new Date()).toISOString()}] reflect settled-by-reflect-turn ok=${self.ok === true ? "yes" : self.ok === false ? "no" : "expired"} why=${self.why ?? "-"} writes=${self.writes ?? 0} okw=${self.writesOk ?? 0} failed=${self.writesFailed ?? 0}
@@ -17248,7 +17259,7 @@ ${e.stack ?? ""}` : String(e)}
     if (!sawNonMemory && INC.level === 0) return;
     const NEED = reflectNeed(INC, resolved.reflectTurns);
     if (consecutiveToolSteps(sessionEventsOf(agent.session)) < NEED) return;
-    const SETTLED = settleReflect(ws, resolved.projectDir, { session: sidTs, turn, writes: turnInfo.memoryWrites, writesOk: turnInfo.memoryWritesOk, writesFailed: turnInfo.memoryWriteFails });
+    const SETTLED = settleReflect(ws, resolved.projectDir, { session: sidTs, turn, writes: turnInfo.memoryWrites, writesOk: turnInfo.memoryWritesOk, writesFailed: turnInfo.memoryWriteFails, noNeed: reflectSaysNoNeed(turnInfo.replyText) });
     if (SETTLED && SETTLED.ok === false) {
       try {
         appendDreamLog(ws, resolved.projectDir, `[${(/* @__PURE__ */ new Date()).toISOString()}] reflect no-followup why=${SETTLED.why ?? "-"} kinds="${(SETTLED.kinds ?? []).join(",")}" writes=${SETTLED.writes ?? 0} ok=${SETTLED.writesOk ?? 0} failed=${SETTLED.writesFailed ?? 0}

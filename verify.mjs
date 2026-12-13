@@ -10199,7 +10199,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     'FA 源码: 闸门先结算上一轮的待验卡，再判这一轮的事故',
-    meowSrc135.includes('const SETTLED = settleReflect(ws, resolved.projectDir, { session: sidTs, turn, writes: turnInfo.memoryWrites, writesOk: turnInfo.memoryWritesOk, writesFailed: turnInfo.memoryWriteFails });') &&
+    meowSrc135.includes('const SETTLED = settleReflect(ws, resolved.projectDir, { session: sidTs, turn, writes: turnInfo.memoryWrites, writesOk: turnInfo.memoryWritesOk, writesFailed: turnInfo.memoryWriteFails, noNeed: reflectSaysNoNeed(turnInfo.replyText) });') &&
       meowSrc135.indexOf('const SETTLED = settleReflect(') < meowSrc135.indexOf('const REP = incidentRepeatOf(ws, resolved.projectDir, INC);'),
   )
   check(

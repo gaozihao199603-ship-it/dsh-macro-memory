@@ -202,7 +202,7 @@
     "tools/probe-expiry-only.mjs": 7,
     "tools/probe-revision-warn.mjs": 6,
     "tools/probe-dream-unsent.mjs": 8,
-    "tools/probe-reflect-settle.mjs": 13,
+    "tools/probe-reflect-settle.mjs": 18,
     "tools/probe-revision-rotate.mjs": 10
   },
   "ms": {
@@ -405,7 +405,7 @@
     "tools/probe-expiry-only.mjs": 5320,
     "tools/probe-revision-warn.mjs": 849,
     "tools/probe-dream-unsent.mjs": 400,
-    "tools/probe-reflect-settle.mjs": 80,
+    "tools/probe-reflect-settle.mjs": 81,
     "tools/probe-revision-rotate.mjs": 508
   },
   "budgetMs": {
