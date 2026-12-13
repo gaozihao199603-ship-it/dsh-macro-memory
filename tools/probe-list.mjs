@@ -254,6 +254,21 @@ const base = { workspace, dir, now: NOW }
   check('P11b 截断仍然真的截了（有省略号、没把整段标题塞进去）', text.includes('…') && !text.includes('掉在边界上'), text.split('\n')[1] ?? '')
 }
 
+
+// ── P12 已过期的条目在列表里要和活着的不一样（检索会压它、read 会说它过期，列表不能装看不见）
+{
+  const gone = 'ls000008bbbbbbbbbbbbbbbbbbbbbbbbbbb'
+  const live = 'ls000009ccccccccccccccccccccccccccc'
+  db.insert({ id: gone, level: 'fact', title: '临时条款', content: '临时条款：过期的那条。', importance: 1, project: 'ttl', keywords: ['ttl'], status: 'active', created_at: at(8), updated_at: at(8) })
+  db.insert({ id: live, level: 'fact', title: '长期条款', content: '长期条款：还活着的那条。', importance: 2, project: 'ttl', keywords: ['ttl'], status: 'active', created_at: at(9), updated_at: at(9) })
+  const { saveExpiry } = await import(pathToFileURL(join(root, 'lib', 'macro', 'expiry.js')).href)
+  saveExpiry({ workspace, dir, id: gone, at: Date.parse('2020-01-01T00:00:00Z') })
+  const text = runList({ ...base, project: 'ttl', limit: 5 })
+  check('P12a 过期的条目标出「已过期（日期）」，不装成活着', text.includes('已过期（2020-01-01）'), text.split('\n').slice(0, 6).join(' / '))
+  check('P12b 抬头说清这一页里有几条过期', text.includes('其中 1 条已过期'), text.split('\n')[0])
+  check('P12c 没过期的那条没被误标', (text.match(/已过期（/g) ?? []).length === 1, String((text.match(/已过期（/g) ?? []).length))
+}
+
 db.close?.()
 rmSync(sandboxHome, { recursive: true, force: true })
 console.log(`\n${pass} passed, ${fail} failed`)
