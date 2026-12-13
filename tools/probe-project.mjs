@@ -862,6 +862,9 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   ok(!good.includes('不认识'), 'P111b 合法组名不多话（正对照）', good.split('\n')[0])
   const docs = await page({ project: 'projG', group: 'docs' })
   ok(!docs.includes('不认识'), 'P111c docs 这个特殊组照旧放行（正对照）', docs.split('\n')[0])
+  // [local-patch 2026-12-13 P148] group 传数组时以前当「没给」，回执只说画像为空。
+  const arr = await page({ project: 'projG', group: ['overview'] })
+  ok(arr.includes('要是一个字符串') && arr.includes('一条都没查'), 'P148c group 不是字符串时要说清形状不对', arr.split('\n')[0])
   eng.close()
   try { rmSync(home, { recursive: true, force: true }) } catch {}
   try { rmSync(ws, { recursive: true, force: true }) } catch {}

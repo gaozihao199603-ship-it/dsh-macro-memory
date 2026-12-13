@@ -93,6 +93,13 @@ const single = text(await eng.call('memory_admin', {
 }, A))
 ok(!single.includes('被盖住了') && !single.includes('合并成一条'), 'P147e 单条别名不多话', single.slice(0, 260))
 
+// [local-patch 2026-12-13 P148] aliases 不是数组时，以前被摊成 []，整份输入静默丢掉。
+const shape = text(await eng.call('memory_admin', {
+  action: 'projects', aliases: 'dup147', apply: false,
+}, A))
+ok(shape.includes('形状不对') && shape.includes('一条都没看'), 'P148a 别名不是数组时要说清被丢掉', shape.slice(0, 360))
+ok(shape.includes('aliases 要一个数组'), 'P148b 要点名正确的形状', shape.slice(0, 360))
+
 const failed = results.filter((one) => !one.ok)
 for (const one of results) {
   const mark = one.ok ? 'PASS' : 'FAIL'
