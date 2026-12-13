@@ -234,6 +234,18 @@ ok(projBool.text.includes('project 要给成') && projBool.text.includes('boolea
 const projStr = await call('memory_search', { mode: 'list', project: 'p193' })
 ok(!projStr.text.includes('project 要给成'), 'P193c project 给字符串照常（正对照）', projStr.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P199] memory_link 的 note 给数字、maxHops 给字符串以前被静默丢掉。
+const noteNum = await call('memory_link', { action: 'link', a: id, b: topicId, note: 3 })
+ok(noteNum.text.includes('note 要给成') && noteNum.text.includes('一条都没动'), 'P199a note 给数字要拒绝且不连', noteNum.text.slice(0, 240))
+const noteBool = await call('memory_link', { action: 'mute', pairs: [[id, topicId]], note: true })
+ok(noteBool.text.includes('note 要给成') && noteBool.text.includes('boolean'), 'P199b note 给布尔也要拒绝', noteBool.text.slice(0, 240))
+const noteOk = await call('memory_link', { action: 'link', a: id, b: topicId, note: 'P199 甲与乙' })
+ok(!noteOk.text.includes('note 要给成'), 'P199c note 给字符串照常（正对照）', noteOk.text.slice(0, 200))
+const hopsStr = await call('memory_link', { action: 'path', a: id, b: topicId, maxHops: 'x' })
+ok(hopsStr.text.includes('maxHops 给的是「x」') && hopsStr.text.includes('默认 6 跳'), 'P199d maxHops 给字符串要说清按默认算', hopsStr.text.slice(-200))
+const hopsNum = await call('memory_link', { action: 'path', a: id, b: topicId, maxHops: 3 })
+ok(!hopsNum.text.includes('maxHops 给的是'), 'P199e maxHops 给数字不多话（正对照）', hopsNum.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

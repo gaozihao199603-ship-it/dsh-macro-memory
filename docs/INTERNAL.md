@@ -140,6 +140,15 @@
 
 # 内部日志（INTERNAL）
 
+## P199 · 星图连线的理由与跳数被静默丢掉（2026-12-14）
+
+`memory_link` 的 `note`（为什么连 / 为什么屏蔽）与 `maxHops`（path 最多几跳）都是「给了就该被听见」的参数，但两句都只在自己的小分支里判字符串，形状不对时直接漏掉。
+
+- 病：`{action:"link", a, b, note:3}` 连线照做、`payload.note` 带着数字进星图后被忽略，回执照样说「连线已排队」；`{action:"path", maxHops:"x"}` 原样传给 `nebula_path`，按默认 6 跳算，回执一个字不提。
+- 改法：link / mute 上 `note` 非字符串直接拒绝（`shapeOf`，一条不连，回执说「这跟没给 note 不是一回事」）；path 上 `maxHops` 非数字（布尔 / 数组 / NaN）给一句「按默认 6 跳算，不是你给的那个值」，payload 只收 `Number.isFinite` 的数。
+- 判据：`probe-arg-shape` P199a–e（81→86；红证抽掉 link.js 后 a/b/d 三条转红）。
+
+
 ## P181 · 体检与整理账的过滤参数被 String() 拍平（2026-12-14）
 
 - 病：`memory_admin({action:"hygiene", kind:["stale"]})` 以前 `String()` 成「stale」照样跑；`{action:"dream", since:[2026]}` 拍平成「2026」再报「按时间筛的写法被打回」。两种都像用户给的名字，实际是形状不对。

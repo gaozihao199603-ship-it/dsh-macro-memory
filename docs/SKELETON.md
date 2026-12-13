@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 178.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1123.4 KB |
+| `lib/macro` | 60 | 1124.4 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -123,7 +123,7 @@
 | `memory_admin` | `lib/macro/defs/admin.js:597` |
 | `memory_audit` | `lib/macro/defs/audit.js:872` |
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
-| `memory_link` | `lib/macro/defs/link.js:242` |
+| `memory_link` | `lib/macro/defs/link.js:246` |
 | `memory_project` | `lib/macro/defs/project.js:343` |
 | `memory_read` | `lib/macro/defs/read.js:43` |
 | `memory_remember` | `lib/macro/defs/remember.js:429` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 811.2 |
+| `docs/CHANGELOG.md` | 811.4 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 226.9 |
+| `docs/EVAL-CLAIMS.md` | 227.1 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2147.4 |
+| `docs/INTERNAL.md` | 2148.3 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

@@ -4537,7 +4537,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
   )
   check(
     'link: 薄壳先拦动作名、再拦两端 id、最后才跑主体（顺序不许换）',
-    /if \(act\.bad\) return badActionText\(act\)[\s\S]{0,420}if \(ends\.length > 0\) \{[\s\S]{0,240}missingEndsText\(act, ends\)[\s\S]{0,160}const text = await runLink\(flow, act\.name, args, exec\)/.test(
+    /if \(act\.bad\) return badActionText\(act\)[\s\S]{0,420}if \(ends\.length > 0\) \{[\s\S]{0,240}missingEndsText\(act, ends\)[\s\S]{0,600}const text = await runLink\(flow, act\.name, args, exec\)/.test(
       linkSrc59,
     ),
     'gate-order',
