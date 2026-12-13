@@ -1,5 +1,16 @@
 # 内部日志（INTERNAL）
 
+## P172（issue #3 F4）· 时间戳合同写清，并用判据钉住（2026-12-14）
+
+- 问题：issue 问「创建时间 / 更新时间 / 上次确认」到底各是什么。代码里只有 `created_at`、`updated_at`、
+  `last_accessed_at`；**没有 `dream_at` 列**——封存只把 `updated_at` 推到 `MAX(updated_at, T)`（`stampDream`），
+  所以「封存过」只能和整理账本一起看。`updated_at` 是「最后一次写库」，不是「用户又确认过」。
+- 做法：`docs/GLOSSARY.md` 新增「时间戳：写入、封存与读取是四件事」一节，明确四点的区别与不能推出的结论。
+- 判据：`tools/probe-timestamps.mjs` 6 条（T1 新建两个时间相等；T1b 没有 dream_at 列；
+  T2 改正文 created_at 不动、updated_at 前进；T3 读不改 updated_at；T4 list sort=recent 按 updated_at；
+  T5 GLOSSARY 有一节）。这是合同判据，红证是把 GLOSSARY 段落删掉 → T5 红。
+- 记账：**206 支 / 8,109 条断言**；README 三处、EVAL 首插 P172、CHANGELOG 162→163 项。
+
 ## P170（issue #3 F11）· 只读管理中心落进运维页（2026-12-14）
 
 - 需求：F11 希望有一个只读管理中心看「项目 / 历史活动 / 用量」。按主人「新能力先合并进现有页面」的规矩，
