@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.65.0`
 - 入口：`lib/index.js`
-- 规模：lib 86 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 167 支
+- 规模：lib 86 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 168 支
 
 ## 1. 发布面
 
@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 16 | 167.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 59 | 1027.1 KB |
+| `lib/macro` | 59 | 1028.0 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -57,7 +57,7 @@
 | `lib/macro/ambient.js` | 18.0 | `AMBIENT_NAME:29` `AMBIENT_ORDER:31` `AMBIENT_MAX_CHARS:33` `AMBIENT_MAX_CHARS_HARD:40` `AMBIENT_TTL_MS:42` `AMBIENT_RULE_MAX:44` `AMBIENT_RULE_CHARS:46` `AMBIENT_PROJECT_MAX:48` `AMBIENT_TODO_MAX:50` `AMBIENT_TODO_CHARS:51` `AMBIENT_TODO_FRESH_DAYS:53` `AMBIENT_TAIL_MARK:55` `AMBIENT_WIDE_CHARS:63` `ambientAllowed:75` `ambientEnabledOf:116` `ambientCharsOf:121` `cutByCodePoint:141` `buildAmbient:171` `createAmbient:315` |
 | `lib/macro/brand.js` | 4.0 | `BRAND_MAP:13` `brandText:33` `nameHints:44` `ORIGINAL_MARK:50` `withNameHints:61` `brandDeep:73` |
 | `lib/macro/bridge.js` | 7.1 | `DEFAULT_TOOL_WAIT_MS:28` `CONTENT_TOOLS:31` `createBridge:43` |
-| `lib/macro/chain.js` | 11.5 | `SUPERSEDE_MARK:36` `shortId:58` `prefixState:66` `headMatch:86` `supersededBy:98` `successionOf:115` `successionNote:186` |
+| `lib/macro/chain.js` | 12.3 | `SUPERSEDE_MARK:36` `shortId:58` `prefixState:66` `headMatch:86` `supersededBy:98` `successionOf:117` `successionNote:197` |
 | `lib/macro/clip.js` | 1.7 | `ELLIPSIS:9` `cutHead:18` `cutTail:27` `clipText:36` `charCount:47` |
 | `lib/macro/contract.js` | 30.2 | `NODE_MISSING_MARK:66` `LINKED_MARK:69` `MISSING_PAIR_MARK:72` `SELF_PAIR_MARK:75` `NOT_READY_MARK:78` `PATH_MISSING_NODES_MARK:96` `PATH_NOT_IN_GRAPH_MARK:97` `PATH_UNRELATED_MARK:98` `PATH_ENGINE_STALE_MARK:99` `PATH_EMPTY_GRAPH_MARK:104` `pathAnswerKind:116` `RECALL_EMPTY_GRAPH_MARK:141` `RECALL_NO_MATCH_MARK:142` `recallAnswerKind:150` `HYGIENE_EMPTY_GRAPH_MARK:167` `hygieneAnswerKind:174` `STATS_EMPTY_GRAPH_MARK:191` `statsAnswerKind:198` `INSPECT_EMPTY_GRAPH_MARK:221` `INSPECT_NOT_FOUND_MARK:222` `inspectAnswerKind:225` `SOURCES_EMPTY_MARK:246` `sourcesAnswerKind:249` `BRIDGE_EMPTY_MARK:266` `BRIDGE_NOT_EMPTY_MEMORY_MARK:267` `bridgeAnswerKind:270` `SIMILAR_NOT_COMPUTED_MARK:292` `SIMILAR_NONE_MARK:293` `SIMILAR_AMBIGUOUS_MARK:295` `SIMILAR_NOT_FOUND_MARK:296` `similarAnswerKind:299` `PROJECT_NAME_NOT_FOUND_MARK:321` `PROJECT_OTHER_LAYERS_MARK:322` `PROJECT_TRULY_EMPTY_MARK:323` `projectAnswerKind:326` `DREAM_NOTHING_MARK:344` `DREAM_BUSY_MARK:345` `DREAM_NOT_STARTED_MARK:346` `dreamAnswerKind:349` `UPDATE_NOTHING_MARK:367` `UPDATE_PARTIAL_MARK:368` `UPDATE_NOT_FOUND_MARK:369` `UPDATE_NOOP_PREFIX:373` `UPDATE_MISSING_TEXT:376` `updateAnswerKind:379` `REMEMBER_LEVEL_FALLBACK_MARK:401` `REMEMBER_DROPPED_MARK:402` `REMEMBER_MERGED_MARK:403` `rememberAnswerKind:406` `SEARCH_LEVEL_NONE_MARK:427` `SEARCH_LEVEL_PARTIAL_MARK:428` `SEARCH_SCOPE_ONLY_MARK:429` `SEARCH_NO_REPLY_MARK:430` `SEARCH_EMPTY_LIB_MARK:445` `SEARCH_NO_SUCH_WORD_MARK:446` `SEARCH_NOT_RANKED_MARK:447` `SEARCH_STATUS_NONE_MARK:453` `SEARCH_MODE_BAD_MARK:454` `searchAnswerKind:457` `READ_AMBIGUOUS_MARK:486` `READ_NOT_FOUND_MARK:487` `READ_NO_REPLY_MARK:488` `readAnswerKind:491` `SLOT_KEYS:517` |
 | `lib/macro/cost.js` | 10.1 | `recordCall:54` `costScope:103` `readCost:135` `costReport:230` `withCost:235` |
@@ -189,7 +189,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 167 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 168 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -200,14 +200,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 796.5 |
+| `docs/CHANGELOG.md` | 796.7 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 205.9 |
+| `docs/EVAL-CLAIMS.md` | 206.1 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2085.3 |
+| `docs/INTERNAL.md` | 2085.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

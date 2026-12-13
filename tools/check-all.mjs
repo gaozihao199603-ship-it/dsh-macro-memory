@@ -229,6 +229,7 @@ const STEPS = [
   ['tools/probe-wait.mjs', '等不到的能力（0.39.0）：「没装星图」不等于「每次检索都该等 30 秒」。融合层的 `awaitTool` 轮询等子插件挂工具，星图那一路在非 DSH 宿主里永远挂不上，于是每次 `memory_search`（默认 expand）都白等满 30,000ms——实测 30,072ms，而 `expand:false` 只要 4–8ms。修法是记住「这一次没人挂」（`missing` 集合），有人注册同名工具就当场作废，而不是把上限调小（那会把「晚几百毫秒挂上」误判成没有）。5 条判据：默认上限仍是 30s / 等满一次后第二次 < 50ms 返回 undefined / 注册同名工具后立刻拿得到 / 端到端没有星图时检索 < 5s 且回执说「星图这次没接上」/ 连跑两次第二次 < 1s'],
   ['tools/probe-validity.mjs', '时间有效版本与来源解释（0.44.0）：正文改动才开新版本、读计数不制造版本、as_of 回溯取旧正文且默认行为逐位不变、老库无版本账按 created_at 降级、memory_admin(why) 点名来源/版本链/同题冲突'],
   ['tools/doctor.mjs', '体检：两棵树同步 + 加载面 + 注入长度 + 队列 + 备份'],
+  ['tools/probe-chain-asof.mjs', '取代链的时间口径（2026-12-13 P85）：memory_read 带 as_of 回溯到取代发生之前，链行不许说「已被人接手」；到取代之后必须回来——链是按那一刻的库算，不是按现在'],
   ['tools/probe-chain-hidden.mjs', '取代链的可见性（2026-12-13 P18）：接手者藏在别人的 private 里时，链要说「不在你能看到的范围」，不许说成「被删了或搬走了」——两种原因给出的建议相反，混成一句就是假话'],
 ]
 
@@ -358,6 +359,7 @@ const GROUPS = {
     "tools/probe-snapshot.mjs",
     "tools/probe-tx.mjs",
     "tools/probe-validity.mjs",
+    "tools/probe-chain-asof.mjs",
     "tools/probe-chain-hidden.mjs",
     "tools/probe-lesson-section.mjs",
     "tools/probe-length-penalty.mjs",
