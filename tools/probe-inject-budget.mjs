@@ -198,6 +198,13 @@ check('B34 面板照配置值念 9000，不再说「没设」', panelConfigured.
 const zeroPanel = Budget.readInjectionBudgetPanel({ workspace: wsClean, dir: dir2, config: { injectMaxChars: 0 } })
 check('B35 显式 0 说清「= 不按字数截 / 不限」，不冒充「没设」', zeroPanel.body.includes('injectMaxChars=0') && zeroPanel.body.includes('不按字数截') && zeroPanel.body.includes('不限') && !zeroPanel.body.includes('没单独设') && !zeroPanel.body.includes('injectMaxChars 没设'), zeroPanel.body.split('\n')[2] ?? '')
 
+// [issue #2 B4] 面板念的数必须就是执行侧解析出来的那个数：两边读同一份合并配置。
+const panelMerged = Budget.readInjectionBudgetPanel({ workspace: wsClean, dir: dir2, config: merged })
+check('B36 面板的生效值 = 执行 resolver 的值', panelMerged.body.includes('9000 字（生效）') && Meow.resolveRuntimeInjectOpts(wsClean, dir2, { injectMaxChars: merged.injectMaxChars }, 'initial').injectMaxChars === 9000, panelMerged.body.split('\n')[2] ?? '')
+// 没有覆盖文件时，子段没有覆盖可言：面板要写「默认」，不许把编译默认说成「生效」或「继承」。
+const projLine = panelMerged.body.split('\n').find((one) => one.includes('重放·项目段')) ?? ''
+check('B37 没有覆盖文件时子段标「默认」，不冒充生效/继承', projLine.includes('（默认）') && !projLine.includes('（生效）') && !projLine.includes('（继承）'), projLine)
+
 console.log(`\n${fail === 0 ? 'ALL PASS' : `${fail} FAILURE(S)`} (${pass} pass, ${fail} fail)`)
 console.log(`临时目录：${tmp}`)
 process.exit(fail === 0 ? 0 : 1)

@@ -79,7 +79,7 @@
     "tools/probe-hydrate.mjs": 7,
     "tools/probe-hygiene.mjs": 32,
     "tools/probe-idf.mjs": 14,
-    "tools/probe-inject-budget.mjs": 39,
+    "tools/probe-inject-budget.mjs": 41,
     "tools/probe-inject-index.mjs": 32,
     "tools/probe-inject.mjs": 17,
     "tools/probe-injectlog.mjs": 83,
@@ -202,7 +202,8 @@
     "tools/probe-expiry-only.mjs": 7,
     "tools/probe-revision-warn.mjs": 6,
     "tools/probe-dream-unsent.mjs": 8,
-    "tools/probe-reflect-settle.mjs": 13
+    "tools/probe-reflect-settle.mjs": 13,
+    "tools/probe-revision-rotate.mjs": 10
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -281,7 +282,7 @@
     "tools/probe-hydrate.mjs": 125,
     "tools/probe-hygiene.mjs": 1002,
     "tools/probe-idf.mjs": 824,
-    "tools/probe-inject-budget.mjs": 359,
+    "tools/probe-inject-budget.mjs": 362,
     "tools/probe-inject-index.mjs": 326,
     "tools/probe-inject.mjs": 487,
     "tools/probe-injectlog.mjs": 129,
@@ -404,7 +405,8 @@
     "tools/probe-expiry-only.mjs": 5320,
     "tools/probe-revision-warn.mjs": 849,
     "tools/probe-dream-unsent.mjs": 400,
-    "tools/probe-reflect-settle.mjs": 80
+    "tools/probe-reflect-settle.mjs": 80,
+    "tools/probe-revision-rotate.mjs": 508
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -606,6 +608,7 @@
     "tools/probe-expiry-only.mjs": 30000,
     "tools/probe-revision-warn.mjs": 30000,
     "tools/probe-dream-unsent.mjs": 30000,
-    "tools/probe-reflect-settle.mjs": 30000
+    "tools/probe-reflect-settle.mjs": 30000,
+    "tools/probe-revision-rotate.mjs": 30000
   }
 }
