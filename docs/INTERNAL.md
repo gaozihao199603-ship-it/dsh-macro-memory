@@ -1,3 +1,11 @@
+## P198 · remember 的 expires_hint 给数字：记忆照写，到期账悄悄没落（2026-12-14）
+
+**病。** `memory_remember({expires_hint: 20261220})` 的回执只有「✅ 记忆已写入……无需重复调用本工具」，既没有「⏳ 记下到期时间」，也没有「没认出日期」的提醒。`lib/macro/defs/remember.js` 调 `expiryAfterWrite` 时写死 `explicit: typeof args.expires_hint === 'string' ? args.expires_hint : ''`——非字符串被折成空串，`expiryAfterWrite` 把它当「没给」，于是正文照写、旁表不落、回执不提。`memory_update` 早已按形状拒绝（P190），两个入口对同一个字段两套口径。
+
+**改法**（`lib/macro/defs/remember.js`，标 P198）：在 `execute` 入口、任何写入之前先判 `expires_hint` 的形状——非字符串抛 `shapeArgError('memory_remember','expires_hint',…,'一条都没写')`，与 `content` 的守卫同一个位置、同一句话术。字符串（含 `none`）照旧走 `expiryAfterWrite`。
+
+**判据。** `tools/probe-arg-shape.mjs` 78→81：P198a 数字说形状（`expires_hint 要给成` + `number`）；P198b 按「有 id 的结果块里是否带着这句正文」判定一条都没写（不能只看 `id=`：检索回执的行首是 `[0mx…]`，且弱命中会带出别的条目）；P198c 字符串日期照常「⏳ 记下到期时间」。红证：stash `remember.js` → P198a/P198b 两红（回执逐字含「✅ 记忆已写入」），恢复 81/81。
+
 ## P197 · 星图跨工作区带出 workspace 条目：这是设计，不是泄漏（2026-12-14）
 
 **现象。** 夹具 `.analysis/p197e-workspace.mjs`：`storages/workspace.json` 登记 ws1/ws2，A 在 ws1 写一条 `scope:'workspace'`（「周四下午去看鲸」），B 在 ws2 搜同一句，扩散段把正文与 `id: meow:p197e-ws1-…:fact:…` 原样带出来。`docs/GLOSSARY.md:41` 把 `workspace` 写成「当前工作区」，`global` 写成「所有工作区」，读起来像 workspace 是检索硬边界；P158 又只挡了别处 private，于是这一条看着像漏网。

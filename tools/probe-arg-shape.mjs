@@ -188,6 +188,16 @@ ok(supMix.text.includes('第 2 项') && supMix.text.includes('number'), 'P188c s
 const supEmpty = await call('memory_remember', { content: 'P188 空数组取代（正对照）', project: 'p188', keywords: ['丁'], importance: 2, supersedes: [] })
 ok(!supEmpty.text.includes('supersedes 要给成'), 'P188d 空数组不多话（正对照）', supEmpty.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P198] expires_hint 给数字：记忆照写、到期账没落，回执一个字都不提。
+const expShapeNum = await call('memory_remember', { content: 'P198 到期给数字', project: 'p198', keywords: ['到期'], importance: 2, expires_hint: 20261220 })
+ok(expShapeNum.text.includes('expires_hint 要给成') && expShapeNum.text.includes('number'), 'P198a expires_hint 给数字要说形状', expShapeNum.text.slice(0, 240))
+const expGone = await call('memory_search', { query: 'P198 到期给数字', status: 'all' })
+const expBlocks = expGone.text.split(/\n(?=\s*\[\d+\])/)
+const expCarries = expBlocks.some((b) => /\[0mx[0-9a-z-]+\]/.test(b) && b.includes('P198 到期给数字'))
+ok(!expCarries, 'P198b 形状不对时一条都没写', expGone.text.slice(0, 240))
+const expStr = await call('memory_remember', { content: 'P198 到期给字符串', project: 'p198', keywords: ['到期'], importance: 2, expires_hint: '2026-12-20' })
+ok(expStr.text.includes('记下到期时间'), 'P198c 字符串日期照常记（正对照）', expStr.text.slice(0, 240))
+
 // [local-patch 2026-12-14 P189] context:true 被 Number() 成 1；as_of 给数字被当成没给。
 const ctxTrue = await call('memory_search', { query: 'P149', context: true })
 ok(ctxTrue.text.includes('context 要给成整数') && ctxTrue.text.includes('按 0'), 'P189a context:true 要说形状且不铺邻居', ctxTrue.text.slice(0, 240))
