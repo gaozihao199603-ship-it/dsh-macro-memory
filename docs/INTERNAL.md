@@ -1,4 +1,7 @@
 # 内部日志（INTERNAL）
+## 0.69.0 · 发版之后的补丁：开关与实参（2026-12-14）
+- 这一版收 0.68.0 发出去之后发现的三处：P205 `verbose:"no"` 被星图当成打开（现在融合层先折布尔并明说按 false 处理）、P206 `ingest`/`home` 的形状错误被说成「没给」、P207 Release 正文核对拿工作区 CHANGELOG 比导致发版后补记每次假红（现在读 tag 时刻原文）。
+- 读数：209 支 / **8,239 条断言**；`probe-arg-shape` 99→108、`probe-ci` 37→38；`verify`、`doctor`、`skeleton --check` 全绿，CI（e58c577d）四 job 全过。
 ## P207 · 发版后往当前版本段落补记，main 的发布面体检每次假红（2026-12-14）
 - 病：`tools/check-release.mjs` 核对 Release 正文时拿工作区的 `docs/CHANGELOG.md` 比。0.68.0 发完之后，P205/P206 的补记又写进同一个 0.68.0 段落，`ubuntu / 全量判据` 的发布面体检立刻红在「正文与 CHANGELOG 不一致（1863 vs 1967 字符）」——已发出的 Release 看起来像写错了，实际是补记属于下一版。之后每补记一次就假红一次。
 - 改法：新增 `notesAtTag(tag)`，期望值优先取 **tag 时刻**的原文：本地有 tag 就 `git show <tag>:docs/CHANGELOG.md`，CI checkout 不带 tag 就按 `?ref=<tag>` 从仓库读 contents API，两路都读不到才退回工作区；正文比较改用这个期望值，错误文案明说「与 tag 时刻的 CHANGELOG 不一致」。0.68.0 的 Release 正文按 tag 原文找回（1864 字），当前段落的 P205/P206 补记移到新的 0.69.0 段落。
