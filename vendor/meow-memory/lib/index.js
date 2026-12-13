@@ -1083,7 +1083,13 @@ var MemoryDb = class {
             id: String(r.id ?? ""),
             level: table,
             // [local-patch 2026-12-13 P71] 与 P26/P69 同口径：按码点切，别把 emoji 劈成半个代理对。
-            content: safeCut(String(r.content ?? ""), CTX_CHARS),
+            // [local-patch 2026-12-13 P95] 邻居正文截到 CTX_CHARS 却不带省略号，读者会把半句当整句。
+            // 超过上限时留一格给「…」，让人看得出这里还有后文。
+            content: (() => {
+              const full = String(r.content ?? "");
+              const chars = Array.from(full);
+              return chars.length > CTX_CHARS ? safeCut(full, CTX_CHARS - 1) + "…" : full;
+            })(),
             day: stampDay(r.updated_at),
           }));
       // status 收紧到 active：把已作废的邻居拼进上下文，等于让一段被推翻的话重新开口。

@@ -103,6 +103,17 @@ const loneLow = /(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(ctxText)
 check('K7 邻居正文按码点截断（没有孤立代理）', /D{4}/.test(ctxText) && !loneHigh && !loneLow, JSON.stringify(ctxText.slice(0, 40)))
 check('K8 邻居正文真的截到了 200 以内（没有把整段 400 字塞进来）', !ctxText.includes('尾巴还在'))
 
+// [local-patch 2026-12-13 P95] 截断要留痕：半句必须带省略号。
+const longRow = ctxRows.map((r) => String(r?.content ?? '')).find((x) => x.startsWith('DDDD')) ?? ''
+check('K9 被截断的邻居正文以省略号收尾', longRow.endsWith('…') && Array.from(longRow).length <= 200, JSON.stringify(longRow.slice(-8)))
+db.insert({ level: 'fact', content: '上下文探针己：短邻居上游', project: '全局' })
+db.insert({ level: 'fact', content: '上下文探针庚：这条挨着短邻居', project: '全局' })
+const gOut = await search.execute({ query: '上下文探针庚', context: 1 }, exec([]))
+const gRows = (gOut?.hits ?? []).flatMap((h) => [...(h?.context?.before ?? []), ...(h?.context?.after ?? [])])
+const gText = gRows.map((r) => String(r?.content ?? '')).join('\n')
+const shortRows = gRows.map((r) => String(r?.content ?? '')).filter((x) => x !== '' && !x.startsWith('DDDD'))
+check('K9b 没被截断的邻居不加省略号（别把短句也标成半句）', shortRows.some((x) => x.includes('短邻居上游')) && shortRows.every((x) => !x.endsWith('…')), JSON.stringify(shortRows.map((x) => x.slice(-6))))
+
 console.log(`\n${failures === 0 ? 'ALL PASS' : `${failures} 条不成立`}`)
 db.close?.()
 process.exit(failures === 0 ? 0 : 1)

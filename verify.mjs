@@ -9478,7 +9478,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   check(
     'CT 上下文窗口: 邻居每条只截 CTX_CHARS=200 字（上下文不是全文搬运）',
     meowSrc123.includes('var CTX_CHARS = 200;') &&
-      meowSrc123.includes('safeCut(String(r.content ?? ""), CTX_CHARS)') &&
+      meowSrc123.includes('chars.length > CTX_CHARS ? safeCut(full, CTX_CHARS - 1) + "…" : full') &&
       meowSrc123.includes('adjacentWindows(entries, span = 1, hidden = null)') &&
       meowSrc123.includes('db.adjacentWindows(') &&
       meowSrc123.includes('ctxSpan, hiddenOf(exec))'),
