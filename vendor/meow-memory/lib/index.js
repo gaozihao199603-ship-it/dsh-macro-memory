@@ -13003,7 +13003,9 @@ function readTool(dir) {
           };
         }
         viewed = { ...row, ...ver };
-        asOfNote = `as_of=${new Date(asOfMs).toISOString()}：下面是那一刻生效的这一版（${String(ver.reason ?? "") || "版本账"}）；库里现在的最新版是 ${historyStamp(Number(row.updated_at))} 那一份。要看完整版本链，再加 history:true。`;
+        asOfNote = `as_of=${new Date(asOfMs).toISOString()}：下面是那一刻生效的这一版（${String(ver.reason ?? "") || "版本账"}）；库里现在的最新版是 ${historyStamp(Number(row.updated_at))} 那一份。`;
+        // [local-patch 2026-12-13 P116] history:true 时版本链就在下面，别再叫人多加一次。
+        if (parsed.history !== true) asOfNote += "要看完整版本链，再加 history:true。";
       }
       // 别人的 private 在上面按 hidden 过滤时就已经挡掉（P11）：这里拿到的 row 一定是能看的。
       markAccessed(workspace, sessionIdOf(exec) ?? "unknown", [row.id], dir);

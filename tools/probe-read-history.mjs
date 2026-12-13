@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 版本历史看得见：memory_read(history:true) 把 memory_validity 的区间读成时间线。
  * 起因：写路径每次改动都闭合旧区间、开新行，可读路径只有 memory_update(restore:N) 这一条盲退路——
  * 人看不到 N 是哪一版、哪一句，等于历史只写不读。
@@ -153,6 +153,28 @@ await ok('H5 as_of 读那一刻的版本：正文是旧的，时间线标在旧�
   assert.equal(lines.filter((l) => l.includes('←as_of 时生效')).length, 1, JSON.stringify(lines))
   assert.equal(lines[0].includes('←as_of 时生效'), true, JSON.stringify(lines))
   assert.equal(lines.filter((l) => l.includes('←当前')).length, 0, JSON.stringify(lines))
+})
+
+await ok('H5b as_of 已经带了 history:true，就不要再叫人多加一次', async () => {
+  const made = await remember('回溯提示夹具：先写一版。')
+  const t1 = new Date().toISOString()
+  await new Promise((r) => setTimeout(r, 1100))
+  await eng.call('memory_update', { id: made, content: '回溯提示夹具：改到第二版。' }, exec)
+  const got = await eng.call('memory_read', { id: made, history: true, as_of: t1 }, exec)
+  const text = String(got?.text ?? '')
+  assert.doesNotMatch(text, /再加 history:true/, text)
+  assert.match(text, /版本历史（旧 → 新/, text)
+})
+
+await ok('H5c as_of 没带 history：提示可以再加，说得对', async () => {
+  const made = await remember('回溯提示夹具二：先写一版。')
+  const t1 = new Date().toISOString()
+  await new Promise((r) => setTimeout(r, 1100))
+  await eng.call('memory_update', { id: made, content: '回溯提示夹具二：改到第二版。' }, exec)
+  const got = await eng.call('memory_read', { id: made, as_of: t1 }, exec)
+  const text = String(got?.text ?? '')
+  assert.match(text, /再加 history:true/, text)
+  assert.doesNotMatch(text, /版本历史（旧 → 新/, text)
 })
 
 await ok('H6 as_of 早于创建：明说那时还没这条，不拿现在顶替', async () => {
