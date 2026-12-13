@@ -277,6 +277,14 @@ check(
   `deduped=${replay.json?.deduped} / 库里 ${beforeReplay}→${factCount()} 条`,
 )
 
+// V7b2 [2026-12-13 P56] 盘上只留了成败、没留回执；补交命中时不能拿一片空白糊过去。
+// 用户得知道「这笔早就写进去了、没有写第二遍、回执原文没留底」。
+check(
+  'V7b2 重启后命中去重时，回执说明这笔早已写进库、没有写第二遍',
+  typeof replay.json?.text === 'string' && replay.json.text.includes('已经写进库') && replay.json.text.includes('去重') && replay.json?.replayed === true,
+  JSON.stringify(replay.json?.text ?? null).slice(0, 120),
+)
+
 // V9：noServe 不被自己的服务截走（serve 内部就是这么调的，否则递归）
 const direct = await eng.call('memory_remember', { content: 'noServe 直连', level: 'fact', keywords: ['serve'], importance: 1, project: 'serve' }, { ...as('codex'), noServe: true })
 check('V9 noServe 时即使服务在也直连', direct.share === undefined && !direct.refused, `share=${String(direct.share)}`)
