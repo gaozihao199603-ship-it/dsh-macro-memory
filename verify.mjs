@@ -3697,7 +3697,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
   )
   check(
     'search: 尾注与成本账都在薄壳里各拼一次（十几个出口不必各写一遍）',
-    /const notes = modeNotes\(mode\.name, args, flags\)\s*\n\s*let body = notes\.length > 0 \? `\$\{text\}\\n\\n\$\{notes\.join\('\\n'\)\}` : text[\s\S]{0,400}?return costTail\(body, \{ budget, flags \}\)/.test(
+    /const notes = modeNotes\(mode\.name, args, flags\)[\s\S]{0,160}?let body = notes\.length > 0 \? `\$\{text\}\\n\\n\$\{notes\.join\('\\n'\)\}` : text[\s\S]{0,400}?return costTail\(body, \{ budget, flags \}\)/.test(
       searchSrc,
     ),
     'wrapper',

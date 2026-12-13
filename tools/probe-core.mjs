@@ -802,6 +802,30 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   await g57.close().catch(() => {})
 }
 
+// P89：context 超出 0–3 时 vendor 会静默夹值，回执必须自己说出来。
+{
+  const eng89 = await createMacroEngine({ dataDir: join(tmp, 'p89-data'), homeDir: home, projectDir: '.dsh-meow', withNebula: false })
+  await eng89.trust(wsA)
+  const e89 = { cwd: wsA, agentId: 'p89', sessionId: 'sess-p89-core' }
+  for (let i = 0; i < 4; i++) {
+    await eng89.call(
+      'memory_remember',
+      { content: `邻居边界夹具第${i}条：发布窗口定在凌晨两点，回滚由我负责`, project: 'p89', level: 'fact', importance: 2, keywords: ['发布窗口', '凌晨两点', '邻居', '上下文', '回滚', '排期'] },
+      e89,
+    )
+  }
+  const ctxOf = async (value) => String((await eng89.call('memory_search', { query: '发布窗口', context: value, k: 2 }, e89))?.text ?? '')
+  const c89a = await ctxOf(5)
+  check('C25a context 超过 3 时说「最多铺 3 条」', c89a.includes('最多铺 3 条') && c89a.includes('按 3 条算'), c89a.split('\n').slice(-1)[0].slice(0, 120))
+  const c89b = await ctxOf(-2)
+  check('C25b context 给负数时说清楚按 0 算、不铺开', c89b.includes('负数') && c89b.includes('按 0 算'), c89b.split('\n').slice(-1)[0].slice(0, 120))
+  const c89c = await ctxOf(2.7)
+  check('C25c context 带小数时说「只认整条数」并给出实际值', c89c.includes('整条数') && c89c.includes('按 2 条算'), c89c.split('\n').slice(-1)[0].slice(0, 120))
+  const c89d = await ctxOf(2)
+  check('C25d 合法的 context=2 不许多话', !c89d.includes('context 给的是'), c89d.split('\n').slice(-1)[0].slice(0, 120))
+  await eng89.close().catch(() => {})
+}
+
 // P64：as_of 的日期与检索参数写错时的口径——引擎不许把 2 月 30 号顺延成 3 月 2 号，
 // CLI 不许把「这次一条都没查」退成 0。
 {

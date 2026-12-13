@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 16 | 167.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 59 | 1030.4 KB |
+| `lib/macro` | 59 | 1031.5 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -124,7 +124,7 @@
 | `memory_project` | `lib/macro/defs/project.js:327` |
 | `memory_read` | `lib/macro/defs/read.js:43` |
 | `memory_remember` | `lib/macro/defs/remember.js:391` |
-| `memory_search` | `lib/macro/defs/search.js:1268` |
+| `memory_search` | `lib/macro/defs/search.js:1285` |
 | `memory_update` | `lib/macro/defs/update.js:83` |
 
 ## 5. HTTP 路由面
@@ -200,12 +200,12 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 797.0 |
+| `docs/CHANGELOG.md` | 797.2 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 206.4 |
+| `docs/EVAL-CLAIMS.md` | 206.5 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2085.7 |
 | `docs/INTRO.md` | 9.5 |
