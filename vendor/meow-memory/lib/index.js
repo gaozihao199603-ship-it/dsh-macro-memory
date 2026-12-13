@@ -11289,6 +11289,56 @@ function validityHistory(db, id, opts = {}) {
     reason: "created",
   }];
 }
+
+// [local-patch 2026-12-13 P76] 历史能写不能看：每次改动都会闭合旧区间、开新行（memory_validity），
+// 但在此之前只有 memory_update(restore:N) 这一条盲退路——人看不到 N 是哪一版、哪一句。
+// memory_read(history:true) 把区间读成时间线（最多 HISTORY_MAX 段），只对已经读得到的那条生效。
+const HISTORY_MAX = 10;
+const HISTORY_HEAD = 40;
+function historyStamp(ms) {
+  const n = Number(ms);
+  if (!Number.isFinite(n) || n <= 0) return "?";
+  const d = new Date(n);
+  const p = (v) => String(v).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function historyHeadOf(text) {
+  const flat = String(text ?? "").replace(/\s+/g, " ").trim();
+  const chars = Array.from(flat);
+  return chars.length > HISTORY_HEAD ? `${chars.slice(0, HISTORY_HEAD).join("")}…` : flat;
+}
+function historyOf(db, id) {
+  const versions = validityHistory(db, id, { ensure: false });
+  const all = versions.map((one) => ({
+    from: Number(one.valid_from) || 0,
+    until: one.valid_until === null || one.valid_until === void 0 ? null : Number(one.valid_until) || 0,
+    reason: String(one.reason ?? ""),
+    status: String(one.status ?? ""),
+    chars: Array.from(String(one.content ?? "")).length,
+    head: historyHeadOf(one.content),
+    virtual: one.virtual === true,
+  }));
+  const dropped = Math.max(0, all.length - HISTORY_MAX);
+  const kept = dropped > 0 ? all.slice(-HISTORY_MAX) : all;
+  if (kept.length > 0) kept[kept.length - 1].current = true;
+  const revisions = [];
+  try {
+    const there = db.p(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`).get(REVISION_TABLE)?.name;
+    if (there) {
+      for (const r of db.p(`SELECT saved_at, reason, content FROM ${REVISION_TABLE} WHERE memory_id = ? ORDER BY id DESC LIMIT 3`).all(id) ?? []) {
+        revisions.push({ at: Number(r.saved_at) || 0, reason: String(r.reason ?? ""), head: historyHeadOf(r.content) });
+      }
+    }
+  } catch {
+    // 留底表读不出来不该让「读一条记忆」失败：时间线本身还在。
+  }
+  return { versions: kept, dropped, revisions };
+}
+function historyLinesOf(one) {
+  const span = one.until === null ? `${historyStamp(one.from)} → 现在` : `${historyStamp(one.from)} → ${historyStamp(one.until)}`;
+  const why = [one.reason, one.status].filter((s) => s.length > 0).join(" · ");
+  return `${span}（${why || "?"}）${one.chars} 字：${one.head}${one.current ? "　←当前" : ""}`;
+}
 /** 某一时刻生效的那一版；老库按 created_at 回答，有版本账就按区间取。 */
 function validityAt(db, id, at, opts = {}) {
   const when = Number(at);
@@ -12745,7 +12795,11 @@ function readTool(dir) {
       additionalProperties: false,
       required: ["id"],
       properties: {
-        id: { type: "string", description: T("memory_read.param.id") }
+        id: { type: "string", description: T("memory_read.param.id") },
+        history: {
+          type: "boolean",
+          description: "\u628a\u8fd9\u6761\u8bb0\u5fc6\u7684\u7248\u672c\u5386\u53f2\uff08\u6bcf\u6b21\u6539\u52a8\u7684\u65f6\u95f4\u533a\u95f4\u4e0e\u9996\u53e5\uff09\u4e00\u8d77\u5e26\u51fa\u6765\uff0c\u6700\u591a " + HISTORY_MAX + " \u6bb5\u3002"
+        }
       }
     },
     output: {
@@ -12768,6 +12822,8 @@ function readTool(dir) {
           created_at: { type: "number" },
           updated_at: { type: "number" },          ambiguous: { type: "boolean" },
           candidates: { type: "array", items: { type: "string" } },
+          history: { type: "array", items: { type: "string" } },
+          historyRestore: { type: "array", items: { type: "string" } },
           note: { type: "string" }
         }
       },
@@ -12782,6 +12838,12 @@ function readTool(dir) {
         if (v.goal) parts.push(`\u76EE\u6807\uFF1A${String(v.goal)}`);
         parts.push(String(v.content ?? ""));
         if (v.note) parts.push(String(v.note));
+        if (Array.isArray(v.history) && v.history.length > 0) {
+          parts.push("\u7248\u672c\u5386\u53f2\uff08\u65e7 \u2192 \u65b0\uff0c" + String(v.history.length) + " \u6bb5\uff09\uff1a\n" + v.history.join("\n"));
+        }
+        if (Array.isArray(v.historyRestore) && v.historyRestore.length > 0) {
+          parts.push("\u53ef restore \u7684\u65e7\u7248\uff08\u6700\u65b0\u5728\u524d\uff0c" + String(v.historyRestore.length) + " \u6761\uff09\uff1a\n" + v.historyRestore.join("\n"));
+        }
         parts.push(hint);
         return [{ type: "text", text: parts.join("\n") }];
       }
@@ -12852,6 +12914,20 @@ function readTool(dir) {
         created_at: row.created_at,
         updated_at: row.updated_at
       };
+      if (parsed.history === true) {
+        // [local-patch 2026-12-13 P76] 时间线只对「读得到的那一条」算：hidden 在上面已经挡掉了。
+        try {
+          const h = historyOf(db, row.id);
+          const lines = [];
+          if (h.dropped > 0) lines.push(`\uff08\u66f4\u65e9\u8fd8\u6709 ${h.dropped} \u6bb5\u6ca1\u5217\u51fa\uff0c\u53ea\u7ed9\u6700\u8fd1 ${HISTORY_MAX} \u6bb5\uff09`);
+          for (const one of h.versions) lines.push(historyLinesOf(one));
+          const restoreLines = h.revisions.map((r) => `${historyStamp(r.at)}\uff08${r.reason || "?"}\uff09\uff1a${r.head}`);
+          if (lines.length > 0) out.history = lines;
+          if (restoreLines.length > 0) out.historyRestore = restoreLines;
+        } catch {
+          out.history = ["\u8fd9\u6761\u7684\u7248\u672c\u8d26\u6ca1\u8bfb\u51fa\u6765\uff08\u5e93\u91cc\u53ef\u80fd\u8fd8\u6ca1\u5efa\u7248\u672c\u8868\uff09\u2014\u2014\u4e0d\u662f\u300c\u4ece\u6765\u6ca1\u6539\u8fc7\u300d\u3002"];
+        }
+      }
       if (vs.length) out.note = "版本沿革：" + vs.map((x) => x.version + "（" + String(x.id).slice(0, 8) + (x.self ? "，本条" : "") + "）").join(" → ");
       return out;
     },

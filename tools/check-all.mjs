@@ -146,6 +146,7 @@ const STEPS = [
   ['tools/probe-nebula-routes.mjs', '星图前后端路由对齐：面板每个调用在后端都有落点（点了不会 404）'],
   ['tools/probe-route-prefix.mjs', '路由前缀围栏：只认 /api/memory-nebula 本身与 PREFIX/ 开头，假前缀与无关路径一律 null（2026-12-13 修 slice 越界命中）'],
   ['tools/probe-ctx-hidden.mjs', '上下文邻居的可见性：memory_search 的 context=N 带出来的前后行也要过 hidden（别人的 private 不许带着 200 字正文进回执）；顺带钉住邻居正文按码点截断（2026-12-13 P71）'],
+  ['tools/probe-read-history.mjs', '读记忆也能看时间线：memory_read 带 history:true 时按旧→新列出最近 10 段版本（含 reason/状态/字数/首句与「←当前」），更早的段数要说清；默认读取不多话；别人的 private 连时间线都不给（2026-12-13 P76）'],
   ['tools/probe-bench-source.mjs', '评测读数要出处：写进 hit@N / MRR / recall@N 的数字却没说是哪把尺子量的，回执要提醒（remember 与 update 两条写路径都认）；普通数字、日期、版本号不吵（2026-12-13 P75）'],
   ['tools/probe-private.mjs', 'private 权限账：整条读、短 id 歧义清单、memory_update 写路径三条都要过 hidden——别人的 private 不许读出、不许列进 candidates、不许按 id 改动（2026-12-13 修读路径晚期过滤与写路径零校验）'],
   ['tools/probe-engine-close.mjs', '同进程多引擎：关掉一个引擎不许关掉别人工作区的库（closeAllDbs 是进程级的）；换全局目录只选目录、不许把旧目录搬走——临时 home 与临时库，不碰真库'],
@@ -272,7 +273,8 @@ const GROUPS = {
     "tools/probe-p3-sec.mjs",
     "tools/probe-route-prefix.mjs",
     "tools/probe-ctx-hidden.mjs",
-    "tools/probe-bench-source.mjs",
+    "tools/probe-read-history.mjs",
+  "tools/probe-bench-source.mjs",
     "tools/probe-private.mjs",
     "tools/probe-engine-close.mjs",
     "tools/probe-fusion.mjs"

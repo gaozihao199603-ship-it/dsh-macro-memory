@@ -171,7 +171,8 @@
     "tools/probe-ctx-hidden.mjs": 8,
     "tools/probe-session-cap.mjs": 7,
     "tools/probe-blueprint-validity.mjs": 9,
-    "tools/probe-bench-source.mjs": 4
+    "tools/probe-bench-source.mjs": 4,
+    "tools/probe-read-history.mjs": 5
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -342,7 +343,8 @@
     "tools/probe-ctx-hidden.mjs": 676,
     "tools/probe-session-cap.mjs": 410,
     "tools/probe-blueprint-validity.mjs": 5340,
-    "tools/probe-bench-source.mjs": 5250
+    "tools/probe-bench-source.mjs": 5250,
+    "tools/probe-read-history.mjs": 5247
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -513,6 +515,7 @@
     "tools/probe-ctx-hidden.mjs": 30000,
     "tools/probe-session-cap.mjs": 30000,
     "tools/probe-blueprint-validity.mjs": 30000,
-    "tools/probe-bench-source.mjs": 30000
+    "tools/probe-bench-source.mjs": 30000,
+    "tools/probe-read-history.mjs": 30000
   }
 }

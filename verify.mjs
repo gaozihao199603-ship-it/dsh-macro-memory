@@ -6596,11 +6596,12 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   // 0.51.3 长文文档：28,900 / 10,400 / 156,500（docId/docTitle/docScope/docs 视图，实测 28,644 / 10,298 / 154,910）。
   // 2026-12-13 P11：粗胖线 156,500 → 158,500（private 权限过滤写进 memory_read/memory_update，实测 157,505）。
   // 2026-12-13 P50：158,500 → 161,500（P40–P45 的写账与可见性统一进闭包，实测 160,660）。
+  // 2026-12-13 P76：28,900 → 29,900、161,500 → 164,800（memory_read 加 history 参数与两段版本史 render，实测 29,615 / 163,772）。
   check(
-    '脚本: 体积判据量的是 schema（28,900 + 单项 10,400），整字面量另有粗胖线 161,500',
-    probeSrc.includes('const BUDGET_BYTES = 28900') &&
+    '脚本: 体积判据量的是 schema（29,900 + 单项 10,400），整字面量另有粗胖线 164,800',
+    probeSrc.includes('const BUDGET_BYTES = 29900') &&
       probeSrc.includes('const TOOL_BUDGET = { memory_search: 10400 }') &&
-      probeSrc.includes('const LITERAL_CEIL = 161500') &&
+      probeSrc.includes('const LITERAL_CEIL = 164800') &&
       probeSrc.includes('ok(sum <= BUDGET_BYTES') &&
       probeSrc.includes("'体积：单项 schema ' + name + ' 没有膨胀'"),
   )
