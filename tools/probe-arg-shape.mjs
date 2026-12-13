@@ -89,6 +89,14 @@ ok(aliasToNum.text.includes('to 要给成字符串') && !aliasToNum.text.include
 const aliasOk = await call('memory_admin', { action: 'projects', aliases: [{ from: 'P178 旧名', to: 'P178 新名' }] })
 ok(aliasOk.text.includes('P178 旧名') && !aliasOk.text.includes('要给成字符串'), 'P178f 正常别名照旧进计划（正对照）', aliasOk.text.slice(0, 240))
 
+// [local-patch 2026-12-14 P180] admin 的 action 收到对象/数组时，以前 String() 成「[object Object]」再报未知 action。
+const actObj = await call('memory_admin', { action: { a: 1 } })
+ok(actObj.text.includes('action 要给成字符串') && !actObj.text.includes('[object Object]'), 'P180a admin 的 action 收到对象要说形状、不许印 [object Object]', actObj.text.slice(0, 200))
+const actArr2 = await call('memory_admin', { action: ['hygiene'] })
+ok(actArr2.text.includes('action 要给成字符串') && actArr2.text.includes('数组'), 'P180b admin 的 action 收到数组要显示原形', actArr2.text.slice(0, 200))
+const actMissing = await call('memory_admin', {})
+ok(actMissing.text.includes('缺少必填参数 action') && !actMissing.text.includes('[object Object]'), 'P180c 真没给由必填校验说清（正对照）', actMissing.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

@@ -1,5 +1,11 @@
 # 内部日志（INTERNAL）
 
+## P180 · admin 的 action 收到对象，印成「[object Object]」（2026-12-14）
+
+- 病：`memory_admin({action:{a:1}})` 在 `execute` 里先 `String(args.action)`，回执成了「未知 action=[object Object]」——读者会以为那是自己给的名字，实际是形状不对的占位符。数组同样被拍平成 `hygiene`，看起来像认识。
+- 改法：`lib/macro/defs/admin.js` 的 `execute` 在 `String()` 之前挡下非字符串 `action`，抛 `shapeArgError('memory_admin', 'action', raw, '什么都没做')`；真没给时仍由 schema 的必填校验说「缺少必填参数 action」。
+- 判据：`tools/probe-arg-shape.mjs` 28→31（P180a–c）。红证 stash `lib/macro/defs/admin.js` → P180a/P180b 红，恢复 31/31。
+
 ## P179 · 老库补了列没补值，改成公开时又把历史清光（2026-12-14）
 
 - 病：P177 给 `mem_owner` 加 `private_since` 时只用 `ALTER TABLE`，老库里已经是 private 的行这一列是 NULL。`privateSinceOf` 读到 0，`dropPrivateEraHistory({since:0})` 就把这条全部留底删掉——P176 之前的行为又回来了（private 之前的公开历史一起没了）。
