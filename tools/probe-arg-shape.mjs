@@ -216,6 +216,13 @@ const stReal = await call('memory_update', { id, status: 'stale' })
 ok(stReal.text.includes('✅ 已更新') && stReal.text.includes('status'), 'P192b 真改 status 照常（正对照）', stReal.text.slice(0, 200))
 const stStale = await call('memory_update', { id, status: 'stale' })
 ok(stStale.text.includes('status 已经是 stale'), 'P192c 再给同一个值仍说没动', stStale.text.slice(0, 200))
+// [local-patch 2026-12-14 P193] project 给数字以前被当成项目名「5」去查，回「project=5 共 0 条」。
+const projNum = await call('memory_search', { mode: 'list', project: 5 })
+ok(projNum.text.includes('project 要给成') && projNum.text.includes('number'), 'P193a project 给数字要说形状', projNum.text.slice(0, 240))
+const projBool = await call('memory_search', { mode: 'list', project: true })
+ok(projBool.text.includes('project 要给成') && projBool.text.includes('boolean'), 'P193b project 给布尔要说形状', projBool.text.slice(0, 240))
+const projStr = await call('memory_search', { mode: 'list', project: 'p193' })
+ok(!projStr.text.includes('project 要给成'), 'P193c project 给字符串照常（正对照）', projStr.text.slice(0, 200))
 
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)

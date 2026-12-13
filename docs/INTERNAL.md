@@ -1,3 +1,11 @@
+## P193 · project 给个数字，被当成叫「5」的项目去查（2026-12-14）
+
+**病。** `memory_search({mode:'list', project:5})` 回「project=5 · 共 0 条」，`project:true` 回「project=true · 共 0 条」。`normalizeFilterArgs` 只归一数组，数字/布尔/对象既没报错也没提示，直接被 `String()` 成项目名参与比对——读者会以为库里真有个叫 5 或 true 的项目，只是没条目。
+
+**改法。** `lib/macro/defs/search.js` 的 `normalizeFilterArgs` 开头（标 P193）：`project` 既不是字符串也不是数组 → 抛「project 要给成项目名字符串（或只含一个名字的数组），你给的是 number/boolean/…——这跟「没给」不是一回事，这次一条都没查」。数组仍走原来的归一与「多给就报错」。
+
+**判据。** `tools/probe-arg-shape.mjs` 75→78：P193a `project:5`、P193b `project:true` 说形状；P193c `project:'p193'` 照常（正对照）。红证：stash `search.js` → a/b 两红（逐字回「project=5 · 共 0 条」），恢复 78/78。
+
 ## P192 · status 给的是同一个值，也被当成「改过了」（2026-12-14）
 
 **病。** `memory_update({id, status:'active'})` 对一条本来就是 active 的行照样走写库，回「✅ 已更新（fact …）：status。」——`updated_at` 被顶到当前，`memory_search({mode:'list', sort:'recent'})` 把这条排到前面，读起来像「刚改过」。同值重试（网络抖动后重发）会反复制造这种假更新。
