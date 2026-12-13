@@ -5267,7 +5267,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
   )
   check(
     'pst: call / graph / local 三条分发都带上尾注（graph 那条还要并上体检口径那句，0.2.91）',
-    adminSrc68.split('note: stray').length - 1 === 1 &&
+    adminSrc68.split('[guardNote, stray]').length - 1 === 1 &&
       adminSrc68.includes("note: [ruler, guardNote, stray].filter(Boolean).join(' · ')") &&
       adminSrc68.includes('[out.note, stray].filter(Boolean).join('),
     `note: stray × ${adminSrc68.split('note: stray').length - 1}`,

@@ -289,6 +289,17 @@ ok(srcNum.text.includes('verbose 要给成布尔值') && srcNum.text.includes('n
 const srcBool = await call('memory_admin', { action: 'sources', verbose: true })
 ok(!srcBool.text.includes('处理了'), 'P205d verbose:true 不额外交代（正对照）', srcBool.text.slice(0, 160))
 
+const ingNum = await call('memory_admin', { action: 'ingest', provider: 123, items: [{ content: '甲', level: 'fact' }] })
+ok(ingNum.text.includes('provider 要给成字符串') && !ingNum.text.includes('需要 provider'), 'P206a provider:123 要说形状，不许说成没给', ingNum.text.slice(0, 260))
+const ingItems = await call('memory_admin', { action: 'ingest', provider: 'p', items: 'not-array' })
+ok(ingItems.text.includes('items 要给成数组') && !ingItems.text.includes('需要 items'), 'P206b items 给字符串要说形状', ingItems.text.slice(0, 260))
+const ingEmpty = await call('memory_admin', { action: 'ingest', provider: 'p', items: [] })
+ok(ingEmpty.text.includes('空数组') && !ingEmpty.text.includes('需要 items'), 'P206c items 空数组不许说成没给', ingEmpty.text.slice(0, 240))
+const ingMix = await call('memory_admin', { action: 'ingest', provider: 'p', items: [{ content: '甲' }, 5] })
+ok(ingMix.text.includes('第 2 项') && ingMix.text.includes('number'), 'P206d items 混进非对象要点名第几项', ingMix.text.slice(0, 260))
+const homeNum = await call('memory_admin', { action: 'home', target: 123 })
+ok(homeNum.text.includes('target 要给成字符串') && !homeNum.text.includes('当前全局数据目录'), 'P206e home target:123 不许悄悄当成没给', homeNum.text.slice(0, 260))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

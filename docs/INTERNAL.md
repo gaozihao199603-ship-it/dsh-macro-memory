@@ -1,5 +1,13 @@
 # 内部日志（INTERNAL）
 
+## P206 · ingest 与 home 把「形状不对」说成「没给」（2026-12-14）
+
+- 病：`memory_admin {action:"ingest", provider:123}` 回「需要 provider」、`items:"not-array"` 与 `items:[]` 回「需要 items」、`items:[{…},5]` 一路推到星图才炸、`{action:"home", target:123}` 干脆当成没传 target 只列预设——四种都是「给了但形状不对」，回执却按「没给」或默认值处理。
+- 改法：`lib/macro/defs/admin.js` 的 `guardIngest` 先判形状（provider 非字符串、items 非数组逐项用 `shapeOf` 说明；空数组单独说「里面一条记忆都没有」；数组里混非对象点名第几项），`guardHome` 拒绝非字符串 target；`home` 挂上 guard，call 分支也接住 guard 返回的尾注。
+- 判据：`tools/probe-arg-shape.mjs` P206a–e（103→108）。
+- 红证：stash `admin.js` → P206a–e 五条全红（回执逐字是「需要 provider」「需要 items」「一条都没推进去」或只剩面板标题）；恢复后 108/108。
+- 读数：209 支 / **8,238 条断言**。
+
 ## P205 · 「verbose: "no"」被星图当成打开（2026-12-14）
 
 - 病：`memory_admin {action:"sources", verbose:"no"}` 传到星图后只判 `args.verbose !== false`——字符串 `"no"`、`"false"` 和数字 `0` 全都 `!== false`，于是 verbose 模式照开，每个适配器的字段说明照列，回执里没有一个字说明「你给的 no 没被照做」。
