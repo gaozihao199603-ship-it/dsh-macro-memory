@@ -846,6 +846,40 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   await eng64.close().catch(() => {})
 }
 
+// ── C24 正文一字不差地「再更新一次」：不许假装改了，也不许把 updated_at 拨新（P79） ──
+{
+  const eng79 = await createMacroEngine({ dataDir: join(tmp, 'p79-data'), homeDir: home, projectDir: '.dsh-meow', withNebula: false })
+  await eng79.trust(wsA)
+  const e79 = { cwd: wsA, agentId: 'p79', sessionId: 'sess-p79-core' }
+  const SAME = 'P79 观测：部署窗口定在周四上午十点'
+  const w79 = await eng79.call('memory_remember', { content: SAME, level: 'fact', project: '全局', keywords: ['p79'], importance: 2 }, e79)
+  const id79 = (String(w79.text ?? '').match(/id=([^\s）]+)/) || [])[1] ?? ''
+  check('C24 夹具写入成功', id79 !== '', String(w79.text ?? '').slice(0, 80))
+  const dbFile79 = join(wsA, '.dsh-meow', 'memory.db')
+  const stampOf = () => {
+    const db = new DatabaseSync(dbFile79, { readOnly: true })
+    const row = db.prepare('SELECT updated_at AS u FROM fact WHERE id = ?').get(id79)
+    db.close()
+    return row ? Number(row.u) : 0
+  }
+  const stampBefore = stampOf()
+  await new Promise((r) => setTimeout(r, 1200))
+  const u79 = await eng79.call('memory_update', { id: id79, content: SAME }, e79)
+  const uText79 = String(u79.text ?? '')
+  check(
+    'C24a 一字不差时说「这次没改」，不再报「已更新」',
+    uText79.includes('一字不差') && !uText79.includes('✅ 已更新'),
+    uText79.split('\n')[0].slice(0, 120),
+  )
+  const stampAfter = stampOf()
+  check('C24b 没改动就不许把 updated_at 拨新', stampAfter === stampBefore, `${stampBefore} → ${stampAfter}`)
+  const u79b = await eng79.call('memory_update', { id: id79, content: SAME + '，回滚由我负责' }, e79)
+  check('C24c 真改了正文照旧报「已更新」（正常路径没被堵）', String(u79b.text ?? '').includes('已更新'), String(u79b.text ?? '').split('\n')[0].slice(0, 100))
+  const stampMoved = stampOf()
+  check('C24d 真改了才动 updated_at', stampMoved > stampBefore, `${stampBefore} → ${stampMoved}`)
+  await eng79.close().catch(() => {})
+}
+
 await eng.close().catch(() => {})
 try {
   rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
