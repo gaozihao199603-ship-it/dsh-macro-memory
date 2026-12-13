@@ -12,7 +12,7 @@
     "tools/probe-abstract.mjs": 10,
     "tools/probe-adapt.mjs": 15,
     "tools/probe-ambient.mjs": 73,
-    "tools/probe-audit.mjs": 82,
+    "tools/probe-audit.mjs": 84,
     "tools/probe-band-switch.mjs": 32,
     "tools/probe-band.mjs": 27,
     "tools/probe-blueprint-ui.mjs": 31,
@@ -196,7 +196,8 @@
     "tools/probe-suspect-visible.mjs": 8,
     "tools/probe-update-private.mjs": 13,
     "tools/probe-link-visibility.mjs": 10,
-    "tools/probe-project-scope.mjs": 13
+    "tools/probe-project-scope.mjs": 13,
+    "tools/probe-project-alias.mjs": 10
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -208,7 +209,7 @@
     "tools/probe-abstract.mjs": 302,
     "tools/probe-adapt.mjs": 469,
     "tools/probe-ambient.mjs": 10850,
-    "tools/probe-audit.mjs": 5941,
+    "tools/probe-audit.mjs": 6254,
     "tools/probe-band-switch.mjs": 390,
     "tools/probe-band.mjs": 408,
     "tools/probe-blueprint-ui.mjs": 155,
@@ -386,13 +387,14 @@
     "tools/probe-dream-supersedes.mjs": 768,
     "tools/probe-dream-panel.mjs": 268,
     "tools/probe-ambient-view.mjs": 540,
-    "tools/probe-audit-hidden.mjs": 7270,
+    "tools/probe-audit-hidden.mjs": 5684,
     "tools/probe-inject-hidden.mjs": 5282,
     "tools/probe-nebula-hidden.mjs": 87,
     "tools/probe-suspect-visible.mjs": 822,
     "tools/probe-update-private.mjs": 753,
     "tools/probe-link-visibility.mjs": 56846,
-    "tools/probe-project-scope.mjs": 912
+    "tools/probe-project-scope.mjs": 912,
+    "tools/probe-project-alias.mjs": 5320
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -588,6 +590,7 @@
     "tools/probe-suspect-visible.mjs": 30000,
     "tools/probe-update-private.mjs": 30000,
     "tools/probe-link-visibility.mjs": 228000,
-    "tools/probe-project-scope.mjs": 30000
+    "tools/probe-project-scope.mjs": 30000,
+    "tools/probe-project-alias.mjs": 30000
   }
 }

@@ -10,7 +10,7 @@
  *
  * 全部在临时目录里做，不碰真实库。用法：node tools/probe-audit.mjs
  */
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -42,6 +42,7 @@ writeHomePointer(home)
 const { createUnifiedTools } = await mod('lib/macro/tools.js')
 const Store = await mod('lib/macro/store.js')
 const Snapshot = await mod('lib/macro/snapshot.js')
+const Meow = await mod('vendor/meow-memory/lib/index.js')
 const exec = { agent: { session: { header: { cwd: ws } } } }
 const config = { injectMaxChars: 4800, injectMode: 'compiler', toolWaitMs: 20 }
 
@@ -163,6 +164,12 @@ function cleanState({ hygiene = '记忆体检：共 0 项（只诊断，不动�
 
 // ── 四、待补连线：报数量、给 fixDebt，不改队列 ────────────────────────────────
 {
+  // [local-patch 2026-12-13 P146] 队列是全局的（P137）：只有真在本工作区库里的 id 才算「你的欠账」。
+  // 夹具以前直接写四个假 id，P137 之后它们被正确归成「别的库欠账」——先真写进去再排。
+  const dbx = Meow.getDb(ws, '.dsh-meow')
+  for (const id of ['aaaaaaaa-1111', 'bbbbbbbb-2222', 'cccccccc-3333', 'dddddddd-4444']) {
+    dbx.insert({ id, level: 'fact', content: `P137 队列夹具 ${id}`, importance: 2 })
+  }
   const p = Store.pendingPath()
   mkdirSync(join(p, '..'), { recursive: true })
   const entries = [
@@ -179,6 +186,22 @@ function cleanState({ hygiene = '记忆体检：共 0 项（只诊断，不动�
   check('E2 建议 memory_link fixDebt', hit?.suggestedTool === 'memory_link' && hit?.suggestedArgs?.action === 'fixDebt', JSON.stringify(hit?.suggestedArgs))
   check('E3 队列文件一个字节没动', readFileSync(p, 'utf8') === before, `${before.length} 字节`)
   check('E4 建议执行后要复审计', String(hit?.verifyBy ?? '').includes('memory_audit'), hit?.verifyBy ?? '')
+
+  // 别的库欠下的那一笔：只报数，不列 id，也不算成这个工作区的债。
+  appendFileSync(p, `${JSON.stringify({ a: 'eeeeeeee-5555', b: 'ffffffff-6666', note: '', ts: Date.now(), reason: '别的库' })}\n`, 'utf8')
+  const outForeign = String(await cleanState().audit.execute({ scope: 'links' }, exec))
+  const hitForeign = (jsonOf(outForeign)?.findings ?? []).find((x) => x.code === 'pending_links')
+  check('E5 别的库欠账只报数、不列 id', hitForeign?.detail?.includes('不属于这个工作区') && !String(hitForeign?.evidence ?? '').includes('eeeeeeee'), String(hitForeign?.detail ?? '').slice(0, 120))
+
+  // 队列空时审计不该顺手开库：那会让「干净工作区」多出一份空 memory.db。
+  const rawSaved = readFileSync(p, 'utf8')
+  writeFileSync(p, '', 'utf8')
+  const wsClean = join(tmp, 'ws-links-clean')
+  mkdirSync(join(wsClean, '.dsh-meow'), { recursive: true })
+  const execClean = { agent: { session: { header: { cwd: wsClean } } } }
+  await cleanState().audit.execute({ scope: 'links' }, execClean)
+  check('E6 队列空时审计不建库', !existsSync(join(wsClean, '.dsh-meow', 'memory.db')), join(wsClean, '.dsh-meow', 'memory.db'))
+  writeFileSync(p, rawSaved, 'utf8')
 }
 
 // ── 五、错边账：压着的跳给出 mute，不替你断 ───────────────────────────────────
