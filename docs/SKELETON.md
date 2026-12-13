@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.65.0`
 - 入口：`lib/index.js`
-- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 189 支
+- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 190 支
 
 ## 1. 发布面
 
@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 17 | 171.1 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1082.0 KB |
+| `lib/macro` | 60 | 1084.5 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -74,7 +74,7 @@
 | `lib/macro/injectledger.js` | 49.4 | `parseInjectLog:181` `readInjectPanel:339` |
 | `lib/macro/ledgerroute.js` | 5.3 | `installLedgerRoute:73` |
 | `lib/macro/leverage.js` | 10.6 | `LEVERAGE_WINDOW_DEF:27` `leverageRows:46` `readLeveragePanel:120` |
-| `lib/macro/linkflow.js` | 27.8 | `LINK_NOTE:10` `LINKS_SCHEMA:13` `linkArgs:39` `normalizeLinks:69` `linkDropNote:79` `saysMissing:109` `LINK_AMBIGUOUS_LINE:122` `LINK_UNAVAILABLE_LINE:124` `LINK_MISSING_LINE:126` `FLUSH_LINKS_BUDGET_MS:136` `FLUSH_LINKS_LIMIT:137` `FLUSH_NOW_BUDGET_MS:138` `FLUSH_NOW_LIMIT:139` `POLL_STEP_MS:142` `createLinkFlow:149` |
+| `lib/macro/linkflow.js` | 30.4 | `LINK_NOTE:12` `LINKS_SCHEMA:15` `linkArgs:41` `normalizeLinks:71` `linkDropNote:81` `saysMissing:111` `LINK_AMBIGUOUS_LINE:124` `LINK_UNAVAILABLE_LINE:126` `LINK_MISSING_LINE:128` `LINK_HIDDEN_LINE:132` `FLUSH_LINKS_BUDGET_MS:142` `FLUSH_LINKS_LIMIT:143` `FLUSH_NOW_BUDGET_MS:144` `FLUSH_NOW_LIMIT:145` `POLL_STEP_MS:148` `createLinkFlow:155` |
 | `lib/macro/links.js` | 28.5 | `PENDING_REASONS:29` `REASON_ORDER:43` `reasonCounts:52` `PENDING_MAX:67` `PENDING_TTL_MS:69` `MISSING_GRACE_MS:84` `hiddenPendingCount:100` `readPending:105` `queuePending:185` `dropPending:199` `pendingCount:210` `MIN_STEP_MS:229` `LINK_CALL_MS:240` `LINKS_PER_WRITE:250` `LINK_BATCH_MS:258` `isTimedOut:264` `describeMs:272` `withBudget:281` `flushPending:308` `pendingReport:412` `isLinkedText:472` `isSelfPairText:483` `saysMissingNodes:493` `isNotReady:507` `planFixDebts:544` `retargetPending:570` `dropDeadPending:584` |
 | `lib/macro/list.js` | 18.4 | `LIST_LEVELS:23` `LIST_SORTS:24` `LIST_STATUSES:25` `LIST_DEFAULT_LIMIT:27` `LIST_MAX_LIMIT:28` `LIST_MAX_OFFSET:29` `LIST_PREVIEW_DEFAULT:30` `LIST_PREVIEW_MAX:31` `listPage:129` `libraryCounts:225` `renderListPage:311` `runList:340` `listModeNotes:345` |
 | `lib/macro/neighbor.js` | 59.8 | `NEIGHBOR_DEFAULT_MAX:25` `NEIGHBOR_DEFAULT_CHARS:27` `NEIGHBOR_MIN_QUERY:29` `NEIGHBOR_SEEN_MAX:31` `NEIGHBOR_SCAN_MAX:33` `NEIGHBOR_OFFTOPIC_KEEP:45` `NEIGHBOR_OFFTOPIC_SCORE:53` `NEIGHBOR_MIN_SCORE:60` `NEIGHBOR_TAIL_RESERVE:73` `NEIGHBOR_UNRELATED_MARK:79` `NEIGHBOR_SUSPECT_TURNS:92` `NEIGHBOR_SUSPECT_MAX:94` `NEIGHBOR_SUSPECT_DECAY:101` `NEIGHBOR_FIX_MAX:107` `NEIGHBOR_FIX_KEEP_DAYS:113` `NEIGHBOR_TURN_MAX_CHARS:123` `NEIGHBOR_TURN_MIN_BLOCK:131` `NEIGHBOR_SOLO_EDGE_SCORE:141` `appendNeighborLog:155` `neighborSourceIdOf:173` `readSuspectLedger:186` `clearSuspectEdge:232` `readNeighborFixLedger:260` `recordNeighborFix:324` `readNeighborFixes:349` `dropNeighborFix:367` `readSuspectPanel:389` `NEIGHBOR_TOOL:476` `NEIGHBOR_SOURCE_KIND:478` `neighborQueryOf:486` `neighborTokens:519` `injectedIdsOf:558` `injectedCharsOf:590` `neighborBlockOf:640` `createNeighborInjector:819` |
@@ -191,7 +191,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 189 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 190 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -207,9 +207,9 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 214.0 |
+| `docs/EVAL-CLAIMS.md` | 214.3 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2093.0 |
+| `docs/INTERNAL.md` | 2093.2 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

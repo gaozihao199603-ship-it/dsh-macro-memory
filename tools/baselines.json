@@ -194,7 +194,8 @@
     "tools/probe-inject-hidden.mjs": 5,
     "tools/probe-nebula-hidden.mjs": 10,
     "tools/probe-suspect-visible.mjs": 8,
-    "tools/probe-update-private.mjs": 13
+    "tools/probe-update-private.mjs": 13,
+    "tools/probe-link-visibility.mjs": 10
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -388,7 +389,8 @@
     "tools/probe-inject-hidden.mjs": 5282,
     "tools/probe-nebula-hidden.mjs": 87,
     "tools/probe-suspect-visible.mjs": 822,
-    "tools/probe-update-private.mjs": 753
+    "tools/probe-update-private.mjs": 753,
+    "tools/probe-link-visibility.mjs": 56846
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -582,6 +584,7 @@
     "tools/probe-inject-hidden.mjs": 30000,
     "tools/probe-nebula-hidden.mjs": 30000,
     "tools/probe-suspect-visible.mjs": 30000,
-    "tools/probe-update-private.mjs": 30000
+    "tools/probe-update-private.mjs": 30000,
+    "tools/probe-link-visibility.mjs": 228000
   }
 }

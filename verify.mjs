@@ -6141,7 +6141,9 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     'link: 三个早退口子都要说话——没锚点 / 条目全废 / 排队中也拼上丢弃说明（阴性对照 B、C 两刀就切在这里）',
     flowSrc78.includes('if (!anchorId) return linkDropNote({ ...drop, total: drop.total + items.length }, true)') &&
       flowSrc78.includes('if (items.length === 0) return linkDropNote(drop)') &&
-      flowSrc78.includes('return droppedNote ? `${queuedText}\\n\\n${droppedNote}` : queuedText'),
+      flowSrc78.includes('const parts = [queuedText]') &&
+      flowSrc78.includes('if (droppedNote) parts.push(droppedNote)') &&
+      flowSrc78.includes("return parts.join('\\n\\n')"),
     '早退口子',
   )
   const flow78 = await import(pathToFileURL(join(root, 'lib', 'macro', 'linkflow.js')).href)
