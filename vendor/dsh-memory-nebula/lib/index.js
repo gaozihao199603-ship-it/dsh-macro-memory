@@ -107,12 +107,21 @@ export function formatHits(res, note = '') {
     // 扫描条数是 recall 本来就算好的数（scanned），只是空命中时被丢掉了——这里不许再丢。
     const total = Number(res?.nodes ?? -1)
     const q = res?.query || ''
+    // [local-patch 2026-12-13 P140] 被 private 滤空的零命中不是「图里没有」：
+    // 原来这里照样断言「一条都对不上」，把别人藏着的命中读成了确认没有。
+    const hiddenHits = Math.max(0, Math.trunc(Number(res?.hiddenHits) || 0))
     const head =
-      total === 0
-        ? 'nebula_recall: 星图里还没有节点（图是空的），这一问等于没算。'
-        : `nebula_recall: 星图里没有匹配「${q}」的记忆（图里 ${total < 0 ? '若干' : total} 条节点，一条都对不上）。`
+      hiddenHits > 0
+        ? `nebula_recall: 这一问一条都没给你看到——另有 ${hiddenHits} 条命中不在你的可见范围里（别人的 private）。这不是「图里没有」，也不是「这些词没出现过」。`
+        : total === 0
+          ? 'nebula_recall: 星图里还没有节点（图是空的），这一问等于没算。'
+          : `nebula_recall: 星图里没有匹配「${q}」的记忆（图里 ${total < 0 ? '若干' : total} 条节点，一条都对不上）。`
     const unknown = Array.isArray(res?.unknown) ? res.unknown.filter(Boolean) : []
-    const tail = unknown.length ? `这些词星图里一次都没出现：${unknown.slice(0, 6).join('、')}` : ''
+    const tail = unknown.length
+      ? hiddenHits > 0
+        ? `这些词在你可见的节点里没出现：${unknown.slice(0, 6).join('、')}（不在可见范围的条目可能提过，但那部分不算）`
+        : `这些词星图里一次都没出现：${unknown.slice(0, 6).join('、')}`
+      : ''
     return [head, note, tail].filter(Boolean).join('\n')
   }
   const lines = []
@@ -120,7 +129,10 @@ export function formatHits(res, note = '') {
   // 折了就要在抬头说清折掉几条，否则用户会以为库里真的只有这一条。
   const folded = Math.max(0, Math.trunc(Number(res.folded) || 0))
   const foldNote = folded > 0 ? `；同题的另外 ${folded} 条已折进首条` : ''
-  lines.push(`nebula_recall「${res.query || ''}」→ ${hits.length} 条（扫描 ${res.scanned || 0} 条候选${note ? '；' + note : ''}${foldNote}）`)
+  // [local-patch 2026-12-13 P140] 有命中但滤掉了几条，也要说一声：条数少了不等于图里只有这些。
+  const hiddenHits = Math.max(0, Math.trunc(Number(res?.hiddenHits) || 0))
+  const hideNote = hiddenHits > 0 ? `；另有 ${hiddenHits} 条命中不在你的可见范围里` : ''
+  lines.push(`nebula_recall「${res.query || ''}」→ ${hits.length} 条（扫描 ${res.scanned || 0} 条候选${note ? '；' + note : ''}${foldNote}${hideNote}）`)
   hits.forEach((h, i) => {
     lines.push(
       `${i + 1}. [${h.level}] ${pad(h.ws, 12)} 强度 ${String(h.score).padEnd(5)} ${clip(h.label || h.title || h.id, 46)}`,

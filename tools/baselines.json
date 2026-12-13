@@ -191,7 +191,8 @@
     "tools/probe-dream-panel.mjs": 8,
     "tools/probe-ambient-view.mjs": 6,
     "tools/probe-audit-hidden.mjs": 10,
-    "tools/probe-inject-hidden.mjs": 5
+    "tools/probe-inject-hidden.mjs": 5,
+    "tools/probe-nebula-hidden.mjs": 10
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -382,7 +383,8 @@
     "tools/probe-dream-panel.mjs": 268,
     "tools/probe-ambient-view.mjs": 540,
     "tools/probe-audit-hidden.mjs": 7270,
-    "tools/probe-inject-hidden.mjs": 5282
+    "tools/probe-inject-hidden.mjs": 5282,
+    "tools/probe-nebula-hidden.mjs": 87
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -573,6 +575,7 @@
     "tools/probe-dream-panel.mjs": 30000,
     "tools/probe-ambient-view.mjs": 30000,
     "tools/probe-audit-hidden.mjs": 30000,
-    "tools/probe-inject-hidden.mjs": 30000
+    "tools/probe-inject-hidden.mjs": 30000,
+    "tools/probe-nebula-hidden.mjs": 30000
   }
 }

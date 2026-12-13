@@ -34,24 +34,33 @@ export function isHiddenId(hidden, id) {
 }
 
 /** nebula_recall 的出口：命中、种子、同题副本一起过滤。 */
+// [local-patch 2026-12-13 P140] 滤掉多少条也要记下来：全滤空时正文原来照样断言
+// 「一条都对不上」，读者会把「别人的 private」读成「图里没有」。日志里不许出现 id。
 export function filterRecallResult(res, hidden) {
   if (!res || !hidden) return res
   const hits = []
+  let hiddenHits = 0
+  let hiddenAlso = 0
   for (const hit of res.hits || []) {
-    if (isHiddenId(hidden, hit?.id || hit?.uid)) continue
+    if (isHiddenId(hidden, hit?.id || hit?.uid)) {
+      hiddenHits += 1
+      hiddenAlso += Array.isArray(hit?.also) ? hit.also.filter((id) => isHiddenId(hidden, id)).length : 0
+      continue
+    }
     if (!Array.isArray(hit?.also)) {
       hits.push(hit)
       continue
     }
     const also = hit.also.filter((id) => !isHiddenId(hidden, id))
     const removed = hit.also.length - also.length
+    hiddenAlso += removed
     const alsoCount = Math.max(0, Number(hit.alsoCount || hit.also.length) - removed)
     hits.push({ ...hit, also, alsoCount })
   }
   const seeds = (res.seeds || []).filter((seed) => !isHiddenId(hidden, seed?.id || seed?.uid))
   // 实体行只有 label/type/members，没有成员 id，无法证明这组成员里没有 private；
   // 宁可这一轮不显示实体提示，也不拿「某项目有 3 条」当侧信道。
-  return { ...res, hits, seeds, entities: [] }
+  return { ...res, hits, seeds, entities: [], hiddenHits, hiddenAlso }
 }
 
 /** nebula_bridge 的出口：条目和种子过滤后必须重排 text，不能留着旧正文。 */
