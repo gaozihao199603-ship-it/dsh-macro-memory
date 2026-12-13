@@ -203,7 +203,8 @@
     "tools/probe-revision-warn.mjs": 6,
     "tools/probe-dream-unsent.mjs": 8,
     "tools/probe-reflect-settle.mjs": 18,
-    "tools/probe-revision-rotate.mjs": 10
+    "tools/probe-revision-rotate.mjs": 10,
+    "tools/probe-foreign-private.mjs": 16
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -406,7 +407,8 @@
     "tools/probe-revision-warn.mjs": 849,
     "tools/probe-dream-unsent.mjs": 400,
     "tools/probe-reflect-settle.mjs": 81,
-    "tools/probe-revision-rotate.mjs": 508
+    "tools/probe-revision-rotate.mjs": 508,
+    "tools/probe-foreign-private.mjs": 1230
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -609,6 +611,7 @@
     "tools/probe-revision-warn.mjs": 30000,
     "tools/probe-dream-unsent.mjs": 30000,
     "tools/probe-reflect-settle.mjs": 30000,
-    "tools/probe-revision-rotate.mjs": 30000
+    "tools/probe-revision-rotate.mjs": 30000,
+    "tools/probe-foreign-private.mjs": 30000
   }
 }

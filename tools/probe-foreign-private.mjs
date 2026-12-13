@@ -1,0 +1,148 @@
+/**
+ * P158 · 别的工作区的 private 条目不许从星图扩散里漏出来。
+ *
+ * 星图索引所有注册工作区的库（crossWorkspace 默认开），但可见性账是每个工作区一份：
+ * 本工作区的 hidden 拿不到别处 private 的 id，于是 nebula_recall 会把它们原样印给外人。
+ * 这里把「别的工作区的 private id」并进 hidden，并验证过滤真的挡住。
+ */
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { at } from './_root.mjs'
+
+const { createMacroEngine } = await import(pathToFileURL(at('lib', 'core', 'engine.js')).href)
+const { foreignPrivateIds, clearForeignPrivateCache } = await import(
+  pathToFileURL(at('lib', 'core', 'foreign-private.js')).href
+)
+const { visibilityFor } = await import(pathToFileURL(at('lib', 'macro', 'visibility.js')).href)
+const { filterRecallResult } = await import(
+  pathToFileURL(at('vendor', 'dsh-memory-nebula', 'lib', 'host', 'privacy.js')).href
+)
+const { isHiddenId } = await import(
+  pathToFileURL(at('vendor', 'dsh-memory-nebula', 'lib', 'host', 'privacy.js')).href
+)
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'p158-'))
+const ws1 = path.join(tmp, 'ws1')
+const ws2 = path.join(tmp, 'ws2')
+const ws3 = path.join(tmp, 'ws3')
+for (const ws of [ws1, ws2, ws3]) fs.mkdirSync(ws, { recursive: true })
+process.env.DSH_HOME = tmp
+
+const results = []
+const check = (name, ok, extra = '') => results.push({ name, ok: Boolean(ok), extra })
+
+fs.mkdirSync(path.join(tmp, 'storages'), { recursive: true })
+fs.writeFileSync(
+  path.join(tmp, 'storages', 'workspace.json'),
+  JSON.stringify({ tables: { workspaces: { w1: { path: ws1 }, w2: { path: ws2 } } } }),
+)
+
+const eng = await createMacroEngine({
+  dataDir: tmp,
+  homeDir: tmp,
+  projectDir: '.dsh-meow',
+  meow: { autoMigrate: false },
+})
+for (const ws of [ws1, ws2, ws3]) await eng.trust(ws)
+
+const idOf = (r) => /id=([0-9a-z-]+)/.exec(String(r?.text ?? r))?.[1] ?? ''
+const A = { cwd: ws1, agentId: 'A', sessionId: 'sa' }
+const B = { cwd: ws2, agentId: 'B', sessionId: 'sb' }
+const C = { cwd: ws3, agentId: 'C', sessionId: 'sc' }
+
+const p1 = await eng.call(
+  'memory_remember',
+  { content: '青鸟私密：三号柜钥匙在蓝鲸雕像后', level: 'fact', project: 'p158', keywords: ['青鸟私密'], importance: 2, scope: 'private' },
+  A,
+)
+const s1 = await eng.call(
+  'memory_remember',
+  { content: '公开对照：海带汤要先泡再煮', level: 'fact', project: 'p158', keywords: ['海带汤'], importance: 2, scope: 'workspace' },
+  A,
+)
+const p3 = await eng.call(
+  'memory_remember',
+  { content: '未注册工作区的私密：灰鲸编号G7', level: 'fact', project: 'p158', keywords: ['灰鲸'], importance: 2, scope: 'private' },
+  C,
+)
+// B 在自己的工作区写一条，保证 ws2 的库与归属账存在
+await eng.call(
+  'memory_remember',
+  { content: 'B 自己的公开条目', level: 'fact', project: 'p158', keywords: ['B'], importance: 1, scope: 'workspace' },
+  B,
+)
+
+const pid = idOf(p1)
+if (pid === '') console.log('RECEIPT>>>', JSON.stringify(p1).slice(0, 300))
+const sid = idOf(s1)
+const cid = idOf(p3)
+check('P158 前置：三条都写进了各自的库', pid !== '' && sid !== '' && cid !== '', `${pid} / ${sid} / ${cid}`)
+
+clearForeignPrivateCache()
+let foreign = foreignPrivateIds({ home: tmp, cwd: ws2, meowDir: '.dsh-meow', fresh: true })
+check('P158a 别的工作区的 private id 能读到', foreign.includes(pid), foreign.join(','))
+check('P158b 别的工作区里 workspace scope 的条目不算 private', !foreign.includes(sid), sid)
+check('P158c 没注册的工作区不扫（不替主人翻陌生目录）', !foreign.includes(cid), cid)
+
+const visB = visibilityFor({ cwd: ws2, agentId: 'B', sessionId: 'sb' })
+check('P158d B 的 hidden 里有别处的 private id', visB?.visibility?.hidden?.has(pid) === true, [...(visB?.visibility?.hidden ?? [])].join(','))
+check('P158e B 的 hidden 里没有别处的公开条目', visB?.visibility?.hidden?.has(sid) !== true, sid)
+
+const res = {
+  hits: [
+    { id: `meow:Ws1:fact:${pid}`, text: '青鸟私密：三号柜钥匙在蓝鲸雕像后', also: [] },
+    { id: `meow:Ws1:fact:${sid}`, text: '公开对照：海带汤要先泡再煮', also: [] },
+  ],
+  seeds: [{ id: `meow:Ws1:fact:${pid}` }],
+}
+const filtered = filterRecallResult(res, visB?.visibility?.hidden ?? null)
+const body = JSON.stringify(filtered)
+check('P158f 星图扩散里别处的 private 条目不出现', !body.includes('三号柜钥匙'), body.slice(0, 200))
+check('P158g 同一条公开条目照旧可见（不是把整张图都藏了）', body.includes('海带汤'), body.slice(0, 200))
+check('P158h 被挡的条数算进 hiddenHits（回执能说清几条没给）', Number(filtered?.hiddenHits) === 1, String(filtered?.hiddenHits))
+
+const visA = visibilityFor({ cwd: ws1, agentId: 'A', sessionId: 'sa' })
+check('P158i 自己工作区的 private 不被自己挡掉', visA?.visibility?.hidden?.has(pid) !== true, [...(visA?.visibility?.hidden ?? [])].join(','))
+
+const p2 = await eng.call(
+  'memory_remember',
+  { content: '青鸟私密第二条：白鲸码头17号', level: 'fact', project: 'p158', keywords: ['白鲸'], importance: 2, scope: 'private' },
+  A,
+)
+const pid2 = idOf(p2)
+const cached = foreignPrivateIds({ home: tmp, cwd: ws2, meowDir: '.dsh-meow' })
+const fresh = foreignPrivateIds({ home: tmp, cwd: ws2, meowDir: '.dsh-meow', fresh: true })
+check('P158j 缓存期内不重扫（读侧代价有上限）', !cached.includes(pid2), cached.join(','))
+check('P158k fresh 重扫能看到新写的 private', fresh.includes(pid2), fresh.join(','))
+
+// 没有注册表时退回空名单，不能因此让工具调用失败
+const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'p158-bare-'))
+clearForeignPrivateCache()
+check('P158l 没有注册表就返回空名单', foreignPrivateIds({ home: bare, cwd: ws2, fresh: true }).length === 0)
+
+// 星图节点 id 带前缀：旧写法只比 startsWith(裸 id)，private 节点在星图里从来没被挡过。
+check(
+  'P158m 带前缀的星图节点 id 也认得出（meow:工作区:层:id）',
+  isHiddenId(new Set([pid]), `meow:Ws1:fact:${pid}`) === true,
+  `meow:Ws1:fact:${pid}`,
+)
+check(
+  'P158n 短 id 也认得出带前缀的节点 id',
+  isHiddenId(new Set([pid.slice(0, 8)]), `meow:Ws1:fact:${pid}`) === true,
+  pid.slice(0, 8),
+)
+check(
+  'P158o 公开条目的节点 id 不被误挡',
+  isHiddenId(new Set([pid]), `meow:Ws1:fact:${sid}`) === false,
+  sid,
+)
+
+let failed = 0
+for (const one of results) {
+  if (!one.ok) failed += 1
+  console.log(`${one.ok ? 'PASS' : 'FAIL'} ${one.name}${one.extra ? `  [${one.extra}]` : ''}`)
+}
+console.log(`\n${results.length - failed} passed, ${failed} failed`)
+process.exit(failed === 0 ? 0 : 1)

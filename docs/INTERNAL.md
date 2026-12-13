@@ -1,3 +1,22 @@
+## P158 · 星图跨库扩散把别的工作区的 private 印出来（2026-12-13）
+
+- 病有两层：①星图 `discoverStores` 会把注册表里**所有工作区**的 `memory.db` 索引进同一张图，
+  `nebula_recall` 默认 `crossWorkspace: true`（设计如此，带回来的应是「别的项目里真正相关」的记忆）；
+  但可见性账 `mem_owner` 是每个工作区一份，本工作区的 hidden 拿不到别处 private 的 id。
+  ②`vendor/dsh-memory-nebula/lib/host/privacy.js` 的 `isHiddenId` 只比 `text.startsWith(裸 id)`，
+  而星图节点 id 是 `meow:<工作区>:<层>:<记忆 id>`——永远不可能以裸 id 开头，于是 private 节点
+  在星图里**从来没被挡住过**（同一工作区也一样），只是以前没人拿跨库扩散去验。
+- 处方：新增 `lib/core/foreign-private.js`（`foreignPrivateIds({home,cwd,meowDir,fresh})`，
+  按 `<home>/storages/workspace.json` 扫别的工作区的 `mem_owner` 里 `scope='private'` 的 id，
+  只读、不建库、缓存 60s）；`buildVisibility(store, selfId, extraHidden)` 把它们并进 hidden；
+  `lib/core/engine.js` 与 `lib/macro/visibility.js` 两处算可见性的地方都传；
+  `isHiddenId` 追加「最后一个 `:` 之后那一段」也按前缀比。
+- 判据 `tools/probe-foreign-private.mjs` 16 条（读得到别处 private、workspace 条目不算、未注册工作区不扫、
+  B 的 hidden 里有别处 private、星图扩散里不出现、公开条目照旧、hiddenHits 计数、自己的 private 不挡自己、
+  缓存与 fresh、无注册表空名单、带前缀节点 id / 短 id / 公开节点 id 三种口径）。
+  红证：stash `owner.js`+`engine.js`+`visibility.js`+`privacy.js` → 5 红（P158d/f/h/m/n），恢复后 16/16。
+- 记账：**202 支 / 8,038 条断言**；README 三处、EVAL 首插 P158、CHANGELOG 153 项、SKELETON 重生成。
+
 ## 0.66.0 · 形状不对按形状说，写成的东西不许被回执否认（2026-12-13）
 
 0.66.0 收的是「回执替调用方改写事实」这一类：把「你给错了」说成「你没给」，把「到期账已经写了」说成「什么都没改」。

@@ -20,15 +20,25 @@ export function hiddenOf(exec) {
   return null
 }
 
-/** 完整 id 命中，或以 hidden 里的短 id 为前缀，都算隐藏。 */
+/**
+ * 完整 id 命中，或以 hidden 里的短 id 为前缀，都算隐藏。
+ *
+ * [local-patch 2026-12-13 P158] 星图节点的 id 是 `meow:<工作区>:<层>:<记忆 id>`，
+ * 而归属账里存的是**裸记忆 id**。旧写法只比 `text.startsWith(prefix)`——节点 id 以
+ * `meow:` 开头，永远不可能以裸 id 开头，于是 private 节点在星图里从来没被挡住过
+ * （同一工作区、别的工作区都一样）。这里同时比最后一个 `:` 之后那一段。
+ */
 export function isHiddenId(hidden, id) {
   if (!hidden) return false
   const text = String(id || '')
   if (!text) return false
   if (typeof hidden.has === 'function' && hidden.has(text)) return true
+  const cut = text.lastIndexOf(':')
+  const tail = cut >= 0 ? text.slice(cut + 1) : text
   for (const short of hidden) {
     const prefix = String(short || '')
-    if (prefix && text.startsWith(prefix)) return true
+    if (!prefix) continue
+    if (text.startsWith(prefix) || tail.startsWith(prefix)) return true
   }
   return false
 }
