@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.67.0`
 - 入口：`lib/index.js`
-- 规模：lib 89 个 JS 文件 · vendor 53 个 · docs 42 份 · 探针 204 支
+- 规模：lib 89 个 JS 文件 · vendor 53 个 · docs 42 份 · 探针 205 支
 
 ## 1. 发布面
 
@@ -29,7 +29,7 @@
 | `lib/ui` | 2 | 30.5 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1294.1 KB |
-| `vendor/meow-memory` | 2 | 1204.6 KB |
+| `vendor/meow-memory` | 2 | 1205.3 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
 ## 3. 模块清单（lib/**，导出名:行号）
@@ -192,7 +192,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 204 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 205 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 810.2 |
+| `docs/CHANGELOG.md` | 810.4 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 226.0 |
+| `docs/EVAL-CLAIMS.md` | 226.1 |
 | `docs/GLOSSARY.md` | 15.6 |
-| `docs/INTERNAL.md` | 2140.0 |
+| `docs/INTERNAL.md` | 2141.3 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

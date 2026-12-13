@@ -12545,7 +12545,21 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
       // [0.51.8 · 过滤后空手] `docs` 已经过 project / status / days / hidden 过滤；拿它判
       // 「工作区空库」会把「项目名写错、过滤后 0 条」说成「这个工作区还没有记忆」。
       // 只在真的零候选时数一次全库，把「库里有东西」和「这次过滤掉了」分开。
-      const libraryCount = docs.length === 0 ? LEVELS.reduce((n, lv) => n + db.count(lv), 0) : 0;
+      // [local-patch 2026-12-14 P194] 这个数以前是 db.count() 的总和，把别人 private 的行也算进去：
+      // 工作区里只有一条你看不见的 private 时，回执会说「库里有 1 条记忆，但过滤后一条都没剩下」——
+      // 既泄露了「有条你看不见的记忆」，又把原因错推给 status/project。只数你看得见的行。
+      const libraryCount = docs.length === 0
+        ? (() => {
+          const hiddenSet = hiddenOf(exec);
+          let n = 0;
+          for (const lv of LEVELS) {
+            try {
+              for (const row of db.list(lv, { status: "all" })) if (!isHidden(hiddenSet, row.id)) n += 1;
+            } catch { /* 这一层读不出来就不计入，别让零命中说明整段消失 */ }
+          }
+          return n;
+        })()
+        : 0;
       // [local-patch 2026-12-13 P118] 词只出现在被过滤掉的条目里时，verdictOf 会判成
       // 「这个词一次都没出现过」——它其实出现过，只是 project / status / days 把它挡在候选之外。
       const filterOn = String(parsed.project ?? "").trim() !== ""

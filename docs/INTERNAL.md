@@ -1,3 +1,11 @@
+## P194 · 零命中的「库里有 N 条」把别人 private 的行也数进去了（2026-12-14）
+
+**病。** 工作区里只有一条别人写的 private 记忆时，B 搜任何词都得到「库里有 1 条记忆，但这次带了过滤条件（status=active（默认）），过滤后一条都没剩下」。两个错：①把 B 看不见的行算进 N，等于确认「库里有一条你看不见的记忆」；②原因被推给 status/project，而真相是可见性。
+
+**改法。** `vendor/meow-memory/lib/index.js`（标 P194）：零命中时的 `libraryCount` 不再用 `db.count()` 的总和，改成逐层 `db.list(lv,{status:'all'})` 并用 `isHidden(hiddenOf(exec), row.id)` 过滤——只数调用者看得见的行；某一层读不出来就跳过这一层。只有可见条目为 0 时，回执回到「这个工作区还没有记忆（0 条）」这一支。
+
+**判据。** `tools/probe-library-count.mjs` 4 条：P194a 只有别人 private 时不许说「库里有 1 条」；P194b 这种情况回 0 条；P194c 写它的 agent 自己仍看得到（正对照）；P194d 只有一条可见时数出来是 1（不是 2）。红证：stash `vendor/meow-memory/lib/index.js` → a/b 两红（逐字回「库里有 1 条…」），恢复 4/4。相关回归 `probe-verdict` 39/39、`probe-nebula-hidden` 10/10、`probe-private`、`probe-inject-hidden` 5/5 全绿。
+
 ## P193 · project 给个数字，被当成叫「5」的项目去查（2026-12-14）
 
 **病。** `memory_search({mode:'list', project:5})` 回「project=5 · 共 0 条」，`project:true` 回「project=true · 共 0 条」。`normalizeFilterArgs` 只归一数组，数字/布尔/对象既没报错也没提示，直接被 `String()` 成项目名参与比对——读者会以为库里真有个叫 5 或 true 的项目，只是没条目。
