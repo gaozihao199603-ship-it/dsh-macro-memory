@@ -1,5 +1,14 @@
 # 内部日志（INTERNAL）
 
+## 0.67.0 · 看不见的不算不存在，时间与开关给出合同（2026-12-13）
+
+- 这一版把 issue #2 / #3 的条目按「能核对的才做」收口：跨工作区 private（P158）、注入账本与待补队列（P137–P139）、
+  错边账（P142）、快照总数（P141）、项目别名（P146–P148）、反思结账（P153/P156）、dream 补送（P151）、
+  留底轮转（P155）、参数形状（P149）、到期只改旁表（P150）、命令卡住（P162）、反思摘录 12k 与 reflect:false、
+  整理/取代默认自动（P162）、项目 scope 通路（P163）、整理覆盖（P163）、生命周期合同（P164）。
+- 读数：204 支 / 8,080 条断言；CI 发布面顺序改为先全量后体检，缺 deep.json 不再冒充「判据红了」。
+
+
 ## P164 · 三种时间各管什么（2026-12-13 · issue #3 F4）
 
 - F4 的诉求是「时间语义可核对」。本轮不迁移历史数据，只把 `created_at` / `updated_at` / `expires_at`
@@ -18366,7 +18375,7 @@ hit@1/@3/@5/@10 逐位不变是**结构保证**（前 12 名没动），不是�
 `provider.js` 原来的 `skipReasonOf` 把 `mostlyCjk(prompt) && !allowCjk` 当跳过理由，中文问句在重排层被整体挡掉；0.24.9 给了中文一份自己的 CE（`bge-reranker-base`，量化 279MB），中文 LoCoMo hit@1 0.3605 → 0.4644。
 
 ### 9.326.2 结构差异（必须按文件判，不能按目录名）
-- 分词器：英文 `ms-marco-MiniLM-L-12-v2` 是 WordPiece（`vocab.txt`），中文 `bge-reranker-base` 是 SentencePiece（`tokenizer.json` 17,098,079 B）。`tokenizerKindOf(dir)` 只看有没有 `tokenizer.json`。
+- 分词器：英文 `ms-marco-MiniLM-L-12-v2` 是 WordPiece（`vocab.txt`），中文 `bge-reranker-base` 是 SentencePiece（`tokenizer.json` 17,098,080 B）。`tokenizerKindOf(dir)` 只看有没有 `tokenizer.json`。
 - 权重位置：HF 原包在 `onnx/model_quantized.onnx`；自下模型落在目录根。`modelFilePathOf` 先根后 `onnx/`。
 - 体积门槛分两套：`MODEL_FILES`（onnx 30MB / vocab 200KB，实测 31457280 / 204800）与 `SP_MODEL_FILES`（onnx 250MB / tokenizer 8MB，实测 262144000 / 8388608）。`modelReady()` 用 `modelFilesOf()` 选表。
 - `openRuntime` 把分词抽成 `encodeBatch(pairs) -> {ids, mask, rows, width}`；SP 分支 `AutoTokenizer.from_pretrained(modelDir,{local_files_only:true})` + `{text_pair,padding:true,truncation:true,max_length}`，`max_length` SP 256 / WP 192。`batchTensor` 因此变 async，`score()` 逐个 chunk await。

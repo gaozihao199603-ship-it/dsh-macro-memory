@@ -3,6 +3,11 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **0.67.0 里程碑** · 全面审查 159 项：别人的 private 不许被算成「不存在」，时间与开关各归其位
+> **一、病：看不见的东西被写成了「没有」，写得成的东西又被回执否认。** 星图把注册表里所有工作区的库索引进同一张图，可见性账却只算本工作区，别处的 private 顺着扩散原样印出来；节点 id 带工作区前缀，裸 id 的前缀比较从来没挡住过任何 private 节点。注入账本、待补队列、错边账、快照对比、项目别名各有一份工作区级文件，别人 private 的 id 或行会漏进去，修死链还会把别人的一对当死链摘掉。反思轮照提示词回「无需记忆」被判成「上次反思白做」，写成一成一半也只按「有没有条数」算成功。`memory_project` 极小预算只回画像、不说原文多大；`rerank:false` 仍注册一个永远返回 null 的 provider，稠密融合把票让给一个关掉的 CE。命令行连续卡住时没有任何提醒，整理轮次靠人记得开。
+> **二、改法：可见性补到跨库与每一份旁账，时间与开关给出可核对的合同。** 新增 `lib/core/foreign-private.js` 扫别的工作区 `mem_owner` 里 private 的 id 并进 hidden（只读、缓存 60s），星图节点 id 取最后一段比前缀；待补队列、注入账本、错边账、快照总数、项目别名都按 hidden 收窄，列不出时只报数并说清「不是账空的」。反思卡按「窗口 + 轮次」结账并认「无需记忆」与部分成功；ambient 缓存键带上库目录；dream 下一组没送出去时记 `dreamunsent` 并在下一拍补送。`consolidate` / `autoSupersede` 默认改成自动、面板取值写规范词、旧配置的 `auto` 继续认；`injectMaxChars` 从 meow 段进得了面板，显式 0 说成「不按字数截」；`rerank:false` 不再注册 provider。命令连续非零退出 5 次触发一次反思，反思摘录预算给到 12k，`reflect:false` 真正生效。新增 `docs/LIFECYCLE.md`：created_at 只在写入时定、updated_at 随改动前进、dream 封存只许往前推、到期提醒另存旁表不改 status。
+> **三、判据与读数。** 新增 `probe-foreign-private` 16 条、`probe-cmd-stuck` 10 条、`probe-dream-unsent` 8 条、`probe-revision-warn` 6 条、`probe-revision-rotate` 10 条、`probe-reflect-settle` 18 条、`probe-lifecycle-times` 11 条；全量基线 **204 支 / 8,080 条断言**，`verify`、`doctor`、`skeleton --check` 全绿。CI 的发布面改成「先全量、后发布体检」，缺 deep.json 时明说「没跑到全量」，不再让一支体检红掉整个全量。
+
 > **0.66.0 里程碑** · 全面审查 159 项：「给错了」与「没给」分开说，写下的东西不许被回执否认
 > **一、病：回执常常在替调用方改写事实。** `memory_read({id:["0mx"]})` 明明给了东西，却报「id 不能为空」；`memory_project({project:["p"]})` 把数组拍平成 `"p"`，名字对不上就说这个项目没有记忆；`--expires 2026-12-20` 先打「这次什么都没改：只给了 id」，紧跟着又打「⏳ 记下到期时间」，并以 exit 2 结束——到期账其实已经落库，脚本却当它没写。
 > **二、改法：形状不对按形状说，写成的东西按写成的说。** 四处 `id` / `project` 空值分支先判「给了但不是字符串」，数组 / 数字 / 对象各自显示原形并说明这次没有读 / 改 / 查；到期提示只改旁表时，前一句改成「库里的字段这次一个都没写……到期提醒不在那张表里，是另存的——下面那条就是已经记下的结果」，CLI 退 0。
@@ -1600,7 +1605,7 @@
 >
 > **一、病根是语言门，不是权重。** `lib/rerank/provider.js` 里一句 `!state.allowCjk && mostlyCjk(prompt)` 把中文问句整体挡在重排之外：本机装了 12 层英文 CE，中文用户却一次都没用上。中文侧此前只能靠词法与稠密，排序层的判别力是空的。
 >
-> **二、接的是多语种 CE `bge-reranker-base`（量化 279MB，不自动下载）。** 它与英文那份 `ms-marco-MiniLM-L-12-v2` 有两处结构差异，都得认：①分词器是 SentencePiece（`tokenizer.json` 17,098,079 B），不是 WordPiece；②HF 仓库原包的权重在 `onnx/model_quantized.onnx`，不是平铺在目录根。`lib/rerank/runtime.js` 因此加了 `tokenizerKindOf`（按文件辨，不按目录名）、`SP_MODEL_FILES`（onnx 门槛 250MB）、`modelFilePathOf`（根目录与 `onnx/` 子目录都认），`openRuntime` 把分词抽象成 `encodeBatch(pairs)`；`lib/rerank/provider.js` 加 `pickRerankLang`（中文→`zh`、英文→`en`、显式 `allowCjk` 保留老行为）、`defaultCjkModelDir`（`DSH_RERANK_CJK_MODEL_DIR` > 库目录旁 > 共享缓存）。**模型不在就只跳过、不下载**：279MB 不该替用户决定。缓存键加 `lang` 前缀，两个模型的分数不会串味。
+> **二、接的是多语种 CE `bge-reranker-base`（量化 279MB，不自动下载）。** 它与英文那份 `ms-marco-MiniLM-L-12-v2` 有两处结构差异，都得认：①分词器是 SentencePiece（`tokenizer.json` 17,098,080 B），不是 WordPiece；②HF 仓库原包的权重在 `onnx/model_quantized.onnx`，不是平铺在目录根。`lib/rerank/runtime.js` 因此加了 `tokenizerKindOf`（按文件辨，不按目录名）、`SP_MODEL_FILES`（onnx 门槛 250MB）、`modelFilePathOf`（根目录与 `onnx/` 子目录都认），`openRuntime` 把分词抽象成 `encodeBatch(pairs)`；`lib/rerank/provider.js` 加 `pickRerankLang`（中文→`zh`、英文→`en`、显式 `allowCjk` 保留老行为）、`defaultCjkModelDir`（`DSH_RERANK_CJK_MODEL_DIR` > 库目录旁 > 共享缓存）。**模型不在就只跳过、不下载**：279MB 不该替用户决定。缓存键加 `lang` 前缀，两个模型的分数不会串味。
 >
 > **三、中文 LoCoMo 1,531 题（k=20，pool=20，同一份语料 hash `3e3d9aa70c59`）。**
 >
