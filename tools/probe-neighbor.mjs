@@ -1017,6 +1017,11 @@ const recall = [
     /要给成 \[\[a1,b1\],\[a2,b2\]\] 这种「一对一组」的数组（这次给的不是数组），这几对没动/.test(notArray),
     notArray.split('\n')[0].slice(0, 80))
 
+  // [local-patch 2026-12-13 P61] 全都形状不对时，形状问题不能被「缺 a / 缺 b」吞掉。
+  const allBadShape = await link7.execute({ action: 'mute', pairs: [['0msusa01'], ['0msusa02', '']] }, exec7)
+  ok('N19 pairs 全都没成型时，形状不对必须单独说出来（不许只报缺 a / 缺 b）',
+    /有 2 对形状不对/.test(allBadShape) && /缺 a/.test(allBadShape),
+    allBadShape.replace(/\n/g, ' / ').slice(0, 140))
   ok('N17 只给一对 pairs 时归一回单对路径（回执里没有批量抬头）',
     await (async () => {
       const t = await link7.execute({ action: 'mute', pairs: [['0msusa01', '0msusa01']] }, exec7)

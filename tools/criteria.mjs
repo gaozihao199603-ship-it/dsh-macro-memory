@@ -636,7 +636,7 @@ export function contractChecklist({
         linkDefSrcL.includes('星图和记忆都没动') &&
         /function missingEnds\(args\)/.test(linkDefSrcL) &&
         linkDefSrcL.includes('缺 ${e.key}') &&
-        /if \(ends\.length > 0\) return missingEndsText\(act, ends\)/.test(linkDefSrcL) &&
+        /if \(ends\.length > 0\) \{[\s\S]{0,240}missingEndsText\(act, ends\)/.test(linkDefSrcL) &&
         /async function runLink\(flow, action, args, exec\)/.test(linkDefSrcL) &&
         /const notes = \[\.\.\.linkNotes\(act\.name, args\), \.\.\.batch\.notes\]/.test(linkDefSrcL) &&
         linkDefSrcL.includes('maxHops 只在 path 这个动作生效') &&
@@ -1004,7 +1004,7 @@ export function readAnswerKind(text) { return 'ok' }`,
         '星图和记忆都没动',
         'function missingEnds(args) {',
         '缺 ${e.key}',
-        'if (ends.length > 0) return missingEndsText(act, ends)',
+        'if (ends.length > 0) {\n        const head = missingEndsText(act, ends)',
         'async function runLink(flow, action, args, exec) {',
         'const notes = [...linkNotes(act.name, args), ...batch.notes]',
         'maxHops 只在 path 这个动作生效',
