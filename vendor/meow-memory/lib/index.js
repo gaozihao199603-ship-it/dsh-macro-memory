@@ -8385,6 +8385,14 @@ function sessionsFile(workspace, sessionId, dir = ".dsh-meow") {
 }
 var MAX_REINJECT_PROJECTS = 8;
 var MAX_REINJECT_WRITTEN = 20;
+// [local-patch 2026-12-13 P73] 会话账本里 searched / accessed 只增不减：readSeen() 把
+// injected / searched / accessed 并成一个排除集，检索拿它挡候选。0.6.49 只给 injected
+// 加了「隔 N 轮放回」的窗口，翻过 / 读过的那两类仍是永久拉黑——长会话里攒够几千条之后，
+// 用户再问同一件事，命中被静默挡掉，回执只像是「库里没有」。窗口开在写盘这一层：
+// 只留最近 600 条（约几十轮的量），最早的那些重新可被检索；written 与 projectsQueried
+// 本来就有 20 / 8 的上限，这里补齐另外两类。
+var SEEN_SEARCHED_CAP = 600;
+var SEEN_ACCESSED_CAP = 600;
 // lean 重放里本会话写入段保留全文的条数；更旧的只留 id + 标题，全文由 memory_read 按需取。
 // full 模式不使用这个窗口，逐位回退旧的 20 条整段回放。
 var REINJECT_WRITTEN_FULL = 5;
@@ -8418,6 +8426,14 @@ function readSeenFile(workspace, sessionId, dir) {
 function writeSeenFile(workspace, sessionId, seen, dir) {
   const file = sessionsFile(workspace, sessionId, dir);
   mkdirSync5(dirname5(file), { recursive: true });
+  // [local-patch 2026-12-13 P73] 写盘前收口：只留最近的那一段。调用方传进来的 seen
+  // 多半来自 readSeenFile()，这里就地截断，免得每个 mark* 各写一遍上限。
+  if (Array.isArray(seen.searched) && seen.searched.length > SEEN_SEARCHED_CAP) {
+    seen.searched = seen.searched.slice(-SEEN_SEARCHED_CAP);
+  }
+  if (Array.isArray(seen.accessed) && seen.accessed.length > SEEN_ACCESSED_CAP) {
+    seen.accessed = seen.accessed.slice(-SEEN_ACCESSED_CAP);
+  }
   const body = JSON.stringify({
     injected: seen.injected,
     searched: seen.searched,

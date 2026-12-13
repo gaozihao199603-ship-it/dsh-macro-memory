@@ -168,7 +168,8 @@
     "tools/probe-similar-hidden.mjs": 7,
     "tools/probe-append-torn.mjs": 6,
     "tools/probe-clip.mjs": 16,
-    "tools/probe-ctx-hidden.mjs": 8
+    "tools/probe-ctx-hidden.mjs": 8,
+    "tools/probe-session-cap.mjs": 7
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -336,7 +337,8 @@
     "tools/probe-similar-hidden.mjs": 316,
     "tools/probe-append-torn.mjs": 77,
     "tools/probe-clip.mjs": 83,
-    "tools/probe-ctx-hidden.mjs": 676
+    "tools/probe-ctx-hidden.mjs": 676,
+    "tools/probe-session-cap.mjs": 410
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -504,6 +506,7 @@
     "tools/probe-similar-hidden.mjs": 30000,
     "tools/probe-append-torn.mjs": 30000,
     "tools/probe-clip.mjs": 30000,
-    "tools/probe-ctx-hidden.mjs": 30000
+    "tools/probe-ctx-hidden.mjs": 30000,
+    "tools/probe-session-cap.mjs": 30000
   }
 }
