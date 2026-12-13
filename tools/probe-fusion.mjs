@@ -4663,6 +4663,24 @@ check('K5 表外的 action 仍然明确报错', await (async () => {
     return /未知 action=nope/.test(String(e?.message ?? e))
   }
 })())
+check('K5b 未知 action 要列出合法值，并说清这次什么都没做', await (async () => {
+  try {
+    await run('memory_admin', { action: 'nope' })
+    return false
+  } catch (e) {
+    const said = String(e?.message ?? e)
+    return said.includes('这里只认') && said.includes('cost') && said.includes('dream') && said.includes('什么都没做')
+  }
+})())
+check('K5c action 根本没给时点名 action（schema 层拦下，不落到 undefined）', await (async () => {
+  try {
+    await run('memory_admin', {})
+    return false
+  } catch (e) {
+    const said = String(e?.message ?? e)
+    return /action/.test(said) && !said.includes('undefined')
+  }
+})())
 
 // ── L. 面板口径：九个面板一个抬头，名字只有一份（0.2.25；0.2.97 起含整理留痕）────────
 // 抬头以前各写各的（`# macro-memory 成本账本`、`待补连线：N 条`、星图原文自己的开头），

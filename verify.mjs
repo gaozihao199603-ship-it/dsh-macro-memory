@@ -817,7 +817,7 @@ function makeHostCtx() {
   // 三种实现字段，分发只认 kind
   check('动作表: 分发按 kind 走三种实现', /spec\.kind === 'call'/.test(adminSrc) && /spec\.kind === 'graph'/.test(adminSrc))
   check('动作表: 表里写了「表外的 key 走 local 实现」的兜底', adminSrc.includes('在表里但没有实现'))
-  check('动作表: 未知 action 仍然明确报错', /未知 action=\$\{action\}/.test(adminSrc))
+  check('动作表: 未知 action 仍然明确报错，并列出合法值', /未知 action=\$\{action === '' \? '（没给）' : action\}/.test(adminSrc) && adminSrc.includes('这里只认') && adminSrc.includes('这次什么都没做'))
   // 表里每一行都要么带外部工具名、要么带 local 实现——空行等于死路
   check('动作表: 每行都有名字（call/graph 或 local 分支）', (() => {
     const body = adminSrc.slice(adminSrc.indexOf('export const ACTIONS'), adminSrc.indexOf('function guardIngest'))
