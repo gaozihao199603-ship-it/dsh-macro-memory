@@ -791,7 +791,7 @@ export function contractChecklist({
         adminSrcP.includes('别读成「结果已经按${it}收窄过」') &&
         adminSrcP.includes('const stray = strayNote(action, spec, args)') &&
         adminSrcP.split('note: stray').length - 1 === 1 &&
-        adminSrcP.includes("note: [ruler, stray].filter(Boolean).join(' · ')") &&
+        adminSrcP.includes("note: [ruler, guardNote, stray].filter(Boolean).join(' · ')") &&
         adminSrcP.includes('[out.note, stray].filter(Boolean).join(') &&
         adminSrcP.includes('return extra.length > 0 ? '),
       detail: adminSrcP.includes('strayNote')
@@ -1103,7 +1103,7 @@ export function readAnswerKind(text) { return 'ok' }`,
         'note: stray',
         // 0.2.91：graph 那条尾注并上体检口径那句（两条各说各的，谁也不能顶掉谁）
         "const ruler = action === 'hygiene' ? hygieneRulerNote(text, args) : ''",
-        "note: [ruler, stray].filter(Boolean).join(' · ')",
+        "note: [ruler, guardNote, stray].filter(Boolean).join(' · ')",
         '[out.note, stray].filter(Boolean).join(',
         'return extra.length > 0 ? ',
         'export function cardDetail(args) {',
@@ -1214,7 +1214,7 @@ export function readAnswerKind(text) { return 'ok' }`,
     },
     'panel-param-owner-note': {
       ...good,
-      sources: { ...good.sources, 'defs/admin.js': good.sources['defs/admin.js'].replace('一点没参与', '') },
+      sources: { ...good.sources, 'defs/admin.js': good.sources['defs/admin.js'].replace('不读${it}，这次一点没参与', '不读${it}') },
     },
     'search-id-memoryids-note': {
       ...good,

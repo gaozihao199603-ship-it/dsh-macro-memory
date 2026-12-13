@@ -280,6 +280,15 @@ ok(shrinkJunk.text.includes('allowShrink 要给成布尔值') && shrinkJunk.text
 const shrinkOk = await call('memory_update', { id: p203id, content: 'P203 短版', allowShrink: true })
 ok(shrinkOk.text.includes('已更新') && !shrinkOk.text.includes('要给成'), 'P203d allowShrink:true 照常放行（正对照）', shrinkOk.text.slice(0, 200))
 
+const srcNo = await call('memory_admin', { action: 'sources', verbose: 'no' })
+ok(srcNo.text.includes('verbose 给的是「no」') && srcNo.text.includes('按 false 处理了'), 'P205a verbose:"no" 要折成 false 并说出来', srcNo.text.slice(0, 260))
+const srcYes = await call('memory_admin', { action: 'sources', verbose: 'YES' })
+ok(srcYes.text.includes('按 true 处理了'), 'P205b verbose:"YES" 大小写不敏感', srcYes.text.slice(0, 200))
+const srcNum = await call('memory_admin', { action: 'sources', verbose: 0 })
+ok(srcNum.text.includes('verbose 要给成布尔值') && srcNum.text.includes('number'), 'P205c verbose:0 要说形状，不许当成没给', srcNum.text.slice(0, 240))
+const srcBool = await call('memory_admin', { action: 'sources', verbose: true })
+ok(!srcBool.text.includes('处理了'), 'P205d verbose:true 不额外交代（正对照）', srcBool.text.slice(0, 160))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

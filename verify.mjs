@@ -5268,7 +5268,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
   check(
     'pst: call / graph / local 三条分发都带上尾注（graph 那条还要并上体检口径那句，0.2.91）',
     adminSrc68.split('note: stray').length - 1 === 1 &&
-      adminSrc68.includes("note: [ruler, stray].filter(Boolean).join(' · ')") &&
+      adminSrc68.includes("note: [ruler, guardNote, stray].filter(Boolean).join(' · ')") &&
       adminSrc68.includes('[out.note, stray].filter(Boolean).join('),
     `note: stray × ${adminSrc68.split('note: stray').length - 1}`,
   )
@@ -7088,7 +7088,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     '体检口径: 校准句是**并进**尾注，不顶掉原有的「没排上来」提示',
-    adminSrc.includes("note: [ruler, stray].filter(Boolean).join(' · ')"),
+    adminSrc.includes("note: [ruler, guardNote, stray].filter(Boolean).join(' · ')"),
   )
   check(
     '体检口径: 文案说清三件事——这是稀有词签名 / 与逐字重复度不是一把尺子 / 判重复去看 repeat ≥0.80',

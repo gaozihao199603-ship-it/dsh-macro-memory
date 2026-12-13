@@ -1,5 +1,13 @@
 # 内部日志（INTERNAL）
 
+## P205 · 「verbose: "no"」被星图当成打开（2026-12-14）
+
+- 病：`memory_admin {action:"sources", verbose:"no"}` 传到星图后只判 `args.verbose !== false`——字符串 `"no"`、`"false"` 和数字 `0` 全都 `!== false`，于是 verbose 模式照开，每个适配器的字段说明照列，回执里没有一个字说明「你给的 no 没被照做」。
+- 改法：`lib/macro/defs/admin.js` 新增 `guardSources(args)`（标 `[local-patch 2026-12-14 P205]`），用 `boolArg` 把词表里的写法折成布尔并写回 `args.verbose`；字符串写法在尾注里明说「verbose 给的是「no」，按 false 处理了」；认不出的值（数字、数组等）按形状错误拒绝。graph 分发现在接住 guard 返回的尾注（`guardNote`），与体检尺子、stray 参数一起挂在面板末尾。
+- 判据：`tools/probe-arg-shape.mjs` P205a–d（99→103）——"no" 折成 false 且说出来、"YES" 大小写不敏感、0 说形状、true 不额外交代。
+- 红证：stash `admin.js` → P205a/b/c 三条红（回执只剩面板标题，没有任何交代）；恢复后 103/103。
+- 读数：209 支 / **8,233 条断言**。
+
 ## 0.68.0 · 形状与宽度（2026-12-14）
 
 这一版没有新功能，全部是把「给了但没照做」的口子补上：参数形状守卫从最早的几支工具铺到 `search` / `link` / `audit` / `admin` / `remember` / `update` 的每个入口；布尔开关统一按词表认（"no" 不再被当成真）；整段换正文补回 `shrinkGuard`；同值写入不再拨 `updated_at`。可见性面收口三处元数据出口（额度账、巩固摘要、零命中计数），`memory_remember` 的 `scope` 拼错不再静默放宽，改可见范围时 private 时期的留底会清掉（P176/P177），老库的 `private_since` 按最早时间补齐（P179）。星图「跨工作区扩散」记成决策 D-22：`workspace` 不是检索硬边界，只有 `private` 是；单字兜底的覆盖度按 1 算。全量 **209 支 / 8,229 条断言**，每条修复都有红证；发版走 release 工作流（npm 由 environment `npm` 的 `NPM_TOKEN` 发布）。
