@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { root } from './_root.mjs'
 
@@ -16,6 +17,7 @@ const ok = (name, cond, extra = '') => {
   }
 }
 
+const cliPath = join(root, 'bin', 'macro-memory.mjs')
 const box = mkdtempSync(join(tmpdir(), 'db-corrupt-'))
 const home = join(box, 'home')
 const badWs = join(box, 'bad')
@@ -73,6 +75,16 @@ ok('C6 坏库的注入取数不抛，退化为空', String(amb?.text ?? '') === 
 ok('C6b 并说清「记忆库打不开、这次不注入」', String(amb?.why ?? '').includes('记忆库打不开') && String(amb?.why ?? '').includes('这次不注入'))
 const ambGood = engine.ambient({ cwd: goodWs })
 ok('C6c 正对照：好库的注入照常出内容或明确空库理由', String(ambGood?.why ?? '').includes('记忆库打不开') === false)
+
+// [local-patch 2026-12-13 P107] CLI 面：坏库时不许把 node:sqlite 的原文与调用栈甩出来。
+const cliRun = (argv, cwd) => spawnSync(process.execPath, [cliPath, ...argv], { cwd, encoding: 'utf8' })
+const c7 = cliRun(['export'], badWs)
+const c7err = String(c7.stderr ?? '')
+ok('C7 CLI export 坏库时不甩调用栈', !c7err.includes('at MemoryDb') && !c7err.includes('node:internal'), JSON.stringify(c7err.slice(0, 120)))
+ok('C7b 并说清是哪个库、怎么恢复', c7err.includes('记忆库打不开') && c7err.includes('memory.db') && c7err.includes('restore-live-db.mjs'))
+ok('C7c 退出码仍是非零（不是装成功）', c7.status !== 0, String(c7.status))
+const c7d = cliRun(['export', '--cwd', goodWs], badWs)
+ok('C7d --cwd 指到好库时照常导出、不误报坏库', String(c7d.stderr ?? '').includes('记忆库打不开') === false && c7d.status === 0, String(c7d.status))
 
 engine.close()
 console.log(`\n${fails.length === 0 ? 'ALL PASS' : `${fails.length} failed`} — ${pass} passed`)

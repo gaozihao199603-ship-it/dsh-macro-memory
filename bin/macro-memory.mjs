@@ -36,6 +36,7 @@ import { browserOpenSpec, isMac } from '../lib/macro/platform.js'
 // 回执认字与库里同一份判据：`这次没改：…` 必须退非 0，否则脚本以为改成了（0.53.1）
 import { projectAnswerKind, readAnswerKind, searchAnswerKind, updateAnswerKind } from '../lib/macro/contract.js'
 import { loadConfig } from '../lib/core/config.js'
+import { dbBrokenHelp, isDbBrokenError } from '../lib/core/dbbroken.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = path.resolve(HERE, '..')
@@ -1905,6 +1906,26 @@ async function main() {
 }
 
 main().catch((err) => {
+  // [local-patch 2026-12-13 P107] 库被写坏时不再甩 node:sqlite 的原文与整段调用栈：
+  // 那不是「命令写错了」，用户要的是「哪个文件、接下来怎么办」。
+  if (isDbBrokenError(err)) {
+    process.stderr.write(`macro-memory：${dbBrokenHelp(targetDbPath(), err?.message ?? err)}\n`)
+    process.exit(2)
+  }
   process.stderr.write(`macro-memory 出错：${err?.stack ?? err}\n`)
   process.exit(2)
 })
+
+/** 从命令行里认出这次要碰的库文件，只给坏库话术指路用；认不出就退回默认路径。 */
+function targetDbPath() {
+  const argv = process.argv.slice(2)
+  const valueOf = (flag) => {
+    const i = argv.indexOf(flag)
+    if (i < 0) return ''
+    const next = argv[i + 1]
+    return typeof next === 'string' && !next.startsWith('-') ? next : ''
+  }
+  const base = valueOf('--cwd') || process.cwd()
+  const dir = valueOf('--project-dir') || '.dsh-meow'
+  return path.join(base, dir, 'memory.db')
+}

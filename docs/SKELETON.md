@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.65.0`
 - 入口：`lib/index.js`
-- 规模：lib 87 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 174 支
+- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 174 支
 
 ## 1. 发布面
 
@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 311.1 KB |
-| `lib/core` | 16 | 169.2 KB |
+| `lib/core` | 17 | 170.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
 | `lib/macro` | 60 | 1039.0 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -42,7 +42,8 @@
 | `lib/core/client.js` | 21.7 | `SERVE_FILE:27` `PENDING_FILE:29` `DEDUP_WINDOW:35` `DEAD_FILE:39` `serveFilePath:46` `pendingFilePath:50` `readServeInfo:55` `writeServeInfo:68` `removeServeInfo:98` `makeRequestId:110` `request:147` `discover:181` `enqueuePending:216` `readPending:231` `rewritePending:240` `pendingCount:255` `deadLetterCount:263` `appendDeadLetter:279` `readOnlyOfflineText:293` `flushPending:311` `modeNote:374` `offlineText:379` `backlogText:393` `sharedCall:407` |
 | `lib/core/config.js` | 8.2 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:133` `saveConfig:157` |
 | `lib/core/daemon.js` | 15.7 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:314` `daemonStatus:392` |
-| `lib/core/engine.js` | 31.0 | `DEFAULT_TOOL_WAIT_MS:36` `CORE_NAME:39` `makeExec:48` `createMacroEngine:107` |
+| `lib/core/dbbroken.js` | 1.4 | `isDbBrokenError:11` `dbBrokenHelp:16` |
+| `lib/core/engine.js` | 30.4 | `DEFAULT_TOOL_WAIT_MS:37` `CORE_NAME:40` `makeExec:49` `createMacroEngine:108` |
 | `lib/core/fence.js` | 8.3 | `FENCE_BEGIN:14` `FENCE_END:15` `FENCE_VERSION:16` `detectEol:38` `renderBlock:47` `locateAll:66` `locate:93` `spliceBlock:102` `stripBlock:161` `looksEmpty:172` |
 | `lib/core/index.js` | 2.6 | — |
 | `lib/core/jsonl.js` | 2.0 | `appendLine:38` |
@@ -118,7 +119,7 @@
 
 | 工具 | 位置 |
 | --- | --- |
-| `memory_admin` | `lib/macro/defs/admin.js:567` |
+| `memory_admin` | `lib/macro/defs/admin.js:568` |
 | `memory_audit` | `lib/macro/defs/audit.js:738` |
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
 | `memory_link` | `lib/macro/defs/link.js:216` |
@@ -206,7 +207,7 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 208.9 |
+| `docs/EVAL-CLAIMS.md` | 209.1 |
 | `docs/GLOSSARY.md` | 14.6 |
 | `docs/INTERNAL.md` | 2087.1 |
 | `docs/INTRO.md` | 9.5 |
