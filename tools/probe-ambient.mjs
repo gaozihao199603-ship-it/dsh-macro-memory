@@ -33,6 +33,7 @@ import {
   ambientEnabledOf,
   buildAmbient,
   createAmbient,
+  cutByCodePoint,
 } from '../lib/macro/ambient.js'
 import { root } from './_root.mjs'
 
@@ -343,6 +344,26 @@ const row = (over = {}) => ({
   const human = run([])
   const flat = String(human.stdout ?? '')
   check('人读版把工作区/开关/上限/说明都摆出来了', human.status === 0 && /工作区/.test(flat) && /开关\s+开/.test(flat) && /上限\s+420 字/.test(flat) && /说明\s+这个工作区还没有记忆库/.test(flat))
+}
+
+// ── P65：按码点截断，注入文本里不出现半个 emoji ───────────────────────────
+{
+  check('P65a cutByCodePoint 不劈开代理对', cutByCodePoint('a😀b', 2) === 'a😀', JSON.stringify(cutByCodePoint('a😀b', 2)))
+  check('P65b cutByCodePoint 够短就原样返回', cutByCodePoint('😀😀', 5) === '😀😀')
+  const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+  const emojiRow = (i) => row({ id: `e${i}`, title: `😀😀 待办第 ${i} 条 😀😀`, content: `😀 ${i}`, project: '全局', subcategory: 'todo', importance: 4, created_at: NOW, updated_at: NOW })
+  const emojiRules = (i) => row({ id: `r${i}`, title: `😀 规矩 ${i} 要记住 😀`, content: '😀', importance: 4, created_at: NOW, updated_at: NOW })
+  const dbEmoji = fakeDb({ project: Array.from({ length: 8 }, (_, i) => emojiRow(i)), rules: Array.from({ length: 4 }, (_, i) => emojiRules(i)), fact: [row()] })
+  const bad = []
+  let trimmed = false
+  for (let max = 40; max <= 140; max += 1) {
+    const got = buildAmbient(dbEmoji, { now: NOW, maxChars: max })
+    if (got.text.includes(AMBIENT_TAIL_MARK)) trimmed = true
+    if (lone.test(got.text)) bad.push(max)
+    if (Array.from(got.text).length > max) bad.push(`over${max}`)
+  }
+  check('P65c 上限 40–140 每个值下都不出现孤立代理，也没超上限', bad.length === 0, bad.slice(0, 6).join(','))
+  check('P65d 那批上限确实走到了截断路径（尾巴标记出现过）', trimmed)
 }
 
 // ── 汇总 ───────────────────────────────────────────────────────────────────
