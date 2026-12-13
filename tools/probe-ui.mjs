@@ -155,6 +155,18 @@ check(
     act.status === 200 && String(act.json?.text ?? '').length > 0,
   `项目 ${String(proj.json?.text ?? '').length} 字 · 用量 ${String(cost.json?.text ?? '').length} 字 · 活动 ${String(act.json?.text ?? '').length} 字`,
 )
+// [local-patch 2026-12-14 F11] 「历史活动」要有能落到单条的入口：详情里能看这条的版本底。
+check(
+  'U15 详情里能看这条的历史版本（不是只有当前正文）',
+  page.text.includes('id="edhist"') && page.text.includes('看历史版本'),
+  'edhist 入口在',
+)
+const hist = hitId ? await postJson('/api/call', { tool: 'memory_read', args: { id: hitId, history: true } }) : { status: 0, json: {} }
+check(
+  'U15b 历史版本读得出字（改过就至少有一版）',
+  hist.status === 200 && String(hist.json?.text ?? '').includes('版'),
+  `${String(hist.json?.text ?? '').length} 字`,
+)
 check('U7 界面自己起的服务不写发现文件', !existsSync(join(dataDir, 'serve.json')), `serve.json 不存在（upstream ${state.upstream?.mode}）`)
 
 // 借现成 serve：起一个真服务，界面应切成 shared；关界面不许把别人的服务带走
