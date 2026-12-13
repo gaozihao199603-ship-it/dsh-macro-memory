@@ -11,7 +11,7 @@
  *
  * 夹具自己建库（临时工作区 + 真 meow 引擎写表），不碰任何运行中的库。
  */
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -786,6 +786,26 @@ const partialAudit = String(
   await audit.execute({ scope: 'project' }, { agent: { session: { header: { cwd: WS4 } } } }),
 )
 ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这次没发现需要处理的问题'), 'P43 缺表时审计报扫描失败，不装成干净', partialAudit)
+
+// ── P13 已过期的待办在项目页上要和活着的不一样（检索会压它、read 会说它过期） ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-ttl-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-ttl-ws-'))
+  const eng = await createMacroEngine({ dataDir: join(home, 'data'), homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 's1' }
+  await eng.call('memory_remember', { content: '过期的收尾事项：删掉临时脚本', level: 'project', subcategory: 'todo', project: 'ttl', keywords: ['临时'], importance: 2, expires_hint: '2020-01-01' }, exec)
+  await eng.call('memory_remember', { content: '活着的收尾事项：留住长期脚本', level: 'project', subcategory: 'todo', project: 'ttl', keywords: ['长期'], importance: 2 }, exec)
+  const page = String((await eng.call('memory_project', { project: 'ttl' }, exec))?.text ?? '')
+  ok(page.includes('已过期（2020-01-01）'), 'P13a 过期的待办在项目页上标出「已过期（日期）」', page.split('\n').slice(0, 8).join(' / '))
+  ok((page.match(/已过期（/g) ?? []).length === 1, 'P13b 过了期的那条没被误标', String((page.match(/已过期（/g) ?? []).length))
+  ok(page.includes('留住长期脚本'), 'P13c 没过期的待办照旧列出来', page.split('\n').slice(0, 8).join(' / '))
+  eng.close()
+  // Windows 上库句柄可能还挂在 Meow 的缓存里：清不掉就算了，探针不该因此变红。
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
 
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

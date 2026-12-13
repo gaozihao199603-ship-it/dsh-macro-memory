@@ -9287,18 +9287,43 @@ var sectionTitle = (sub) => lbl2(`project.section.${sub}`);
 function sortByUpdatedAt(list) {
   return [...list].sort((a, b) => (a.updated_at ?? 0) - (b.updated_at ?? 0) || a.created_at - b.created_at);
 }
-function fmtProjectRow(r) {
+// [local-patch 2026-12-13 P82] 到期日过了的条目在项目页上原来和活着的一模一样：
+// 检索会压它、memory_read 会说「已过期」，只有这一页装看不见。
+function projectExpiryMarks(db, ids) {
+  const map = /* @__PURE__ */ new Map()
+  const list = [...new Set((ids ?? []).map((one) => String(one ?? "")).filter((one) => one !== ""))]
+  if (list.length === 0) return map
+  try {
+    const marks = list.map(() => "?").join(", ")
+    const rows = db.p(`SELECT memory_id, expires_at FROM memory_expiry WHERE memory_id IN (${marks})`).all(...list)
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const at = Number(row.expires_at ?? 0)
+      if (at > 0) map.set(String(row.memory_id ?? ""), at)
+    }
+  } catch {
+    return map
+  }
+  return map
+}
+function expiryMarkOf(map, id, now = Date.now()) {
+  const at = Number(map.get(String(id ?? "")) ?? 0)
+  if (!(at > 0) || at > now) return ""
+  const d = new Date(at)
+  const when = Number.isFinite(d.getTime()) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : ""
+  return when === "" ? " · 已过期" : ` · 已过期（${when}）`
+}
+function fmtProjectRow(r, mark = "") {
   const abs = new Date(r.updated_at).toISOString().slice(0, 16).replace("T", " ");
-  return `[${projectLabel(r.project)} : ${r.level}] [${r.id}] ${abs} [${relativeTime(r.updated_at)}]
+  return `[${projectLabel(r.project)} : ${r.level}] [${r.id}] ${abs} [${relativeTime(r.updated_at)}]${mark}
 ${r.content}`;
 }
 function buildProjectSection(db, workspace, project, dir, opts = {}) {
   // [macro-memory 0.45.0] 项目全景也是「读」：别人的 private 不能从这里漏出去。
   const rows = db.list("project").filter((r) => projectList(r.project).includes(project) && !isHidden(opts.hidden, r.id));
   const ids = [];
-  const render = (list) => {
+  const render = (list, marks) => {
     for (const r of list) ids.push(r.id);
-    return list.map(fmtProjectRow).join("\n");
+    return list.map((r) => fmtProjectRow(r, expiryMarkOf(marks, r.id))).join("\n");
   };
   const active2 = rows.filter((r) => r.status === "active");
   const done = sortByUpdatedAt(
@@ -9315,9 +9340,10 @@ function buildProjectSection(db, workspace, project, dir, opts = {}) {
   const projectRules = sortByUpdatedAt(
     db.list("rules").filter((r) => projectList(r.project).includes(project) && r.status === "active" && !isHidden(opts.hidden, r.id))
   );
+  const expiryMarks = projectExpiryMarks(db, [...rows, ...projectRules].map((r) => r.id));
   if (projectRules.length > 0) {
     sections.push(`${lbl2("inject.rules")}
-${render(projectRules)}`);
+${render(projectRules, expiryMarks)}`);
   }
   for (const sub of PROJECT_SUBCATEGORIES) {
     if (sub === "todo") {
@@ -9328,14 +9354,14 @@ ${render(projectRules)}`);
         lines.push(lbl2("project.todoDone"));
         for (const r of done) {
           ids.push(r.id);
-          lines.push(fmtProjectRow(r));
+          lines.push(fmtProjectRow(r, expiryMarkOf(expiryMarks, r.id)));
         }
       }
       if (todos.length > 0) {
         lines.push(lbl2("project.todoOpen"));
         for (const r of todos) {
           ids.push(r.id);
-          lines.push(fmtProjectRow(r));
+          lines.push(fmtProjectRow(r, expiryMarkOf(expiryMarks, r.id)));
         }
       }
       sections.push(lines.join("\n"));
@@ -9343,7 +9369,7 @@ ${render(projectRules)}`);
       const list = sortByUpdatedAt(bySub.get(sub) ?? []);
       if (list.length === 0) continue;
       sections.push(`${sectionTitle(sub)}
-${render(list)}`);
+${render(list, expiryMarks)}`);
     }
   }
   if (sections.length === 0) return null;
