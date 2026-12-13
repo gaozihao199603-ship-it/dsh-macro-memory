@@ -25,7 +25,7 @@
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { root } from './_root.mjs'
 
 const IS_WIN = process.platform === 'win32'
@@ -54,6 +54,16 @@ const sourceArg = opt('--source', '')
 const source = sourceArg === '' ? '' : resolve(sourceArg)
 const backupRoot = resolve(opt('--backup', process.env.DSH_BACKUP || (IS_WIN ? 'D:\\备份' : join(homedir(), 'DSH-备份'))))
 const dryRun = has('--dry-run')
+
+// [local-patch 2026-12-13 P127] 给了 --source 却没说 --workspace：默认值是本仓库根，脚本会把库
+// 盖到仓库根的 .dsh-meow 上——那多半不是用户正在看的那个工作区。只在源库就躺在本仓库快照目录里
+// 时才允许省略，其它情况当场拦下要 --workspace。
+if (source !== '' && !argv.some((a) => a === '--workspace' || a.startsWith('--workspace='))) {
+  const ownRestore = resolve(join(root, '.dsh-meow', 'restore')).toLowerCase() + sep
+  if (!resolve(source).toLowerCase().startsWith(ownRestore)) {
+    die(`给了 --source 但没给 --workspace：照默认会把库盖到 ${liveDb}（本仓库根的工作区），可源库不在这个仓库的快照目录里，多半不是你想退的那个工作区。补上 --workspace <目标工作区>。`)
+  }
+}
 
 const say = (msg) => console.log(`[restore] ${msg}`)
 const die = (msg) => {

@@ -134,7 +134,7 @@
     "tools/probe-similar.mjs": 17,
     "tools/probe-slots.mjs": 31,
     "tools/probe-snapshot-cli.mjs": 30,
-    "tools/probe-snapshot.mjs": 57,
+    "tools/probe-snapshot.mjs": 59,
     "tools/probe-spend.mjs": 25,
     "tools/probe-stats-cli.mjs": 21,
     "tools/probe-supersede.mjs": 31,
@@ -186,7 +186,7 @@
     "tools/probe-link-pending.mjs": 5,
     "tools/probe-import-coerce.mjs": 12,
     "tools/probe-import-links.mjs": 13,
-    "tools/probe-restore-live.mjs": 7
+    "tools/probe-restore-live.mjs": 9
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -319,8 +319,8 @@
     "tools/probe-sigseal.mjs": 967,
     "tools/probe-similar.mjs": 287,
     "tools/probe-slots.mjs": 2513,
-    "tools/probe-snapshot-cli.mjs": 2403,
-    "tools/probe-snapshot.mjs": 13166,
+    "tools/probe-snapshot-cli.mjs": 2660,
+    "tools/probe-snapshot.mjs": 8456,
     "tools/probe-spend.mjs": 1053,
     "tools/probe-stats-cli.mjs": 65216,
     "tools/probe-supersede.mjs": 450,
@@ -372,7 +372,7 @@
     "tools/probe-link-pending.mjs": 6290,
     "tools/probe-import-coerce.mjs": 485,
     "tools/probe-import-links.mjs": 1105,
-    "tools/probe-restore-live.mjs": 4180
+    "tools/probe-restore-live.mjs": 5822
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -506,7 +506,7 @@
     "tools/probe-similar.mjs": 30000,
     "tools/probe-slots.mjs": 30000,
     "tools/probe-snapshot-cli.mjs": 30000,
-    "tools/probe-snapshot.mjs": 53000,
+    "tools/probe-snapshot.mjs": 34000,
     "tools/probe-spend.mjs": 30000,
     "tools/probe-stats-cli.mjs": 261000,
     "tools/probe-supersede.mjs": 30000,

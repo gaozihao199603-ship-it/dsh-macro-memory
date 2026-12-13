@@ -1211,7 +1211,7 @@ async function cmdSnapshot(args) {
     lines.push('  5) 起 DSH，数一遍：记忆条数应等于上面「快照里」那个数')
     lines.push('')
     lines.push(
-      `现成脚本（做了 2–4 步 + 自检）：node tools/restore-live-db.mjs --source "${target.file}"${applyWant === '' ? ' --dry-run' : ''}`,
+      `现成脚本（做了 2–4 步 + 自检）：node tools/restore-live-db.mjs --source "${target.file}" --workspace "${plan.live.workspace ?? ''}"${applyWant === '' ? ' --dry-run' : ''}`,
     )
 
     if (applyWant === '') {

@@ -504,6 +504,21 @@ ok('S11 拿不到工作区 → no-ws', S.takeSnapshot({ workspace: '   ' }).stat
     cmp2.status === 'ok' && cmp2.liveWithoutTable === undefined && !text2.includes('快照没有的层里'),
     text2,
   )
+
+  // ── P126 还原方案要交代「缺的那几层会整层丢掉」 ────────────────────────────
+  const plan = S.restorePlan({ workspace: ows, dir: '.dsh-meow', stamp: 'memory-20260101-000000.db' })
+  ok(
+    'P126a 缺表的快照：方案里带 missing 与「现库这几层多少条」',
+    plan.status === 'ok' && (plan.snapshot?.missing ?? []).includes('rules') && plan.missingLive?.total === 2,
+    JSON.stringify({ missing: plan.snapshot?.missing, missingLive: plan.missingLive?.total, status: plan.status }),
+  )
+  const missNote = S.restoreMissingNote(plan)
+  const missNoteFull = S.restoreMissingNote(S.restorePlan({ workspace: ows, dir: '.dsh-meow', stamp: good.stamp }))
+  ok(
+    'P126b 方案里明说「缺的层」会整层没了，齐全快照不多这句',
+    missNote.includes('缺的层') && missNote.includes('rules') && missNote.includes('就没了') && missNoteFull === '',
+    JSON.stringify({ missNote, missNoteFull }),
+  )
 }
 
 // ── P123 最新那份快照坏了，不许继续拿它当「库没变」的基线 ─────────────────────

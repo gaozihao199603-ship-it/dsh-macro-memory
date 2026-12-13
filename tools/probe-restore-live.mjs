@@ -16,13 +16,14 @@ const LEVELS = ['soul', 'user', 'project', 'fact', 'lesson', 'topic', 'rules']
 const hash = (p) => createHash('sha256').update(readFileSync(p)).digest('hex')
 const mkDb = (file, { levels = true, rows = 1, marker = '', big = 0 } = {}) => {
   const db = new DatabaseSync(file)
-  if (levels) for (const t of LEVELS) db.exec(`CREATE TABLE ${t} (id TEXT PRIMARY KEY, content TEXT, created_at INTEGER)`)
+  // [local-patch 2026-12-13 P127] 夹具要能被 snapshot 的 readShape 读（status/updated_at 是它 SELECT 的列）。
+  if (levels) for (const t of LEVELS) db.exec(`CREATE TABLE ${t} (id TEXT PRIMARY KEY, title TEXT, content TEXT, created_at INTEGER, updated_at INTEGER, status TEXT, project TEXT)`)
   else db.exec('CREATE TABLE x (id TEXT PRIMARY KEY, blob BLOB)')
-  if (levels) for (let i = 0; i < rows; i += 1) db.prepare('INSERT INTO fact VALUES (?,?,?)').run(`row-${i}-aaaaaa`, marker + ' 第 ' + i, 1)
+  if (levels) for (let i = 0; i < rows; i += 1) db.prepare('INSERT INTO fact (id, content, created_at, updated_at, status) VALUES (?,?,?,?,?)').run(`row-${i}-aaaaaa`, marker + ' 第 ' + i, 1, 1, 'active')
   if (big > 0) {
     const blob = Buffer.alloc(big, 7)
     if (levels) db.prepare('UPDATE fact SET content = ? WHERE id = ?').run(marker, `row-0-aaaaaa`)
-    db.prepare(levels ? 'INSERT INTO fact VALUES (?,?,?)' : 'INSERT INTO x VALUES (?,?)').run('big-000001', levels ? blob.toString('base64') : blob, ...(levels ? [1] : []))
+    db.prepare(levels ? 'INSERT INTO fact (id, content, created_at, updated_at, status) VALUES (?,?,?,?,?)' : 'INSERT INTO x VALUES (?,?)').run('big-000001', levels ? blob.toString('base64') : blob, ...(levels ? [1, 1, 'active'] : []))
   }
   db.close()
 }
@@ -77,6 +78,36 @@ ok(r6.code === 0 && hash(live) !== liveHash && r6.out.includes('与源库一致'
 const dirs = existsSync(backups) ? readdirSync(backups).filter((d) => d.endsWith('-before-restore-live')) : []
 const backed = dirs.length === 1 && existsSync(join(backups, dirs[0], 'memory.db')) && hash(join(backups, dirs[0], 'memory.db')) === beforeR6
 ok(backed, 'R6b 覆盖前那份活库已原样备份', JSON.stringify(dirs))
+
+// ── P127 方案里那行命令必须带 --workspace，脚本也该在缺它时拦下 ────────────────
+const bin = (args) => {
+  try {
+    return { code: 0, out: execFileSync(process.execPath, [join(root, 'bin', 'macro-memory.mjs'), ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }
+  } catch (err) {
+    return { code: err.status ?? 1, out: String(err.stdout ?? '') + String(err.stderr ?? '') }
+  }
+}
+const saveOut = bin(['snapshot', 'now', '--cwd', ws]).out
+const stampName = (saveOut.match(/memory-\d{8}-\d{6}\.db/) ?? [''])[0]
+const planOut = bin(['snapshot', 'restore', stampName, '--cwd', ws]).out
+const hint = planOut.split('\n').find((one) => one.includes('restore-live-db.mjs')) ?? ''
+ok(
+  hint.includes(`--workspace "${ws}"`),
+  'R7 还原方案给的命令带 --workspace（照抄才会盖到正在看的这个工作区）',
+  hint.trim(),
+)
+const noWs = (() => {
+  try {
+    return { code: 0, out: execFileSync(process.execPath, [join(root, 'tools', 'restore-live-db.mjs'), '--source', good, '--dry-run'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }
+  } catch (err) {
+    return { code: err.status ?? 1, out: String(err.stdout ?? '') + String(err.stderr ?? '') }
+  }
+})()
+ok(
+  noWs.code === 1 && noWs.out.includes('--workspace'),
+  'R7b 只给 --source 不给 --workspace：当场拦下，不许默认盖到仓库根',
+  noWs.out.split('\n').slice(-1)[0],
+)
 
 for (const d of [box]) { try { rmSync(d, { recursive: true, force: true }) } catch {} }
 console.log(fails.length === 0 ? 'ALL PASS' : 'FAILURES: ' + fails.length)
