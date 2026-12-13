@@ -14,7 +14,7 @@
   「缺 JSON 时说没跑到，不许栽成红了」。红证：stash `ci.yml`+`deep-status.mjs` →
   C28/C28b 双红（`顺序：全量@6210 发布面@6065 always=false`），恢复后 37/37。
 - 同轮把 GitHub Release v0.66.0 的正文按 CHANGELOG 重写（703 → 929 字，check-release 的
-  「正文与 CHANGELOG 不一致」消除）。npm 两包的 0.66.0 已 staged，等主人 2FA 批准。
+  「正文与 CHANGELOG 不一致」消除）。npm 两包（macro-memory / dsh-macro-memory）的 0.66.0 已发布，`check-release` 全部 PASS。
 
 ## P159 · 跨库 private 名单的缓存要按库文件版本失效（2026-12-13）
 
