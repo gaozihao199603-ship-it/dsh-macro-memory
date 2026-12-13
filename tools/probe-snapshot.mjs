@@ -444,6 +444,41 @@ ok('S11 拿不到工作区 → no-ws', S.takeSnapshot({ workspace: '   ' }).stat
   ok('W4b 正当的版本档照常列出来', listed.length === 2 && existsSync(victim), `${listed.length} 份`)
 }
 
+// ── P123 最新那份快照坏了，不许继续拿它当「库没变」的基线 ─────────────────────
+{
+  const { ws: bws, db: bdb } = wsWith(2)
+  const one = S.takeSnapshot({ workspace: bws, dir: '.dsh-meow', now: Date.now() })
+  ok('S27 夹具：先有一份好快照', one.status === 'taken' && one.brokenNewest === undefined, JSON.stringify(one))
+  // 把最新那份写成一段文本（模拟拷贝中断 / 磁盘满 / 被别的程序覆盖）
+  writeFileSync(one.file, 'not a database at all', 'utf8')
+  const listed = S.listSnapshots(bws)
+  ok('S27b 清单当场标出 broken，不静默跳过', listed.length === 1 && listed[0].broken === true, JSON.stringify(listed.map((x) => [x.name, x.broken])))
+  const again = S.takeSnapshot({ workspace: bws, dir: '.dsh-meow', now: Date.now() + 5 * 60 * 1000 })
+  ok(
+    'S28 坏快照当不了基线：照样存一份新的，并点名坏的那份',
+    again.status === 'taken' && again.brokenNewest === listed[0].name,
+    JSON.stringify(again),
+  )
+  const after = S.listSnapshots(bws)
+  ok(
+    'S28b 坏的那份留在盘上（证据不删），新的一份是好的',
+    after.length === 2 && after.some((x) => x.name === listed[0].name) && after.some((x) => x.broken === false && x.bytes > 1024),
+    JSON.stringify(after.map((x) => [x.name, x.broken])),
+  )
+  // 轮转不拿坏文件占名额：keep=1 时留下的应该是最新那份好快照，而不是因为坏份占位把好的删掉
+  const bdb2 = S.takeSnapshot({ workspace: bws, dir: '.dsh-meow', keep: 1, gapMs: 0, force: true, now: Date.now() + 6 * 60 * 1000 })
+  const kept = S.listSnapshots(bws)
+  const healthyKept = kept.filter((x) => x.broken === false)
+  ok(
+    'S29 keep=1 时坏文件不占名额：好快照仍在，坏的那份也没被当成最新',
+    bdb2.status === 'taken' && healthyKept.length === 1 && kept.some((x) => x.broken === true),
+    JSON.stringify(kept.map((x) => [x.name, x.broken])),
+  )
+  // 面板：compare=false 时也要把文件头坏掉的那份标出来
+  const panel = S.readSnapshotPanel({ workspace: bws, dir: '.dsh-meow', compare: false })
+  ok('S30 面板不对比时也标「文件头不是 SQLite」', panel.body.includes('文件头不是 SQLite'), panel.body.split('\n').slice(-6).join(' | '))
+}
+
 // 句柄不关，Windows 上删不掉临时目录（EPERM）；关完也可能被别的进程短暂占着，
 // 重试几次就够了——清不掉临时目录不该让这一支变成失败。
 Meow.closeAllDbs?.()
