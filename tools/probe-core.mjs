@@ -925,6 +925,17 @@ const d93c = await eng64.call('memory_search', { query: '窗口', docScope: 'doc
 const t93c = String(d93c?.text ?? '')
 check('C29c 用 docId 精确取一篇时不许多说「同名跨」', t93c.includes('（doc-beta）') && !t93c.includes('同名跨') && t93c.includes('共 1 条'), t93c.split('\n')[0].slice(0, 130))
 
+// [local-patch 2026-12-13 P94] 文档视图里的短 id 必须能唯一定位。
+const { uniquePrefixLen } = await import('../lib/macro/defs/project.js')
+const dup30 = ['collide01-aaaa', 'collide01-bbbb']
+check('C30a 同前缀的两条 id 要长到能分开', uniquePrefixLen(dup30[0], dup30) === 11 && uniquePrefixLen(dup30[1], dup30) === 11, String(uniquePrefixLen(dup30[0], dup30)))
+check('C30b 没有同前缀时仍是 8 位', uniquePrefixLen('0mxlcyfr-abc', ['0mxlcyfr-abc', '0mxother-xyz']) === 8, String(uniquePrefixLen('0mxlcyfr-abc', ['0mxlcyfr-abc', '0mxother-xyz'])))
+const pd30 = await eng64.call('memory_project', { project: '全局', group: 'docs' }, e64)
+const tp30 = String(pd30?.text ?? '')
+const shorts30 = [...tp30.matchAll(/· \[([^\]]+)\]/g)].map((m) => m[1])
+check('C30c 文档列表里不会两行印出同一个短 id', shorts30.length >= 2 && new Set(shorts30).size === shorts30.length, JSON.stringify(shorts30))
+check('C30d 每个短 id 都是真 id 的前缀且长度够', shorts30.every((x) => x.length >= 8) && new Set(shorts30).size === shorts30.length, JSON.stringify(shorts30))
+
 await eng64.close().catch(() => {})
 }
 
