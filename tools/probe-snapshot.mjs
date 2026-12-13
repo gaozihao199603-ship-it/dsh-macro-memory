@@ -292,6 +292,30 @@ ok('S11 拿不到工作区 → no-ws', S.takeSnapshot({ workspace: '   ' }).stat
     String(cmp4.status),
   )
 
+  // P55：快照对比的「例如」不许把别人 private 条目的标题念出来
+  {
+    const { ws: hws, db: hdb } = wsWith(2)
+    S.takeSnapshot({ workspace: hws, dir: '.dsh-meow' })
+    hdb.insert({ level: 'fact', content: '快照之后新写的可见条目 7f3a', project: '全局' })
+    hdb.insert({ level: 'fact', content: '别人的私事：发布窗口在凌晨两点，别念出来 9c1b', project: '全局' })
+    const hidRow = hdb.db.prepare("SELECT id FROM fact WHERE content LIKE '%别人的私事%'").get()
+    const hid = String(hidRow?.id ?? '')
+    const open = S.compareWithLive({ workspace: hws, dir: '.dsh-meow' })
+    const blind = S.compareWithLive({ workspace: hws, dir: '.dsh-meow', hidden: new Set([hid]) })
+    ok(
+      'S27 隐藏账里的新写不算进对比、标题也不进样本（全 id/短 id 前缀都算）',
+      open.added.total === 2 && blind.added.total === 1 && blind.added.byLevel.fact === 1 && !blind.added.sample.some((x) => String(x.title).includes('别人的私事')),
+      JSON.stringify({ open: open.added?.total, blind: blind.added?.total, sample: blind.added?.sample?.map((x) => x.title) }),
+    )
+    const blindPanel = S.readSnapshotPanel({ workspace: hws, dir: '.dsh-meow', hidden: new Set([hid]) })
+    const openPanel = S.readSnapshotPanel({ workspace: hws, dir: '.dsh-meow' })
+    ok(
+      'S28 快照面板：隐藏条目的标题一个字都不出现，可见的照常念',
+      !blindPanel.body.includes('别人的私事') && blindPanel.body.includes('可见条目') && openPanel.body.includes('别人的私事'),
+      blindPanel.body.split('\n').filter((l) => l.includes('新写的例如')).join(' | ').slice(0, 160),
+    )
+  }
+
   // 一份都没有 / 一份都打不开
   const { ws: nws } = wsWith(1)
   ok('S26 没有快照的工作区 → no-snapshot，不出对比行', S.compareWithLive({ workspace: nws, dir: '.dsh-meow' }).status === 'no-snapshot')
