@@ -135,5 +135,45 @@ await ok('H4 别人的 private：整条读不到，时间线也不给', async ()
   assert.equal(historyLines(text), null, text)
 })
 
+
+await ok('H5 as_of 读那一刻的版本：正文是旧的，时间线标在旧那一段', async () => {
+  const made = await remember('回溯夹具第一版：窗口在两点，回滚由我负责。')
+  const t1 = new Date().toISOString()
+  await new Promise((r) => setTimeout(r, 1100))
+  await eng.call('memory_update', { id: made, content: '回溯夹具第二版：窗口改到三点。' }, exec)
+  const old = await eng.call('memory_read', { id: made, history: true, as_of: t1 }, exec)
+  const text = String(old?.text ?? '')
+  assert.match(text, /第一版/, text)
+  const prefix = text.split('版本历史')[0]
+  assert.doesNotMatch(prefix, /第二版：/, prefix)
+  assert.match(text, /as_of=/, text)
+  assert.match(text, /那一刻生效的这一版/, text)
+  const lines = historyLines(old?.text)
+  assert.ok(lines, text)
+  assert.equal(lines.filter((l) => l.includes('←as_of 时生效')).length, 1, JSON.stringify(lines))
+  assert.equal(lines[0].includes('←as_of 时生效'), true, JSON.stringify(lines))
+  assert.equal(lines.filter((l) => l.includes('←当前')).length, 0, JSON.stringify(lines))
+})
+
+await ok('H6 as_of 早于创建：明说那时还没这条，不拿现在顶替', async () => {
+  const made = await remember('回溯夹具：晚于某一刻才建。')
+  const long = await eng.call('memory_read', { id: made, as_of: '2020-01-01' }, exec)
+  const text = String(long?.text ?? '')
+  assert.match(text, /还没建/, text)
+  assert.match(text, /还没建/, text)
+  assert.doesNotMatch(text, /晚于某一刻才建/, text)
+})
+
+await ok('H7 as_of 日期不存在：拒绝，不顺延', async () => {
+  let err = ''
+  try {
+    await eng.call('memory_read', { id, as_of: '2026-02-30' }, exec)
+  } catch (e) {
+    err = e instanceof Error ? e.message : String(e)
+  }
+  assert.match(err, /memory_read: as_of 的日期/, err)
+  assert.match(err, /不存在/, err)
+})
+
 eng.close?.()
 console.log(`\nALL PASS ${passed}/${passed}`)

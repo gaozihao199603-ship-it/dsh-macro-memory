@@ -11307,7 +11307,7 @@ function historyHeadOf(text) {
   const chars = Array.from(flat);
   return chars.length > HISTORY_HEAD ? `${chars.slice(0, HISTORY_HEAD).join("")}…` : flat;
 }
-function historyOf(db, id) {
+function historyOf(db, id, at = null) {
   const versions = validityHistory(db, id, { ensure: false });
   const all = versions.map((one) => ({
     from: Number(one.valid_from) || 0,
@@ -11320,7 +11320,14 @@ function historyOf(db, id) {
   }));
   const dropped = Math.max(0, all.length - HISTORY_MAX);
   const kept = dropped > 0 ? all.slice(-HISTORY_MAX) : all;
-  if (kept.length > 0) kept[kept.length - 1].current = true;
+  // [local-patch 2026-12-13 P77] 带 as_of 时「当前」指的是那一刻生效的那一版，不是库里最新的那版：
+  // 否则回溯读到旧正文，时间线却把最新那段标成当前，两句话自己打架。
+  const when = at === null || at === void 0 ? NaN : Number(at);
+  const hit = Number.isFinite(when) ? kept.find((one) => one.from <= when && (one.until === null || one.until > when)) : null;
+  if (kept.length > 0) {
+    if (hit) hit.current = true;
+    else if (!Number.isFinite(when)) kept[kept.length - 1].current = true;
+  }
   const revisions = [];
   try {
     const there = db.p(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`).get(REVISION_TABLE)?.name;
@@ -11334,12 +11341,32 @@ function historyOf(db, id) {
   }
   return { versions: kept, dropped, revisions };
 }
-function historyLinesOf(one) {
+function historyLinesOf(one, asOfView = false) {
   const span = one.until === null ? `${historyStamp(one.from)} → 现在` : `${historyStamp(one.from)} → ${historyStamp(one.until)}`;
   const why = [one.reason, one.status].filter((s) => s.length > 0).join(" · ");
-  return `${span}（${why || "?"}）${one.chars} 字：${one.head}${one.current ? "　←当前" : ""}`;
+  const mark = one.current ? (asOfView ? "　←as_of 时生效" : "　←当前") : "";
+  return `${span}（${why || "?"}）${one.chars} 字：${one.head}${mark}`;
 }
 /** 某一时刻生效的那一版；老库按 created_at 回答，有版本账就按区间取。 */
+// [local-patch 2026-12-13 P77] as_of 的解析原先只长在 memory_search 里；memory_read 也认这一口，
+// 两处必须同一套规则（纯日期按当天 23:59:59.999 收口、不存在的日期直接拒绝），否则同一个时间串
+// 在搜索里是 3 月 2 日、在读里是别的意思。
+function asOfMsOf(raw, toolName = "memory_search") {
+  const text = String(raw ?? "").trim();
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (day) {
+    const at = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]), 23, 59, 59, 999);
+    if (at.getFullYear() !== Number(day[1]) || at.getMonth() !== Number(day[2]) - 1 || at.getDate() !== Number(day[3])) {
+      throw new Error(`${toolName}: as_of 的日期「${text}」在这本日历上不存在（${Number(day[1])} 年 ${Number(day[2])} 月没有 ${Number(day[3])} 号）——换一个真实日期再问，不替你顺延。`);
+    }
+    return at.getTime();
+  }
+  const ms = Date.parse(text);
+  if (!Number.isFinite(ms)) {
+    throw new Error(`${toolName}: as_of 读不出时间「${text}」——写 YYYY-MM-DD，或带时区的 ISO 时间（例：2026-01-01T09:30:00+08:00）。`);
+  }
+  return ms;
+}
 function validityAt(db, id, at, opts = {}) {
   const when = Number(at);
   if (!Number.isFinite(when)) return null;
@@ -12038,25 +12065,7 @@ function searchTool(dir, view) {
       // 只接受能解析成时间的字符串；纯日期按本机时区当天 23:59:59.999 收口，
       // 这样「as_of=2026-01-01」包含 1 月 1 日当天写下的条目。
       const asOfGiven = typeof parsed.as_of === "string" && parsed.as_of.trim().length > 0;
-      let asOfMs = null;
-      if (asOfGiven) {
-        const raw = parsed.as_of.trim();
-        const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-        if (day) {
-          const at = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]), 23, 59, 59, 999);
-          // [local-patch 2026-12-13 P64] Date 会把 2 月 30 号顺延成 3 月 2 号、13 月滚到下一年：
-          // 那不是在回答「那一天」，是在悄悄回答另一天，还照样打上 as_of=… 的抬头。
-          if (at.getFullYear() !== Number(day[1]) || at.getMonth() !== Number(day[2]) - 1 || at.getDate() !== Number(day[3])) {
-            throw new Error(`memory_search: as_of 的日期「${raw}」在这本日历上不存在（${Number(day[1])} 年 ${Number(day[2])} 月没有 ${Number(day[3])} 号）——换一个真实日期再问，不替你顺延。`);
-          }
-          asOfMs = at.getTime();
-        } else {
-          asOfMs = Date.parse(raw);
-        }
-        if (!Number.isFinite(asOfMs)) {
-          throw new Error(`memory_search: as_of 读不出时间「${raw}」——写 YYYY-MM-DD，或带时区的 ISO 时间（例：2026-01-01T09:30:00+08:00）。`);
-        }
-      }
+      const asOfMs = asOfGiven ? asOfMsOf(parsed.as_of, "memory_search") : null;
       const asOfOn = asOfMs !== null;
       const kRaw = coerceNumber(parsed.k);
       const kGiven = parsed.k !== void 0 && parsed.k !== null && String(parsed.k).trim().length > 0;
@@ -12799,6 +12808,10 @@ function readTool(dir) {
         history: {
           type: "boolean",
           description: "\u628a\u8fd9\u6761\u8bb0\u5fc6\u7684\u7248\u672c\u5386\u53f2\uff08\u6bcf\u6b21\u6539\u52a8\u7684\u65f6\u95f4\u533a\u95f4\u4e0e\u9996\u53e5\uff09\u4e00\u8d77\u5e26\u51fa\u6765\uff0c\u6700\u591a " + HISTORY_MAX + " \u6bb5\u3002"
+        },
+        as_of: {
+          type: "string",
+          description: "\u6309\u67d0\u4e00\u523b\u8bfb\u8fd9\u4e00\u6761\uff1a\u5199 YYYY-MM-DD \u6216\u5e26\u65f6\u533a\u7684 ISO \u65f6\u95f4\uff08\u4f8b 2026-01-01T09:30:00+08:00\uff09\uff0c\u547d\u4e2d\u90a3\u4e00\u523b\u751f\u6548\u7684\u7248\u672c\u3002\u4e0d\u7ed9\u5c31\u8bfb\u73b0\u5728\u7684\u6700\u65b0\u7248\u3002"
         }
       }
     },
@@ -12818,6 +12831,7 @@ function readTool(dir) {
           keywords: { type: "array", items: { type: "string" } },
           project: { type: "string" },
           goal: { type: "string" },
+          as_of: { type: "string" },
           corrected: { type: "boolean" },
           created_at: { type: "number" },
           updated_at: { type: "number" },          ambiguous: { type: "boolean" },
@@ -12838,6 +12852,7 @@ function readTool(dir) {
         if (v.goal) parts.push(`\u76EE\u6807\uFF1A${String(v.goal)}`);
         parts.push(String(v.content ?? ""));
         if (v.note) parts.push(String(v.note));
+        if (typeof v.asOfNote === "string" && v.asOfNote.length > 0) parts.push(v.asOfNote);
         if (Array.isArray(v.history) && v.history.length > 0) {
           parts.push("\u7248\u672c\u5386\u53f2\uff08\u65e7 \u2192 \u65b0\uff0c" + String(v.history.length) + " \u6bb5\uff09\uff1a\n" + v.history.join("\n"));
         }
@@ -12893,6 +12908,25 @@ function readTool(dir) {
         };
       }
       const { row } = found;
+      // [local-patch 2026-12-13 P77] memory_read 原先不认 as_of：传了也被静默丢掉，读出来是今天的正文，
+      // 用户却以为看到的是那一刻的版本。现在按版本账取那一版，取不到就直说「那时它还没建」。
+      const asOfRaw = typeof parsed.as_of === "string" ? parsed.as_of.trim() : "";
+      const asOfMs = asOfRaw.length > 0 ? asOfMsOf(asOfRaw, "memory_read") : null;
+      let viewed = row;
+      let asOfNote = "";
+      if (asOfMs !== null) {
+        const ver = validityAt(db, row.id, asOfMs, { ensure: false });
+        if (!ver) {
+          return {
+            found: false,
+            id: row.id,
+            as_of: new Date(asOfMs).toISOString(),
+            note: `as_of=${new Date(asOfMs).toISOString()} 时这条还没建（它的 created_at 是 ${historyStamp(Number(row.created_at))}）——那一刻它不存在，不是后来被删了。要读现在的正文，去掉 as_of 再读。`
+          };
+        }
+        viewed = { ...row, ...ver };
+        asOfNote = `as_of=${new Date(asOfMs).toISOString()}：下面是那一刻生效的这一版（${String(ver.reason ?? "") || "版本账"}）；库里现在的最新版是 ${historyStamp(Number(row.updated_at))} 那一份。要看完整版本链，再加 history:true。`;
+      }
       // 别人的 private 在上面按 hidden 过滤时就已经挡掉（P11）：这里拿到的 row 一定是能看的。
       markAccessed(workspace, sessionIdOf(exec) ?? "unknown", [row.id], dir);
       // [macro-fusion 0.4.0] 读到正文才记一次 read：这是 unused 体检（hit_count>0 却从没读过）
@@ -12903,25 +12937,28 @@ function readTool(dir) {
         found: true,
         id: row.id,
         level: row.level,
-        title: row.title ?? "",
-        content: row.content,
-        importance: row.importance,
-        status: row.status,
-        keywords: row.keywords,
-        project: row.project ?? "",
-        goal: row.goal ?? "",
-        corrected: row.corrected === 1,
+        title: viewed.title ?? "",
+        content: viewed.content,
+        importance: viewed.importance,
+        status: viewed.status,
+        keywords: viewed.keywords,
+        project: viewed.project ?? "",
+        goal: viewed.goal ?? "",
+        corrected: viewed.corrected === 1,
         created_at: row.created_at,
-        updated_at: row.updated_at
+        updated_at: viewed.updated_at,
+        ...(asOfMs !== null ? { as_of: new Date(asOfMs).toISOString() } : {})
       };
+      if (asOfNote.length > 0) out.asOfNote = asOfNote;
       if (parsed.history === true) {
         // [local-patch 2026-12-13 P76] 时间线只对「读得到的那一条」算：hidden 在上面已经挡掉了。
         try {
-          const h = historyOf(db, row.id);
+          const h = historyOf(db, row.id, asOfMs);
           const lines = [];
           if (h.dropped > 0) lines.push(`\uff08\u66f4\u65e9\u8fd8\u6709 ${h.dropped} \u6bb5\u6ca1\u5217\u51fa\uff0c\u53ea\u7ed9\u6700\u8fd1 ${HISTORY_MAX} \u6bb5\uff09`);
-          for (const one of h.versions) lines.push(historyLinesOf(one));
+          for (const one of h.versions) lines.push(historyLinesOf(one, asOfMs !== null));
           const restoreLines = h.revisions.map((r) => `${historyStamp(r.at)}\uff08${r.reason || "?"}\uff09\uff1a${r.head}`);
+          if (asOfMs !== null && !h.versions.some((one) => one.current)) lines.push("（这一刻没有落在任何一段版本区间里：这条可能从没被工具改过，只有创建时间可依。）：");
           if (lines.length > 0) out.history = lines;
           if (restoreLines.length > 0) out.historyRestore = restoreLines;
         } catch {
