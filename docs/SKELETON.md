@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.65.0`
 - 入口：`lib/index.js`
-- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 175 支
+- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 176 支
 
 ## 1. 发布面
 
@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 17 | 170.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1044.1 KB |
+| `lib/macro` | 60 | 1044.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -122,7 +122,7 @@
 | `memory_admin` | `lib/macro/defs/admin.js:568` |
 | `memory_audit` | `lib/macro/defs/audit.js:738` |
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
-| `memory_link` | `lib/macro/defs/link.js:220` |
+| `memory_link` | `lib/macro/defs/link.js:222` |
 | `memory_project` | `lib/macro/defs/project.js:343` |
 | `memory_read` | `lib/macro/defs/read.js:43` |
 | `memory_remember` | `lib/macro/defs/remember.js:406` |
@@ -191,7 +191,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 175 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 176 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -207,9 +207,9 @@
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 209.8 |
+| `docs/EVAL-CLAIMS.md` | 209.9 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2087.6 |
+| `docs/INTERNAL.md` | 2087.7 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |
