@@ -1375,6 +1375,25 @@ check(
   )
 }
 
+// ── R18（P84）回溯到文档还不存在的时候，别把「当时没写」说成「docId 拼错」 ──────────
+const ws18 = join(home, 'ws18')
+mkdirSync(ws18, { recursive: true })
+const db18 = V.getDb(ws18, '.dsh-meow')
+db18.insert({ level: 'fact', content: 'R18 长文第一章：部署窗口在凌晨两点', project: 'r18', doc_id: 'doc-r18', doc_title: 'R18 长文' })
+const c18 = (args) => T.get('memory_search').execute(args, { agent: { session: { header: { cwd: ws18, id: 'sess-r18' } } } })
+const past18 = await c18({ docScope: 'doc-r18', as_of: '2020-01-01', k: 5 })
+const now18 = await c18({ docScope: 'doc-r18', k: 5 })
+check(
+  'R18 回溯到文档还不存在的时候：要说「那一刻没有」，不许说 docId 拼错',
+  /那一刻没有/.test(String(past18?.note ?? '')) && !/确认 docId 拼写/.test(String(past18?.note ?? '')),
+  String(past18?.note ?? '').slice(0, 160),
+)
+check(
+  'R18 不回溯时照旧按现在的文档视图报（阳性对照）',
+  /文档视图：R18 长文/.test(String(now18?.note ?? '')),
+  String(now18?.note ?? '').slice(0, 160),
+)
+
 // 收尾：临时库在 Windows 上可能还被 sqlite 句柄占着（EPERM），清不掉不算失败——
 // 反正落在临时目录里，系统自己会回收；这里只保证不开着的句柄变成假红。
 for (const dir of [home, stubDir]) {

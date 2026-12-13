@@ -12436,7 +12436,9 @@ function searchTool(dir, view) {
         : docResolvedId !== null ? docResolvedId : docScopeAsked;
       const docNote = docScopeOn
         ? docTotal === 0
-          ? `文档视图：没有找到「${docScopeAsked}」这篇文档。确认 docId 拼写，或先用 memory_project(group:"docs") 看有哪些文档；这不是「全库没有相关记忆」。`
+          ? asOfOn
+            ? `文档视图（as_of=${String(parsed.as_of).trim()}）：那一刻没有「${docScopeAsked}」这篇文档——可能它当时还没写，或 docId 拼错了。去掉 as_of 看现在有哪些（memory_project(group:"docs")）；这不是「全库没有相关记忆」。` // [local-patch 2026-12-13 P84] 回溯时不存在不等于拼错
+            : `文档视图：没有找到「${docScopeAsked}」这篇文档。确认 docId 拼写，或先用 memory_project(group:"docs") 看有哪些文档；这不是「全库没有相关记忆」。`
           : `文档视图：${docLabel} 共 ${docTotal} 条，这次按${query ? "文档内相关度" : "写入时间"}排序列出 ${hits.length} 条${docTotal > effectiveK ? `（超过单次上限 ${effectiveK} 条，余下 ${docTotal - effectiveK} 条请缩小 docScope 或分批读）` : "（整篇，不受 k / min_rel / band_keep / dedupe 裁剪）"}。`
         : "";
       // [macro-memory 0.9.2 · W1] 三种「不知道」：先把空手分成哪一路，再决定 plain 该说什么。
