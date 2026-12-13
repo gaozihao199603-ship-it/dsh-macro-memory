@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 17 | 170.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1039.0 KB |
+| `lib/macro` | 60 | 1042.1 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -82,7 +82,7 @@
 | `lib/macro/platform.js` | 9.1 | `PLATFORMS:27` `currentPlatform:35` `pathFor:44` `isWindows:48` `isMac:53` `isLinux:58` `currentArch:63` `udsMaxPathBytes:71` `normalizePathNFC:80` `browserOpenSpec:88` `macGuiPath:104` `platformName:129` `SAMPLE_HOME:140` `homeFor:150` `defaultDshHome:163` `resolveMacroHome:174` `resolveMemoryHome:186` `HOME_HINT:191` `hostFacts:197` |
 | `lib/macro/portability.js` | 30.2 | `LEVELS:33` `portableDbPath:80` `nebulaDbPath:91` `collectEntries:100` `normalizeEntry:127` `readLinkRows:154` `parseNodeId:189` `workspaceKeyOf:199` `attachLinks:233` `entryToLine:257` `toJsonl:267` `humanTime:274` `toMarkdown:285` `cardIinOk:342` `luhnOk:357` `cnIdOk:375` `scanSensitive:400` `sensitiveReport:430` `importStamp:444` `parseJsonl:452` `importJsonl:567` `restoreLinks:679` `exportMemories:728` `writeExportFile:756` `readImportFile:776` |
 | `lib/macro/precomputed.js` | 12.4 | `hiddenSignature:60` `precomputedMode:69` `precomputedFile:74` `precomputedKey:118` `precomputedWatermark:152` `precomputedValid:166` `precomputedLookup:206` `precomputedBump:224` `precomputedStore:250` `PRECOMPUTED_HIT_THRESHOLD:297` `PRECOMPUTED_WINDOW_MS:298` |
-| `lib/macro/project-registry.js` | 29.0 | `PROJECT_REGISTRY_FILE:22` `PROJECT_REGISTRY_VERSION:23` `PROJECT_ALIAS_MAX:24` `projectVariantKey:36` `isGlobalProjectName:49` `projectPathBareName:58` `projectRegistryPath:69` `readProjectRegistry:82` `writeProjectRegistry:146` `resolveProjectName:178` `projectGroups:217` `projectRepairPlan:328` `applyProjectRepair:555` `projectRepairText:628` `projectRepairSummary:690` `canonicalizeProjectField:698` `projectCanonicalNote:725` |
+| `lib/macro/project-registry.js` | 32.2 | `PROJECT_REGISTRY_FILE:22` `PROJECT_REGISTRY_VERSION:23` `PROJECT_ALIAS_MAX:24` `projectVariantKey:36` `isGlobalProjectName:49` `projectPathBareName:58` `projectRegistryPath:69` `readProjectRegistry:82` `writeProjectRegistry:146` `resolveProjectName:178` `projectGroups:217` `projectRepairPlan:353` `applyProjectRepair:597` `projectRepairText:670` `projectRepairSummary:744` `canonicalizeProjectField:752` `projectCanonicalNote:779` |
 | `lib/macro/projectprofile.js` | 10.2 | `PROFILE_MAX_CHARS:18` `PROFILE_GROUP_ORDER:21` `profileHead:44` `versionsIn:88` `releaseVersions:105` `buildProjectProfile:136` |
 | `lib/macro/projects.js` | 17.7 | `PROJECT_INDEX_LEVELS:24` `PROJECT_INDEX_LIMIT:27` `splitProjectNames:30` `projectAnchor:77` `projectAnchorLine:88` `canonicalProjectName:120` `projectIndex:135` `suggestProjects:219` `projectIndexText:243` `projectAliasNote:295` `projectSuggestionText:324` `projectSearchMissText:349` |
 | `lib/macro/prompt.js` | 8.7 | `GUIDE_NAME:11` `GUIDE_ORDER:12` `GUIDE_MAX_CHARS:22` `GUIDE_MIN_HEADROOM:24` `GUIDE_TAIL_MARK:26` `GUIDE_TEXT:28` `NAV_TEXT:49` `guideBudget:75` `clampGuide:106` `buildFullGuide:123` |
@@ -202,14 +202,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 798.8 |
+| `docs/CHANGELOG.md` | 798.9 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 209.1 |
+| `docs/EVAL-CLAIMS.md` | 209.3 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2087.1 |
+| `docs/INTERNAL.md` | 2087.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

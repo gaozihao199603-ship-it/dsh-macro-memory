@@ -819,5 +819,30 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
 }
 
+
+// ── P109 别名输入被悄悄丢掉：缺 to / 目标名库里没有，都要说出来 ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-alias-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-alias-ws-'))
+  const eng = await createMacroEngine({ dataDir: join(home, 'data'), homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 's1' }
+  const kw = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']
+  await eng.call('memory_remember', { content: '别名夹具甲', project: '甲项目', keywords: kw, importance: 2 }, exec)
+  await eng.call('memory_remember', { content: '别名夹具乙', project: '乙项目', keywords: kw, importance: 2 }, exec)
+  await eng.call('memory_remember', { content: '别名夹具丙', project: '丙项目', keywords: kw, importance: 2 }, exec)
+  const admin = (args) => eng.call('memory_admin', args, exec).then((r) => String(r?.text ?? ''))
+  const missingTo = await admin({ action: 'projects', aliases: [{ from: '甲项目' }], apply: true })
+  ok(missingTo.includes('没被采用') && missingTo.includes('没给 to'), 'P109a 少了 to 的别名要被点出来，不能装作没给', missingTo.split('\n').slice(0, 6).join(' / '))
+  const ghost = await admin({ action: 'projects', aliases: [{ from: '乙项目', to: '查无此项目' }], apply: true })
+  ok(ghost.includes('一条记忆都没有') && ghost.includes('查无此项目'), 'P109b 目标名库里一条都没有时要提醒（rename 会真落盘）', ghost.split('\n').slice(0, 8).join(' / '))
+  const fine = await admin({ action: 'projects', aliases: [{ from: '丙项目', to: '丙项目' }], apply: true })
+  ok(!fine.includes('没被采用') && !fine.includes('一条记忆都没有'), 'P109c 合法别名不多话（正对照）', fine.split('\n').slice(0, 4).join(' / '))
+  eng.close()
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1
