@@ -1,3 +1,14 @@
+## P185 · update 的 status / project / keywords：数组被 String() 后理由反着说（2026-12-14）
+
+**病。** `updateDropped` 拿 `parsed.status` 直接查枚举，数组 `["stale"]` 不命中，回执 `String()` 之后却印出「status（stale 不在 active/stale/archived 里）」——念的值本身合法，理由完全反了；`project:["甲","乙"]` 因类型不是字符串落到「fact 层不接受项目归属」，而 fact 明明收字符串项目名；`keywords:["新词",5]` 里 5 被 `normalizeKeywords` 丢掉，回执只写「✅ 已更新：keywords」。
+
+**改法（vendor/meow-memory/lib/index.js 的 `updateDropped`，标 P185）。**
+- status：先判 `typeof !== "string"`，用 `describeArg` 说形状并给出三个合法值；字符串写错仍走原来的「不在 active/stale/archived 里」。
+- project：同样先判形状，文案改成「要项目名；清空归属传空串」；字符串但层级不收才说「层不接受项目归属」。
+- keywords：数组里数出非字符串项数，落进 dropped「有 N 项不是字符串，没算进去」；能用的词照常写入。
+
+**判据。** `tools/probe-arg-shape.mjs` 48→52：P185a status 数组说形状且不许念「stale 不在…」、P185b project 数组说形状且不许说「层不接受」、P185c keywords 混数字要交代且检索仍能按保留下来的词命中、P185d status 写错字符串仍走旧说明（正对照）。红证：stash vendor 文件 → `FAILURES: 3`（a/b/c），恢复后 `ALL PASS — 52 passed`。
+
 ## P184 · remember 的 project / level / keywords 收到数组时的三种说法（2026-12-14）
 
 **病。** 同一个参数位置，三种错误各说各话：

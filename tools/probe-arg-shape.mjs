@@ -141,6 +141,17 @@ ok(lBad.text.includes('写成 fact 了'), 'P184d level 写错字符串仍按旧�
 const kwMix = await call('memory_remember', { ...remBase, project: 'shape149', content: 'P184 关键词混了非字符串：这一段是正文', keywords: ['保留词', 9] })
 ok(kwMix.text.includes('有 1 项不是字符串') && kwMix.text.includes('保留词'), 'P184e keywords 里的非字符串要交代，不许静默丢', kwMix.text.slice(0, 260))
 
+// [local-patch 2026-12-14 P185] update 的 status / project / keywords：数组被 String() 后理由反着说。
+const uStat = await call('memory_update', { id: shortId, status: ['stale'] })
+ok(uStat.text.includes('status（给的是 array(1)') && !uStat.text.includes('stale 不在 active/stale/archived'), 'P185a status 数组要说形状，不许说合法值不在枚举里', uStat.text.slice(0, 260))
+const uProj = await call('memory_update', { id: shortId, project: ['甲', '乙'] })
+ok(uProj.text.includes('project（给的是 array(2)') && !uProj.text.includes('层不接受项目归属'), 'P185b project 数组要说形状，不许说成层级不收', uProj.text.slice(0, 260))
+const uKw = await call('memory_update', { id: shortId, keywords: ['保留词二', 7] })
+const uKwHit = await call('memory_search', { query: '保留词二', k: 1 })
+ok(uKw.text.includes('有 1 项不是字符串') && uKwHit.text.includes(shortId.slice(0, 8)), 'P185c update 的 keywords 混非字符串要交代，能用的词仍留着', uKw.text.slice(0, 260))
+const uStatBad = await call('memory_update', { id: shortId, status: 'gone' })
+ok(uStatBad.text.includes('gone 不在 active/stale/archived'), 'P185d status 写错字符串仍按旧口径说明（正对照）', uStatBad.text.slice(0, 260))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

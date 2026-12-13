@@ -11000,7 +11000,10 @@ function updateDropped(parsed, found, importanceRaw, importanceKept, keywordsGav
   if (has("content") && !(typeof parsed.content === "string" && parsed.content.trim())) {
     dropped.push("content（给的是空串——整段替换会把它清空，所以这次没动它）");
   }
-  if (has("status") && !["active", "archived", "stale"].includes(parsed.status)) {
+  // [local-patch 2026-12-14 P185] 数组 status 被 String() 印成「stale 不在 active/stale/archived 里」——念的值其实合法
+  if (has("status") && typeof parsed.status !== "string") {
+    dropped.push(`status（给的是 ${describeArg(parsed.status)}，不是字符串——要 active / stale / archived 里的一个）`);
+  } else if (has("status") && !["active", "archived", "stale"].includes(parsed.status)) {
     dropped.push(`status（${String(parsed.status)} 不在 active/stale/archived 里）`);
   }
   if (has("importance") && importanceRaw === void 0) {
@@ -11009,8 +11012,15 @@ function updateDropped(parsed, found, importanceRaw, importanceKept, keywordsGav
   if (has("goal") && found.level !== "topic") {
     dropped.push(`goal（只有 topic 层有目标句，这条是 ${found.level}）`);
   }
-  if (has("project") && !(typeof parsed.project === "string" && (found.level === "project" || found.level === "fact" || found.level === "lesson" || found.level === "rules" || found.level === "topic"))) {
+  // [local-patch 2026-12-14 P185] 数组 project 落到「fact 层不接受项目归属」——fact 明明收字符串项目名
+  if (has("project") && typeof parsed.project !== "string") {
+    dropped.push(`project（给的是 ${describeArg(parsed.project)}，不是字符串——要项目名；清空归属传空串）`);
+  } else if (has("project") && !(typeof parsed.project === "string" && (found.level === "project" || found.level === "fact" || found.level === "lesson" || found.level === "rules" || found.level === "topic"))) {
     dropped.push(`project（${found.level} 层不接受项目归属）`);
+  }
+  if (has("keywords") && Array.isArray(parsed.keywords)) {
+    const kwBad = parsed.keywords.reduce((n, one) => n + (typeof one === "string" ? 0 : 1), 0);
+    if (kwBad > 0) dropped.push(`keywords（有 ${kwBad} 项不是字符串，没算进去；要保留就写成字符串）`);
   }
   if (has("keywords") && normalizeKeywords(parsed.keywords).length === 0) {
     dropped.push("keywords（归一后是空列表——传空数组等于「不改」，要清空请传有意义的新词）");
