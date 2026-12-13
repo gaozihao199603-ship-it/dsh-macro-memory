@@ -837,6 +837,27 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
   check('C26b update 的 importance 带小数时说「2.4 不是整数，按 2 写进去了」', tu90.includes('2.4 不是整数') && tu90.includes('按 2 写进去了'), tu90.replace(/\n+/g, ' | ').slice(0, 160))
   const u90b = await eng89.call('memory_update', { id: id90, importance: 3 }, e89)
   check('C26c 整数 importance 不许多话', !String(u90b?.text ?? '').includes('不是整数'), String(u90b?.text ?? '').replace(/\n+/g, ' | ').slice(0, 120))
+  // P91：docId / docTitle 超 200 字会被切片，回执必须说原长度。
+  const w91 = await eng89.call(
+    'memory_remember',
+    { content: '长文分组夹具：发布检查表放在共享盘的第三层目录', project: 'p91', level: 'fact', importance: 2, keywords: ['长文', '分组', '检查表', '共享盘', '夹具', '目录'], docId: 'D'.repeat(260), docTitle: '标题甲' },
+    e89,
+  )
+  const t91 = String(w91?.text ?? '')
+  check('C27a docId 超 200 字时说「给了 260 字，只留前 200 字」', t91.includes('docId（给了 260 字'), t91.replace(/\n+/g, ' | ').slice(0, 200))
+  const w91b = await eng89.call(
+    'memory_remember',
+    { content: '长文标题夹具：灰度名单放在值班表第二页', project: 'p91', level: 'fact', importance: 2, keywords: ['长文', '标题', '灰度', '名单', '值班表', '夹具'], docId: 'doc91x', docTitle: 'T'.repeat(260) },
+    e89,
+  )
+  const t91b = String(w91b?.text ?? '')
+  check('C27b docTitle 超 200 字时说「给了 260 字，只留前 200 字」', t91b.includes('docTitle（给了 260 字'), t91b.replace(/\n+/g, ' | ').slice(0, 200))
+  const w91c = await eng89.call(
+    'memory_remember',
+    { content: '短文档键夹具：回滚清单贴在发布页最下方', project: 'p91', level: 'fact', importance: 2, keywords: ['短文档', '分组键', '回滚', '清单', '发布页', '夹具'], docId: 'doc91y', docTitle: '短标题' },
+    e89,
+  )
+  check('C27c 200 字以内的 docId/docTitle 不许多话', !String(w91c?.text ?? '').includes('只留前 200 字'), String(w91c?.text ?? '').replace(/\n+/g, ' | ').slice(0, 160))
   await eng89.close().catch(() => {})
 }
 

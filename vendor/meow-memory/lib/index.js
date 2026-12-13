@@ -11646,8 +11646,12 @@ function rememberTool(dir) {
       const subcategory = level === "project" && PROJECT_SUBCATEGORIES.includes(subcategoryAsked) ? subcategoryAsked : null;
       const goal = typeof parsed.goal === "string" && parsed.goal.trim() ? parsed.goal.trim() : null;
       // [0.51.3 · 长文文档] docId 是分组键，不是层属性：七层都可挂同一篇文档。
-      const docId = typeof parsed.docId === "string" && parsed.docId.trim() ? parsed.docId.trim().slice(0, 200) : null;
-      const docTitleRaw = typeof parsed.docTitle === "string" && parsed.docTitle.trim() ? parsed.docTitle.trim().slice(0, 200) : null;
+      // [local-patch 2026-12-13 P91] 过长的 docId / docTitle 原来静默切片（超 200 字直接截断），
+      // 回执只印「文档：标题」，用户以为整串都存进去了。留下原长度，稍后在 dropped 里说。
+      const docIdTrimmed = typeof parsed.docId === "string" ? parsed.docId.trim() : "";
+      const docTitleTrimmed = typeof parsed.docTitle === "string" ? parsed.docTitle.trim() : "";
+      const docId = docIdTrimmed ? docIdTrimmed.slice(0, 200) : null;
+      const docTitleRaw = docTitleTrimmed ? docTitleTrimmed.slice(0, 200) : null;
       const docTitle = docId === null ? null : docTitleRaw;
       const corrected = coerceBoolean(parsed.corrected) ? 1 : 0;
       const overwrite = coerceBoolean(parsed.overwrite);
@@ -11662,6 +11666,12 @@ function rememberTool(dir) {
       }
       if (goal !== null && level !== "topic") {
         dropped.push(`goal（只有 topic 层有目标句，这条是 ${level}）`);
+      }
+      if (docIdTrimmed.length > 200) {
+        dropped.push(`docId（给了 ${docIdTrimmed.length} 字，分组键只留前 200 字）`);
+      }
+      if (docTitleTrimmed.length > 200) {
+        dropped.push(`docTitle（给了 ${docTitleTrimmed.length} 字，只留前 200 字）`);
       }
       if (docTitleRaw !== null && docId === null) {
         dropped.push("docTitle（没有给 docId，单独的标题没有分组键，不生效）");
