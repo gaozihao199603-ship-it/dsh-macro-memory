@@ -11654,9 +11654,19 @@ function rememberTool(dir) {
       const parsed = args;
       const content = typeof parsed.content === "string" ? parsed.content.trim() : "";
       if (content.length === 0) throw new Error(L("remember.error.content"));
+      // [local-patch 2026-12-14 P184] 数组 / 数字的 project 以前只剩「参数必填」一句——那是「没给」的说法
+      const projectRaw = parsed.project;
+      const projectGiven = projectRaw !== void 0 && projectRaw !== null && !(typeof projectRaw === "string" && projectRaw.trim() === "");
+      if (projectGiven && typeof projectRaw !== "string") {
+        throw new Error(`memory_remember: project 要给成字符串（全局信息填"${globalProjectMarker()}"，多个项目用英文逗号分隔），你给的是 ${describeArg(projectRaw)}——这跟「没给」不是一回事，这次一条都没写。`);
+      }
       const project = typeof parsed.project === "string" && parsed.project.trim() ? parsed.project.trim() : null;
       if (project === null) throw new Error(L("remember.error.project", { global: globalProjectMarker() }));
       const keywordsGave = normalizeKeywords(parsed.keywords);
+      // [local-patch 2026-12-14 P184] normalizeKeywords 对数组里的非字符串直接跳过，回执只念保留下来的词
+      const keywordsShapeDropped = Array.isArray(parsed.keywords)
+        ? parsed.keywords.reduce((n, one) => n + (typeof one === "string" ? 0 : 1), 0)
+        : 0;
       // [local-patch 2026-12-13 P28] 合并侧有 24 条上限（P24），新建侧没有：一次给 200 个词就原样落库，
       // 同一份账两种口径。这里截到同一上限，并在 dropped 里说清楚丢了几条（不静默）。
       const keywords = keywordsGave.length > KEYWORD_CAP ? keywordsGave.slice(0, KEYWORD_CAP) : keywordsGave;
@@ -11669,6 +11679,11 @@ function rememberTool(dir) {
       // [macro-fusion 0.2.50] 七个参数原来被过滤得一声不响：层名写错直接落进 fact，
       // subcategory / goal / corrected 给错层就丢，importance 小数被四舍五入。回执只说「✅ 记忆已写入（fact…）」，
       // 读起来像「按你说的写好了」，真实是「按我改过的写法写好了」。
+      // [local-patch 2026-12-14 P184] 数组给 level 时 levelAsked 是空串，静默落 fact，连「写成 fact 了」都不说
+      const levelRaw = parsed.level;
+      if (levelRaw !== void 0 && levelRaw !== null && typeof levelRaw !== "string") {
+        throw new Error(`memory_remember: level 要给成字符串（${LEVELS.join(" / ")}），你给的是 ${describeArg(levelRaw)}——这跟「没给」不是一回事，这次一条都没写。`);
+      }
       const levelAsked = typeof parsed.level === "string" ? parsed.level.trim() : "";
       const levelBad = levelAsked.length > 0 && !LEVELS.includes(levelAsked);
       const level = LEVELS.includes(levelAsked) ? levelAsked : "fact";
@@ -11720,6 +11735,9 @@ function rememberTool(dir) {
       }
       if (keywordsGave.length > KEYWORD_CAP) {
         dropped.push(`keywords（给了 ${keywordsGave.length} 个，只留前 ${KEYWORD_CAP} 个）`);
+      }
+      if (keywordsShapeDropped > 0) {
+        dropped.push(`keywords（有 ${keywordsShapeDropped} 项不是字符串，没算进去；要保留就写成字符串）`);
       }
       const levelNote = levelBad
         ? `写成 ${level} 了：你给的层名「${levelAsked}」不在七层里（${LEVELS.join(" / ")}），这条记忆被记进了 ${level}——这不是「按你说的层写好了」。要放进正确的层，得在那一层重新 remember 一次，再把这条归档（memory_update 不改层）。`

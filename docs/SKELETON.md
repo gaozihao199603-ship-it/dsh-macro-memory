@@ -29,7 +29,7 @@
 | `lib/ui` | 2 | 30.5 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1293.6 KB |
-| `vendor/meow-memory` | 2 | 1201.7 KB |
+| `vendor/meow-memory` | 2 | 1203.3 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
 ## 3. 模块清单（lib/**，导出名:行号）
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 808.5 |
+| `docs/CHANGELOG.md` | 808.7 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 223.3 |
+| `docs/EVAL-CLAIMS.md` | 223.6 |
 | `docs/GLOSSARY.md` | 15.6 |
-| `docs/INTERNAL.md` | 2127.3 |
+| `docs/INTERNAL.md` | 2129.2 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

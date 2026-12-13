@@ -1,3 +1,17 @@
+## P184 · remember 的 project / level / keywords 收到数组时的三种说法（2026-12-14）
+
+**病。** 同一个参数位置，三种错误各说各话：
+- `memory_remember({project:['甲','乙']})`：只落到 `L("remember.error.project")`，回执写「project 参数必填」——用户明明给了，这是形状不对，不是「没给」。
+- `memory_remember({level:['rules']})`：`typeof parsed.level === 'string'` 为假，`levelAsked` 成空串，静默按 `fact` 落库，连「写成 fact 了」的说明都不出现；而 `level:'RULES'` 是有说明的。
+- `memory_remember({keywords:['保留词', 9]})`：`normalizeKeywords` 对数组里的非字符串直接 `return`，回执只念留下的词，读者以为 9 也存了。
+
+**改法（vendor/meow-memory/lib/index.js，标 P184）。**
+- 在 project 归一前先判形状：给了值且不是字符串 → 抛「project 要给成字符串（全局信息填"全局"，多个项目用英文逗号分隔），你给的是 数组（"甲"、"乙"）——这跟「没给」不是一回事，这次一条都没写」。
+- 在 level 归一前先判形状：给了值且不是字符串 → 抛「level 要给成字符串（soul / user / …）」；字符串写错层名仍走原来的「写成 fact 了」说明。
+- 建条目前数一遍 `parsed.keywords` 里非字符串的项数，落进 `dropped`：「keywords（有 N 项不是字符串，没算进去；要保留就写成字符串）」；能用的词照常留下。
+
+**判据。** `tools/probe-arg-shape.mjs` 43→48：P184a project 数组说形状且不说「必填」、P184b project 数字说形状、P184c level 数组说形状且回执里带着合法层名、P184d level 写错字符串仍走旧说明（正对照）、P184e keywords 混数字要交代且保留字符串词。红证：stash `vendor/meow-memory/lib/index.js` → `FAILURES: 4`（a/b/c/e），恢复后 `ALL PASS — 48 passed`。
+
 ## P183 · 布尔开关收到字符串时静默反着做（2026-12-14）
 
 **病。** 五个入口各写各的布尔判断：`memory_search` 的 `expand:"false"` 被 `normalizeBoolArgs` 按默认（开）算，等于「关掉扩散」反而打开；`memory_read` 的 `history:"true"` 被 `=== true` 当成没给；`memory_update` 的 `allowShrink:"true"` / `rewrite:"true"` 与 `memory_admin` 的 `apply:"true"` 同样被 `=== true` 挡掉；`memory_project` 的 `profile:"maybe"` 在项目为空时从更早的出口直接返回，校验根本没跑到。

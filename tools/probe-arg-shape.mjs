@@ -128,6 +128,19 @@ ok(shrink.text.includes('已更新'), 'P183f allowShrink:"true" 要真的放行'
 const badProf = await call('memory_project', { project: 'shape149', profile: 'maybe' })
 ok(badProf.text.includes('要给成布尔值') && badProf.text.includes('布尔值'), 'P183g 含糊的 profile 要说清形状', badProf.text.slice(0, 240))
 
+// [local-patch 2026-12-14 P184] remember 的 project / level / keywords：数组只剩「必填」或静默落 fact。
+const remBase = { content: 'P184 形状夹具：这一条不该写进去', keywords: ['p184'], importance: 2 }
+const pArr = await call('memory_remember', { ...remBase, project: ['甲', '乙'] })
+ok(pArr.text.includes('project 要给成字符串') && !pArr.text.includes('project 参数必填'), 'P184a project 数组要说形状，不许说成没给', pArr.text.slice(0, 240))
+const pNum = await call('memory_remember', { ...remBase, project: 7 })
+ok(pNum.text.includes('project 要给成字符串'), 'P184b project 数字要说形状', pNum.text.slice(0, 240))
+const lArr = await call('memory_remember', { ...remBase, project: 'shape149', level: ['rules'] })
+ok(lArr.text.includes('level 要给成字符串') && lArr.text.includes('rules'), 'P184c level 数组要说形状，不许静默落 fact', lArr.text.slice(0, 240))
+const lBad = await call('memory_remember', { ...remBase, project: 'shape149', level: 'RULES' })
+ok(lBad.text.includes('写成 fact 了'), 'P184d level 写错字符串仍按旧口径说明（正对照）', lBad.text.slice(0, 240))
+const kwMix = await call('memory_remember', { ...remBase, project: 'shape149', content: 'P184 关键词混了非字符串：这一段是正文', keywords: ['保留词', 9] })
+ok(kwMix.text.includes('有 1 项不是字符串') && kwMix.text.includes('保留词'), 'P184e keywords 里的非字符串要交代，不许静默丢', kwMix.text.slice(0, 260))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
