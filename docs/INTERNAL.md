@@ -1,5 +1,21 @@
 # 内部日志（INTERNAL）
 
+## P169 · 自己的库还没建出来时，可见性被整份丢掉（2026-12-14）
+
+- 病：`lib/core/engine.js` 的 `call()` 写的是 `const visibility = before ? buildVisibility(...) : null`，
+  `before = ownerStoreFor(cwd, meowDir)` 在本工作区还没有 `memory.db` 时返回 null（检查不该顺手建库）。
+  于是**新工作区的第一次检索**没有 `exec.visibility`；星图 `discoverStores` 又把注册表里所有工作区的库
+  索引进同一张图、`nebula_recall` 默认 `crossWorkspace: true`——扩散出来的别处 private 条目没有被挡，
+  实测 bridge 那一层 `exec.visibility` 是 `undefined`，回执比修后多 1 条 private 命中。
+- 处方：`buildVisibility` 本来就容得下空 store（`own` 收成空集），所以引擎不再用 `before` 当开关，
+  无条件 `buildVisibility(before, selfId, foreignPrivateIds(...))`，`makeExec` 永远带 `visibility`
+  （`lib/core/engine.js`，标 `[local-patch 2026-12-14 P169]`）。
+- 判据 `tools/probe-fresh-visibility.mjs` 11 条：空 store 下别处 private 仍进 hidden、hidden 是空集合
+  而不是 null、scopes 是空 Map、self 照记；引擎源码不再出现 `before ? buildVisibility`、makeExec 带
+  visibility、补丁标记在；另有 `foreignPrivateIds` 三条（B 视角读得到 A 的 private、自己的库不算「别处」、
+  注册表坏了退回空名单不抛错）。红证 stash `engine.js` → B1–B4 四条红；恢复后 11/11。
+- 记账：**205 支 / 8,101 条断言**；README 三处、EVAL 首插 P169、CHANGELOG 160→161 项。
+
 ## P167 · 形状不对与「没给」分开说（2026-12-14）
 
 - 病：八个工具里只有 `memory_read` / `memory_update` / `memory_project` / `memory_remember` 的 id 与 content

@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.67.0`
 - 入口：`lib/index.js`
-- 规模：lib 89 个 JS 文件 · vendor 53 个 · docs 42 份 · 探针 201 支
+- 规模：lib 89 个 JS 文件 · vendor 53 个 · docs 42 份 · 探针 202 支
 
 ## 1. 发布面
 
@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 312.4 KB |
-| `lib/core` | 18 | 175.7 KB |
+| `lib/core` | 18 | 176.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
 | `lib/macro` | 60 | 1103.5 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -43,7 +43,7 @@
 | `lib/core/config.js` | 8.2 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:133` `saveConfig:157` |
 | `lib/core/daemon.js` | 15.7 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:314` `daemonStatus:392` |
 | `lib/core/dbbroken.js` | 1.4 | `isDbBrokenError:11` `dbBrokenHelp:16` |
-| `lib/core/engine.js` | 31.6 | `DEFAULT_TOOL_WAIT_MS:38` `CORE_NAME:41` `makeExec:50` `createMacroEngine:109` |
+| `lib/core/engine.js` | 31.9 | `DEFAULT_TOOL_WAIT_MS:38` `CORE_NAME:41` `makeExec:50` `createMacroEngine:109` |
 | `lib/core/fence.js` | 8.3 | `FENCE_BEGIN:14` `FENCE_END:15` `FENCE_VERSION:16` `detectEol:38` `renderBlock:47` `locateAll:66` `locate:93` `spliceBlock:102` `stripBlock:161` `looksEmpty:172` |
 | `lib/core/foreign-private.js` | 4.1 | `foreignPrivateIds:67` `clearForeignPrivateCache:118` |
 | `lib/core/index.js` | 2.6 | — |
@@ -192,7 +192,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 201 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 202 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 805.6 |
+| `docs/CHANGELOG.md` | 805.8 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 17.9 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 219.8 |
+| `docs/EVAL-CLAIMS.md` | 220.4 |
 | `docs/GLOSSARY.md` | 14.7 |
-| `docs/INTERNAL.md` | 2112.8 |
+| `docs/INTERNAL.md` | 2114.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

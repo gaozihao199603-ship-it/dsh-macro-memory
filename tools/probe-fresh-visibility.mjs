@@ -1,0 +1,70 @@
+/**
+ * P169：自己的库还没建出来时，引擎也得算可见性。
+ *
+ * 病：`createMacroEngine().call()` 里 `const visibility = before ? buildVisibility(...) : null`，
+ * `before` 是 null（本工作区还没有 memory.db）时整份可见性被丢掉。星图索引所有工作区，
+ * `nebula_recall` 默认跨库扩散——于是新工作区里的第一次检索会把别的工作区里 private
+ * 条目顺着扩散原样印出来（实测 hidden 在 bridge 那一层是 undefined）。
+ *
+ * 判据分两层：
+ *  - 行为层：`buildVisibility` 自己容得下空 store（own 收成空集），extraHidden 照样生效；
+ *  - 结构层：引擎不再用 `before` 当开关，makeExec 无条件带上 visibility。
+ */
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { DatabaseSync } from 'node:sqlite'
+import { at } from './_root.mjs'
+
+const results = []
+function check(name, ok, detail = '') {
+  results.push({ name, ok, detail })
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || detail === '' ? '' : ` — ${detail}`}`)
+}
+
+const { buildVisibility } = await import(pathToFileURL(at('lib', 'core', 'owner.js')).href)
+const { foreignPrivateIds, clearForeignPrivateCache } = await import(pathToFileURL(at('lib', 'core', 'foreign-private.js')).href)
+
+const foreignId = '0mxp169aa-11112222333344445555'
+const vis = buildVisibility(null, 'B', [foreignId])
+check('A1 没有本工作区库时，别处 private 仍进 hidden', vis.hidden instanceof Set && vis.hidden.has(foreignId), `hidden=${vis.hidden?.size}`)
+check('A2 hidden 是空集合而不是 null', buildVisibility(null, 'B', []).hidden instanceof Set && buildVisibility(null, 'B', []).hidden.size === 0)
+check('A3 scopes 是空 Map（三段召回不会因此崩）', buildVisibility(null, 'B', []).scopes instanceof Map)
+check('A4 self 仍按调用方记账', vis.self === 'B', vis.self)
+
+const src = readFileSync(at('lib', 'core', 'engine.js'), 'utf8')
+check('B1 引擎无条件构建可见性', /const visibility = buildVisibility\(before, selfId, foreignPrivateIds\(/.test(src))
+check('B2 不再用 before 当开关', !/const visibility = before\s*\n\s*\? buildVisibility/.test(src))
+check('B3 makeExec 带上 visibility', /const exec = makeExec\(\{ \.\.\.execOptions, cwd, visibility \}\)/.test(src))
+check('B4 补丁标了 P169', /\[local-patch 2026-12-14 P169\]/.test(src))
+
+const home = mkdtempSync(join(tmpdir(), 'p169-home-'))
+const wsA = mkdtempSync(join(tmpdir(), 'p169-a-'))
+const wsB = mkdtempSync(join(tmpdir(), 'p169-b-'))
+mkdirSync(join(home, 'storages'), { recursive: true })
+writeFileSync(join(home, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { a: { path: wsA }, b: { path: wsB } } } }))
+mkdirSync(join(wsA, '.dsh-meow'), { recursive: true })
+const dbA = new DatabaseSync(join(wsA, '.dsh-meow', 'memory.db'))
+dbA.exec("CREATE TABLE mem_owner (id TEXT PRIMARY KEY, owner TEXT, scope TEXT, level TEXT, editor TEXT, updated_at INTEGER)")
+dbA.prepare("INSERT INTO mem_owner (id, owner, scope, level) VALUES (?, 'A', 'private', 'fact')").run(foreignId)
+dbA.close()
+clearForeignPrivateCache()
+const fromB = foreignPrivateIds({ home, cwd: wsB, meowDir: '.dsh-meow', fresh: true })
+check('C1 B 视角读得到 A 的 private', fromB.includes(foreignId), fromB.join(','))
+const fromA = foreignPrivateIds({ home, cwd: wsA, meowDir: '.dsh-meow', fresh: true })
+check('C2 自己的库不算「别处」', !fromA.includes(foreignId))
+writeFileSync(join(home, 'storages', 'workspace.json'), '{bad json')
+clearForeignPrivateCache()
+let noThrow = true
+try {
+  noThrow = foreignPrivateIds({ home, cwd: wsB, meowDir: '.dsh-meow', fresh: true }).length === 0
+} catch {
+  noThrow = false
+}
+check('C3 注册表坏了退回空名单，不抛错', noThrow)
+
+const failed = results.filter((one) => !one.ok)
+console.log(`\n${failed.length === 0 ? 'ALL PASS' : 'FAILURES'} — ${results.length - failed.length} passed, ${failed.length} failed`)
+process.exit(failed.length === 0 ? 0 : 1)

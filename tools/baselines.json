@@ -206,7 +206,8 @@
     "tools/probe-revision-rotate.mjs": 10,
     "tools/probe-foreign-private.mjs": 17,
     "tools/probe-cmd-stuck.mjs": 10,
-    "tools/probe-lifecycle-times.mjs": 11
+    "tools/probe-lifecycle-times.mjs": 11,
+    "tools/probe-fresh-visibility.mjs": 11
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -412,7 +413,8 @@
     "tools/probe-revision-rotate.mjs": 508,
     "tools/probe-foreign-private.mjs": 1076,
     "tools/probe-cmd-stuck.mjs": 87,
-    "tools/probe-lifecycle-times.mjs": 942
+    "tools/probe-lifecycle-times.mjs": 942,
+    "tools/probe-fresh-visibility.mjs": 472
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -618,6 +620,7 @@
     "tools/probe-revision-rotate.mjs": 30000,
     "tools/probe-foreign-private.mjs": 30000,
     "tools/probe-cmd-stuck.mjs": 30000,
-    "tools/probe-lifecycle-times.mjs": 30000
+    "tools/probe-lifecycle-times.mjs": 30000,
+    "tools/probe-fresh-visibility.mjs": 30000
   }
 }
