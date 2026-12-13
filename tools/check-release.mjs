@@ -20,7 +20,8 @@
  */
 import { execFileSync, execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from './_root.mjs';
 import { extractNotes } from './release-notes.mjs';
@@ -64,6 +65,40 @@ function gitOk(cmd) {
 }
 
 const normalize = (text) => String(text ?? '').replace(/\r\n?/g, '\n').trim();
+
+// [local-patch 2026-12-14 P207] 正文核对的期望值要用**tag 时刻**的 CHANGELOG：
+// 发版之后当前版本段落还会补记（0.68.0 发完又写了 P205/P206），那是下一版的事。
+// 拿工作区里已经长了的段落去比旧 Release，每补记一次就把 main 的发布面体检打红一次。
+async function notesAtTag(tagName) {
+  let text = '';
+  try {
+    text = execFileSync('git', ['show', `${tagName}:docs/CHANGELOG.md`], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch {
+    text = '';
+  }
+  // CI 的 checkout 常常不带 tag；退一步按 tag 名从仓库读那一版 CHANGELOG，读的仍是发版当时的原文。
+  if (!text && !offline) {
+    try {
+      const file = await ghJson(`${apiBase}/contents/docs/CHANGELOG.md?ref=${tagName}`, 2);
+      if (file?.content) text = Buffer.from(file.content, file.encoding ?? 'base64').toString('utf8');
+    } catch {
+      text = '';
+    }
+  }
+  if (!text) return '';
+  try {
+    const file = join(tmpdir(), `mm-changelog-${tagName}.md`);
+    writeFileSync(file, text, 'utf8');
+    return extractNotes(version, file);
+  } catch {
+    return '';
+  }
+}
 
 // L1 版本号只有一个来源（查历史版本时这条不适用：那时的 package.json 早改了）
 const libVersion = readFileSync(join(root, 'lib/index.js'), 'utf8').match(/export const version = '([^']+)'/)?.[1];
@@ -336,10 +371,11 @@ if (offline) {
     else bad('Release 存在且有四份二进制', `只有 ${bins.length} 份；未就绪/缺失：${notReady.join(', ') || names.join(', ')}`);
 
     // 正文不能只看“非空”：0.56.1 的 Release 资产全绿、正文却是字面问号。
-    // 当前版本要求与 CHANGELOG 里程碑逐字一致；历史版本只查有没有正文。
+    // 当前版本要求与 tag 时刻的 CHANGELOG 里程碑逐字一致；历史版本只查有没有正文。
+    const expectedNotes = historical ? '' : ((await notesAtTag(tag)) || localNotes);
     if (!release.body?.trim()) bad('Release 有发版说明', '正文是空的');
     else if (!historical && /\?{4,}/.test(release.body)) bad('Release 有发版说明', '正文含连续问号（编码损坏，用 release-notes + gh release edit 重写）');
-    else if (!historical && localNotes && normalize(release.body) !== normalize(localNotes)) bad('Release 有发版说明', `正文与 CHANGELOG 不一致（${normalize(release.body).length} vs ${normalize(localNotes).length} 字符，gh release edit --notes-file 重写）`);
+    else if (!historical && expectedNotes && normalize(release.body) !== normalize(expectedNotes)) bad('Release 有发版说明', `正文与 tag 时刻的 CHANGELOG 不一致（${normalize(release.body).length} vs ${normalize(expectedNotes).length} 字符，gh release edit --notes-file 重写）`);
     else ok('Release 有发版说明', `${release.body.trim().length} 字符`);
 
     if (historical) skip('Release 的 SHA256SUMS 与 formula 对齐', '查的是历史版本（formula 只记当前版本）');

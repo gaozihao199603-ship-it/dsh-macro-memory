@@ -487,6 +487,21 @@ check(
     : '要么没认开关，要么跳的项不止 Release/npm（判据会被放大成免检）',
 )
 
+// C25c 发布面体检的「正文与 CHANGELOG 一致」必须拿 **tag 时刻** 的原文比。
+// 0.68.0 发完之后又在同一段里补了 P205/P206，main 的 deep job 立刻红在 1863 vs 1967：
+// 补记明明属于下一版，却让已发出的 Release 看起来写错了。期望值改从 tag 读（本地 git show，
+// CI 没取 tag 就按 ref 读仓库），读不到才退回工作区；不许反过来。
+const tagNotesCmp =
+  /async function notesAtTag\(/.test(cr) &&
+  /\(await notesAtTag\(tag\)\) \|\| localNotes/.test(cr) &&
+  /contents\/docs\/CHANGELOG\.md\?ref=/.test(cr) &&
+  /正文与 tag 时刻的 CHANGELOG 不一致/.test(cr)
+check(
+  'C25c Release 正文按 tag 时刻的 CHANGELOG 核对（发版后补记不许打红 main）',
+  tagNotesCmp,
+  tagNotesCmp ? 'tag 原文优先 + 仓库 API 兜底 + 读不到才退回工作区' : '还在拿工作区 CHANGELOG 比旧 Release，每补记一次就假红一次',
+)
+
 // C27 check-market 也得认同一个开关。tag 那一趟索引**必然**落后一版：条目要写 40 位 commit，
 // 而那个 commit 就是这次 tag 指向的提交本身，先写索引写不出 commit、先打 tag 索引就一定旧。
 // 0.59.11 因此卡死过一整轮：deep 红在 check-market → test 红 → 二进制/发版全 skip → 索引没理由改。
