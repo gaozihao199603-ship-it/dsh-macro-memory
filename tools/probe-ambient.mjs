@@ -149,6 +149,22 @@ const row = (over = {}) => ({
   check('hidden 给数组也认（内部统一成 Set）', arr.total === 2 && arr.text.includes('别人私有的待办'), `total=${arr.total}`)
 }
 
+{
+  // [P51] 回执上印的是 8 位短 id，隐藏账里也就可能是短 id——只按全 id 判等于没挡住。
+  const db = fakeDb({
+    rules: [
+      row({ id: 'amb51aaaa-bbbb', title: '公开的规矩 P51', importance: 4 }),
+      row({ id: 'amb51cccc-dddd', title: '别人私有的短 id 规矩', importance: 4 }),
+    ],
+  })
+  const byShort = buildAmbient(db, { now: NOW, hidden: new Set(['amb51ccc']) })
+  check('hidden 里是 8 位以内的短 id 时也挡（不念标题、不算条数）', !byShort.text.includes('短 id 规矩') && byShort.total === 1, `total=${byShort.total} text=${byShort.text}`)
+  const byFull = buildAmbient(db, { now: NOW, hidden: new Set(['amb51cccc-dddd']) })
+  check('hidden 里是全 id 时照旧挡', !byFull.text.includes('短 id 规矩') && byFull.total === 1, `total=${byFull.total}`)
+  const stranger = buildAmbient(db, { now: NOW, hidden: new Set(['zzzzzzzz']) })
+  check('前缀对不上时不误伤', stranger.total === 2 && stranger.text.includes('短 id 规矩'), `total=${stranger.total}`)
+}
+
 // ── 2. 开关与缓存 ───────────────────────────────────────────────────────────
 {
   check(
@@ -275,7 +291,7 @@ const row = (over = {}) => ({
   const ambSrc = norm(readFileSync(join(root, 'lib', 'macro', 'ambient.js'), 'utf8'))
   check(
     '隐藏账真的喂进 buildAmbient（不是算完丢掉）',
-    /hidden:\s*hiddenIds/.test(ambSrc) && /opts\.hidden instanceof Set/.test(ambSrc) && /hiddenIds\.has\(String\(row\?\.id/.test(ambSrc)
+    /hidden:\s*hiddenIds/.test(ambSrc) && /opts\.hidden instanceof Set/.test(ambSrc) && /hiddenHit\(hiddenIds,\s*row\?\.id\)/.test(ambSrc)
   )
 }
 
