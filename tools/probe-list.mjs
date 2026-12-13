@@ -215,6 +215,22 @@ const base = { workspace, dir, now: NOW }
   check('P9d 8 位短 id 也挡得住', textShort.includes('共 2 条') && !textShort.includes(short(ID.a)), textShort.split('\n')[0])
 }
 
+// ── P10 被夹过的数字要说出来：days / offset / k 夹完不吭声就等于「照你说的做了」 ─────────
+{
+  const exec = { agent: { session: { header: { cwd: workspace } } } }
+  const run = (args) => createSearch({ flow: { async flushLinks() {}, async call() { throw new Error('list 模式不该调用检索') }, async tryCall() { throw new Error('list 模式不该调用星图') } }, config: {}, meowDir: () => dir, rerankState: () => null, denseState: () => null }).execute({ mode: 'list', project: 'alpha', ...args }, exec)
+  const neg = await run({ days: -3 })
+  check('P10a days 是负数：过滤没生效要说清，不能悄悄列全部', neg.includes('不是正数') && neg.includes('没生效'), neg.split('\n').slice(-2).join(' / '))
+  const frac = await run({ days: 1.9 })
+  check('P10b days 带零头：按 1 天算要说一声', frac.includes('按 1 天算'), frac.split('\n').slice(-1)[0])
+  const off = await run({ offset: -2 })
+  check('P10c offset 是负数：按 0 算要说一声（不能读成从末尾数）', off.includes('按 0 算') && off.includes('不是「从末尾数」'), off.split('\n').slice(-1)[0])
+  const kzero = await run({ k: 0 })
+  check('P10d k 小于 1：按 1 条算要说一声', kzero.includes('至少列 1 条'), kzero.split('\n').slice(-1)[0])
+  const fine = await run({ days: 7 })
+  check('P10e 正常值不许多话（days=7 没有夹值说明）', !fine.includes('按 7 天算') && !fine.includes('没生效'), fine.split('\n').slice(-1)[0])
+}
+
 db.close?.()
 rmSync(sandboxHome, { recursive: true, force: true })
 console.log(`\n${pass} passed, ${fail} failed`)
