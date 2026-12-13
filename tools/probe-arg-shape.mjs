@@ -76,6 +76,19 @@ ok(patchMixed.text.includes('不是「{find') && patchMixed.text.includes('1 条
 const patchOk = await call('memory_update', { id, patch: [{ find: 'P149 甲', replace: 'P149 乙' }] })
 ok(patchOk.text.includes('已更新'), 'P174d 正常 patch 照旧生效（正对照）', patchOk.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P178] admin 的 id/compare 与别名表里的名字：形状不对不许 String() 强转。
+const whyNum = await call('memory_admin', { action: 'why', id: 123 })
+ok(whyNum.text.includes('id 要给成字符串') && whyNum.text.includes('number'), 'P178a admin why 的数字 id 要说形状', whyNum.text.slice(0, 200))
+ok(!whyNum.text.includes('查不到'), 'P178b 形状不对不许说成「查不到这条」', whyNum.text.slice(0, 200))
+const whyCmp = await call('memory_admin', { action: 'why', id, compare: ['P149 甲'] })
+ok(whyCmp.text.includes('compare 要给成字符串'), 'P178c admin why 的 compare 收到数组要说形状', whyCmp.text.slice(0, 200))
+const aliasNum = await call('memory_admin', { action: 'projects', aliases: [{ from: 1, to: 2 }] })
+ok(aliasNum.text.includes('from 要给成字符串') && !aliasNum.text.includes('「1」→「2」'), 'P178d 别名表的数字 from 要说形状、不许写成别名', aliasNum.text.slice(0, 240))
+const aliasToNum = await call('memory_admin', { action: 'projects', aliases: [{ from: 'P178 旧名', to: true }] })
+ok(aliasToNum.text.includes('to 要给成字符串') && !aliasToNum.text.includes('「P178 旧名」→「true」'), 'P178e 别名表的数字/布尔 to 同样挡住', aliasToNum.text.slice(0, 240))
+const aliasOk = await call('memory_admin', { action: 'projects', aliases: [{ from: 'P178 旧名', to: 'P178 新名' }] })
+ok(aliasOk.text.includes('P178 旧名') && !aliasOk.text.includes('要给成字符串'), 'P178f 正常别名照旧进计划（正对照）', aliasOk.text.slice(0, 240))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

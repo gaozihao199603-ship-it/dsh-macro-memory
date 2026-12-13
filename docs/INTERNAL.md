@@ -1,5 +1,12 @@
 # 内部日志（INTERNAL）
 
+## P178 · 形状不对的 id 与别名，不许强转成「查不到」和真别名（2026-12-14）
+
+- 病：`memory_admin({action:'why', id:123})` 把数字交给 `buildWhy`，回执说「查不到 123」；`compare` 同理。`memory_admin({action:'projects', aliases:[{from:1,to:2}]})` 里 `normalizeAliasInput` 直接 `String(from)`，于是「1」→「2」被当成真别名写进工作区别名表——一次形状错误变成了持久数据。
+- 改法：`lib/macro/defs/admin.js` 的 `why` 在调用前挡下非字符串的 `id`/`compare`（`shapeArgError('memory_admin', …, '没有解释任何一条')`）；`lib/macro/project-registry.js` 的 `normalizeAliasInput` 对对象条目的 `from`/`to` 先判类型，非字符串就记一条「要给成字符串，你给的是 number/boolean——这条没动」并跳过，不再强转。
+- 判据：`tools/probe-arg-shape.mjs` 22→28（P178a–f）：数字 id / 数组 compare 要说形状且不许出现「查不到」；数字 from 与布尔 to 都不许变成别名；正常别名照旧进计划。红证 stash 两个文件 → 5 红，恢复 28/28。
+- 同轮排除（不是缺陷）：`memory_project({project:'*'})`、`memory_search`、`memory_admin hygiene` 都不会把别的工作区 private 的项目名/正文带出来；`memory_search({docScope})` 指向别人的 private 文档也只回「没找到」；蓝图发布不写 `mem_owner`，落库按工作区默认可见。
+
 ## P177 · 清 private 旧版时别把公开历史一起删了（2026-12-14）
 
 - 病：P176 的 `dropPrivateEraHistory` 整条删两本账。实测「公开第一版 → 公开第二版 → 改 private →
