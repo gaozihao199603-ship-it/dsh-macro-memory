@@ -261,6 +261,15 @@ check('E13 预览就说清有几条到期日要写回', expPre.expiry === 1, JSO
 check('E13 导入后旁表真写回去了', expDone.expiryWritten === 1 && Number(E.readExpiry({ workspace: wsG, id: expId }).expiry?.at) === expAt, JSON.stringify([expDone.expiry, expDone.expiryWritten]))
 check('E13 回导逐字节相同（到期日也一致）', P.exportMemories({ workspace: wsG, format: 'jsonl' }).text === expText, '')
 
+// ---------- E14 层名打错不再静默导出一份空文件（P132）----------
+const splitOnce = P.splitLevelsArg('fact, factt ,lesson')
+check('E14 层名拆分：认识的留下、不认识的点名', splitOnce.levels.join(',') === 'fact,lesson' && splitOnce.unknown.join(',') === 'factt', JSON.stringify(splitOnce))
+const badCli = spawnSync(process.execPath, [join(root, 'bin', 'macro-memory.mjs'), 'export', '--cwd', wsB, '--level=factt'], { encoding: 'utf8' })
+const badOut = `${badCli.stdout ?? ''}${badCli.stderr ?? ''}`
+check('E14 CLI 遇到不认识的层名直接顶回去', badCli.status === 1 && /--level 只认/.test(badOut) && /factt/.test(badOut), `${badCli.status} · ${badOut.slice(0, 120)}`)
+const apiUnknown = P.exportMemories({ workspace: wsB, format: 'jsonl', levels: ['factt'] })
+check('E14 API 也不假装：0 条且 unknownLevels 记着', apiUnknown.entries === 0 && apiUnknown.unknownLevels.includes('factt'), JSON.stringify([apiUnknown.entries, apiUnknown.unknownLevels]))
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}

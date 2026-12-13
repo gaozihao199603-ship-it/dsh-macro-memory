@@ -23,7 +23,7 @@
 | `lib` | 2 | 311.1 KB |
 | `lib/core` | 17 | 170.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1065.7 KB |
+| `lib/macro` | 60 | 1066.6 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
@@ -80,7 +80,7 @@
 | `lib/macro/neighbor.js` | 58.3 | `NEIGHBOR_DEFAULT_MAX:24` `NEIGHBOR_DEFAULT_CHARS:26` `NEIGHBOR_MIN_QUERY:28` `NEIGHBOR_SEEN_MAX:30` `NEIGHBOR_SCAN_MAX:32` `NEIGHBOR_OFFTOPIC_KEEP:44` `NEIGHBOR_OFFTOPIC_SCORE:52` `NEIGHBOR_MIN_SCORE:59` `NEIGHBOR_TAIL_RESERVE:72` `NEIGHBOR_UNRELATED_MARK:78` `NEIGHBOR_SUSPECT_TURNS:91` `NEIGHBOR_SUSPECT_MAX:93` `NEIGHBOR_SUSPECT_DECAY:100` `NEIGHBOR_FIX_MAX:106` `NEIGHBOR_FIX_KEEP_DAYS:112` `NEIGHBOR_TURN_MAX_CHARS:122` `NEIGHBOR_TURN_MIN_BLOCK:130` `NEIGHBOR_SOLO_EDGE_SCORE:140` `appendNeighborLog:154` `neighborSourceIdOf:172` `readSuspectLedger:185` `clearSuspectEdge:231` `readNeighborFixLedger:259` `recordNeighborFix:323` `readNeighborFixes:348` `dropNeighborFix:366` `readSuspectPanel:388` `NEIGHBOR_TOOL:461` `NEIGHBOR_SOURCE_KIND:463` `neighborQueryOf:471` `neighborTokens:504` `injectedIdsOf:543` `injectedCharsOf:575` `neighborBlockOf:625` `createNeighborInjector:804` |
 | `lib/macro/panel.js` | 5.0 | `PANEL_BRAND:17` `panelHead:20` `panelText:27` `stripHead:38` `limitOf:58` `CARD_DETAIL_MAX:90` `cardTitle:92` |
 | `lib/macro/platform.js` | 9.1 | `PLATFORMS:27` `currentPlatform:35` `pathFor:44` `isWindows:48` `isMac:53` `isLinux:58` `currentArch:63` `udsMaxPathBytes:71` `normalizePathNFC:80` `browserOpenSpec:88` `macGuiPath:104` `platformName:129` `SAMPLE_HOME:140` `homeFor:150` `defaultDshHome:163` `resolveMacroHome:174` `resolveMemoryHome:186` `HOME_HINT:191` `hostFacts:197` |
-| `lib/macro/portability.js` | 36.8 | `LEVELS:34` `portableDbPath:85` `nebulaDbPath:96` `collectEntries:105` `normalizeEntry:132` `readLinkRows:159` `parseNodeId:194` `workspaceKeyOf:204` `attachLinks:238` `entryToLine:267` `toJsonl:277` `humanTime:284` `toMarkdown:295` `cardIinOk:352` `luhnOk:367` `cnIdOk:385` `scanSensitive:410` `sensitiveReport:440` `importStamp:454` `parseJsonl:462` `importJsonl:617` `restoreLinks:781` `exportMemories:853` `writeExportFile:891` `readImportFile:911` |
+| `lib/macro/portability.js` | 37.7 | `LEVELS:34` `portableDbPath:85` `nebulaDbPath:96` `splitLevelsArg:108` `collectEntries:120` `normalizeEntry:148` `readLinkRows:175` `parseNodeId:210` `workspaceKeyOf:220` `attachLinks:254` `entryToLine:283` `toJsonl:293` `humanTime:300` `toMarkdown:311` `cardIinOk:368` `luhnOk:383` `cnIdOk:401` `scanSensitive:426` `sensitiveReport:456` `importStamp:470` `parseJsonl:478` `importJsonl:633` `restoreLinks:797` `exportMemories:869` `writeExportFile:908` `readImportFile:928` |
 | `lib/macro/precomputed.js` | 12.4 | `hiddenSignature:60` `precomputedMode:69` `precomputedFile:74` `precomputedKey:118` `precomputedWatermark:152` `precomputedValid:166` `precomputedLookup:206` `precomputedBump:224` `precomputedStore:250` `PRECOMPUTED_HIT_THRESHOLD:297` `PRECOMPUTED_WINDOW_MS:298` |
 | `lib/macro/project-registry.js` | 32.2 | `PROJECT_REGISTRY_FILE:22` `PROJECT_REGISTRY_VERSION:23` `PROJECT_ALIAS_MAX:24` `projectVariantKey:36` `isGlobalProjectName:49` `projectPathBareName:58` `projectRegistryPath:69` `readProjectRegistry:82` `writeProjectRegistry:146` `resolveProjectName:178` `projectGroups:217` `projectRepairPlan:353` `applyProjectRepair:597` `projectRepairText:670` `projectRepairSummary:744` `canonicalizeProjectField:752` `projectCanonicalNote:779` |
 | `lib/macro/projectprofile.js` | 10.2 | `PROFILE_MAX_CHARS:18` `PROFILE_GROUP_ORDER:21` `profileHead:44` `versionsIn:88` `releaseVersions:105` `buildProjectProfile:136` |
@@ -202,14 +202,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 799.2 |
+| `docs/CHANGELOG.md` | 799.3 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 212.5 |
+| `docs/EVAL-CLAIMS.md` | 212.6 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2091.3 |
+| `docs/INTERNAL.md` | 2092.0 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

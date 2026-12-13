@@ -1263,9 +1263,14 @@ async function cmdExport(args) {
     out(`--status 只认 all / active / stale / archived，收到 ${status}`)
     process.exit(1)
   }
-  const levels = typeof args.level === 'string'
-    ? args.level.split(',').map((s) => s.trim()).filter((s) => s !== '')
-    : undefined
+  // [local-patch 2026-12-13 P132] 层名打错不再静默导出一份 0 条：旧行为把不认识的层直接丢掉，
+  // 回执只写「条目：0 条 / 空」，看起来像库是空的。
+  const split = typeof args.level === 'string' ? P.splitLevelsArg(args.level) : { levels: undefined, unknown: [] }
+  if (split.unknown.length > 0) {
+    out(`--level 只认 ${P.LEVELS.join(' / ')}，收到 ${split.unknown.join('、')}——这次一条都没导出。`)
+    process.exit(1)
+  }
+  const levels = split.levels
   const project = typeof args.project === 'string' ? args.project : ''
   const r = P.exportMemories({
     workspace: cwd,
@@ -1286,7 +1291,7 @@ async function cmdExport(args) {
   const summary = [
     `导出（${format}）· 工作区 ${cwd}`,
     `  库：      ${r.dbPath}`,
-    `  条目：    ${r.entries} 条${status === 'all' ? '' : `（只导 ${status}）`} · ${layers}`,
+    `  条目：    ${r.entries} 条${status === 'all' ? '' : `（只导 ${status}）`}${project === '' ? '' : `（只导项目 ${project}）`} · ${layers}${r.unknownLevels?.length > 0 ? `\n  层名：    有 ${r.unknownLevels.join('、')} 不认识，跳过了——这一份里没有它们` : ''}`,
     `  连线：    ${r.links} 条${r.linkDropped > 0 ? `（另有 ${r.linkDropped} 条另一端不在导出范围里，没带出去）` : ''}${r.linkError ? `（星图读不了：${r.linkError}）` : ''}`,
     `  内容：    ${r.bytes.toLocaleString('en-US')} B${saved ? ` → ${saved.file}` : '（打到屏幕）'}`,
     P.sensitiveReport(r.sensitive, r.text.split('\n').length),
