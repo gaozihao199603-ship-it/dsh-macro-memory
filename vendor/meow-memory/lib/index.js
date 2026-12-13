@@ -14533,8 +14533,11 @@ function advanceDream(agent, dir = ".dsh-meow", onDreamState, rulesReviewDays = 
       armDreamHeartbeat(sessionId, ws, dir);
       const msg = buildDreamMessage(db, sessionId, lease.T, rounds, nextIdx);
       const tag = `dream group ${nextIdx + 1}/${rounds.length}`;
+      // 只有「有 steer 通道但这次抛错」才算没送出去；本来就没有 steer 的宿主（例如只给 followup 的
+      // 测试夹具或纯 CLI 场景）沿用旧行为——不记标记，下一拍照常收尾，否则 dream_log 永远写不进去。
+      const steerable = typeof agent?.steer === 'function';
       if (safeSteer(agent, msg, ws, dir, tag)) dreamLog(ws, dir, `${tag} steered`);
-      else db.setDreamMeta(`dreamunsent:${sessionId}`, `g${nextIdx}`); // 带 g 前缀：dream_meta 是 NUMERIC 亲和，纯数字会被存成整数、getDreamMeta 只认字符串
+      else if (steerable) db.setDreamMeta(`dreamunsent:${sessionId}`, `g${nextIdx}`); // 带 g 前缀：dream_meta 是 NUMERIC 亲和，纯数字会被存成整数、getDreamMeta 只认字符串
     }
     return;
   }
@@ -15193,6 +15196,7 @@ function scanTurn(events) {
   let worstFail = 0;
   let worstTool;
   let memoryWrites = 0;
+  let memoryWriteFails = 0;
   const callNames = /* @__PURE__ */ new Map();
   const failByTool = /* @__PURE__ */ new Map();
   const texts = [];
@@ -15245,6 +15249,7 @@ function scanTurn(events) {
         const seen = (failByTool.get(name4) ?? 0) + 1;
         failByTool.set(name4, seen);
         if (name4.startsWith("memory_")) memoryErrors++;
+        if (name4 === "memory_remember" || name4 === "memory_update") memoryWriteFails++;
         if (seen > worstFail) {
           worstFail = seen;
           worstTool = name4;
@@ -15262,6 +15267,8 @@ function scanTurn(events) {
     worstFail,
     worstTool,
     memoryWrites,
+    memoryWriteFails,
+    memoryWritesOk: Math.max(0, memoryWrites - memoryWriteFails),
     failedTools: [...failByTool.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4),
     turnText: texts.join("\n").slice(-2e3),
     userText: userTexts.join("\n").slice(-2e3)
@@ -15485,19 +15492,25 @@ function readReflectPending(workspace, dir) {
     return {
       t: at,
       kinds: Array.isArray(row.kinds) ? row.kinds.filter((k) => typeof k === "string") : [],
-      tool: typeof row.tool === "string" ? row.tool : void 0
+      tool: typeof row.tool === "string" ? row.tool : void 0,
+      session: typeof row.session === "string" ? row.session : "",
+      turn: Number.isFinite(Number(row.turn)) ? Number(row.turn) : void 0,
+      plan: Array.isArray(row.plan) ? row.plan.filter((one) => typeof one === "string") : []
     };
   } catch {
     return void 0;
   }
 }
-function writeReflectPending(workspace, dir, incident, now = Date.now()) {
+function writeReflectPending(workspace, dir, incident, session = "", turn, now = Date.now()) {
   try {
     mkdirSync6(join9(workspace, dir || ".dsh-meow"), { recursive: true });
     writeFileSync5(reflectPendingPath(workspace, dir), JSON.stringify({
       t: now,
       kinds: Array.isArray(incident?.kinds) ? incident.kinds : [],
-      tool: incident?.worstTool
+      tool: incident?.worstTool,
+      session: typeof session === "string" ? session : "",
+      turn: Number.isFinite(Number(turn)) ? Number(turn) : void 0,
+      plan: Array.isArray(incident?.kinds) ? incident.kinds : []
     }));
     return true;
   } catch {
@@ -15540,17 +15553,33 @@ function recordUnfixed(workspace, dir, pending, now = Date.now()) {
     tool: "reflect",
     errors: 0,
     memoryErrors: 0,
-    after: Array.isArray(pending?.kinds) ? pending.kinds : []
+    after: Array.isArray(pending?.kinds) ? pending.kinds : [],
+    ...(typeof pending?.why === "string" && pending.why !== "" ? { why: pending.why } : {})
   });
 }
-function settleReflect(workspace, dir, memoryWrites, now = Date.now()) {
+// [local-patch 2026-12-13 P153 - issue #2 B10] 待验卡原来只按工作区存 {t,kinds,tool}，
+// 下一轮谁先收尾谁就替它结账，而且只数「发出过几次记忆调用」——调用失败也算写过了。
+// 现在卡上带 session/turn/plan：同一窗口的那一轮按「成功 / 写失败 / 一个字没写」分，
+// 别的窗口的卡不替它结账（留着给它的主人），过期就说过期，不冒充「无需写」。
+function settleReflect(workspace, dir, info = {}, now = Date.now()) {
   const pending = readReflectPending(workspace, dir);
   if (!pending) return void 0;
+  const session = typeof info?.session === "string" ? info.session : "";
+  const writes = Math.max(0, Number(info?.writes ?? 0) || 0);
+  const writesOk = Math.max(0, Number(info?.writesOk ?? writes) || 0);
+  const writesFailed = Math.max(0, Number(info?.writesFailed ?? 0) || 0);
+  if (now - pending.t > INCIDENT_WINDOW_MS) {
+    clearReflectPending(workspace, dir);
+    return { ok: void 0, expired: true, kinds: pending.kinds, ageMs: now - pending.t };
+  }
+  if (pending.session !== "" && session !== "" && pending.session !== session) {
+    return { ok: void 0, foreign: true, kinds: pending.kinds, session: pending.session };
+  }
   clearReflectPending(workspace, dir);
-  if (now - pending.t > INCIDENT_WINDOW_MS) return void 0;
-  if (Number(memoryWrites ?? 0) > 0) return { ok: true, kinds: pending.kinds };
-  recordUnfixed(workspace, dir, pending, now);
-  return { ok: false, kinds: pending.kinds, tool: pending.tool };
+  if (writesOk > 0) return { ok: true, kinds: pending.kinds, writes, writesOk };
+  const why = writesFailed > 0 ? "writes-failed" : writes > 0 ? "writes-unknown" : "no-write";
+  recordUnfixed(workspace, dir, { ...pending, why }, now);
+  return { ok: false, kinds: pending.kinds, tool: pending.tool, writes, writesOk, writesFailed, why };
 }
 const REFLECT_EXCERPT_CAP = 3000;
 function reflectLabel(key, fallback) {
@@ -17193,6 +17222,16 @@ ${e.stack ?? ""}` : String(e)}
     const { sawToolCall, sawNonMemory, lastToolName, sawReflect, turnText, userText } = turnInfo;
     if (sawReflect) {
       reflectQueuedTurn.delete(sidTs);
+      // [local-patch 2026-12-13 P153 - issue #2 B10] 反思那一轮自己就是「跟着写」的那一轮：
+      // 它写进去的记忆必须当场算数，不能等下一轮——下一轮没写就把它判成「没跟进」是冤案。
+      const self = settleReflect(ws, resolved.projectDir, { session: sidTs, turn, writes: turnInfo.memoryWrites, writesOk: turnInfo.memoryWritesOk, writesFailed: turnInfo.memoryWriteFails });
+      if (self && (self.ok === true || self.ok === false || self.expired === true)) {
+        try {
+          appendDreamLog(ws, resolved.projectDir, `[${(/* @__PURE__ */ new Date()).toISOString()}] reflect settled-by-reflect-turn ok=${self.ok === true ? "yes" : self.ok === false ? "no" : "expired"} why=${self.why ?? "-"} writes=${self.writes ?? 0} okw=${self.writesOk ?? 0} failed=${self.writesFailed ?? 0}
+`);
+        } catch {
+        }
+      }
       return;
     }
     if (turn !== void 0 && reflectQueuedTurn.get(sidTs) === turn) return;
@@ -17209,10 +17248,10 @@ ${e.stack ?? ""}` : String(e)}
     if (!sawNonMemory && INC.level === 0) return;
     const NEED = reflectNeed(INC, resolved.reflectTurns);
     if (consecutiveToolSteps(sessionEventsOf(agent.session)) < NEED) return;
-    const SETTLED = settleReflect(ws, resolved.projectDir, turnInfo.memoryWrites);
+    const SETTLED = settleReflect(ws, resolved.projectDir, { session: sidTs, turn, writes: turnInfo.memoryWrites, writesOk: turnInfo.memoryWritesOk, writesFailed: turnInfo.memoryWriteFails });
     if (SETTLED && SETTLED.ok === false) {
       try {
-        appendDreamLog(ws, resolved.projectDir, `[${(/* @__PURE__ */ new Date()).toISOString()}] reflect no-followup kinds="${(SETTLED.kinds ?? []).join(",")}"
+        appendDreamLog(ws, resolved.projectDir, `[${(/* @__PURE__ */ new Date()).toISOString()}] reflect no-followup why=${SETTLED.why ?? "-"} kinds="${(SETTLED.kinds ?? []).join(",")}" writes=${SETTLED.writes ?? 0} ok=${SETTLED.writesOk ?? 0} failed=${SETTLED.writesFailed ?? 0}
 `);
       } catch {
       }
@@ -17221,7 +17260,7 @@ ${e.stack ?? ""}` : String(e)}
     const message = buildReflectMessage(ws, turnText, resolved.projectDir, INC, REP);
     if (INC.level >= 2) {
       recordIncident(ws, resolved.projectDir, INC, sidTs);
-      writeReflectPending(ws, resolved.projectDir, INC);
+      writeReflectPending(ws, resolved.projectDir, INC, sidTs, turn);
     }
     if (sendMemoryTurn(agent, message, ws, resolved.projectDir, `reflect sid=${shortSessionId(sidTs)}`)) {
       if (turn !== void 0) {

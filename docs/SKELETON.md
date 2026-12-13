@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.66.0`
 - 入口：`lib/index.js`
-- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 196 支
+- 规模：lib 88 个 JS 文件 · vendor 53 个 · docs 41 份 · 探针 197 支
 
 ## 1. 发布面
 
@@ -23,13 +23,13 @@
 | `lib` | 2 | 311.8 KB |
 | `lib/core` | 17 | 171.1 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1092.3 KB |
+| `lib/macro` | 60 | 1092.7 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 28.0 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1293.0 KB |
-| `vendor/meow-memory` | 2 | 1194.3 KB |
+| `vendor/meow-memory` | 2 | 1197.6 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
 ## 3. 模块清单（lib/**，导出名:行号）
@@ -55,7 +55,7 @@
 | `lib/core/trust.js` | 9.7 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:134` `listTrusted:144` `ensureTrust:187` |
 | `lib/dense/provision.js` | 5.5 | `DENSE_REPO:24` `DENSE_FILES:31` `denseModelReady:40` `pickDenseDir:58` `provisionDense:95` |
 | `lib/index.js` | 51.5 | `name:46` `version:47` `inject:48` `parseCjkWeight:51` `MACRO_DEFAULTS:60` `isVolatileRef:310` `readConfigRoot:318` `Config:341` `resolveConfig:432` `surfaceConfig:457` `apply:465` |
-| `lib/macro/ambient.js` | 18.0 | `AMBIENT_NAME:29` `AMBIENT_ORDER:31` `AMBIENT_MAX_CHARS:33` `AMBIENT_MAX_CHARS_HARD:40` `AMBIENT_TTL_MS:42` `AMBIENT_RULE_MAX:44` `AMBIENT_RULE_CHARS:46` `AMBIENT_PROJECT_MAX:48` `AMBIENT_TODO_MAX:50` `AMBIENT_TODO_CHARS:51` `AMBIENT_TODO_FRESH_DAYS:53` `AMBIENT_TAIL_MARK:55` `AMBIENT_WIDE_CHARS:63` `ambientAllowed:75` `ambientEnabledOf:116` `ambientCharsOf:121` `cutByCodePoint:141` `buildAmbient:171` `createAmbient:315` |
+| `lib/macro/ambient.js` | 18.3 | `AMBIENT_NAME:29` `AMBIENT_ORDER:31` `AMBIENT_MAX_CHARS:33` `AMBIENT_MAX_CHARS_HARD:40` `AMBIENT_TTL_MS:42` `AMBIENT_RULE_MAX:44` `AMBIENT_RULE_CHARS:46` `AMBIENT_PROJECT_MAX:48` `AMBIENT_TODO_MAX:50` `AMBIENT_TODO_CHARS:51` `AMBIENT_TODO_FRESH_DAYS:53` `AMBIENT_TAIL_MARK:55` `AMBIENT_WIDE_CHARS:63` `ambientAllowed:75` `ambientEnabledOf:116` `ambientCharsOf:121` `cutByCodePoint:141` `buildAmbient:171` `createAmbient:315` |
 | `lib/macro/argnotes.js` | 2.2 | `asOfNote:10` `privacyNote:21` `ownerNote:29` `argNotes:40` |
 | `lib/macro/brand.js` | 4.0 | `BRAND_MAP:13` `brandText:33` `nameHints:44` `ORIGINAL_MARK:50` `withNameHints:61` `brandDeep:73` |
 | `lib/macro/bridge.js` | 7.1 | `DEFAULT_TOOL_WAIT_MS:28` `CONTENT_TOOLS:31` `createBridge:43` |
@@ -191,7 +191,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 196 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 197 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -202,14 +202,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 801.5 |
+| `docs/CHANGELOG.md` | 801.6 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 15.8 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 216.2 |
+| `docs/EVAL-CLAIMS.md` | 216.6 |
 | `docs/GLOSSARY.md` | 14.6 |
-| `docs/INTERNAL.md` | 2098.6 |
+| `docs/INTERNAL.md` | 2099.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/MAC.md` | 12.2 |
 | `docs/NEBULA-UI-CONSTRAINTS.md` | 10.9 |

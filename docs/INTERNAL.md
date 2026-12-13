@@ -12,6 +12,8 @@
 
 现在失败就记 `dreamunsent:<sid>`（值带 `g` 前缀——`dream_meta` 是 NUMERIC 亲和，纯数字会被存成整数而 `getDreamMeta` 只认字符串），下一拍先补送同一组，送成才删标记；补送不重复推进租约。`finishDream` / `releaseDream` 都清标记，不会跨窗口误补送。判据 `tools/probe-dream-unsent.mjs` 8 条（D1–D8）。
 
+[P153] 反思待验卡（`reflect-pending.json`）原来只存 `{t,kinds,tool}`：下一轮谁先收尾谁替它结账，而且只数「发出过几次记忆调用」——调用失败也算写过了；反思那一轮本身还被 `sawReflect` 提前返回，它真写进去的记忆根本不算数。现在卡上带 `session` / `turn` / `plan`，结账分「成功 / 写失败（writes-failed）/ 一个字没写（no-write）/ 一个字都没调过也算没写 / 过期（>24h，不记 no-followup）」，别的窗口的卡不替它结账。反思那一轮收尾时当场结自己的卡。判据 `tools/probe-reflect-settle.mjs` 13 条（B10a–B10g）；`tools/probe-ruler.mjs` 加 D7b（三语整理指引必须写「有后继 → stale + 取代句，只有被证伪才 archived」，旧文案一律 archived 会判红）。
+
 
 ## 0.64.0 · 设计层收口：同源边界、遥测读口、按 dataDir 分开的计划任务、AA 对比度（2026-12-13）
 

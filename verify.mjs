@@ -10180,7 +10180,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     JSON.stringify(rep135b),
   )
   M135.writeReflectPending(ws135, dir135, inc135)
-  check('FA 闭环·行为: 反思后真写了记忆 -> 不留痕、清掉待验卡', M135.settleReflect(ws135, dir135, 1)?.ok === true && M135.readReflectPending(ws135, dir135) === undefined)
+  check('FA 闭环·行为: 反思后真写了记忆 -> 不留痕、清掉待验卡', M135.settleReflect(ws135, dir135, { writes: 1, writesOk: 1, writesFailed: 0 })?.ok === true && M135.readReflectPending(ws135, dir135) === undefined)
   const writes135 = M135.scanTurn([{ type: 'assistant/message', data: { message: { content: [{ type: 'tool-call', id: 'w1', name: 'memory_remember' }] } } }])
   check('FA 闭环·行为: 写记忆那一步被单独数出来（判据靠它，不靠文本猜）', writes135.memoryWrites === 1 && writes135.sawNonMemory === false, `writes=${writes135.memoryWrites}`)
 
@@ -10199,13 +10199,13 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     'FA 源码: 闸门先结算上一轮的待验卡，再判这一轮的事故',
-    meowSrc135.includes('const SETTLED = settleReflect(ws, resolved.projectDir, turnInfo.memoryWrites);') &&
+    meowSrc135.includes('const SETTLED = settleReflect(ws, resolved.projectDir, { session: sidTs, turn, writes: turnInfo.memoryWrites, writesOk: turnInfo.memoryWritesOk, writesFailed: turnInfo.memoryWriteFails });') &&
       meowSrc135.indexOf('const SETTLED = settleReflect(') < meowSrc135.indexOf('const REP = incidentRepeatOf(ws, resolved.projectDir, INC);'),
   )
   check(
     'FA 源码: 硬档既记账也留待验卡（没留卡就永远查不出「反思白做」）',
     meowSrc135.includes('recordIncident(ws, resolved.projectDir, INC, sidTs);') &&
-      meowSrc135.includes('writeReflectPending(ws, resolved.projectDir, INC);'),
+      meowSrc135.includes('writeReflectPending(ws, resolved.projectDir, INC, sidTs, turn);'),
   )
 
   const pkg135 = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))

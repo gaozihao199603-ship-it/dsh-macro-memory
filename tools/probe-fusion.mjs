@@ -6648,7 +6648,7 @@ check(
   Meow.writeReflectPending(rjWs, rjDir, rjInc)
   check(
     'RJ14 闭环：反思后真写了记忆 -> 不留痕、清掉待验卡',
-    Meow.settleReflect(rjWs, rjDir, 1)?.ok === true && Meow.readReflectPending(rjWs, rjDir) === undefined,
+    Meow.settleReflect(rjWs, rjDir, { writes: 1, writesOk: 1, writesFailed: 0 })?.ok === true && Meow.readReflectPending(rjWs, rjDir) === undefined,
   )
   const rjKeys = ['incidentRepeat', 'incidentNoFollowup']
   const rjMissing = ['zh', 'en', 'pt-br'].filter((lg) => {

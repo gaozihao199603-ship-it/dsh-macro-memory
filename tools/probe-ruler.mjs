@@ -255,6 +255,14 @@ check(
   'D7 三语的整理指引都写了这一条（≥80% 才算重复，相似只是同话题）',
   slotFiles.every((f) => /≥80%/.test(f) && /archived/.test(f)),
 )
+// [P153 · issue #2 B6] 旧版本一律 archived 的写法会让「已被取代」的结论从检索里消失，
+// 下一轮拿着错的旧方案继续干。三种语言都得先说 stale（有后继）+ 取代句，再说 archived（被证伪）。
+const successorWord = ['已被取代', 'superseded', 'substituído']
+check(
+  'D7b 三语都先写「有后继 → stale + 取代句」，只有被证伪才 archived',
+  slotFiles.every((f, i) => /stale/.test(f) && f.includes(successorWord[i])) &&
+    slotFiles.every((f) => !/绝不要让它们保持active或stale|Never leave those active or stale/.test(f)),
+)
 
 // ── D8/D9：跨轮次的同一句话（0.2.93）─────────────────────────────────────
 // atomic 与 topic 是两次独立的消息。0.2.92 只在「本轮的行」里两两比，于是同一句话一条记成 fact、

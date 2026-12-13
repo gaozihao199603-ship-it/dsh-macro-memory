@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 验收：L0.5「宏记忆 · 现状」快照（lib/macro/ambient.js）。
  *
  * 这一段每轮都会进请求（追加在消息尾部），所以坏法的代价不对称：
@@ -295,6 +295,11 @@ const row = (over = {}) => ({
   check(
     '隐藏账真的喂进 buildAmbient（不是算完丢掉）',
     /hidden:\s*hiddenIds/.test(ambSrc) && /opts\.hidden instanceof Set/.test(ambSrc) && /hiddenHit\(hiddenIds,\s*row\?\.id\)/.test(ambSrc)
+  )
+  // P152 · issue #2 B1：同一个工作区可以配不同的 projectDir，键里不带 dir 时先问的那份会冒充另一份。
+  check(
+    '缓存键带上 projectDir（同一工作区换目录不许串味）',
+    /const key = `\$\{workspace\}\\u0000\$\{dir \?\? ''\}\\u0000/.test(ambSrc)
   )
 }
 

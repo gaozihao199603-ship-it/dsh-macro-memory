@@ -5,7 +5,7 @@ Há aqui algo que você acha que deveria ser arrumado ou atualizado? Se sim, atu
 
 ## Como decidir que algo precisa de atualização — percorra a lista acima entrada por entrada e se pergunte:
 1. Algo foi registrado de forma errada ou unilateral, ficou desatualizado, precisa de informação nova, o usuário mudou de ideia, houve progresso novo? -> Atualize o content prontamente; o armazenamento de memória deve corresponder ao estado mais recente do projeto.
-2. Algum design ou informação foi derrubado, mudado ou provou não funcionar? -> Defina status=archived. Nunca deixe esses como active ou stale. stale significa apenas "finalizado" (um todo concluído, um topic que atingiu seu objetivo), não "inválido"; abordagens e conclusões substituídas que ficam no armazenamento só vão enganar sessões futuras.
+2. Algum design ou informação foi derrubado, mudado ou provou não funcionar? -> Separe em dois casos: (a) **substituído por uma entrada mais nova do mesmo assunto (tem sucessor)** -> status=stale e acrescente "(substituído: <novo id ou título>)" ao corpo; stale significa "finalizado / tem sucessor", o histórico fica; (b) **provado errado, inválido ou não se aplica mais (sem sucessor)** -> status=archived. Mantenha como stale o que ainda tem valor de referência; arquive só o que ficou vazio; abordagens e conclusões substituídas que ficam no armazenamento só vão enganar sessões futuras.
 3. Existem entradas todo concluídas? -> Defina status=stale (que significa done);
 4. Existem entradas erradas, triviais demais, ou que você agora acha que não importam em nada? -> Defina status=archived;
 5. Bugs foram corrigidos, ou lessons deixaram de se aplicar? -> Mude o content, ou defina status=archived;
