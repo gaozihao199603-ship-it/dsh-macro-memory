@@ -707,5 +707,21 @@ const wsD = join(tmp, 'ws-draft')
   check('P58c 正确的 scope 照常出结果（合法路径没被堵）', good.includes('宏记忆｜审计'), good.split('\n')[0].slice(0, 80))
 }
 
+// ── 十、limit 夹值要说出来（P87） ────────────────────────────────────────────
+{
+  const ws87 = join(tmp, 'ws-p87')
+  mkdirSync(ws87, { recursive: true })
+  const { audit } = cleanState()
+  const exec87 = { agent: { session: { header: { cwd: ws87 } } } }
+  const nan = String(await audit.execute({ scope: 'budget', limit: 'abc' }, exec87))
+  check('P87a limit 非数字：说「不是数字」并按默认 12 项', nan.includes('不是数字') && nan.includes('默认 12 项'), nan.split('\n').slice(-1)[0].slice(0, 100))
+  const low = String(await audit.execute({ scope: 'budget', limit: -3 }, exec87))
+  check('P87b limit 负数：说「至少 1 项」', low.includes('至少 1 项'), low.split('\n').slice(-1)[0].slice(0, 100))
+  const high = String(await audit.execute({ scope: 'budget', limit: 999 }, exec87))
+  check('P87c limit 超上限：说「最多 50 项」', high.includes('最多 50 项'), high.split('\n').slice(-1)[0].slice(0, 100))
+  const ok5 = String(await audit.execute({ scope: 'budget', limit: 5 }, exec87))
+  check('P87d 合法 limit 不许多话', !ok5.includes('不是数字') && !ok5.includes('按 5 项算'), ok5.split('\n').slice(-1)[0].slice(0, 100))
+}
+
 console.log(`\n${pass} pass / ${fail} fail`)
 if (fail > 0) process.exitCode = 1
