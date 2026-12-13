@@ -147,6 +147,16 @@ check(
   sid,
 )
 
+// 口径也要有个钉子：workspace 跨工作区扩散是有意的，别把它当泄漏又改回「全挡」。
+const decisionsDoc = fs.readFileSync(at('docs', 'DECISIONS.md'), 'utf8')
+const glossaryDoc = fs.readFileSync(at('docs', 'GLOSSARY.md'), 'utf8')
+check(
+  'P158p D-22 与词表都写清 workspace 不是检索硬边界',
+  /## D-22 [\s\S]{0,400}?workspace/.test(decisionsDoc)
+    && /只有 `private` 是硬边界/.test(decisionsDoc)
+    && /不是检索硬边界/.test(glossaryDoc),
+)
+
 let failed = 0
 for (const one of results) {
   if (!one.ok) failed += 1

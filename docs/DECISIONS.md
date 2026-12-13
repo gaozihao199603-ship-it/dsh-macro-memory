@@ -423,3 +423,18 @@
 - 缩短 ambient 到几百字：降低单次成本，却把「最近写了什么」这条最常被用到的上下文砍掉。
 
 后果：成本随「每轮变化次数」线性增长；缓解手段是缓存键按 workspace + dir + maxChars + hidden 命中时复用（P152 已把 dir 纳入），以及减少无意义重写。
+
+## D-22 星图扩散跨工作区是有意的，可见范围只挡 private
+
+状态：生效（0.67.0，回应 issue #3 口径复核）
+
+背景：P197 实测：A 在 ws1 写一条 `scope:'workspace'` 的记忆，B 在 ws2 用 `memory_search`，星图扩散段把它的正文与节点 id 原样带了出来。`docs/GLOSSARY.md` 把 `workspace` 写成「当前工作区」、`global` 写成「所有工作区」，读起来像 workspace 是检索硬边界；P158 也只挡了别处 private。
+
+决定：保留 `nebula_recall` 的 `crossWorkspace: true`。跨工作区扩散的用途就是「别的项目里真正相关」的记忆；可见范围里只有 `private` 是硬边界（别人的 private 正文、标题、id 都不许出现），`workspace` 与 `global` 都允许参与扩散。`workspace` 的含义是「默认归属、同工作区优先」，不是「跨工作区不可见」。
+
+替代方案与代价：
+
+- 把外来的非 global 行全部并进 hidden：隔离更严，但同一件事在两个项目各写过一条的关联会被彻底切断，星图面板与检索也会给出两套范围，违背「写记忆只有一个真相」。
+- 把星图改成只索引当前工作区：等于关掉跨项目召回，`memory_link path` 与蓝图跨工作区能力一起废掉。
+
+后果：文档必须写清 `workspace` 不是保密边界；需要保密就写 `private`。判定泄漏时，只有「别人的 private 正文 / 标题 / id 出现在回执里」算缺陷；workspace 条目跨工作区出现在扩散段里不算。新增面板或检索出口时，仍然必须把 `exec.visibility.hidden` 传下去（P196 的额度账就是漏了这一传）。

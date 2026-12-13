@@ -40,6 +40,8 @@
 
 一条记忆属于谁：`private`（当前 agent）、`workspace`（当前工作区）、`global`（所有工作区）。
 
+`workspace` 是默认归属与同工作区优先，不是检索硬边界：星图扩散会跨工作区带出 `workspace` 条目（见 `docs/DECISIONS.md` D-22）；只有 `private` 是硬边界，要保密就写 private。
+
 默认：`soul/user` 为 private，其余为 workspace；project 记录通常 workspace，跨项目准则可 global。
 
 ### 旁表（side table）

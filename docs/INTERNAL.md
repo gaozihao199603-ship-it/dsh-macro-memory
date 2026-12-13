@@ -1,3 +1,13 @@
+## P197 · 星图跨工作区带出 workspace 条目：这是设计，不是泄漏（2026-12-14）
+
+**现象。** 夹具 `.analysis/p197e-workspace.mjs`：`storages/workspace.json` 登记 ws1/ws2，A 在 ws1 写一条 `scope:'workspace'`（「周四下午去看鲸」），B 在 ws2 搜同一句，扩散段把正文与 `id: meow:p197e-ws1-…:fact:…` 原样带出来。`docs/GLOSSARY.md:41` 把 `workspace` 写成「当前工作区」，`global` 写成「所有工作区」，读起来像 workspace 是检索硬边界；P158 又只挡了别处 private，于是这一条看着像漏网。
+
+**取舍。** 不改代码，记成 `docs/DECISIONS.md` 的 **D-22**：`nebula_recall` 的 `crossWorkspace: true` 是有意的（INTERNAL 早前也写过「带回来的应是别的项目里真正相关」）；可见范围里只有 `private` 是硬边界，`workspace` / `global` 都允许参与跨工作区扩散。把外来非 global 行全并进 hidden 会切断「同一件事在两个项目各写过一条」的关联，还会让星图面板与检索给出两套范围。
+
+**配套。** `docs/GLOSSARY.md` 的归属段补一句：`workspace` 是默认归属与同工作区优先，不是检索硬边界；要保密写 private。判泄漏时只把「别人的 private 正文 / 标题 / id 出现」算缺陷。新增检索或面板出口时仍必须把 `exec.visibility.hidden` 传下去——P196 的额度账就是漏了这一传。
+
+**判据。** `tools/probe-foreign-private.mjs` 17→18：P158p 读 `docs/DECISIONS.md` 与 `docs/GLOSSARY.md`，要求 D-22 写明「只有 private 是硬边界」、词表写明「不是检索硬边界」。红证：改回不含这两句的文档 → P158p 红；恢复 18/18。
+
 ## P196 · 额度账把别人 private 的标题、id 与注入次数都印出来（2026-12-14）
 
 **病。** `memory_admin(action="budget")` 直接按工作区读全库：`readSpend` 遍历七层、每行带 `id/title/content/hit_count/read_count`，面板原样念标题、`id=`、`22 字/条 × 9 次`，还给出「从没读过：`memory_update(id=…, status="archived")`」的出路建议。A 写的 private fact 在 B 眼里就是一段带 id 的完整账单——`memory_admin` 的 `inject` 面板早就传了 `hidden`，`budget` 这一支漏了。
