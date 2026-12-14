@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P244 · 缺节点失败时把 path / unmute / unlink 都说成「这次静音没有记下」（2026-12-14）
+- 病：`memory_link` 收到星图「找不到这两条记忆」时，外层只看正文命不命中，不看当前 action，固定追加「这次静音没有记下，等一会儿再调一次 memory_link(action="mute")」。`path` 只是查询路径，却被说成静音失败并让用户去 mute；`unmute` 与 `unlink` 同样被误写成静音。
+- 根因：`lib/macro/defs/link.js:311-313` 的 `batch.notes.push(...)` 文案写死了 mute；`link` 的 `runLink` 已把缺节点转成「连线已排队」自定义文案，不会命中正则，其余动作直接把星图原文透传出来。
+- 改法（标 `[local-patch 2026-12-14 P244]`）：新增 `LINK_RETRY_NOTES`，按 `act.name` 取「这次路径还没算出来 / 这次撤销屏蔽没有记下 / 这次断开没有生效 / 这次静音没有记下」，重试提示也用 `action="${act.name}"`；未知 action 兜底「这次没有生效」。
+- 判据：`tools/probe-arg-shape.mjs` 末尾用假星图与 `createLink` 覆盖 P244a–e（251→256）：path / unmute / unlink 各自文案且不含「静音」；mute 保持原样；link 仍回「连线已排队」且不说静音。
+- 红证：stash `lib/macro/defs/link.js` → P244a / P244b / P244c 三红（旧代码统一说静音），恢复后 256/256。
+- 读数：209 支 / **8,400 条断言**。
 ## P243 · private_boost 把布尔 / 数组当数字生效，静默翻转排序（2026-12-14）
 - 病：`vendor/meow-memory/lib/index.js` 的 `privateBoostOf(parsed)` 用 `Number(raw)`：`private_boost:true` 变成 1、`[2]` 变成 2 直接进入 `rankScoped` 的 private 段权重；实测同一查询下默认 1.3 时 private 排第一，给 `true` 后 private 权重降为 1、workspace 直接翻到第一；坏字符串 `"x"` 和越界 `11` 则静默退回默认 1.3，回执一字不提。
 - 改法（标 `[local-patch 2026-12-14 P243]`）：`privateBoostOf` 改用 `coerceNumber(raw)`，只接受数字与非空数字字符串，坏形状/越界回 `SEG_PRIVATE_BOOST`；`memory_search` 出口新增 `boostClampNote` 并并入 note 列表，对 boolean/数组/对象用 `argKind` 说明形状、对坏字符串和越界值说明范围，都写明按默认 1.3 处理。融合层 `lib/macro/defs/search.js` 原本已把 `private_boost` 传给 vendor，无需额外路由。

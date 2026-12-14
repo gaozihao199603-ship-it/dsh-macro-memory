@@ -1057,6 +1057,56 @@ ok(
   p243Good.text.slice(0, 320),
 )
 
+// [local-patch 2026-12-14 P244] 星图回「找不到这两条记忆」时，外层以前不看 action 一律说「这次静音没有记下」。
+// 假星图固定返回缺节点失败文案：link 会转成排队；mute / unmute / unlink / path 各说各的动作。
+const p244Dir = mkdtempSync(join(tmpdir(), 'p244-link-'))
+const p244Fail = 'nebula_link 没做成：找不到这两条记忆：aaaa、bbbb'
+const p244Flow = {
+  meowDir: p244Dir,
+  linkCallMs: 1000,
+  resolveIdDetail: async (id) => ({ kind: 'ok', id: String(id) }),
+  flushLinks: async () => {},
+  tryCall: async (name) => ({ entry: { tool: name }, text: p244Fail }),
+}
+const p244Link = createLink({ flow: p244Flow, meowDir: p244Dir })
+const p244Run = async (action) => {
+  try {
+    return { ok: true, text: String(await p244Link.execute({ action, a: 'aaaa', b: 'bbbb' }, exec)) }
+  } catch (err) {
+    return { ok: false, text: String(err?.message ?? err) }
+  }
+}
+const p244Path = await p244Run('path')
+ok(
+  p244Path.ok && p244Path.text.includes('这次路径还没算出来') && p244Path.text.includes('action="path"') && !p244Path.text.includes('静音'),
+  'P244a path 缺节点失败要说路径没算出来，不许说成静音',
+  p244Path.text.slice(-320),
+)
+const p244Unmute = await p244Run('unmute')
+ok(
+  p244Unmute.ok && p244Unmute.text.includes('这次撤销屏蔽没有记下') && p244Unmute.text.includes('action="unmute"') && !p244Unmute.text.includes('静音'),
+  'P244b unmute 缺节点失败要说撤销屏蔽没记下，不许说成静音',
+  p244Unmute.text.slice(-320),
+)
+const p244Unlink = await p244Run('unlink')
+ok(
+  p244Unlink.ok && p244Unlink.text.includes('这次断开没有生效') && p244Unlink.text.includes('action="unlink"') && !p244Unlink.text.includes('静音'),
+  'P244c unlink 缺节点失败要说断开没生效，不许说成静音',
+  p244Unlink.text.slice(-320),
+)
+const p244Mute = await p244Run('mute')
+ok(
+  p244Mute.ok && p244Mute.text.includes('这次静音没有记下') && p244Mute.text.includes('action="mute"'),
+  'P244d mute 缺节点失败仍说静音没记下（正对照）',
+  p244Mute.text.slice(-320),
+)
+const p244LinkOut = await p244Run('link')
+ok(
+  p244LinkOut.ok && p244LinkOut.text.includes('连线已排队') && !p244LinkOut.text.includes('静音'),
+  'P244e link 缺节点走排队、不许说静音没记下（正对照）',
+  p244LinkOut.text.slice(-320),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
