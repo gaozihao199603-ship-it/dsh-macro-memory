@@ -1,5 +1,14 @@
 # 内部日志（INTERNAL）
 
+## P260 · 星图回退本地时，k 被夹值 / 坏形状仍说「按你给的 k」（2026-12-15）
+
+- 病：`memory_search({mode:"graph", query:"鲸鱼", k:true})` 在空图/星图缺席回退本地时，本地引擎回执说「k 给的是 boolean…按默认的 10 条处理」，模式尾注同时说「按你给的 k 取的结果」；`k:99` 被夹到 50（或 1–50 上限）也照说「按你给的 k」。`k:null` 还会冒「k 这次真的用上了」。
+- 根因：`lib/macro/defs/search.js` `modeNotes()` 在 `flags.graphFellBack` 为真且 `args.k !== undefined` 时，无条件输出旧句；没有按本地引擎的 `coerceNumber` / 1–50 夹值 / 四舍五入规则算实际值，也没把 `null` 当没给。
+- 改法（标 `[local-patch 2026-12-15 P260]`）：新增 `localKUsed(raw)` 按本地规则归一出实际条数；`modeNotes()` 的 graph / bridge `k` 条件加 `args.k !== null`，回退分支改成「按本地实际用的 k=${...} 条取的结果」。
+- 判据：`tools/probe-fusion.mjs` AW 块新增 P260a–d（821→825）：k:true 回 k=10、k:99 回 k=50、k:3 回 k=3，均不再说「按你给的 k」；k:null 不冒「用上了」。
+- 红证：`git stash push -- lib/macro/defs/search.js` → 4 FAILURE(S)（P260a–d 全红），恢复后 825/825 ALL PASS。
+- 读数：209 支 / **8,476 条断言**。
+
 ## P259 · 非字符串 id 写错模式时静默丢掉，连「没用上」都不说（2026-12-15）
 
 - 病：`memory_search({query:"…", id:5})` 正常返回本地结果，完全不提 id 没用上；`id:true` / `id:[1]` / `id:{x:1}` 同样沉默；同样位置给字符串 `id:"abc"` 反而有「id 只在 mode=similar 里当基准（这一问是 local）」尾注。graph / bridge 模式同样。

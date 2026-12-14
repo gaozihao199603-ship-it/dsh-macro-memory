@@ -5704,6 +5704,39 @@ check(
         r.text.split('\n').slice(-1)[0].slice(0, 110),
       )
     }
+    // ── P260: 星图回退本地时，k 被归一后不许再说「按你给的 k」 ──
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'graph', query: '泡泡', k: true })
+      check(
+        'P260a graph 回退本地且 k 形状坏时，说实际用了 k=10、不说「按你给的 k」',
+        r.text.includes('k 这次真的用上了') && r.text.includes('k=10') && !r.text.includes('按你给的 k'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'empty' }, { mode: 'graph', query: '泡泡', k: 99 })
+      check(
+        'P260b 空图回退本地且 k 超上限时，说实际用了 k=50、不说「按你给的 k」',
+        r.text.includes('k 这次真的用上了') && r.text.includes('k=50') && !r.text.includes('按你给的 k'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'graph', query: '泡泡', k: 3 })
+      check(
+        'P260c 正常 k 回退本地时，如实说按本地实际用的 k=3 条取的结果',
+        r.text.includes('按本地实际用的 k=3 条取的结果'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'graph', query: '泡泡', k: null })
+      check(
+        'P260d k:null 等于没给，不冒「k 这次真的用上了」',
+        !r.text.includes('k 这次真的用上了') && !r.text.includes('k 这次没参与'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
   }
 
   // ── AX. 相似模式的那张表：只认 id / k / content_max，别的参数不许沉默（0.2.67）──
