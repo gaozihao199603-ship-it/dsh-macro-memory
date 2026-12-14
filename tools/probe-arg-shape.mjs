@@ -49,6 +49,28 @@ ok(
   'P250a sources 空图显示 0 会话且不印 undefined', p250Sources.text.slice(0, 400),
 )
 
+// [local-patch 2026-12-15 P252] 空数组 / [""] 的 String() 是空串，会绕过 P187 的形状说明当成没给。
+const p252HygEmpty = await call('memory_admin', { action: 'hygiene', limit: [] })
+ok(
+  p252HygEmpty.ok && p252HygEmpty.text.includes('limit 给的是 数组（0 项）') && p252HygEmpty.text.includes('默认 6') && p252HygEmpty.text.includes('星图里还没有节点'),
+  'P252a 空图 hygiene limit:[] 仍说明数组按默认 6 算', p252HygEmpty.text.slice(0, 400),
+)
+const p252HygBlank = await call('memory_admin', { action: 'hygiene', limit: [''] })
+ok(
+  p252HygBlank.ok && p252HygBlank.text.includes('limit 给的是 数组（1 项）') && p252HygBlank.text.includes('默认 6') && p252HygBlank.text.includes('星图里还没有节点'),
+  'P252b 空图 hygiene limit:[""] 同样说明数组形状', p252HygBlank.text.slice(0, 400),
+)
+const p252StatsEmpty = await call('memory_admin', { action: 'stats', hubs: [] })
+ok(
+  p252StatsEmpty.ok && p252StatsEmpty.text.includes('hubs 给的是 数组（0 项）') && p252StatsEmpty.text.includes('默认 10'),
+  'P252c 空图 stats hubs:[] 仍说明数组按默认 10 算', p252StatsEmpty.text.slice(0, 400),
+)
+const p252BlankStr = await call('memory_admin', { action: 'hygiene', limit: '' })
+ok(
+  p252BlankStr.ok && p252BlankStr.text.includes('记忆体检') && !p252BlankStr.text.includes('不是数字'),
+  'P252d 空字符串仍按没给处理（正对照）', p252BlankStr.text.slice(0, 300),
+)
+
 const wrote = await call('memory_remember', {
   content: 'P149 甲：参数形状不对时要说清，不许说成没给', project: 'shape149', importance: 2, keywords: ['p149', 'shape'],
 })
@@ -200,6 +222,8 @@ const nbShapeNum = nb('limit', 5, { min: 1, max: 20, def: 6, int: true })
 ok(nbShapeNum.value === 5 && nbShapeNum.note === '', 'P187c 真数字照办且不多话（正对照）', JSON.stringify(nbShapeNum))
 const nbShapeZero = nb('min_weight', 0, { min: 0, max: 1, def: 0.5 })
 ok(nbShapeZero.value === 0 && nbShapeZero.note === '', 'P187d 权重给 0 照办 0（正对照）', JSON.stringify(nbShapeZero))
+const nbShapeEmptyArr = nb('limit', [], { min: 1, max: 20, def: 6, int: true })
+ok(nbShapeEmptyArr.value === 6 && nbShapeEmptyArr.note.includes('数组（0 项）'), 'P252e numParam 空数组不再当成没给', JSON.stringify(nbShapeEmptyArr))
 
 // [local-patch 2026-12-14 P188] importance:true、supersedes:5 都被静默吞掉。
 const impTrue = await call('memory_remember', { content: 'P188 重要性布尔', project: 'p188', keywords: ['甲'], importance: true })

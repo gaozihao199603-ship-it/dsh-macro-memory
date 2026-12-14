@@ -1,6 +1,15 @@
 # 内部日志（INTERNAL）
 
 
+## P252 · 星图 numParam 把空数组当成没给（2026-12-15）
+
+- 病：`memory_admin({action:"hygiene", limit: []})` 与 `memory_admin({action:"hygiene", limit: [""]})`、`memory_admin({action:"stats", hubs: []})` 的空图回执没有一句形状说明，默认值被静默使用——`limit: []` 按 6、`hubs: []` 按 10 算，而 P187 本应对数组说「数组（0 项）」。
+- 根因：`vendor/dsh-memory-nebula/lib/index.js:79-85` 的 `numParam` 在类型检查前先做 `String(raw).trim() === ''` 早退；空数组和 `[""]` 的 `String()` 都是空串，P187 的布尔 / 数组 / 对象分支根本没机会执行。
+- 改法（标 `[local-patch 2026-12-15 P252]`）：先判 `undefined` / `null`，再执行 P187 的布尔 / 数组 / 对象形状检查，最后才把空字符串当作「没给」早退；空字符串仍按缺省处理，合法数字与越界 / 小数说明不变。
+- 判据：`tools/probe-arg-shape.mjs` 空图阶段加 P252a–d（hygiene `limit: []` / `[""]`、stats `hubs: []` 都说「数组（N 项）」「按默认」，空字符串正对照不多嘴），P187 块后加 P252e 直接检查 `numParam` 返回 `{ value: 6, note: 含「数组（0 项）」 }`（281→286）。
+- 红证：`git stash push -- vendor/dsh-memory-nebula/lib/index.js` → P252a/b/c/e 四红，恢复后 286/286。
+- 读数：209 支 / **8,438 条断言**。
+
 ## P251 · graph / bridge / similar 静默忽略不适用于该模式的参数（2026-12-15）
 
 - 病：`memory_search({mode:"similar", min_rel:0.9, dedupe:false, abstract:false})`、`mode:"bridge", entity:false`、`mode:"graph", query:"x", min_rel:0.9` 等只回结果，不说明这些参数没有参与；bridge / similar / local 收到 `entity` / `dynamic_hops` 也静默丢掉；`LOCAL_ONLY_PARAMS` 只列了最早的几项（少 `min_rel` / `dedupe` / `pack` / `band_keep` / `rrf` / `private_boost` / `abstract`）。

@@ -77,12 +77,14 @@ function pad(text, width) {
  * @returns {{value:number, note:string}} note 为空 = 不需要解释
  */
 function numParam(name, raw, { min, max, def, int = false }) {
-  if (raw === void 0 || raw === null || String(raw).trim() === '') return { value: def, note: '' }
+  if (raw === void 0 || raw === null) return { value: def, note: '' }
   // [local-patch 2026-12-14 P187] Number(true)=1、Number(['3'])=3：布尔和数组以前被当成数字照办。
   if (typeof raw === 'boolean' || Array.isArray(raw) || typeof raw === 'object') {
     const desc = Array.isArray(raw) ? `数组（${raw.length} 项）` : typeof raw === 'boolean' ? `布尔值（${raw}）` : '对象'
     return { value: def, note: `${name} 给的是 ${desc}，不是数字——这次按默认 ${def} 算，不是你给的那个值。` }
   }
+  // [local-patch 2026-12-15 P252] 空数组 / [""] 的 String() 是空串，先按「没给」早退会绕过形状说明。
+  if (String(raw).trim() === '') return { value: def, note: '' }
   const n = Number(raw)
   if (!Number.isFinite(n)) {
     return { value: def, note: `${name} 给的是「${String(raw)}」，不是数字——这次按默认 ${def} 算，不是你给的那个值。` }
