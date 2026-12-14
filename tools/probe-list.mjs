@@ -231,6 +231,28 @@ const base = { workspace, dir, now: NOW }
   check('P10e 正常值不许多话（days=7 没有夹值说明）', !fine.includes('按 7 天算') && !fine.includes('没生效'), fine.split('\n').slice(-1)[0])
 }
 
+// ── P258 list 模式的 limit 是 k 的备用分页名：要给 schema、要让位说明、报错要叫对名字 ─────
+{
+  const exec = { agent: { session: { header: { cwd: workspace } } } }
+  const tool = createSearch({ flow: { async flushLinks() {}, async call() { throw new Error('list 模式不该调用检索') }, async tryCall() { throw new Error('list 模式不该调用星图') } }, config: {}, meowDir: () => dir, rerankState: () => null, denseState: () => null })
+  const run = (args) => tool.execute({ mode: 'list', project: 'alpha', ...args }, exec)
+  const limDesc = tool.parameters.properties.limit.description
+  const kDesc = tool.parameters.properties.k.description
+  check('P258a limit 说明写明 list 模式未给 k 时兼作每页条数', limDesc.includes('list') && limDesc.includes('k'), limDesc)
+  check('P258b k 说明写明 list 模式 k 优先于 limit', kDesc.includes('list') && kDesc.includes('limit'), kDesc)
+  const both = await run({ k: 2, limit: 1 })
+  check('P258c k 和 limit 同时给：按 k 分页并说 limit 没用上', both.includes('第 1–2 条') && both.includes('k 和 limit 都给了') && both.includes('limit 这次没用上'), both.split('\n').slice(-2).join(' / '))
+  const bothBad = await run({ k: 2, limit: true })
+  check('P258d k 在时坏形状的 limit 不参与分页，仍须说明它没用上', bothBad.includes('第 1–2 条') && bothBad.includes('limit 这次没用上') && bothBad.includes('k 和 limit 都给了'), bothBad.split('\n').slice(-2).join(' / '))
+  let limErr = ''
+  try { await run({ limit: true }) } catch (e) { limErr = String(e?.message ?? e) }
+  check('P258e 只给 limit 时坏形状报错要叫 limit，不叫 k', limErr.includes('limit 要给成数字') && limErr.includes('boolean') && !limErr.includes('k 要给成数字'), limErr)
+  const limOk = await run({ limit: 2 })
+  check('P258f 只给 limit 正常分页，不多话', limOk.includes('第 1–2 条') && !limOk.includes('没用上') && !limOk.includes('给的是「2」'), limOk.split('\n')[0])
+  const ignoredNote = await run({ limit: 2, dedupe: false })
+  check('P258g ignored 说明把 limit 备用名和 k 一起讲清', ignoredNote.includes('每页条数（k，未给时用 limit）') && ignoredNote.includes('dedupe'), ignoredNote.split('\n').slice(-1)[0])
+}
+
 // ── P11 标题/首句按码点截断：不能让 emoji 变成半个代理对 ───────────────
 {
   const loneHigh = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/

@@ -1,5 +1,14 @@
 # 内部日志（INTERNAL）
 
+## P258 · list 模式的 limit 备用分页名未说明，坏形状还被错报成 k（2026-12-15）
+
+- 病：`memory_search({mode:"list", limit:2})` 实际按 2 条分页，但 `limit` 的 schema 只说 graph/bridge 用；`k:2, limit:4` 按 k 列 2 条且回执不提 limit 被忽略（`limit:true` 也一样静默）；只给 `limit:true` 时报错却写「k 要给成数字」。
+- 根因：`lib/macro/list.js` 的 `listPage()` 用 `opts.k ?? opts.limit` 取分页数，但 `numberArg` 的参数名写死为 `k`，schema 与 `listModeNotes` 都没把 limit 当备用名记录。
+- 改法（标 `[local-patch 2026-12-15 P258]`）：`listPage` 先判 `kGiven`，未给 k 时用 limit 并用 `limit` 作为报错名；`NUMBER_UNITS` 补 limit；`listModeNotes` 在两者同时给时追加「按 k 分页，limit 这次没用上」，夹值说明仍按实际使用的名字，ignored 尾注改成「每页条数（k，未给时用 limit）」；`search.js` 的 `k` / `limit` schema 写明 k 优先与 limit 备用分页。
+- 判据：`tools/probe-list.mjs` 新增 P258a–g（45→51）：schema 两处描述、同时给 k/limit 的让位说明、k 在时坏形状 limit 仍照常分页并说明、只给 limit:true 的报错点名 limit、正常 limit 分页不多话、ignored 尾注含备用名。
+- 红证：`git stash push -- lib/macro/list.js lib/macro/defs/search.js` → `45 passed, 6 failed`（P258a/b/c/d/e/g 红，P258f 正对照绿），恢复后 51/51。
+- 读数：209 支 / **8,469 条断言**。
+
 ## P257 · 短项目上 group / limit 被早退吞掉，索引参数也不说明（2026-12-15）
 
 - 病：项目小到原文装得下时，`memory_project({project:"proj", group:"structure"})` 仍列出 `decisions`，`limit:1` 也不截；`project:"*"` 索引分支带 `group/limit/budget` 时没有任何说明。合法但空的组在短文上会落进「连一条目录都排不下」，把「这组本来就没有」说成预算问题。
