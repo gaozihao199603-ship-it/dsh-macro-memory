@@ -968,5 +968,53 @@ const wsD = join(tmp, 'ws-draft')
   )
 }
 
+// ── 十四、没有「未扫」时 limit=1 也不许把唯一一格让给汇总（P274） ─────────────
+// 库不超过扫描上限、命中 3 条、limit=1：没有「未扫」占位，但为「未列命中」让位的 pop
+// 会把唯一那条 high 命中也删掉，最后只列一条「命中 3 条、已列 0 条」的 low 汇总。
+{
+  const ws274 = join(tmp, 'ws-p274')
+  mkdirSync(join(ws274, '.dsh-meow'), { recursive: true })
+  const { DatabaseSync } = await import('node:sqlite')
+  const db274 = new DatabaseSync(join(ws274, '.dsh-meow', 'memory.db'))
+  db274.exec('CREATE TABLE fact (id TEXT PRIMARY KEY, status TEXT, content TEXT, updated_at INTEGER, project TEXT)')
+  const ins274 = db274.prepare('INSERT INTO fact (id, status, content, updated_at, project) VALUES (?, ?, ?, ?, ?)')
+  db274.exec('BEGIN')
+  ins274.run('facthit0001', 'active', '第一条密钥：ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 9003, 'proj')
+  ins274.run('facthit0002', 'active', '第二条密钥：sk-proj-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 9002, 'proj')
+  ins274.run('facthit0003', 'active', '第三条密钥：ghp_9876543210ZYXWVUTSRQPONMLKJIHGFEDC', 9001, 'proj')
+  db274.exec('COMMIT')
+  db274.close()
+
+  const { audit } = cleanState()
+  const exec274 = { agent: { session: { header: { cwd: ws274 } } } }
+  const out274 = String(await audit.execute({ scope: 'secret', limit: 1 }, exec274))
+  const f274 = jsonOf(out274)?.findings ?? []
+  check(
+    'P274a limit=1 且没有未扫条目时，仍先列高等级密钥命中，不只留 low 汇总',
+    f274.length === 1 &&
+      f274[0]?.code === 'secret_in_memory' &&
+      f274[0]?.severity === 'high' &&
+      /facthit0001/.test(String(f274[0]?.evidence)) &&
+      /命中 3 条；已列 1 条；未列 2 条/.test(String(f274[0]?.evidence)),
+    JSON.stringify(f274.map((x) => `${x.severity}:${x.code}·${x.evidence}`)),
+  )
+  check(
+    'P274b 这一条命中同时交代未列 2 条，总数仍是「共 1 项」',
+    /另有 2 条命中没列/.test(String(f274[0]?.detail)) &&
+      /另有 2 条命中未列/.test(String(f274[0]?.verifyBy)) &&
+      out274.includes('共 1 项'),
+    `${f274[0]?.detail}｜${f274[0]?.verifyBy}｜${out274.split('\n').find((x) => x.includes('只读诊断')) ?? ''}`,
+  )
+  const out274c = String(await audit.execute({ scope: 'secret', limit: 3 }, exec274))
+  const f274c = jsonOf(out274c)?.findings ?? []
+  check(
+    'P274c limit=3 正对照：三条 high 全部列出，没有截断汇总',
+    f274c.length === 3 &&
+      f274c.every((x) => x.code === 'secret_in_memory' && x.severity === 'high') &&
+      !f274c.some((x) => x.code === 'secret_hits_capped'),
+    JSON.stringify(f274c.map((x) => `${x.severity}:${x.code}·${x.evidence}`)),
+  )
+}
+
 console.log(`\n${pass} pass / ${fail} fail`)
 if (fail > 0) process.exitCode = 1

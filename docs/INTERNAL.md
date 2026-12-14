@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P274 · secret 审计 limit=1 且无未扫时把唯一 high 命中挤没（2026-12-15）
+- 病：`memory_audit({scope:"secret",limit:1})` 在 `out.length>1`、`unseen=0` 时只剩一条 low `secret_hits_capped`（命中 3 条；已列 0 条；未列 3 条），high 的密钥命中一条都看不到；抬头仍写「共 1 项」。
+- 根因：`lib/macro/defs/audit.js` 的 `capScopeFindings` 保护逻辑 `if (dropped > 0 && kept.length + reserved >= limit && kept.length > 0) { kept.pop(); ... }` 在 limit=1、unseen=0 时把唯一的 high 命中 pop 成空，再补一条 low 汇总；P265/P266 只覆盖了 `unseen>0` 的 limit=1/2。
+- 改法（[local-patch 2026-12-15 P274]）：在 P266 分支后新增 `unseen === 0 && limit === 1 && out.length > 1` 分支，复制 `out[0]`，在 `detail` 追加「命中 N 条，只列了前 1 条，另有 N-1 条命中没列」，`evidence` 追加「命中 N 条；已列 1 条；未列 N-1 条」，`verifyBy` 追加「另有 N-1 条命中未列，limit 调到 50 可查看更多」，只返回这一条。
+- 判据：`tools/probe-audit.mjs` 末尾新增 P274 夹具（3 条 fact 密钥、无超限）与 P274a–c（96→99）：a limit=1 只 1 条且为 high `secret_in_memory`、evidence 含 facthit0001 与「命中 3 条；已列 1 条；未列 2 条」；b detail 含「另有 2 条命中没列」、verifyBy 含「另有 2 条命中未列」、抬头「共 1 项」；c limit=3 正对照三条 high 全列、无 capped 汇总。红证：撤回 `audit.js` 后 P274a/b 红、P274c 绿（97 pass / 2 fail），恢复后 99/99。总 **209 支 / 8,547 条断言**。
+
+
 ## P273 · 项目全景 limit 截断后总数也被截小、与画像打架（2026-12-15）
 - 病：`memory_project({limit:1, profile:false})` 把真实「结构 2 条 / 全文 3 条」说成「§ 结构 1 条」「原文 2 条」，且不说明 limit 截掉多少；画像路径写「体检 active 3 条（结构 2 / 决策 1）」，明细却只报结构 1 条 / 原文 2 条。
 - 根因：`lib/macro/defs/project.js` 的嵌套 `pickGroups()` 先按 `perGroup` 对每组 `list.slice(0, perGroup)`，`compactProject` 再用切后的列表长度当该组总数与 total。
