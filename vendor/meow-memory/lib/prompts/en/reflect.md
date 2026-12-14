@@ -6,7 +6,9 @@ Look back over your chat history. A [Latest turn excerpt] is appended at the end
 2. [Connection spot-check | lightweight] Only look at neighbors injected this turn, or neighbors you just read; do not scan the whole graph. If a neighbor is marked " · 未沾词" or its body clearly contradicts the current topic, cut that wrong edge with memory_link(action="mute", a=<source id>, b=<neighbor id>); at most one. If it is merely irrelevant this turn, merely similar, or the evidence is thin, leave it alone — cut the edge, not the memory.
 3. Were you corrected by the user? Were you praised? Did you hit any pitfalls, and how did you solve them in the end? Store these as lesson memories.
 - Record your mistakes, but also your own excellent performances, the pitfalls you hit, and how you cleverly solved the problems in the end.
-- A lesson about a mistake must be brief but cover four things: (1) symptom — how it was noticed; (2) root cause; (3) the correct procedure next time — what to check first, which check to run, how to block it; (4) how to notice it earlier next time.
+- A lesson about a mistake must read like a procedure to follow next time. Keep it brief and cover four things: (1) symptom — how it was noticed and what evidence; (2) root cause — the real cause, not just the error text; (3) the correct procedure next time — what to check first, in what order, which check/command to run first, where to block it; (4) early detection and verification — what signal should raise alarm, how to prove it is fixed. Only write what has evidence; guesses are not lessons.
+- Good practices go into lessons too: reusable steps plus when they apply and when they do not.
+- Before writing a lesson, memory_search for an existing one: if it exists, use memory_update (patch/append) to extend or correct it instead of adding duplicates; when a procedure is overturned, update or mark the old entry stale.
 - If it is something the user corrected, keep the corrected flag;
 4. Add entries at your discretion when any of these apply:
 - Did the user state a communication / working / coding preference? -> Global preferences go in user; project-specific ones go in project.
