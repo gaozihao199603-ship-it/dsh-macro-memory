@@ -10778,11 +10778,12 @@ function scopeOfRow(id, book) {
   return "workspace";
 }
 
+// [local-patch 2026-12-14 P243] private_boost 只认 number / 数字字符串；布尔与数组经 Number() 会变成 1 / 2 生效。
 function privateBoostOf(parsed) {
   const raw = parsed?.private_boost;
   if (raw === void 0 || raw === null || raw === "") return SEG_PRIVATE_BOOST;
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n < 0 || n > 10) return SEG_PRIVATE_BOOST;
+  const n = coerceNumber(raw);
+  if (n === void 0 || n < 0 || n > 10) return SEG_PRIVATE_BOOST;
   return n;
 }
 
@@ -12278,6 +12279,17 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
             : `min_rel 给的是 ${argKind(parsed.min_rel)}，不是数字（要给成 0–1 的比例）——这次按默认的 ${minRel} 处理，不是你给的那个值。`)
           : `min_rel 给的是「${String(parsed.min_rel)}」，不在 0–1 里，这次按 ${minRel} 处理。`)
         : "";
+      // [local-patch 2026-12-14 P243] private_boost 给成布尔 / 数组 / 越界值时也说明按默认算，别静默改排序。
+      const boostRaw = coerceNumber(parsed.private_boost);
+      const boostGiven = argGiven(parsed.private_boost);
+      const boostClamped = boostGiven && (boostRaw === void 0 || boostRaw < 0 || boostRaw > 10);
+      const boostClampNote = boostClamped
+        ? (boostRaw === void 0
+          ? (typeof parsed.private_boost === "string"
+            ? `private_boost 给的是「${String(parsed.private_boost)}」，不是数字，这次按默认的 ${SEG_PRIVATE_BOOST} 处理。`
+            : `private_boost 给的是 ${argKind(parsed.private_boost)}，不是数字（要给成 0–10 的比例）——这次按默认的 ${SEG_PRIVATE_BOOST} 处理，不是你给的那个值。`)
+          : `private_boost 给的是「${String(parsed.private_boost)}」，不在 0–10 里，这次按默认的 ${SEG_PRIVATE_BOOST} 处理。`)
+        : "";
       let rows = statusDead ? [] : levels.flatMap((lv) => {
         if (asOfOn) return db.list(lv); // 历史查询不能只看“现在活着”的：当时活着、现在归档的也要能回溯。
         if (statusList.includes("all")) return db.list(lv);
@@ -12755,7 +12767,7 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
       const asOfNote = asOfOn
         ? `as_of=${new Date(asOfMs).toISOString()}：下面是这个时刻生效的版本（不是现在的库）。之后被改过、被取代的内容不会出现在这里；要看完整版本链用 memory_admin(action="why", id="…")。`
         : "";
-      const note = [plain, docNote, guardNote, gateNote, weakShown, levelNote, scopeNote, statusNote, daysNote, kNote, cmNote, relNote, rescueNote, bandNote, liftNote, histNote, relClampNote, dedupeNote, statusDownNote, stripNote, asOfNote].filter((s) => s.length > 0).join("\n");
+      const note = [plain, docNote, guardNote, gateNote, weakShown, levelNote, scopeNote, statusNote, daysNote, kNote, cmNote, relNote, rescueNote, bandNote, liftNote, histNote, relClampNote, boostClampNote, dedupeNote, statusDownNote, stripNote, asOfNote].filter((s) => s.length > 0).join("\n");
       const resp = {
         note,
         hits: shownHits.map((h) => {

@@ -1018,6 +1018,45 @@ ok(
   p242One.text.slice(0, 500),
 )
 
+// [local-patch 2026-12-14 P243] private_boost 曾用 Number() 把 true / [2] 变成 1 / 2 生效，
+// 排序当场翻转却不回一词；现在只认数字或数字字符串，坏形状/越界按默认 1.3 并说明。
+const p243Priv = await call('memory_remember', { content: 'P243 鲸歌一号 抹香鲸的远航记录', scope: 'private', project: 'shape243', keywords: ['鲸歌', '远航', '抹香鲸'], importance: 2 })
+const p243Work = await call('memory_remember', { content: 'P243 鲸歌二号 蓝鲸的远航记录', scope: 'workspace', project: 'shape243', keywords: ['鲸歌', '远航', '蓝鲸'], importance: 2 })
+const p243PrivId = /id=([0-9a-z-]+)/.exec(p243Priv.text)?.[1] ?? ''
+const p243WorkId = /id=([0-9a-z-]+)/.exec(p243Work.text)?.[1] ?? ''
+ok(p243Priv.ok && p243Work.ok && p243PrivId !== '' && p243WorkId !== '', 'P243 前置：写入 private / workspace 两条同题记忆', p243Priv.text.slice(0, 160))
+const p243True = await call('memory_search', { query: '鲸歌 远航', project: 'shape243', k: 2, expand: false, private_boost: true })
+ok(
+  p243True.ok && p243True.text.includes('private_boost 给的是 boolean') && p243True.text.includes('按默认的 1.3 处理')
+    && p243True.text.indexOf(p243PrivId) >= 0 && p243True.text.indexOf(p243PrivId) < p243True.text.indexOf(p243WorkId),
+  'P243a private_boost:true 要说明形状并按默认 1.3，不许静默无偏置翻转排序',
+  p243True.text.slice(0, 420),
+)
+const p243Arr = await call('memory_search', { query: '鲸歌 远航', project: 'shape243', k: 2, expand: false, private_boost: [2] })
+ok(
+  p243Arr.ok && p243Arr.text.includes('private_boost 给的是 array(1)') && p243Arr.text.includes('按默认的 1.3 处理'),
+  'P243b private_boost:[2] 要说明形状并按默认 1.3（不许当 2 生效）',
+  p243Arr.text.slice(0, 320),
+)
+const p243Huge = await call('memory_search', { query: '鲸歌 远航', project: 'shape243', k: 2, expand: false, private_boost: 11 })
+ok(
+  p243Huge.ok && p243Huge.text.includes('private_boost 给的是「11」') && p243Huge.text.includes('不在 0–10 里'),
+  'P243c private_boost:11 越界要说并按默认 1.3（不许静默退回）',
+  p243Huge.text.slice(0, 320),
+)
+const p243Bad = await call('memory_search', { query: '鲸歌 远航', project: 'shape243', k: 2, expand: false, private_boost: 'x' })
+ok(
+  p243Bad.ok && p243Bad.text.includes('private_boost 给的是「x」') && p243Bad.text.includes('不是数字'),
+  'P243d private_boost:"x" 要说不是数字（不许静默退回）',
+  p243Bad.text.slice(0, 320),
+)
+const p243Good = await call('memory_search', { query: '鲸歌 远航', project: 'shape243', k: 2, expand: false, private_boost: '2' })
+ok(
+  p243Good.ok && !p243Good.text.includes('private_boost 给的是') && p243Good.text.indexOf(p243PrivId) >= 0 && p243Good.text.indexOf(p243PrivId) < p243Good.text.indexOf(p243WorkId),
+  'P243e 数字字符串 private_boost:"2" 照常生效且不许多话（正对照）',
+  p243Good.text.slice(0, 320),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P243 · private_boost 把布尔 / 数组当数字生效，静默翻转排序（2026-12-14）
+- 病：`vendor/meow-memory/lib/index.js` 的 `privateBoostOf(parsed)` 用 `Number(raw)`：`private_boost:true` 变成 1、`[2]` 变成 2 直接进入 `rankScoped` 的 private 段权重；实测同一查询下默认 1.3 时 private 排第一，给 `true` 后 private 权重降为 1、workspace 直接翻到第一；坏字符串 `"x"` 和越界 `11` 则静默退回默认 1.3，回执一字不提。
+- 改法（标 `[local-patch 2026-12-14 P243]`）：`privateBoostOf` 改用 `coerceNumber(raw)`，只接受数字与非空数字字符串，坏形状/越界回 `SEG_PRIVATE_BOOST`；`memory_search` 出口新增 `boostClampNote` 并并入 note 列表，对 boolean/数组/对象用 `argKind` 说明形状、对坏字符串和越界值说明范围，都写明按默认 1.3 处理。融合层 `lib/macro/defs/search.js` 原本已把 `private_boost` 传给 vendor，无需额外路由。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P243 前置及 P243a–e（245→251）：种 private / workspace 两条同题记忆，`true` 要写形状并按默认 1.3 且 private 仍排前、`[2]` 写 `array(1)`、`11` 写越界、`"x"` 写不是数字；`"2"` 合法数字字符串不许多话且顺序正常。
+- 红证：stash `vendor/meow-memory/lib/index.js` → P243a–d 四条红（旧代码静默把 true 当 1 使 private 翻到第二位，且无说明），恢复后 251 条 ALL PASS；`probe-rrf`、`probe-fusion` 亦通过。
+- 读数：209 支 / **8,395 条断言**。
 ## P242 · context 回执说按 0 算，实际却铺开了 1 / 2 条邻居（2026-12-14）
 - 病：`memory_search` 的 `context:true` / `context:[2]` 让 `contextClampNote` 回「这次没铺开邻居（按 0 算）」，但 `localArgs` 仍把原值交给 vendor；`vendor/meow-memory/lib/index.js:12571` 的 `Number(parsed.context ?? 0)` 把 true 变 1、[2] 变 2，实际铺出了相邻邻居，回执和结果互相矛盾。
 - 改法（标 `[local-patch 2026-12-14 P242]`）：`lib/macro/defs/search.js` 新增 `contextValueOf(raw)`，布尔 / 数组 / 对象返回 0；主本地检索与星图空图 / 缺席回退的 `localArgs` / `fallbackArgs` 均用 `context: contextValueOf(args.context)`。合法数字与数字字符串仍原样传给上游。
