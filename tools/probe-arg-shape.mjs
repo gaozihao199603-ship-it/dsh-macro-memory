@@ -534,6 +534,25 @@ const recLinksArr = await call('memory_remember', { content: 'P221 数组空链�
 const recLinksOk = await call('memory_search', { query: 'P221 数组空链接正对照', k: 1 })
 ok(recLinksArr.ok && recLinksOk.text.includes('P221 数组空链接正对照'), 'P221d links:[] 数组正对照照常写入', recLinksArr.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P222] memory_search 的 similar 模式收到数字/数组 id 时说成「需要 id」；
+// 与 P167 同口径：给了但形状不对按形状说，不冒充没给。
+const simNum = await call('memory_search', { mode: 'similar', id: 5 })
+ok(
+  !simNum.ok && simNum.text.includes('id 要给成字符串') && simNum.text.includes('number') && !simNum.text.includes('需要 id'),
+  'P222a similar id:5 说形状，不许说成「需要 id」',
+  simNum.text.slice(0, 220),
+)
+const simArr = await call('memory_search', { mode: 'similar', id: [p219id] })
+ok(
+  !simArr.ok && simArr.text.includes('id 要给成字符串') && simArr.text.includes('数组') && !simArr.text.includes('需要 id'),
+  'P222b similar id 数组说形状',
+  simArr.text.slice(0, 220),
+)
+const simMissing = await call('memory_search', { mode: 'similar' })
+ok(simMissing.text.includes('需要 id'), 'P222c 真没给 id 仍说需要 id（正对照）', simMissing.text.slice(0, 160))
+const simOk = await call('memory_search', { mode: 'similar', id: p219id, k: 2 })
+ok(simOk.ok && !simOk.text.includes('要给成字符串') && !simOk.text.includes('需要 id'), 'P222d 字符串 id 正对照照常进相似检索', simOk.text.slice(0, 180))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

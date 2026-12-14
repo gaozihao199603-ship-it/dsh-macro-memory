@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P222 · 相似检索的 id 坏形状被说成没给（2026-12-14）
+- 病：`memory_search({mode:'similar', id:5})` 或 `id:['…']` 以前落到 `typeof args.id !== 'string'` 的「需要 id（基准记忆 id）」分支，像完全没给；明明给了东西，形状不对要说清。
+- 改法：`lib/macro/defs/search.js` 的 similar 分支在「需要 id」之前加守卫，非字符串 id 用 `shapeArgError('memory_search','id',args.id,'一条都没查')` 拒绝；真没给（undefined/null/空串）仍回原句，字符串 id 照旧进 `memory_find_similar`。
+- 判据：`tools/probe-arg-shape.mjs` 160→164（P222a/b 数字与数组说形状且不含「需要 id」；P222c 真没给正对照；P222d 字符串 id 正对照）。
+- 红证：stash `lib/macro/defs/search.js` → 2 条红（P222a/b），恢复后 164/164。
+- 读数：209 支 / **8,300 条断言**。
+
 ## P221 · memory_remember 的 links 坏形状先写库再报错（2026-12-14）
 - 病：`memory_remember({…, links:"bad"})` 或 `links:5` 以前先把记忆写进库，到写完才由 `applyLinks` 回「links 给的不是数组（整份用法没生效）」；`memory_update` 已在 P219 入口先拒后写，同一字段两套口径会让调用方以为 remember 的链接已排队。
 - 改法：`lib/macro/defs/remember.js` 在 execute 入口（content/expires_hint 守卫之前）判 `args.links !== undefined && args.links !== null && !Array.isArray(args.links)`，抛 `memory_remember：links 要给成数组（邻居 id，或 {id, note} 对象），你给的是 ${shapeOf(args.links)}——这跟「没给 links」不是一回事，这次一条都没写。把 links 写成数组再调一次。`
