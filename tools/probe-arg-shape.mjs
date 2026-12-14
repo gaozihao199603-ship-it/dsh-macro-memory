@@ -1222,6 +1222,33 @@ ok(
   'P247e importance:3 正对照照常更新', p247Good.text.slice(0, 240),
 )
 
+// [local-patch 2026-12-14 P248] project 的 budget/limit 坏形状按形状说，不印 [object Object] / 1,2。
+const p248Obj = await call('memory_project', { project: 'shape248', budget: {} })
+ok(
+  p248Obj.ok && p248Obj.text.includes('budget 给的是 object，不是数字') && !p248Obj.text.includes('[object Object]'),
+  'P248a budget:{} 说 object 且不印 [object Object]', p248Obj.text.slice(0, 240),
+)
+const p248Arr = await call('memory_project', { project: 'shape248', budget: [1, 2] })
+ok(
+  p248Arr.ok && p248Arr.text.includes('budget 给的是 数组（"1"、"2"），不是数字') && !p248Arr.text.includes('「1,2」'),
+  'P248b budget:[1,2] 说数组内容且不印「1,2」', p248Arr.text.slice(0, 240),
+)
+const p248Bool = await call('memory_project', { project: 'shape248', limit: true })
+ok(
+  p248Bool.ok && p248Bool.text.includes('limit 给的是 boolean，不是数字') && p248Bool.text.includes('一条都没查'),
+  'P248c limit:true 说 boolean 且说清没查', p248Bool.text.slice(0, 240),
+)
+const p248Str = await call('memory_project', { project: 'shape248', budget: 'abc' })
+ok(
+  p248Str.ok && p248Str.text.includes('budget 给的是 「abc」，不是数字'),
+  'P248d budget:"abc" 保留原值', p248Str.text.slice(0, 240),
+)
+const p248Neg = await call('memory_project', { project: 'shape248', budget: -5 })
+ok(
+  p248Neg.ok && p248Neg.text.includes('budget 给的是 -5，是负数'),
+  'P248e budget:-5 仍说负数', p248Neg.text.slice(0, 240),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

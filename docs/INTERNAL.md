@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P248 · project 的 budget / limit 坏形状被 String() 印成 [object Object] 或 1,2（2026-12-14）
+- 病：`memory_project({project:"x", budget:{}})` 回「budget 「[object Object]」不是数字」；`budget:[1,2]` 回「budget 「1,2」不是数字」；`limit:true` 回「limit 「true」不是数字」——形状不对，但回执没说是对象 / 数组 / 布尔。
+- 根因：`lib/macro/defs/project.js:377-385` 的 `bad()` 用 `String(raw)` 拼消息。
+- 改法（标 `[local-patch 2026-12-14 P248]`）：引入 `shapeOf`，字符串保留原值加「」、数字保留原值、其余按形状（object / 数组（"1"、"2"） / boolean）说；正负 / 整数判定与合法值说明不动。
+- 判据：`tools/probe-arg-shape.mjs` 末尾新增 P248a–e（272→277）：`budget:{}`、`budget:[1,2]`、`limit:true` 都说形状；`budget:"abc"` 保留原值；`budget:-5` 仍说负数。
+- 红证：stash `lib/macro/defs/project.js` → P248a–e 五红，恢复后 277/277；`probe-project` 的 P86 五条仍全过。
+- 读数：209 支 / **8,421 条断言**。
 ## P247 · update 的 importance 坏形状被 String() 印成 [object Object] 或假数字（2026-12-14）
 - 病：`memory_update({id, importance:{}})` 回「importance（[object Object] 不是数字）」；`importance:[2]` 回「importance（2 不是数字）」——把括号里唯一的元素印成了一个看起来合法的数字；`[2,3]` 回「2,3 不是数字」，布尔与字符串也没说清形状。
 - 根因：`vendor/meow-memory/lib/index.js:11039-11041` 在 `importanceRaw === void 0` 分支用 `String(parsed.importance)`；同文件 `argKind`（10733）已能把对象 / 数组 / 布尔 / 字符串说成 `object` / `array(N)` / `boolean` / `string("…")`。
