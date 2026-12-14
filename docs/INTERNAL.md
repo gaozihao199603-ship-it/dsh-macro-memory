@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P281 · 注入账本明细只列前 4 跳而不说剩几条（2026-12-15）
+- 病：`memory_admin(action="inject")` 的明细里，`neighbor-skip`（邻域没带）与 `neighbor-suspect`（错边压住）超过 4 跳时只列前 4 个 id，头部却写「N 跳：…」，既没有省略号也没说明剩余数量。
+- 根因：`lib/macro/injectledger.js` 两处展示直接 `heldIds.slice(0, 4).join('、')` / `e.ids.slice(0, 4).join('、')`，没有按长度追加余量。
+- 改法（[local-patch 2026-12-15 P281]）：两处各自在超过 4 跳时追加 `…还有 ${n - 4} 跳没列`；4 跳及以下保持不变。
+- 判据：`tools/probe-injectlog.mjs` 新增 P281a–c（83→86）：a 6 跳的邻域没带行含「6 跳：aa111111、bb222222、cc333333、dd444444…还有 2 跳没列」；b 6 跳的错边压住行同样交代；c 2 跳正对照不出现「没列」。红证：撤回 `lib/macro/injectledger.js` 后 2 FAILURES（a/b 红、c 绿），恢复后 ALL PASS 86/86。总 **209 支 / 8,583 条断言**。
+
+
 ## P280 · project 低于最小上限的 budget 悄悄按 160 排（2026-12-15）
 - 病：`memory_project` 的 `budget` 低于 `MIN_CAP=160` 时，`profile:false` 的目录视图与 `group:"docs"` 的文档视图按 160 字的上限排、回执可能超过调用方给的预算，却不说明；默认画像路径只提「明细被预算收掉」，也不提最小上限。`budget:50` 会看到「上限 160 字」却没有「你给的是 50」。
 - 根因：`lib/macro/defs/project.js` 的 `compactProject`、`docsOf` 用 `Math.max(MIN_CAP, ...)` 抬起上限后没有把请求值与实际值的关系写进回执，`profile === ''` 与画像分支各自早退。

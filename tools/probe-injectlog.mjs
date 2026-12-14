@@ -500,6 +500,48 @@ const body = panel.body
   rmSync(ws2, { recursive: true, force: true })
 }
 
+// ── P281 邻域没带 / 错边压住的跳只列前 4 跳时，要说还剩几条（2026-12-15）──────
+{
+  const ws281 = join(root, '.probe-injectlog-p281')
+  mkdirSync(join(ws281, '.dsh-meow'), { recursive: true })
+  const LOG281 = join(ws281, '.dsh-meow', 'dream-debug.log')
+  const six = 'aa111111,bb222222,cc333333,dd444444,ee555555,ff666666'
+  writeFileSync(
+    LOG281,
+    [
+      '[2026-12-15T04:00:00.000Z] neighbor-skip pid=1 sid=s1 reason=suspect withheld=6 turns=3 ids=' + six,
+      '[2026-12-15T04:01:00.000Z] neighbor-suspect pid=1 sid=s1 withheld=6 turns=3 ids=' + six,
+    ].join('\n') + '\n',
+    'utf8',
+  )
+  const body281 = L.readInjectPanel({ workspace: ws281, dir: '.dsh-meow', limit: 20, config: {} }).body
+  const skipLine = (body281.match(/- [^\n]*邻域没带[^\n]*/) ?? [''])[0]
+  const susLine = (body281.match(/- [^\n]*错边压住：6 跳先不带[^\n]*/) ?? [''])[0]
+  ok(
+    'P281a 邻域没带列 6 跳时只列前 4 跳，并说明还有 2 跳没列',
+    /· 6 跳：aa111111、bb222222、cc333333、dd444444…还有 2 跳没列/.test(skipLine),
+    skipLine,
+  )
+  ok(
+    'P281b 错边压住列 6 跳时只列前 4 跳，并说明还有 2 跳没列',
+    /错边压住：6 跳先不带（窗口 3 轮）：aa111111、bb222222、cc333333、dd444444…还有 2 跳没列/.test(susLine),
+    susLine,
+  )
+  writeFileSync(
+    LOG281,
+    '[2026-12-15T04:02:00.000Z] neighbor-skip pid=1 sid=s1 reason=suspect withheld=2 turns=3 ids=aa111111,bb222222\n',
+    'utf8',
+  )
+  const twoBody = L.readInjectPanel({ workspace: ws281, dir: '.dsh-meow', limit: 20, config: {} }).body
+  const twoLine = (twoBody.match(/- [^\n]*邻域没带[^\n]*/) ?? [''])[0]
+  ok(
+    'P281c 正对照：只有 2 跳时两条 id 都列全，不出现「还有 … 没列」',
+    /· 2 跳：aa111111、bb222222/.test(twoLine) && !/没列/.test(twoLine),
+    twoLine,
+  )
+  rmSync(ws281, { recursive: true, force: true })
+}
+
 // [local-patch 2026-12-13 P106] Windows 上库句柄还没放开时 rmSync 会 EPERM（P82 踩过同一条）；
 // 清不掉就算了，探针不该因为收尾变红。
 try { rmSync(ws, { recursive: true, force: true }) } catch {}
