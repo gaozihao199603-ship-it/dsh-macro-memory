@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P213 · list 模式的 days/k/offset/content_max 把布尔与数组 Number() 成了数字（2026-12-14）
+- 病：`memory_search {mode:"list", days:true}` 被 `numberArg` 的 `Number()` 当成 1 天，`k:["2"]` 当成 2 条，`offset:true` 当成跳过第一条（回「offset=1 已超过总数」），`content_max:true` 当成只预览 1 字；回执没有任何形状说明。
+- 改法：`lib/macro/list.js` 的 `numberArg` 在 `Number()` 前只放行 `number` 与 `string`，其余抛「`${name} 要给成数字（天数/条数/起始位置/字数），你给的是 ${shapeOf(raw)}——这跟「没给」不是一回事，这一页没有列`」；数字字符串照旧。
+- 判据：`tools/probe-arg-shape.mjs` 111→116（P213a days:true、P213b k:["2"]、P213c offset:true、P213d content_max:true、P213e 数字字符串正对照）。
+- 红证：stash `lib/macro/list.js` → 4 条红，恢复后 116/116。
+- 读数：209 支 / **8,252 条断言**。
+
 ## P210 · 按业内做法把 lesson 写成「下次照做的流程」（2026-12-14）
 - 参考：Reflexion（episodic 反思、具体反馈而非一句结论）、ReasoningBank（把失败蒸馏成预防性 lesson，强调 admission / 质量校验别让未验证反思污染后续决策）、以及「程序性记忆」研究（know-how 是步骤+适用条件，错误流程会被反复放大）。
 - 改法：`zh/reflect.md` 第 3 条改成四件事 + 证据：① 现象（怎么发现、有什么证据）② 根因（不是抄报错）③ 下次的正确操作流程（先查什么、顺序、先跑哪条判据、在哪挡）④ 早发现与验证（什么信号警惕、怎么证明修好）；成功做法写步骤 + 适用条件；写前先 `memory_search` 查同类、有就用 `memory_update` patch/append、旧流程被推翻要改掉或标 stale；明确「猜测不写成 lesson」。`en/reflect.md` 同步。

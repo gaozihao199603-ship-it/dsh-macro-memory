@@ -307,6 +307,17 @@ ok(sortNum.text.includes('sort 要给成字符串') && sortNum.text.includes('nu
 const sortOk = await call('memory_search', { mode: 'list', sort: 'created' })
 ok(sortOk.text.includes('记忆列表') && sortOk.text.includes('sort=created'), 'P208c 正对照：sort 串照常列', sortOk.text.slice(0, 160))
 
+const listDaysBool = await call('memory_search', { mode: 'list', days: true })
+ok(listDaysBool.text.includes('days 要给成数字') && listDaysBool.text.includes('boolean') && !listDaysBool.text.includes('记忆列表'), 'P213a list 的 days:true 不许被当成 1 天', listDaysBool.text.slice(0, 240))
+const listKBool = await call('memory_search', { mode: 'list', k: ['2'] })
+ok(listKBool.text.includes('k 要给成数字') && listKBool.text.includes('数组') && !listKBool.text.includes('记忆列表'), 'P213b list 的 k:["2"] 要说形状', listKBool.text.slice(0, 240))
+const listOffsetBool = await call('memory_search', { mode: 'list', offset: true })
+ok(listOffsetBool.text.includes('offset 要给成数字') && listOffsetBool.text.includes('boolean'), 'P213c list 的 offset:true 不许悄悄跳过第一条', listOffsetBool.text.slice(0, 240))
+const listCmNum = await call('memory_search', { mode: 'list', content_max: true })
+ok(listCmNum.text.includes('content_max 要给成数字') && listCmNum.text.includes('boolean'), 'P213d list 的 content_max:true 不许按 1 字预览', listCmNum.text.slice(0, 240))
+const listStrOk = await call('memory_search', { mode: 'list', days: '3', k: '5' })
+ok(listStrOk.text.includes('记忆列表') && !listStrOk.text.includes('要给成数字'), 'P213e 正对照：数字字符串照常列', listStrOk.text.slice(0, 160))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
