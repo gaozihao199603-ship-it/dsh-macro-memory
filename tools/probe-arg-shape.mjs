@@ -643,6 +643,25 @@ ok(p227K.text.includes('按默认的 10 条') && !p227K.text.includes('k 1→1')
 const p227Cm = await call('memory_search', { query: '鲸歌', budget: 120, content_max: true })
 ok(p227Cm.text.includes('按默认的 300') && !p227Cm.text.includes('content_max 1→1'), 'P227c 坏形状 content_max 不被预算收紧当成 1', p227Cm.text.slice(-320))
 
+// [local-patch 2026-12-14 P229] update 拆成「先改 scope、后校验正文」：正文被守卫拦下时回执说没改，可见范围却已经变了
+const p229Body = 'P229 原始正文要足够长，用来检查可见范围与正文更新是不是同一次原子操作。'
+const p229Long = p229Body.repeat(4)
+const p229w = await call('memory_remember', { content: p229Long, project: 'shape229', importance: 2, keywords: ['p229'] })
+const p229id = /id=([0-9a-z-]+)/.exec(p229w.text)?.[1] ?? ''
+const p229execB = { cwd: ws, agentId: 'B', sessionId: 'p229b' }
+const p229failed = await call('memory_update', { id: p229id, scope: 'private', content: '短' })
+const p229readB1 = String((await eng.call('memory_read', { id: p229id }, p229execB))?.text ?? '')
+ok(p229failed.text.includes('这次没改') && p229readB1.includes('P229 原始正文') && !p229readB1.includes('另一个 agent 的 private'), 'P229a 正文被拦后 scope 仍保持原样，B 照常能读到', `${p229failed.text.slice(0, 120)} / ${p229readB1.slice(0, 120)}`)
+const p229ok = await call('memory_update', { id: p229id, scope: 'private', content: p229Long + '（追加）' })
+const p229readA = await call('memory_read', { id: p229id })
+const p229readB2 = String((await eng.call('memory_read', { id: p229id }, p229execB))?.text ?? '')
+ok(p229ok.text.includes('可见范围已改成 private') && p229readA.text.includes('（追加）') && p229readB2.includes('另一个 agent 的 private'), 'P229b 正文更新与 scope 都成功时才一起生效', `${p229ok.text.slice(0, 160)} / ${p229readB2.slice(0, 120)}`)
+const p229w2 = await call('memory_remember', { content: 'P229 第二条：只改可见范围顺带一个没变的 status。', project: 'shape229', importance: 2, keywords: ['p229b'] })
+const p229id2 = /id=([0-9a-z-]+)/.exec(p229w2.text)?.[1] ?? ''
+const p229same = await call('memory_update', { id: p229id2, status: 'active', scope: 'private' })
+const p229readB3 = String((await eng.call('memory_read', { id: p229id2 }, p229execB))?.text ?? '')
+ok(p229same.text.includes('只改了可见范围') && p229readB3.includes('另一个 agent 的 private'), 'P229c 同状态加 scope 时仍真的改了可见范围', `${p229same.text.slice(0, 180)} / ${p229readB3.slice(0, 120)}`)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P229 · 正文更新被拦时可见范围却已经改了（2026-12-14）
+- 病：`memory_update({id, scope:'private', content:'短'})` 先把 `mem_owner.scope` 改成 private，再走 `shrinkGuard`；正文被拦下回执写「这次没改」，但别的 agent 已经读不到这条。`status:'active', scope:'private'` 同状态分支也只回「status 已经是 active」，scope 已悄悄变。
+- 改法（标 `[local-patch 2026-12-14 P229]`）：在 `lib/macro/defs/update.js` 把 scope 的 `store.record` 与 private 历史清理封装进 `commitScope`，正文校验与 `flow.call` 都通过（`main.value.ok !== false` 且不是「这次没改 / 但没写进库」）后才执行；scope-only 校验完即提交；同状态 + scope 时只改 scope 并明说 status 没动。
+- 判据：`tools/probe-arg-shape.mjs` 184→187（P229a 被拦后 B 仍读得到；P229b 正文与 scope 都成功才一起变；P229c 同状态加 scope 真生效）。
+- 红证：stash `lib/macro/defs/update.js` → P229a/P229b/P229c 三红（旧代码把记忆提前锁成 private），恢复后 187/187。
+- 读数：209 支 / **8,325 条断言**。
 ## P228 · 星图预算收紧把坏形状 limit / hops 当成 1 / 2（2026-12-14）
 - 病：`lib/macro/defs/search.js` 的 `fitPath()` 用 `Number(baseArgs[kn.key])` 起算，星图 / 补邻居 / 相似三路收到 `limit:true`、`hops:["2"]` 时按 1 / 2 重查，并把上游「按默认算」的形状说明盖掉。
 - 改法（标 `[local-patch 2026-12-14 P228]`）：`fitNumPath()` 只认数字与数字字符串，坏形状回旋钮默认；`badPathNum()` / `pathShapeNotes()` / `withPathShapes()` 在收紧成功、最小一份、装不下三种回执里保留形状说明；顺带把 P221 的 remember links 守卫由抛错改为可读的拒绝文本，旧的 `probe-fusion` CD1 仍拿到回复。
