@@ -743,6 +743,38 @@ ok(
   p232BadStill.text.slice(0, 240),
 )
 
+// [local-patch 2026-12-14 P233] 数组里的非字符串项以前被 String() 成项目名 / 状态名：project:[5] 回「project=5 共 0 条」。
+const p233ProjectNum = await call('memory_search', { mode: 'list', project: [5] })
+ok(
+  p233ProjectNum.text.includes('project 数组的第 1 项要给成字符串') && p233ProjectNum.text.includes('number') && p233ProjectNum.text.includes('一条都没查') && !p233ProjectNum.text.includes('project=5') && !p233ProjectNum.text.includes('按里面的'),
+  'P233a project 数组里的数字项要说形状，不许当项目名去查',
+  p233ProjectNum.text.slice(0, 260),
+)
+const p233ProjectNull = await call('memory_search', { mode: 'list', project: ['shape149', null] })
+ok(
+  p233ProjectNull.text.includes('project 数组的第 2 项要给成字符串') && p233ProjectNull.text.includes('object') && p233ProjectNull.text.includes('一条都没查') && !p233ProjectNull.text.includes('空数组'),
+  'P233b project 数组里的 null 项不许被过滤成空数组',
+  p233ProjectNull.text.slice(0, 260),
+)
+const p233LevelNum = await call('memory_search', { mode: 'list', level: [5] })
+ok(
+  p233LevelNum.text.includes('level 数组的第 1 项要给成字符串') && p233LevelNum.text.includes('number') && !p233LevelNum.text.includes('level 只认'),
+  'P233c level 数组里的数字项要说数组第几项，不许说成层名写错',
+  p233LevelNum.text.slice(0, 260),
+)
+const p233StatusBool = await call('memory_search', { mode: 'list', status: [true] })
+ok(
+  p233StatusBool.text.includes('status 数组的第 1 项要给成字符串') && p233StatusBool.text.includes('boolean') && !p233StatusBool.text.includes('status 只认'),
+  'P233d status 数组里的布尔项要说形状，不许说成状态名写错',
+  p233StatusBool.text.slice(0, 260),
+)
+const p233Good = await call('memory_search', { mode: 'list', project: ['shape149'] })
+ok(
+  p233Good.ok && p233Good.text.includes('project=shape149') && p233Good.text.includes('按里面的「shape149」查了'),
+  'P233e project 数组里全是字符串照旧查（正对照）',
+  p233Good.text.slice(0, 260),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

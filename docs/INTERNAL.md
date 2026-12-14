@@ -4,7 +4,13 @@
 - 改法（标 `[local-patch 2026-12-14 P231]`）：`lib/macro/defs/search.js` 新增 `spreadNumArg(name, raw, def)`，在发起扩散前把布尔/数组/对象/非数字字符串/空串按默认 5 / 2 规范化，把说明记进 `flags.spreadShapeNotes` 并由 `modeNotes` 补出；`recallAnswerKind === 'emptyGraph'` 时把 `flags.spread` 撤回、记 `flags.spreadEmpty`，`modeNotes` 对 limit/hops/memory_ids 的这段分支改说「星图现在是空的（还没建完）——它没参与这次结果」。
 - 判据：`tools/probe-arg-shape.mjs` 192→196（P231a limit:true 传给星图默认 5 且说明、P231b 空图不许说真的用了、P231c hops:'no' 默认 2、P231d 正常数字 7 在空图也不冒充）；`tools/probe-fusion.mjs` 的 AO6b 同步为「有结果说真的用了，空图说没参与」。
 - 红证：stash `lib/macro/defs/search.js` → P231a–d 四红（`FAILURES: 4`），恢复后 196/196；`probe-fusion` ALL PASS。
-- 读数：209 支 / **8,337 条断言**。
+- 读数：209 支 / **8,342 条断言**。
+## P233 · 数组里的非字符串项被强转成项目名或状态名（2026-12-14）
+- 病：`memory_search({mode:"list", project:[5]})` 把 5 变成项目名「5」去查、回「project=5 共 0 条」；`project:[null]` 被过滤成空数组并按「没给」查全部。`level:[5]` / `status:[true]` 也被 `String()` 后当作写错的层名/状态名报错，而不是说数组第几项形状不对。
+- 改法（标 `[local-patch 2026-12-14 P233]`）：`lib/macro/defs/search.js` 的 `normalizeFilterArgs` 在 `arrayOf` 前逐项检查 `level`/`status`/`project` 数组，任一项非字符串就抛「数组的第 N 项要给成字符串，你给的是 <类型>——这跟「没给那一项」不是一回事，这次一条都没查」；字符串项仍走原归一。
+- 判据：`tools/probe-arg-shape.mjs` 199→204（P233a project:[5] 说第1项/number且不印 project=5；P233b project:["shape149",null] 说第2项/object且不说空数组；P233c level:[5]；P233d status:[true]；P233e project:["shape149"] 全字符串正对照）。
+- 红证：stash `lib/macro/defs/search.js` → P233a–d 四红（旧文案分别把 5 当项目名、drop null 照常列出、报层名/状态名写错），恢复后 204/204。
+- 读数：209 支 / **8,342 条断言**。
 ## P232 · mute 的空 pairs 被说成缺端点、还照直摘了 a/b（2026-12-14）
 - 病：`memory_link({action:"mute", pairs:[]})` 被 missingEnds 说成「缺 a / 缺 b」；同时给合法 a/b 时 batch.pairs 为空，execute 仍走 runLink 把 a/b 真摘，空 pairs 被无声丢一边。
 - 改法（标 `[local-patch 2026-12-14 P232]`）：`lib/macro/defs/link.js` 的 `missingEnds(args)` 开头加 P232 早退：`args.action === "mute" && Array.isArray(args.pairs) && args.pairs.length === 0` 时只报 pairs 是空数组、没拿 a/b 顶上并 return，不再补「缺 a」；形状不对的 pairs（如 `[["only"]]`）仍沿旧路径报缺 a。
