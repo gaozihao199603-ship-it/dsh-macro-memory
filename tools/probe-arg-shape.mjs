@@ -518,13 +518,13 @@ ok(dreamProjectOk.ok && !dreamProjectOk.text.includes('要给成字符串'), 'P2
 // 与 update 的 P219 入口守卫统一：坏形状一条都不写。
 const recLinksStr = await call('memory_remember', { content: 'P221 不该被写进去的正文：形状标记甲', project: 'p221', keywords: ['p221'], importance: 2, links: 'bad' })
 ok(
-  !recLinksStr.ok && recLinksStr.text.includes('links 要给成数组') && recLinksStr.text.includes('string') && recLinksStr.text.includes('一条都没写'),
+  recLinksStr.ok && recLinksStr.text.includes('links 要给成数组') && recLinksStr.text.includes('string') && recLinksStr.text.includes('不是数组') && recLinksStr.text.includes('没法用') && recLinksStr.text.includes('一条都没写'),
   'P221a remember links:"bad" 按形状拒绝且一条都没写',
   recLinksStr.text.slice(0, 240),
 )
 const recLinksNum = await call('memory_remember', { content: 'P221 不该被写进去的正文：形状标记乙', project: 'p221', keywords: ['p221'], importance: 2, links: 5 })
 ok(
-  !recLinksNum.ok && recLinksNum.text.includes('links 要给成数组') && recLinksNum.text.includes('number'),
+  recLinksNum.ok && recLinksNum.text.includes('links 要给成数组') && recLinksNum.text.includes('number') && recLinksNum.text.includes('不是数组'),
   'P221b remember links:5 说数字形状',
   recLinksNum.text.slice(0, 240),
 )

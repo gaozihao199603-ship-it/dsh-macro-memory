@@ -1389,11 +1389,13 @@ try {
     // 各自的旋钮走（limit / chars / content_max+k），否则「收紧了」这句话验不出真假。
     add('nebula_recall', async (a) => {
       costStore.calls.push({ tool: 'recall', limit: a.limit, hops: a.hops })
-      if (costStore.rigid) return `固定长星图：${'节点'.repeat(900)}`
+      const badLimit = typeof a.limit === 'boolean' || Array.isArray(a.limit)
+      const shapeNote = badLimit ? `limit 给的是 ${typeof a.limit === 'boolean' ? 'boolean' : 'array'}，不是数字——这次按默认的 10 条处理。\n` : ''
+      if (costStore.rigid) return shapeNote + `固定长星图：${'节点'.repeat(900)}`
       const limit = Number(a.limit ?? 10)
       let out = '沿关联：'
       for (let i = 0; i < limit; i += 1) out += `${i ? ' → ' : ''}节点${i}（${'说明'.repeat(40)}）`
-      return out
+      return shapeNote + out
     })
     add('nebula_bridge', async (a) => {
       costStore.calls.push({ tool: 'bridge', chars: a.chars, limit: a.limit })
@@ -1526,6 +1528,21 @@ try {
       costGraphTiny.includes('（limit=1、hops=0）实测') &&
       !costGraphTiny.includes('收紧了'),
     costGraphTiny.slice(-160),
+  )
+  costStore.calls = []
+  costStore.rigid = true
+  const p228Graph = await costRun({ mode: 'graph', query: 'x', budget: 200, limit: true })
+  costStore.rigid = false
+  check(
+    'P228a 星图预算收紧时坏形状 limit 不被当成 1，且「按默认算」的说明保留',
+    p228Graph.includes('limit 给的是 boolean') && p228Graph.includes('按默认 10 处理') &&
+      !p228Graph.includes('limit 1→1'),
+    `调用 ${costStore.calls.length} 次 · ${p228Graph.slice(-400)}`,
+  )
+  check(
+    'P228b 星图收紧先按默认 limit=10 起算而不是布尔 1',
+    costStore.calls.length > 1 && costStore.calls[0].limit === true && costStore.calls.some((x) => x.limit === 5),
+    JSON.stringify(costStore.calls.slice(0, 4)),
   )
   const costExpand = await costRun({ query: 'q', k: 6, content_max: 200, expand: true, budget: 900 })
   check(
