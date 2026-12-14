@@ -93,6 +93,17 @@ const wsMain = makeWs('main', lines)
   ok('P7 η = 5.8 次每千字', body.includes('η = 5.8 次每千字'), body.split('\n')[0])
   ok('P8 白花只点名「注入两次以上、零读」的 w1/w2', body.includes('白花（注入 ≥2 次、之后一次没读）') && body.includes('w1000000 2 次') && !body.includes('w3000000 1 次'), body.split('\n').find((l) => l.includes('白花')) ?? '')
   ok('P9 最划算给的是读过的条目', body.includes('最划算：') && body.includes('r0000000 1 次注入 / 100 字 → 1 次读'), body.split('\n').find((l) => l.includes('最划算')) ?? '')
+  // [local-patch 2026-12-15 P286] 最划算也只列 3 条，原先不报余量；白花早已报「另有 N 条」。
+  const worthLine = body.split('\n').find((l) => l.includes('最划算')) ?? ''
+  ok('P286a 最划算超过 3 条时报余量：7 条 worthy 里列 3 条，另有 4 条', worthLine.includes('（另有 4 条）') && !worthLine.includes('（另有 3 条）'), worthLine)
+}
+
+{
+  const counts3 = new Map([['g0000000', 1], ['g1000000', 1], ['g2000000', 1]])
+  const ws3 = makeWs('worth3', [hitLine(0, 'g0000000:100:full:0:fact,g1000000:100:full:0:fact,g2000000:100:full:0:fact')])
+  const { body } = LV.readLeveragePanel({ workspace: ws3, dir, config: {}, counts: counts3 })
+  const worthLine = body.split('\n').find((l) => l.includes('最划算')) ?? ''
+  ok('P286b 正对照：最划算恰好 3 条时不报余量', worthLine.includes('g0000000') && worthLine.includes('g2000000') && !worthLine.includes('另有'), worthLine)
 }
 
 // ── 3. 口吻层 ────────────────────────────────────────────────────────────

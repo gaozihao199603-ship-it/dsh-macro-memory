@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P286 · 增益面板「最划算」截前 3 条不报余量（2026-12-15）
+- 病：`lib/macro/leverage.js` 的 `readLeveragePanel` 把「最划算」按 `worth.slice(0, 3)` 列前三条，后面没有任何余量说明；紧邻的「白花」在同样的前三条截断后已有「（另有 N 条）」，两段口径不一致，读者会以为读过且划算的条目只有 3 条。
+- 改法（[local-patch 2026-12-15 P286]）：`worth` 截前 3 条后若还有剩余，追加 `` `（另有 ${worth.length - 3} 条）` ``，与白花文案一致；3 条及以下原文不变。
+- 判据：`tools/probe-leverage.mjs` 在 P9 后新增 P286a/b（20→22）：a 主夹具 7 条 worthy 的「最划算」行含「（另有 4 条）」；b 正对照恰好 3 条时不出现「另有」。红证：撤回 `lib/macro/leverage.js` 后 P286a 红、P286b 绿（21/22），恢复后 ALL PASS 22/22。总 **209 支 / 8,597 条断言**。
+
+
 ## P285 · 巩固提示只列前 3 条却不报余量（2026-12-15）
 - 病：`memory_remember` 在 `consolidate: "suggest"` / `"write"` 时，若同话题命中的旧条超过 3 条（检索最多取 20 条），`consolidateNote` 只在「这批」里列前 3 条；`fire` 抬头写「同一件事已经写了 N 条」，`merge` 也只说「这批」，读者看不出后面还有没列的条目，现成调用形状里的 `supersedes` 也只带前 3 个 id。
 - 根因：`lib/macro/defs/remember.js` 的 `consolidateNote` 先做 `const rows = signal.rows.slice(0, CONSOLIDATE_MAX)`（`CONSOLIDATE_MAX = 3`），之后只渲染 `rows`，从未按 `signal.rows.length` 追加余量。
