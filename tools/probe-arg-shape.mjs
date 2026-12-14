@@ -723,6 +723,26 @@ ok(
   `${JSON.stringify(p231Good.spread)} ${p231Good.text.slice(-300)}`,
 )
 
+// [local-patch 2026-12-14 P232] mute 给 pairs:[] 时，以前说「缺 a / 缺 b」；同时给了 a/b 还会把空清单丢一边照摘。
+const p232Empty = await call('memory_link', { action: 'mute', pairs: [] })
+ok(
+  p232Empty.text.includes('pairs 是空数组') && p232Empty.text.includes('一条都没动') && !p232Empty.text.includes('缺 a'),
+  'P232a mute pairs:[] 要说空清单，不许说成缺 a / 缺 b',
+  p232Empty.text.slice(0, 240),
+)
+const p232WithEnds = await call('memory_link', { action: 'mute', a: id, b: id, pairs: [] })
+ok(
+  p232WithEnds.text.includes('pairs 是空数组') && p232WithEnds.text.includes('没拿它们顶上') && !p232WithEnds.text.includes('这个工作区里没有这条记忆'),
+  'P232b pairs:[] 同时给 a/b 也不许拿 a/b 顶上照摘',
+  p232WithEnds.text.slice(0, 240),
+)
+const p232BadStill = await call('memory_link', { action: 'mute', pairs: [['only']] })
+ok(
+  p232BadStill.text.includes('有 1 对形状不对') && p232BadStill.text.includes('缺 a'),
+  'P232c 非空但没成型的 pairs 仍照旧说形状并提示缺 a（正对照）',
+  p232BadStill.text.slice(0, 240),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

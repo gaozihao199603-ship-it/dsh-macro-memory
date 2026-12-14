@@ -4,7 +4,13 @@
 - 改法（标 `[local-patch 2026-12-14 P231]`）：`lib/macro/defs/search.js` 新增 `spreadNumArg(name, raw, def)`，在发起扩散前把布尔/数组/对象/非数字字符串/空串按默认 5 / 2 规范化，把说明记进 `flags.spreadShapeNotes` 并由 `modeNotes` 补出；`recallAnswerKind === 'emptyGraph'` 时把 `flags.spread` 撤回、记 `flags.spreadEmpty`，`modeNotes` 对 limit/hops/memory_ids 的这段分支改说「星图现在是空的（还没建完）——它没参与这次结果」。
 - 判据：`tools/probe-arg-shape.mjs` 192→196（P231a limit:true 传给星图默认 5 且说明、P231b 空图不许说真的用了、P231c hops:'no' 默认 2、P231d 正常数字 7 在空图也不冒充）；`tools/probe-fusion.mjs` 的 AO6b 同步为「有结果说真的用了，空图说没参与」。
 - 红证：stash `lib/macro/defs/search.js` → P231a–d 四红（`FAILURES: 4`），恢复后 196/196；`probe-fusion` ALL PASS。
-- 读数：209 支 / **8,334 条断言**。
+- 读数：209 支 / **8,337 条断言**。
+## P232 · mute 的空 pairs 被说成缺端点、还照直摘了 a/b（2026-12-14）
+- 病：`memory_link({action:"mute", pairs:[]})` 被 missingEnds 说成「缺 a / 缺 b」；同时给合法 a/b 时 batch.pairs 为空，execute 仍走 runLink 把 a/b 真摘，空 pairs 被无声丢一边。
+- 改法（标 `[local-patch 2026-12-14 P232]`）：`lib/macro/defs/link.js` 的 `missingEnds(args)` 开头加 P232 早退：`args.action === "mute" && Array.isArray(args.pairs) && args.pairs.length === 0` 时只报 pairs 是空数组、没拿 a/b 顶上并 return，不再补「缺 a」；形状不对的 pairs（如 `[["only"]]`）仍沿旧路径报缺 a。
+- 判据：`tools/probe-arg-shape.mjs` 196→199（P232a 仅 pairs:[] 说空数组且不说缺 a；P232b pairs:[] + 合法 a/b 说不拿它们顶上且没去摘；P232c pairs:[["only"]] 仍说「有 1 对形状不对」与「缺 a」）。
+- 红证：stash `lib/macro/defs/link.js` → P232a/P232b 两红（旧文案分别报缺 a/缺 b 与找不到记忆），恢复后 199/199。
+- 读数：209 支 / **8,337 条断言**。
 ## P230 · 外部推入的条目字段被静默强转成字符串或数字（2026-12-14）
 - 病：`memory_admin {action:"ingest"}` 只检查 items 是对象数组；条目内部的 `title:123`、`level:5`、`status:true`、`keywords:[5,"文"]` 被适配器 `String()` 写成 "123" / "5" / "true" / ["5","文"]，`importance:"high"` 和 `createdAt:"明天"` 被 `Number()` 静默变成 0，回执只说「已推入 N 条」。
 - 改法（标 `[local-patch 2026-12-14 P230]`）：`lib/macro/defs/admin.js` 的 `guardIngest` 在推进星图前逐条逐字段按 schema 验形状——`uid/title/content/level/project/status/ws/workspace/wsPath/sessionId/subcategory/goal` 必须字符串；`keywords` 必须字符串数组且逐项点名非字符串；`importance` 必须有限数字；`createdAt/updatedAt/accessedAt` 必须为有限数字时间戳或可解析的日期字符串；任一不合就整批拒绝并说「这批一条都没推进去」，合法条目照常。
