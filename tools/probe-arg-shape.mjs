@@ -621,6 +621,18 @@ ok(!kwStr.text.includes('keywords（给的是') && !kwStr.text.includes('归一�
 const kwEmpty = await call('memory_update', { id, keywords: [] })
 ok(kwEmpty.text.includes('归一后是空列表'), 'P225d 空数组仍走旧口径（正对照）', kwEmpty.text.slice(0, 260))
 
+// [local-patch 2026-12-14 P226] links 条目里 note 给数字 / 布尔：以前被当成「没写」换成默认理由，一声不吭
+const lnNum = linkflow.linkArgs([{ id: 'abc', note: 5 }])
+const lnNumNote = linkflow.linkDropNote(lnNum.drop)
+ok(lnNum.items.length === 0 && lnNum.drop.badNote === 1 && lnNum.drop.total === 1 && lnNumNote.includes('note 不是字符串'), 'P226a links 的 note:5 不静默换默认理由', `${JSON.stringify(lnNum.drop)} ${lnNumNote}`)
+const lnBool = linkflow.linkArgs([{ id: 'abc', note: true }])
+const lnBoolNote = linkflow.linkDropNote(lnBool.drop)
+ok(lnBool.items.length === 0 && lnBool.drop.badNote === 1 && lnBoolNote.includes('note 不是字符串'), 'P226b links 的 note:true 要说形状', `${JSON.stringify(lnBool.drop)} ${lnBoolNote}`)
+const lnGood = linkflow.linkArgs([{ id: 'abc', note: '真理由' }])
+ok(lnGood.items.length === 1 && lnGood.items[0].note === '真理由' && lnGood.drop.total === 0, 'P226c 字符串 note 照常连（正对照）', JSON.stringify(lnGood))
+const lnPlain = linkflow.linkArgs(['abc'])
+ok(lnPlain.items.length === 1 && lnPlain.items[0].id === 'abc' && lnPlain.drop.total === 0, 'P226d 纯 id 字符串照常连（正对照）', JSON.stringify(lnPlain))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

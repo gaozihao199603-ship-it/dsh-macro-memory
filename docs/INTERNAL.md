@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P226 · links 条目的 note 错形状被悄悄换成默认理由（2026-12-14）
+- 病：`lib/macro/linkflow.js` 的 `linkArgs()` 碰到 `{id:"…", note:5}` / `{id:"…", note:true}` 时，`typeof item.note === "string"` 判否后直接落 `LINK_NOTE`，丢掉了调用方给的理由，回执也不提，条目照样进 `items` 去连。
+- 改法（标 `[local-patch 2026-12-14 P226]`）：note 给定且非字符串（null/undefined 仍算没写）的条目计入新字段 `badNote`，不进 `items`；`drop.total` 加上它，`linkDropNote()` 写「N 条 note 不是字符串（note 要给成文本，不想写理由就整条去掉 note）」。
+- 判据：`tools/probe-arg-shape.mjs` 177→181（P226a note:5、P226b note:true 都 badNote=1、items 空、文案含「note 不是字符串」；P226c 字符串 note 正对照；P226d 纯 id 正对照）。
+- 红证：stash `lib/macro/linkflow.js` → P226a/b 两红（drop 里没有 badNote、total=0），恢复后 181/181。
+- 读数：209 支 / **8,317 条断言**。
 ## P225 · update 的 keywords 标量被说成「空列表」（2026-12-14）
 - 病：`memory_update({id, keywords:5})` / `{keywords:true}` 在 `vendor/meow-memory/lib/index.js` 的 `dropped` 判定里走到 `normalizeKeywords(...).length === 0`，回执说「keywords（归一后是空列表——传空数组等于「不改」…）」，把形状不对说成空内容。
 - 改法（标 `[local-patch 2026-12-14 P225]`）：`has("keywords") && typeof !== "string" && !Array.isArray` 单列一条 drop：「给的是 number / boolean，不是数组或字符串——要给成关键词数组，或逗号分隔的文本」；空列表提示只对字符串/数组生效。
