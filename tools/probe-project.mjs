@@ -881,5 +881,39 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
 }
 
+// ── P257 原文装得下时合法 group/limit 被静默忽略；索引分支也要说明未参与的参数 ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-p257-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-p257-ws-'))
+  const eng = await createMacroEngine({ dataDir: join(home, 'data'), homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 'p257' }
+  const kw = ['p257', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']
+  await eng.call('memory_remember', { content: 'P257 结构甲 STRUCT-A 的第一句。', project: 'proj257', keywords: kw, importance: 1, level: 'project', subcategory: 'structure' }, exec)
+  await eng.call('memory_remember', { content: 'P257 结构乙 STRUCT-B 的第一句。', project: 'proj257', keywords: kw, importance: 1, level: 'project', subcategory: 'structure' }, exec)
+  await eng.call('memory_remember', { content: 'P257 决策 DECISION-257 的第一句。', project: 'proj257', keywords: kw, importance: 1, level: 'project', subcategory: 'decisions' }, exec)
+  const page = (args) => eng.call('memory_project', args, exec).then((r) => String(r?.text ?? ''))
+  const all = await page({ project: 'proj257' })
+  ok(all.includes('STRUCT-A') && all.includes('DECISION-257'), 'P257 前置：短项目全量同时含结构与决策')
+  const only = await page({ project: 'proj257', group: 'structure' })
+  ok(only.includes('§ 结构 2 条') && only.includes('STRUCT-A') && only.includes('STRUCT-B') && !only.includes('DECISION-257'), 'P257a 短项目 group=structure 只列结构，不带决策', only.split('\n')[0])
+  const one = await page({ project: 'proj257', group: 'structure', limit: 1 })
+  ok((one.match(/^- \[/gm) ?? []).length === 1 && (one.includes('STRUCT-A') !== one.includes('STRUCT-B')), 'P257b 短项目 group+limit=1 只留这一组的一条')
+  const limAll = await page({ project: 'proj257', limit: 1, profile: false })
+  ok(/§ 结构 1 条/.test(limAll) && /§ 决策 1 条/.test(limAll) && (limAll.match(/^- \[/gm) ?? []).length === 2, 'P257c 短项目不分组只给 limit=1：每组最多一条')
+  const withProfile = await page({ project: 'proj257', limit: 1, budget: 3000 })
+  ok(withProfile.includes('项目画像：proj257') && (withProfile.match(/^- \[/gm) ?? []).length === 2, 'P257d 画像路径也按 limit 截每组')
+  const emptyGroup = await page({ project: 'proj257', group: 'quotes' })
+  ok(emptyGroup.includes('还没有条目') && !emptyGroup.includes('连一条目录都排不下'), 'P257e 合法但空的组说「没有条目」，不装成预算不够')
+  const idx = await page({ project: '*', group: 'structure', limit: 1, budget: 100 })
+  ok(idx.includes('项目索引') && idx.includes('这些参数这次没参与：group、limit、budget'), 'P257f 项目索引明说 group/limit/budget 未参与')
+  const plainIdx = await page({ project: '*' })
+  ok(plainIdx.includes('项目索引') && !plainIdx.includes('这些参数这次没参与'), 'P257g 纯索引不加多余说明（正对照）')
+  eng.close()
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

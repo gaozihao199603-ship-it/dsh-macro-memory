@@ -1,5 +1,14 @@
 # 内部日志（INTERNAL）
 
+## P257 · 短项目上 group / limit 被早退吞掉，索引参数也不说明（2026-12-15）
+
+- 病：项目小到原文装得下时，`memory_project({project:"proj", group:"structure"})` 仍列出 `decisions`，`limit:1` 也不截；`project:"*"` 索引分支带 `group/limit/budget` 时没有任何说明。合法但空的组在短文上会落进「连一条目录都排不下」，把「这组本来就没有」说成预算问题。
+- 根因：`lib/macro/defs/project.js` 的 `profile === ""` 分支在 `full.length <= cap` 时直接 return full，跳过了 `pickGroups()`；`needGroups` 也不看 `want` / `limit`。画像分支的早退没检查显式 `limit`，索引分支更早于 `want` 计算就返回。`compactProject` 没有 `total === 0` 分支，空组合落进极小预算文案。
+- 改法（标 `[local-patch 2026-12-15 P257]`）：`want` / `perGroup` 提前到入口；`needGroups` 加上 `want !== "" || perGroup > 0`；无画像分支与画像分支的早退都要求没有显式筛选才原样返回；`pickGroups` 复用外层 `perGroup`；索引分支收集 `group/limit/budget/profile` 并追加「这些参数这次没参与」；`compactProject` 在 `total === 0` 时返回「这个视图里还没有条目（active 0 条）」。
+- 判据：`tools/probe-project.mjs` 新增 P257 前置与 P257a–g（196→204）：短项目 group 只列该组、group+limit=1 只留一条、只给 limit 每组一条、画像路径按 limit 截、合法空组说没有条目、索引说明三项未参与、纯索引不多话。
+- 红证：`git stash push -- lib/macro/defs/project.js` → `FAILURES: 6`（P257a–f 红，P257g 正对照绿），恢复后 204/204。
+- 读数：209 支 / **8,462 条断言**。
+
 ## P256 · mute 的 pairs 生效时 a / b 静默没用上（2026-12-15）
 
 - 病：`memory_link({action:"mute", pairs:[[a,b]], a:true})` 回执只说「已屏蔽这条关联：…」，完全不提 `a` 没用上、也不说形状是 boolean；给合法 `a/b` 也一样静默丢掉，容易被理解成又按 a/b 屏蔽了一对。
