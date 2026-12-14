@@ -378,7 +378,8 @@ export function* buildGraphSteps(input) {
       nodes: [],
       edges: [],
       clusters: [],
-      stats: { nodes: 0, edges: 0, workspaces: 0, byType: {}, byWorkspace: {}, byLevel: {}, orphans: 0, entities: 0 },
+      // [local-patch 2026-12-14 P250] 空图也要给齐 sessions / avgDegree，别让调用方显示 undefined。
+      stats: { nodes: 0, edges: 0, workspaces: 0, sessions: 0, byType: {}, byWorkspace: {}, byLevel: {}, orphans: 0, avgDegree: 0, entities: 0 },
       entityLayer: null,
       builtAt: now,
     }

@@ -278,7 +278,14 @@ export class Nebula extends EventEmitter {
     this.nodes = []
     this.ledgers = []
     this.inventory = { plugins: [], skills: [], mcp: [] }
-    this.graph = { nodes: [], edges: [], clusters: [], stats: { nodes: 0, edges: 0 }, builtAt: 0 }
+    // [local-patch 2026-12-14 P250] 初始占位图也带齐统计字段，和空图 buildGraph 的形状一致。
+    this.graph = {
+      nodes: [],
+      edges: [],
+      clusters: [],
+      stats: { nodes: 0, edges: 0, workspaces: 0, sessions: 0, byType: {}, byWorkspace: {}, byLevel: {}, orphans: 0, avgDegree: 0, entities: 0 },
+      builtAt: 0,
+    }
     this.signature = ''
     // [macro-fusion 0.32.0] 签名分两半：core 是「库/WAL/人工边/清单」这些真会改图的输入，
     // 会话账本目录另算（它每拍都在抖，见 tick 里的说明）。coreSeen 记上一轮处理过的 core。

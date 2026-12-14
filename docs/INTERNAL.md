@@ -1,4 +1,22 @@
 # 内部日志（INTERNAL）
+
+## P250 · 来源面板在空图时把会话数印成 undefined（2026-12-14）
+
+- 病：`memory_admin(action="sources")` 在空图 / 初始占位图时回「星图：0 节点 / 0 边 / 0 工作区 / undefined 会话」。
+- 根因：`vendor/dsh-memory-nebula/lib/host/graph.js` 空图 stats 没有 `sessions` / `avgDegree`，`vendor/dsh-memory-nebula/lib/host/nebula.js` 的初始占位 stats 只有 `{nodes:0, edges:0}`；`vendor/dsh-memory-nebula/lib/index.js` 直接拼字段。
+- 改法（标 `[local-patch 2026-12-14 P250]`）：两处 stats 补 `sessions: 0` / `avgDegree: 0`（初始占位同时补 `workspaces: 0` 等字段），来源面板取值加 `?? 0` 兜旧缓存。
+- 判据：`tools/probe-arg-shape.mjs` 在空图阶段加 P250a（280→281）：sources 回执含「会话」且不含 `undefined`。
+- 红证：stash 三个 vendor 文件 → P250a 红；恢复后 281/281；`probe-nebula` 128/128、`probe-graph` ALL PASS。
+- 读数：209 支 / **8,425 条断言**。
+
+## P249 · 空图时 hygiene 的 limit 坏形状说明被早退吞掉（2026-12-14）
+
+- 病：星图为空时 `memory_admin(action="hygiene", limit:true)` / `limit:"abc"` 只回「星图里还没有节点…」，提都不提 limit 被按默认 6 算；对照 `stats` 的 `hubs:true` 会带形状说明。
+- 根因：`vendor/dsh-memory-nebula/lib/index.js` 的 `nebula_hygiene` 先判空图直接 return，`pLim = numParam('limit', ...)` 在其后才声明；正常路径才会把 `pLim.note` 加进 lines。
+- 改法（标 `[local-patch 2026-12-14 P249]`）：把 `pLim` 提前到空图判断之前，空图 return 追加 `pLim.note`，正常路径仍用同一份解析结果。
+- 判据：`tools/probe-arg-shape.mjs` 开头（空图阶段）加 P249a–c（277→280）：true / "abc" 都说明按默认 6 算；合法 limit 不许多嘴。
+- 红证：stash `vendor/dsh-memory-nebula/lib/index.js` → P249a/b 两红；恢复后 281/281。
+- 读数：209 支 / **8,425 条断言**。
 ## P248 · project 的 budget / limit 坏形状被 String() 印成 [object Object] 或 1,2（2026-12-14）
 - 病：`memory_project({project:"x", budget:{}})` 回「budget 「[object Object]」不是数字」；`budget:[1,2]` 回「budget 「1,2」不是数字」；`limit:true` 回「limit 「true」不是数字」——形状不对，但回执没说是对象 / 数组 / 布尔。
 - 根因：`lib/macro/defs/project.js:377-385` 的 `bad()` 用 `String(raw)` 拼消息。

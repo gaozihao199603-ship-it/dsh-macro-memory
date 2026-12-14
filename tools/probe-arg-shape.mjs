@@ -24,6 +24,31 @@ const call = async (name, args) => {
 const results = []
 const ok = (cond, name, extra = '') => results.push({ cond: Boolean(cond), name, extra })
 
+// [local-patch 2026-12-14 P249] hygiene 空图也要带出 limit 坏形状说明，不能被早退吞掉。
+// 必须在任何 memory_remember 之前跑：图里一旦有节点，走的就不是空图分支。
+const p249Bool = await call('memory_admin', { action: 'hygiene', limit: true })
+ok(
+  p249Bool.ok && p249Bool.text.includes('limit 给的是 布尔值（true）') && p249Bool.text.includes('默认 6') && p249Bool.text.includes('星图里还没有节点'),
+  'P249a 空图 hygiene limit:true 仍说明按默认 6 算', p249Bool.text.slice(0, 300),
+)
+const p249Str = await call('memory_admin', { action: 'hygiene', limit: 'abc' })
+ok(
+  p249Str.ok && p249Str.text.includes('limit 给的是「abc」') && p249Str.text.includes('默认 6') && p249Str.text.includes('星图里还没有节点'),
+  'P249b 空图 hygiene limit:"abc" 仍说原值并按默认', p249Str.text.slice(0, 300),
+)
+const p249Good = await call('memory_admin', { action: 'hygiene', limit: 3 })
+ok(
+  p249Good.ok && p249Good.text.includes('记忆体检') && !p249Good.text.includes('不是数字'),
+  'P249c 正常 limit 不许多嘴（正对照）', p249Good.text.slice(0, 300),
+)
+
+// [local-patch 2026-12-14 P250] sources 空图也要把会话数显示成 0，别印 undefined。
+const p250Sources = await call('memory_admin', { action: 'sources' })
+ok(
+  p250Sources.ok && /星图：\d+ 节点/.test(p250Sources.text) && p250Sources.text.includes('会话') && !p250Sources.text.includes('undefined'),
+  'P250a sources 空图显示 0 会话且不印 undefined', p250Sources.text.slice(0, 400),
+)
+
 const wrote = await call('memory_remember', {
   content: 'P149 甲：参数形状不对时要说清，不许说成没给', project: 'shape149', importance: 2, keywords: ['p149', 'shape'],
 })

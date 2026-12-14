@@ -633,15 +633,16 @@ export function apply(ctx) {
       output: out,
       async execute(args = {}, exec) {
         await nebula.ensureFresh()
+        // [local-patch 2026-12-14 P249] limit 的说明要在空图分支也带出去，不能只留给正常路径。
+        const pLim = numParam('limit', args.limit, { min: 1, max: 20, def: 6, int: true })
         const hidden = hiddenOf(exec)
         const h = filterHygieneResult(await nebula.hygieneAsync(), hidden)
         // [macro-fusion 0.2.40] 空图时「共 0 项」会被读成「很干净」——那其实是没算。
         // 凭据只能用「图里有多少节点」：h.total 是「查出多少毛病」，两种情况下都可能是 0。
         if ((nebula.graph?.nodes?.length ?? 0) === 0) {
-          return '记忆体检：星图里还没有节点（图是空的），这次体检等于没算——「0 项」不是「很干净」。等星图建起来（约 12s 一轮巡检）再查一次；记忆本身没受影响。'
+          return '记忆体检：星图里还没有节点（图是空的），这次体检等于没算——「0 项」不是「很干净」。等星图建起来（约 12s 一轮巡检）再查一次；记忆本身没受影响。' + (pLim.note ? `\n\n${pLim.note}` : '')
         }
         const items = h.items || {}
-        const pLim = numParam('limit', args.limit, { min: 1, max: 20, def: 6, int: true })
         const limit = pLim.value
         const NAME = {
           dup: '疑似重复',
@@ -855,7 +856,8 @@ export function apply(ctx) {
         }
         if (r.graph) {
           lines.push('')
-          lines.push(`星图：${r.graph.nodes} 节点 / ${r.graph.edges} 边 / ${r.graph.workspaces} 工作区 / ${r.graph.sessions} 会话`)
+          // [local-patch 2026-12-14 P250] 旧缓存里的 stats 可能没有 sessions；别把 undefined 印给人看。
+          lines.push(`星图：${r.graph.nodes ?? 0} 节点 / ${r.graph.edges ?? 0} 边 / ${r.graph.workspaces ?? 0} 工作区 / ${r.graph.sessions ?? 0} 会话`)
         }
         if (r.live.errors?.length) {
           lines.push('')
