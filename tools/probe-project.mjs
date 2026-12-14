@@ -950,5 +950,68 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
 }
 
+// ── P269 近名计划被截到 12 组、admin 只列 6 组且不报余量，审计总数缩水 ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-p269-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-p269-ws-'))
+  process.env.DSH_HOME = home
+  const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 'p269' }
+  Meow.getDb(ws, DIR)
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(join(ws, '.dsh-meow', 'memory.db'))
+  const insertFact269 = (id, content, project) => {
+    db.prepare('INSERT INTO fact (id, title, content, importance, keywords, status, hit_count, read_count, created_at, updated_at, project) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(id, '', content, 1, '["p269"]', 'active', 0, 0, Date.now(), Date.now(), project)
+  }
+  for (let i = 0; i < 14; i += 1) {
+    const letter = String.fromCharCode(97 + i)
+    for (const tail of ['a', 'ax']) insertFact269(`p269near${letter}${tail}`, `P269 near ${letter} ${tail}`, `p269token${letter}${tail}`)
+  }
+  for (let i = 1; i <= 8; i += 1) {
+    insertFact269(`p269path${i}`, `P269 path ${i}`, `D:\\p269\\path${String.fromCharCode(96 + i)}name`)
+  }
+  db.close()
+  const plan = G.projectRepairPlan({ workspace: ws, dir: DIR })
+  const near269 = plan.near.filter((one) => String(one.from).startsWith('p269token') || String(one.to).startsWith('p269token'))
+  ok(near269.length === 14, 'P269a 计划保留全部 14 组近名，不再提前截到 12', JSON.stringify(plan.near.slice(-3)))
+  const path269 = plan.pathNames.filter((one) => String(one.from).startsWith('D:\\p269\\'))
+  ok(path269.length === 8, 'P269b 计划保留全部 8 组路径形项目名', JSON.stringify(plan.pathNames.slice(-2)))
+  const admin = (limit) => eng.call('memory_admin', { action: 'projects', limit }, exec).then((r) => String(r?.text ?? ''))
+  const lo = await admin(6)
+  ok(
+    lo.includes('语义近名（只是候选，不自动并；共 14 组）') &&
+      lo.includes('还有 8 组没列；limit=6') &&
+      lo.includes('路径形项目名（像路径，不像项目名；共 8 组）') &&
+      lo.includes('还有 2 组没列；limit=6'),
+    'P269c admin limit=6 只列 6 组并分别交代近名余 8 组、路径余 2 组',
+    lo.split('\n').filter((line) => line.includes('还有') || line.includes('共 ')).join(' | '),
+  )
+  const all = await admin(20)
+  const nearLine = all.split('\n').find((line) => line.startsWith('语义近名')) ?? ''
+  const pathLine = all.split('\n').find((line) => line.startsWith('路径形项目名')) ?? ''
+  ok(
+    all.includes('语义近名（只是候选，不自动并；共 14 组）') &&
+      all.includes('路径形项目名（像路径，不像项目名；共 8 组）') &&
+      !all.includes('组没列') &&
+      (nearLine.match(/→/g) ?? []).length === 14 &&
+      (pathLine.match(/→/g) ?? []).length === 8,
+    'P269d 正对照：limit=20 列出全部 14 组近名与 8 组路径形，不再报余量',
+    `${(nearLine.match(/→/g) ?? []).length}/${(pathLine.match(/→/g) ?? []).length}`,
+  )
+  const hi = await eng.call('memory_audit', { scope: 'project', limit: 50 }, exec).then((r) => String(r?.text ?? ''))
+  ok(
+    hi.includes('共 22 项 · 未执行任何修正') &&
+      (hi.match(/^- \[low\] project_near_duplicates/gm) ?? []).length === 14 &&
+      (hi.match(/^- \[medium\] project_path_like_name/gm) ?? []).length === 8,
+    'P269e 项目审计 limit=50 按真实 22 项计数（14 组近名 + 8 组路径形）',
+    hi.split('\n').slice(0, 2).join(' / '),
+  )
+  eng.close()
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

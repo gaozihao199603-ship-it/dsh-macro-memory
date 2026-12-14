@@ -1,6 +1,14 @@
 # 内部日志（INTERNAL）
 
 
+## P269 · 近名候选被计划层与文案层双重截断（2026-12-15）
+- 病：`memory_admin({action:"projects"})` 在 14 组语义近名（另加 8 组路径形项目名）时只列前 6 组近名、不报还有几组；`memory_audit({scope:"project",limit:50})` 抬头报总数也少——14 组近名只计到 12 组，连同 8 组路径形共报 20 项而非真实的 22 项。
+- 根因：`lib/macro/project-registry.js` 的 `projectRepairPlan` 返回 `near: near.slice(0, 12)`，计划层就切掉了第 13 组以后的近名，审计只能统计截后的数组；`projectRepairText` 的 `plan.near.slice(0, 6)` 与 `plan.pathNames.slice(0, 6)` 只展示前 6 组，既没把 `limit` 用在这里，也不交代剩余数量。外层 `memory_admin` 虽然把 `limit` 传进 `projectRepairText`（默认 20），但两段文案固定切 6。
+- 改法（[local-patch 2026-12-15 P269]）：`projectRepairPlan` 直接返回完整 `near`，不再预截 12 组，由审计与文案的调用方按 limit 统一截展示；`projectRepairText` 的近名/路径形两段改用 `cap`（来自 limit，默认 20）切展示，段首报「共 N 组」，超过时补一行「（还有 N 组没列；limit=...。）」，与别名余量文案同口径。
+- 判据：`tools/probe-project.mjs` 新增 P269 夹具（临时库直接 INSERT 14 组近名共 28 条事实 + 8 条路径形项目名，避开写入侧归一干扰）与 a–e 共 5 条：a 计划保留 14 组近名；b 保留 8 组路径形；c `memory_admin limit=6` 分别显示「共 14 组」+「还有 8 组没列；limit=6」与「共 8 组」+「还有 2 组没列；limit=6」；d `limit=20` 正对照列出全部 14/8 组且不报余量；e 项目审计 `limit=50` 抬头「共 22 项」并逐条列 14 条近名与 8 条路径形发现。修前 P269a/c/d/e 四红、b 绿，修后 `probe-project` 213/213；基线 **209 支 / 8,521 条断言**。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛至 `probe-project` 213，总 **209 支 / 8,521 条断言**；verify 待本轮复核。
+
+
 ## P268 · 错边账超过 8 对时审计建议缺对、verifyBy 仍说会消失（2026-12-15）
 - 病：`memory_audit({scope:"links",limit:20})` 面对 10 对压着的错边，`evidence` 来自 `readSuspectPanel({workspace,limit})`，面板列 10 对；但 `suggestedArgs.pairs` 只有 8 对，`verifyBy` 仍写「确认 suspect_edges 消失」。照建议摘完仍剩 2 对。22 对时只给 8 对；`limit=12` 给 8 对也不提 `limit` 截断；全部错边属于别人 private 记忆时还建议 `memory_link({action:"mute",pairs:[]})`。
 - 根因：`lib/macro/defs/audit.js` 的 `suspectPairs` 用 `Math.max(1, Math.min(8, limit))` 截 `pairs`，与 `readSuspectPanel` 的展示口径及 `memory_link` 单次 20 对上限都不一致；`linkFindings` 没算剩余对数，`verifyBy` 永远写「消失」，隐藏过滤后也可能给空 `pairs`。
