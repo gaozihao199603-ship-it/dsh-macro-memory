@@ -3597,8 +3597,14 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     'inspect/stats/hygiene',
   )
   check(
-    'param: path 的两个出口都带上 maxHops 的说明（没连上也可能是跳数被夹过）',
-    /确实没有连上[\s\S]{0,160}pMh\.note/.test(neb57) && /mute"\) 把它按掉[\s\S]{0,120}pMh\.note/.test(neb57),
+    'param: path 的各出口都带上 maxHops 的说明（没连上、空图、出错、同一条也可能是跳数被夹过）',
+    neb57.includes('const withMh = (text) => (pMh.note ?') &&
+      /r\?\.privateBlocked[\s\S]{0,220}return withMh\(/.test(neb57) &&
+      /totalP === 0[\s\S]{0,260}return withMh\(/.test(neb57) &&
+      /if \(r\?\.error\)[\s\S]{0,500}return withMh\(/.test(neb57) &&
+      neb57.includes("if (!r.hops) return withMh('是同一条记忆。')") &&
+      /确实没有连上[\s\S]{0,230}return withMh\(/.test(neb57) &&
+      /mute"\) 把它按掉[\s\S]{0,120}pMh\.note/.test(neb57),
     'path',
   )
   check(

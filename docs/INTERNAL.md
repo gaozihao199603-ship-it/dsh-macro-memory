@@ -1,5 +1,14 @@
 # 内部日志（INTERNAL）
 
+## P255 · nebula_path 早退丢掉 maxHops 的夹值说明（2026-12-15）
+
+- 病：`memory_link({action:"path", a, b, maxHops:0})` 在空图时只回「星图里还没有节点（图是空的），这次 nebula_path 等于没算……」，完全不提 `maxHops:0` 已按 1 算；`maxHops:2.5` 也不提按 2 算；privateBlocked、取路径出错、同一条记忆的早退同样没有说明。
+- 根因：`vendor/dsh-memory-nebula/lib/index.js` 的 `nebula_path` 在 :454 已经算出 `pMh = numParam('maxHops', args.maxHops, { min:1, max:12, def:6, int:true })`，但 `pMh.note` 只在未找到的最终句 :477 与成功结果 :490 追加；:457 privateBlocked、:468 空图、:471/:473/:475 error、:479 同一条记忆都是直接 return。
+- 改法（标 `[local-patch 2026-12-15 P255]`）：在 `const r = filterPathResult(raw, hidden)` 后定义 `withMh = (text) => (pMh.note ? text + "\n" + pMh.note : text)`，把 privateBlocked、空图、两类 error、未找到最终句和同一条记忆的 return 都包进 `withMh`；成功路径原本的 `lines.push("", pMh.note)` 保留。
+- 判据：`tools/probe-arg-shape.mjs` 顶部 P252d 后加 P255 前置与 P255a–c（294→298）：空图下 `maxHops:0` 要含 `maxHops 给的是「0」`、`超出 1–12`、`这次按 1 算`；`maxHops:2.5` 要含 `只能是整数`、`按 2 算`；`maxHops:6` 正对照不准出现 `maxHops 给的是`。
+- 红证：`git stash push -- vendor/dsh-memory-nebula/lib/index.js` → `FAILURES: 2`（P255a/b 红，P255c 正对照绿），恢复后 298/298。
+- 读数：209 支 / **8,450 条断言**。
+
 ## P254 · fixDebt 早退吞掉多余参数与坏形状 note（2026-12-15）
 
 - 病：`memory_link({action:"fixDebt", a, b, pairs, note, maxHops})` 回「待补连线：0 条，没有死链要修。」，五个参数一字不提；`fixDebt` 的 `note:true` 或 `unlink` 的 `note:true` 也无任何提醒。

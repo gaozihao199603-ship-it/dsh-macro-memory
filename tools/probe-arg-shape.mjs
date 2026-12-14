@@ -71,6 +71,29 @@ ok(
   'P252d 空字符串仍按没给处理（正对照）', p252BlankStr.text.slice(0, 300),
 )
 
+// [local-patch 2026-12-15 P255] nebula_path 的空图 / 出错 / 同一条记忆早退不能吞掉 maxHops 的夹值说明。
+// 这段也必须在星图建起来之前跑：有节点后走的是正常路径（P199 / P253 已覆盖）。
+const p255Seed = await call('memory_remember', {
+  content: 'P255 前置：空图路径也要带参数说明', project: 'shape255', importance: 2, keywords: ['p255seed'],
+})
+const p255Id = /id=([0-9a-z-]+)/.exec(p255Seed.text)?.[1] ?? ''
+ok(p255Id !== '', 'P255 前置：写到一条记忆并拿到 id', p255Seed.text.slice(0, 160))
+const p255Empty = await call('memory_link', { action: 'path', a: p255Id, b: p255Id, maxHops: 0 })
+ok(
+  p255Empty.ok && p255Empty.text.includes('星图里还没有节点') && p255Empty.text.includes('maxHops 给的是「0」') && p255Empty.text.includes('超出 1–12') && p255Empty.text.includes('这次按 1 算'),
+  'P255a 空图时 path 的 maxHops:0 仍说明怎么夹值', p255Empty.text.slice(0, 500),
+)
+const p255EmptyDecimal = await call('memory_link', { action: 'path', a: p255Id, b: p255Id, maxHops: 2.5 })
+ok(
+  p255EmptyDecimal.ok && p255EmptyDecimal.text.includes('星图里还没有节点') && p255EmptyDecimal.text.includes('只能是整数') && p255EmptyDecimal.text.includes('按 2 算'),
+  'P255b 空图时 path 的 maxHops:2.5 仍说明取整', p255EmptyDecimal.text.slice(0, 500),
+)
+const p255Good = await call('memory_link', { action: 'path', a: p255Id, b: p255Id, maxHops: 6 })
+ok(
+  p255Good.ok && p255Good.text.includes('星图里还没有节点') && !p255Good.text.includes('maxHops 给的是'),
+  'P255c 正常 maxHops 不许多嘴（正对照）', p255Good.text.slice(0, 300),
+)
+
 const wrote = await call('memory_remember', {
   content: 'P149 甲：参数形状不对时要说清，不许说成没给', project: 'shape149', importance: 2, keywords: ['p149', 'shape'],
 })

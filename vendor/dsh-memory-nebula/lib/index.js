@@ -454,8 +454,10 @@ export function apply(ctx) {
         const pMh = numParam('maxHops', args.maxHops, { min: 1, max: 12, def: 6, int: true })
         const raw = await nebula.path(a, b, { maxHops: pMh.value })
         const r = filterPathResult(raw, hidden)
+        // [local-patch 2026-12-15 P255] 早退也要带上 maxHops 的夹值/形状说明，不能只说图空或同一条。
+        const withMh = (text) => (pMh.note ? `${text}\n${pMh.note}` : text)
         if (r?.privateBlocked) {
-          return '这两条之间确实有一条证据链，但它经过另一个 agent 的 private 记忆，不给你看。这不等于「这两条没有关系」——换一对不经过私事的 id 再问。'
+          return withMh('这两条之间确实有一条证据链，但它经过另一个 agent 的 private 记忆，不给你看。这不等于「这两条没有关系」——换一对不经过私事的 id 再问。')
         }
         if (!r || !r.found) {
           // [macro-fusion 0.2.45] 原来这里把四种情况压成一句
@@ -466,17 +468,17 @@ export function apply(ctx) {
           const totalP = nebula.graph?.nodes?.length ?? 0
           const hopsP = pMh.value
           if (totalP === 0) {
-            return '星图里还没有节点（图是空的），这次 nebula_path 等于没算——这不是「这两条记忆没有关系」。等星图建起来（约 12s 一轮巡检）再问一次；记忆本身没受影响。'
+            return withMh('星图里还没有节点（图是空的），这次 nebula_path 等于没算——这不是「这两条记忆没有关系」。等星图建起来（约 12s 一轮巡检）再问一次；记忆本身没受影响。')
           }
           if (r?.error) {
             if (String(r.error).includes('还没带上路径搜索')) {
-              return `这次没算成：${r.error}。这不是「这两条记忆没有关系」——重启宿主后再问一次就行，记忆本身没受影响。`
+              return withMh(`这次没算成：${r.error}。这不是「这两条记忆没有关系」——重启宿主后再问一次就行，记忆本身没受影响。`)
             }
-            return `这次没算成：${r.error}（图里现在有 ${totalP} 条节点）。这不等于「这两条记忆没有关系」——可能是刚写还没入图（约 12s 一轮巡检），也可能 id 不对（裸 id 给前 12 位就够）。等一轮再问一次就行。`
+            return withMh(`这次没算成：${r.error}（图里现在有 ${totalP} 条节点）。这不等于「这两条记忆没有关系」——可能是刚写还没入图（约 12s 一轮巡检），也可能 id 不对（裸 id 给前 12 位就够）。等一轮再问一次就行。`)
           }
-          return `这两条记忆在星图里确实没有连上：${hopsP} 跳以内一条可走的边都没有（图里现有 ${totalP} 条节点）。没有关系就不编关系。${pMh.note ? '\n' + pMh.note : ''}`
+          return withMh(`这两条记忆在星图里确实没有连上：${hopsP} 跳以内一条可走的边都没有（图里现有 ${totalP} 条节点）。没有关系就不编关系。`)
         }
-        if (!r.hops) return '是同一条记忆。'
+        if (!r.hops) return withMh('是同一条记忆。')
         const lines = [`${r.nodes[0].label} ⇢ ${r.nodes[r.nodes.length - 1].label}：${r.hops} 跳，链强度 ${r.score}`, '']
         for (let i = 0; i < r.edges.length; i += 1) {
           const e = r.edges[i]
