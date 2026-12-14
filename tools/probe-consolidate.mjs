@@ -269,6 +269,48 @@ check(
   base.text.slice(0, 240),
 )
 
+// ── 9. [local-patch 2026-12-15 P288] 自动巩固摘要也要说明截断 ─────────────────────────
+const fiveRows = [1, 2, 3, 4, 5].map((n) => ({ head: `第 ${n} 条同一件事的开头` }))
+const atP288 = new Date(2026, 11, 15, 12, 0, 0)
+const fiveSummary = consolidateSummary({ rows: fiveRows, project: 'P288', keywords: ['巩固', '摘要'], at: atP288 })
+check(
+  'P288a 5 条摘要只写前 3 条时说明「…还有 2 条没列（共 5 条）」',
+  fiveSummary.includes('- 第 1 条同一件事的开头') &&
+    fiveSummary.includes('- 第 3 条同一件事的开头') &&
+    !fiveSummary.includes('- 第 4 条同一件事的开头') &&
+    fiveSummary.includes('…还有 2 条没列（共 5 条）') &&
+    fiveSummary.length <= 300,
+  fiveSummary,
+)
+const threeSummary = consolidateSummary({ rows: fiveRows.slice(0, 3), project: 'P288', keywords: ['巩固', '摘要'], at: atP288 })
+check(
+  'P288b 正对照：3 条摘要列全且不说「条没列」',
+  threeSummary.includes('- 第 3 条同一件事的开头') && !threeSummary.includes('条没列'),
+  threeSummary,
+)
+const longSummary = consolidateSummary({
+  rows: fiveRows,
+  project: `项目${'长'.repeat(160)}`,
+  keywords: Array.from({ length: 6 }, (_, i) => `关键词${i}${'字'.repeat(30)}`),
+  at: atP288,
+})
+check(
+  'P288c 首行超长时截首行并说「首行太长，截掉 N 字没写」，3 条明细与剩余条数都在',
+  longSummary.length <= 300 &&
+    longSummary.includes('- 第 1 条同一件事的开头') &&
+    longSummary.includes('- 第 3 条同一件事的开头') &&
+    longSummary.includes('…还有 2 条没列（共 5 条）') &&
+    /首行太长，截掉 \d+ 字没写/.test(longSummary),
+  longSummary.slice(0, 220),
+)
+const wroteMany = await run({ consolidate: 'write' }, { hits: many })
+const wroteManyContent = String(wroteMany.flow.of('memory_remember')[0]?.payload?.content ?? '')
+check(
+  'P288d write 态落库的摘要也带「…还有 2 条没列（共 5 条）」',
+  wroteManyContent.includes('…还有 2 条没列（共 5 条）') && wroteMany.flow.of('memory_remember').length === 1,
+  wroteManyContent,
+)
+
 console.log('')
 if (fail === 0) {
   console.log(GREEN(`ALL PASS（${pass} 条）`))

@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P288 · 自动巩固摘要把前 3 条冒充成全部（2026-12-15）
+- 病：`lib/macro/defs/remember.js` 的 `consolidateSummary` 取 `rows.slice(0, CONSOLIDATE_MAX)`（3 条）却不说还有几条；整串再 `.slice(0, CONSOLIDATE_CHARS)`（300 字）静默截断，首行超长时连 3 条明细和余量说明都被切掉。
+- 改法（[local-patch 2026-12-15 P288]）：摘要超过 3 条时追加「- …还有 N 条没列（共 M 条）」；新增 `fitSummaryHead`，首行超长时先保留明细与余量行，只截首行并注明「…（首行太长，截掉 N 字没写）」；极端兜底用 `clipSummaryText` 注明「摘要上限 300 字，后面 N 字没写」。正常 3 条摘要逐字不变。
+- 判据：`tools/probe-consolidate.mjs` 在 P285c 后新增 P288a–d（18→22）：a 5 条摘要保留前 3 条并带「…还有 2 条没列（共 5 条）」；b 3 条正对照；c 首行超长时 300 字内保留 3 条明细、余量行并出现「首行太长，截掉 N 字没写」；d write 态实际落库摘要同样带余量行。修前 19 pass / 3 fail（P288a/c/d 红，b 绿），修后 22 pass / 0 fail。总 **209 支 / 8,603 条断言**。
+
+
 ## P287 · 密钥扫描截断的项目分布只列前 3 个项目（2026-12-15）
 - 病：`lib/macro/defs/audit.js` 的 `secretFindings` 与草稿版 `draftSecretFindings` 在超过扫描上限时，用 `GROUP BY p ORDER BY n DESC LIMIT 3` 取项目分布，`topProjects(counter)` 又 `.slice(0, 3)`；`secretTruncatedFinding` 只把 `hot` 渲染成「（projA 4、projB 3、projC 2）」，当未看条目分布在 4 个以上项目时，剩余项目既不列也不报数，读者可能以为热点只有 3 个项目。
 - 改法（[local-patch 2026-12-15 P287]）：两处分布 SQL 去掉 `LIMIT 3`，把全部项目计数带入 Map；`topProjects` 仍只取前 3 条展示，但记录 `shown.total = counter.size`；`secretTruncatedFinding` 在 `total > hot.length` 时于括号内追加「；共 N 个项目，只列了前 3 个，另有 M 个没列」。3 个及以下项目文案不变。
