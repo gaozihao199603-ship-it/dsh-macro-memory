@@ -23,13 +23,13 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 178.0 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1134.3 KB |
+| `lib/macro` | 60 | 1134.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1294.1 KB |
-| `vendor/meow-memory` | 2 | 1207.4 KB |
+| `vendor/meow-memory` | 2 | 1208.1 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
 ## 3. 模块清单（lib/**，导出名:行号）
@@ -71,7 +71,7 @@
 | `lib/macro/fakesites.js` | 4.9 | `EMPTY_DB_WAL_BYTES:15` `judgeEmptyDb:22` `judgeVersionDrift:45` `judgeConfigStale:65` `judgeMcpWorkspace:85` |
 | `lib/macro/fusion.js` | 10.1 | `RRF_K:10` `graphNodesOf:29` `uidOf:65` `fuseRanked:85` `routeOf:156` `fusedText:173` |
 | `lib/macro/graphfilter.js` | 6.6 | `GRAPH_FILTER_KEYS:20` `GRAPH_LEVELS:23` `graphFiltersOf:38` `projectCoversAny:69` `filterGraphNodes:88` `graphFilterNote:134` |
-| `lib/macro/injectbudget.js` | 10.7 | `readInjectionBudgetPanel:77` `setInjectionBudget:130` `injectBudgetDreamReport:206` |
+| `lib/macro/injectbudget.js` | 11.3 | `readInjectionBudgetPanel:78` `setInjectionBudget:131` `injectBudgetDreamReport:215` |
 | `lib/macro/injectledger.js` | 49.4 | `parseInjectLog:181` `readInjectPanel:339` |
 | `lib/macro/ledgerroute.js` | 5.3 | `installLedgerRoute:73` |
 | `lib/macro/leverage.js` | 10.6 | `LEVERAGE_WINDOW_DEF:27` `leverageRows:46` `readLeveragePanel:120` |
@@ -179,7 +179,7 @@
 
 | 文件 | 角色 | 表（名称:行号） |
 | --- | --- | --- |
-| `vendor/meow-memory/lib/index.js` | meow 七层记忆库与工具实现 | soul:556 · user:557 · project:558 · fact:561 · lesson:563 · topic:566 · rules:569 · dream_log:678 · windows:687 · dream_meta:698 · dream_skip:702 · <REVISION_TABLE>:11241 · <VALIDITY_TABLE>:11311 |
+| `vendor/meow-memory/lib/index.js` | meow 七层记忆库与工具实现 | soul:556 · user:557 · project:558 · fact:561 · lesson:563 · topic:566 · rules:569 · dream_log:678 · windows:687 · dream_meta:698 · dream_skip:702 · <REVISION_TABLE>:11255 · <VALIDITY_TABLE>:11325 |
 | `vendor/dsh-memory-nebula/lib/host/store.js` | nebula 只读索引 sidecar | links:37 · meta:45 · cache:49 · events:54 · mutes:61 · blueprints:68 · blueprint_nodes:78 · blueprint_publishes:97 · star_regions:108 |
 
 ## 7. 前端与产物
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 820.0 |
+| `docs/CHANGELOG.md` | 820.5 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 231.1 |
+| `docs/EVAL-CLAIMS.md` | 231.4 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2169.7 |
+| `docs/INTERNAL.md` | 2171.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

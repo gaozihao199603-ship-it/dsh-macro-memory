@@ -8839,6 +8839,20 @@ function normalizeInjectBudget(source) {
       continue;
     }
     present.push(key);
+    // [local-patch 2026-12-14 P218] Number(true)=1、Number(["3000"])=3000：布尔和数组不能
+    // 被当成用户给的数值（前者还会被夹成「从 1 夹到 …」）。先按形状说明，再按默认。
+    if (typeof raw !== "number" && typeof raw !== "string") {
+      const kind = typeof raw === "boolean"
+        ? `布尔值（${raw}）`
+        : Array.isArray(raw)
+          ? `数组（${raw.length} 项）`
+          : typeof raw === "object"
+            ? "对象"
+            : typeof raw;
+      values[key] = fallback;
+      adjustments.push(`${key} 给的是 ${kind}，不是数字——按默认 ${fallback} 算`);
+      continue;
+    }
     const n = Number(raw);
     if (!Number.isFinite(n)) {
       values[key] = fallback;

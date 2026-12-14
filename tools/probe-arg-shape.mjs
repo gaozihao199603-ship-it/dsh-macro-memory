@@ -430,6 +430,35 @@ ok(!dreamIdArr.ok && dreamIdArr.text.includes('id 要给成') && dreamIdArr.text
 const dreamPageOk = await call('memory_admin', { action: 'dream', page: '2' })
 ok(!dreamPageOk.text.includes('要给成数字'), 'P217e page:"2" 正对照：数字字符串照常', dreamPageOk.text.slice(0, 160))
 
+// [local-patch 2026-12-14 P218] 注入预算的段值收到布尔/数组时以前被 Number() 当数值，
+// reason 非字符串被折成空串，reset:"yes" 被当没给；现在都按形状说明。
+const ibBool = await call('memory_admin', { action: 'inject_budget', inject: { initial: true } })
+ok(
+  ibBool.text.includes('initial 给的是 布尔值（true），不是数字') && !ibBool.text.includes('从 1 夹到'),
+  'P218a initial:true 说形状，不许说成「从 1 夹到」',
+  ibBool.text.slice(-260),
+)
+const ibArr = await call('memory_admin', { action: 'inject_budget', inject: { initial: ['3000'] } })
+ok(
+  ibArr.text.includes('initial 给的是 数组（1 项），不是数字') && !ibArr.text.includes('3000 字（继承）'),
+  'P218b initial:["3000"] 说数组形状，不许静默按 3000 写入',
+  ibArr.text.slice(-260),
+)
+const ibReason = await call('memory_admin', { action: 'inject_budget', inject: { initial: 3000, reason: 5 } })
+ok(
+  !ibReason.ok && ibReason.text.includes('inject.reason 要给成字符串') && ibReason.text.includes('number') && ibReason.text.includes('一个字段都没改'),
+  'P218c reason:5 按形状拒绝且不写入',
+  ibReason.text.slice(0, 240),
+)
+const ibReset = await call('memory_admin', { action: 'inject_budget', inject: { reset: 'maybe' } })
+ok(
+  !ibReset.ok && ibReset.text.includes('inject.reset 要给成布尔值') && ibReset.text.includes('string'),
+  'P218d reset:"maybe" 说布尔形状',
+  ibReset.text.slice(0, 240),
+)
+const ibResetOk = await call('memory_admin', { action: 'inject_budget', inject: { reset: 'yes' } })
+ok(ibResetOk.ok && ibResetOk.text.includes('已删除这个工作区的运行时覆盖文件'), 'P218e reset:"yes" 正对照按 true 删掉覆盖', ibResetOk.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

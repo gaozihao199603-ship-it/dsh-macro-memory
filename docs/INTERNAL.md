@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P218 · 注入预算的段值和开关被 Number()/Boolean 悄悄凑成合法值（2026-12-14）
+- 病：`memory_admin({action:'inject_budget', inject:{initial:true}})` 里 `Number(true)=1`，回执说「initial 从 1 夹到 2000」；`initial:['3000']` 被 `Number()` 成 3000 并静默写入；`reason:5` 被 `typeof inject.reason === 'string' ? ... : ''` 折成空串；`reset:'yes'` 只认 `=== true`，于是回「至少要给一个段（…）」，没删文件也不说开关形状不对。
+- 改法：`vendor/meow-memory/lib/index.js` 的 `normalizeInjectBudget` 在 `Number(raw)` 前拦 `typeof raw !== 'number' && typeof raw !== 'string'`，按 `布尔值（true）/数组（N 项）/对象` 写「不是数字——按默认 X 算」并跳过夹取（标 `[local-patch 2026-12-14 P218]`）；`lib/macro/injectbudget.js` 的 `setInjectionBudget` 对非字符串 `reason` 用 `shapeOf` 抛错且明说「一个字段都没改」，`reset` 走 `boolArg('memory_admin','inject.reset',...,false)`，`reset:'yes'` 照常删覆盖、`'maybe'` 按形状拒绝。
+- 判据：`tools/probe-arg-shape.mjs` 140→145（P218a `initial:true` 说「布尔值（true），不是数字」且不许念「从 1 夹到」；P218b `initial:['3000']` 说「数组（1 项），不是数字」且不许按 3000 写；P218c `reason:5` 说「要给成字符串」含 `number` 与「一个字段都没改」；P218d `reset:'maybe'` 说「reset 要给成布尔值」含 `string`；P218e `reset:'yes'` 正对照删掉覆盖）。
+- 红证：stash `vendor/meow-memory/lib/index.js` + `lib/macro/injectbudget.js` → 5 条红（P218a–e），恢复后 145/145；回归 `probe-inject-budget` 41/41。
+- 读数：209 支 / **8,281 条断言**。
+
 ## P217 · dream 面板的 page 与 id 被布尔和数组悄悄凑成合法值（2026-12-14）
 - 病：`memory_admin({action:'dream', page:true})` 里 `Number(true)=1`，于是把第 1 页账本当作用户要的第 1 页；`page:["2"]` 被 `Number()` 成 2；`id:true` 走 `String(raw)` 变成「true」后报的是「只认两种写法，给的是 true」而不是形状错误；`id:["r1"]` 被 `String()` 成 `r1` 并真的按引用展开。
 - 改法：`lib/macro/defs/admin.js` 的 `pageOf` 与 `idOf` 开头在 undefined/null/空串之外先判 `typeof raw !== 'number' && typeof raw !== 'string'`，用 `shapeOf(raw)` 抛出「要给成数字（从 1 起的整数）…这次没有列账」/「要给成「3」/「#3」这种编号或「r128」这种账本引用（字符串或数字）…这次没有展开任何一条」。
