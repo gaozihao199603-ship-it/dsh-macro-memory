@@ -1192,5 +1192,60 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
 }
 
+// ── P280 budget 低于最小上限时被抬到 160，却没告诉调用方回执可能超过它给的预算 ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-p280-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-p280-ws-'))
+  process.env.DSH_HOME = home
+  const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 'p280' }
+  const kw = ['p280', 'a', 'b', 'c', 'd', 'e', 'f', 'g']
+  await eng.call('memory_remember', {
+    content: 'P280 项目决策 PROJ-280 ' + 'alpha beta gamma delta '.repeat(20),
+    project: 'proj280', keywords: kw, importance: 1, level: 'project', subcategory: 'decisions',
+  }, exec)
+  await eng.call('memory_remember', {
+    content: 'P280 文档 DOC-280 ' + 'ocean tide moon river star cloud '.repeat(20),
+    project: 'proj280', keywords: kw, importance: 1, level: 'fact',
+    docId: 'p280-doc', docTitle: '第 280 篇文档',
+  }, exec)
+  const page = (args) => eng.call('memory_project', args, exec).then((r) => String(r?.text ?? ''))
+  const floorPhrase = '低于项目视图的最小可用上限 160 字'
+  const excluded = await page({ project: 'proj280', profile: false, budget: 50 })
+  ok(
+    excluded.includes('budget 给的是 50') && excluded.includes(floorPhrase) &&
+      excluded.includes('这次按 160 字的上限排') && excluded.includes('回执可能超过你给的 50 字') &&
+      excluded.length > 50,
+    'P280a profile=false budget=50 明说低于最小上限、按 160 排且可能超出 50',
+    `len=${excluded.length} ${excluded.split('\n').slice(0, 2).join(' / ')}`,
+  )
+  const docs = await page({ project: 'proj280', group: 'docs', budget: 50 })
+  ok(
+    docs.includes('文档视图') && docs.includes('budget 给的是 50') && docs.includes(floorPhrase) &&
+      docs.includes('回执可能超过你给的 50 字'),
+    'P280b group=docs budget=50 的文档视图同样交代最小上限',
+    `len=${docs.length} ${docs.split('\n').slice(0, 2).join(' / ')}`,
+  )
+  const profile = await page({ project: 'proj280', budget: 50 })
+  ok(
+    profile.includes('明细被预算收掉') && profile.includes('budget 给的是 50') && profile.includes(floorPhrase),
+    'P280c 默认画像路径 budget=50 也交代最小上限',
+    `len=${profile.length} ${profile.split('\n')[0]}`,
+  )
+  const normal = await page({ project: 'proj280', profile: false, budget: 160 })
+  const zero = await page({ project: 'proj280', budget: 0 })
+  ok(
+    !normal.includes(floorPhrase) && !normal.includes('回执可能超过') &&
+      !zero.includes(floorPhrase) && zero.includes('PROJ-280'),
+    'P280d 正对照：budget=160 / budget=0 不误报最小上限说明',
+    `normal=${normal.length} zero=${zero.length}`,
+  )
+  eng.close()
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

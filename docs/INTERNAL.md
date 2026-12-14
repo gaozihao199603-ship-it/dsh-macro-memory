@@ -1,5 +1,12 @@
 # 内部日志（INTERNAL）
 
+
+## P280 · project 低于最小上限的 budget 悄悄按 160 排（2026-12-15）
+- 病：`memory_project` 的 `budget` 低于 `MIN_CAP=160` 时，`profile:false` 的目录视图与 `group:"docs"` 的文档视图按 160 字的上限排、回执可能超过调用方给的预算，却不说明；默认画像路径只提「明细被预算收掉」，也不提最小上限。`budget:50` 会看到「上限 160 字」却没有「你给的是 50」。
+- 根因：`lib/macro/defs/project.js` 的 `compactProject`、`docsOf` 用 `Math.max(MIN_CAP, ...)` 抬起上限后没有把请求值与实际值的关系写进回执，`profile === ''` 与画像分支各自早退。
+- 改法（[local-patch 2026-12-15 P280]）：新增 `floorCapNote(requested)`；`execute` 在 docs 分支前算出 `budgetFloor`，`docsOf` 新增 `floorNote` 并在空/最终返回追加；`compactProject` 新增 `floorNote` 并在空目录/正常尾部追加；画像分支的 `detailCap < MIN_CAP` 说明里也拼上 `lowCapNote`，配置低于 160 时兜底用通用「上限给的是」文案。
+- 判据：`tools/probe-project.mjs` 新增 P280a–d（227→231）：a `profile:false,budget:50` 含四个下限短语且长度 >50；b `group:"docs",budget:50` 同样交代；c 默认画像 `budget:50` 同样交代；d `budget:160` / `budget:0` 不误报。红证：撤回 `project.js` 后 3 FAILURES（a/b/c 红，d 绿），恢复后 ALL PASS。总 **209 支 / 8,580 条断言**。
+
 ## 0.70.0 · 全面审查 P208–P279（70 项）：参数、预算与限额说真话（2026-12-15）
 - 这一版收紧三类回执可信度问题：参数形状被 `String()`/`Number()` 悄悄强转、预算/限额截断不报余量或把 0 当默认、回执把没参与计算的星图侧或本地侧旋钮说成用过。覆盖 list/search/update/remember/admin/link/project 的入口形状守卫、`lim`/`budget`/`context`/`k`/`content_max` 的取整与封顶说明、graph/bridge 回落本地时的旋钮说明、`limit=0` 真的一条不列、审计在高等级密钥命中与截断汇总之间的让位规则、项目审计总数与近名不提前截、错边建议最多 20 对并报剩余、文档预算与各类分组的余量、hygiene 默认概览补全 13 类。
 - 读数：209 支 / **8,576 条断言**（0.69.0 的 8,239 加 337）；`probe-arg-shape` 108→335、`probe-project` 196→227、`probe-fusion` 807→838、`probe-audit` 84→99、`probe-list` 44→51、`probe-neighbor` 139→146、`probe-graph` 73→78、`probe-edge-review` 9→14、`probe-core` 109→113、`probe-dream-panel` 13→16、`probe-spend` 28→30；`verify`、`doctor`、`skeleton --check` 全绿，红证逐条做过。
