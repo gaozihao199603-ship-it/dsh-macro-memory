@@ -1,5 +1,14 @@
 # 内部日志（INTERNAL）
 
+## P261 · 星图回退本地时，没被采用的条件也被说成「真的用上了」（2026-12-15）
+
+- 病：`memory_search({mode:"graph", query:"鲸鱼", days:"abc"})` 空图回退本地时，引擎回执说 days 过滤没生效，模式尾注却说「days 这些是本地检索的条件…它们真的用上了」。同类还有 `days:0`、`status:"bogus"`、`level:"bogus"`、`project:""`、`min_rel:true`、`content_max:"abc"` 与 `explain:"maybe"` 等含糊布尔串退回默认的情况。
+- 根因：`lib/macro/defs/search.js` 的 `modeNotes()` 在 `flags.graphFellBack` 为真时，直接把 `LOCAL_ONLY_PARAMS` 中所有 `args[n] !== undefined` 的项都列成「真的用上了」，没判断本地是否会采信；`normalizeBoolArgs` 把含糊串退回默认后也没有留下「这项退回默认」的标记。
+- 改法（标 `[local-patch 2026-12-15 P261]`）：`normalizeBoolArgs` 返回 `fallback` 键列表，`execute` 存入 `flags.boolFallback`；新增 `localArgEffective()` 判断各本地条件是否真正有效（level / status 要有合法值，project / docScope 非空串，days > 0，content_max 0–5000，min_rel 0–1，private_boost 0–10，context 0–3 整数，布尔项不在 fallback 中）；回退分支只列有效项，无效项不替它打包票，由本地引擎的形状/默认尾注说明。
+- 判据：`tools/probe-fusion.mjs` AW 块新增 P261a–f（825→831）：days 坏串、status 坏值、project 空串、min_rel 坏形状、explain 含糊串五种都不许出现「真的用上了」；有效的 min_rel + days 仍承认用上。
+- 红证：`git stash push -- lib/macro/defs/search.js` → 5 FAILURE(S)（P261a–e 全红），恢复后 831/831 ALL PASS。
+- 读数：209 支 / **8,482 条断言**。
+
 ## P260 · 星图回退本地时，k 被夹值 / 坏形状仍说「按你给的 k」（2026-12-15）
 
 - 病：`memory_search({mode:"graph", query:"鲸鱼", k:true})` 在空图/星图缺席回退本地时，本地引擎回执说「k 给的是 boolean…按默认的 10 条处理」，模式尾注同时说「按你给的 k 取的结果」；`k:99` 被夹到 50（或 1–50 上限）也照说「按你给的 k」。`k:null` 还会冒「k 这次真的用上了」。

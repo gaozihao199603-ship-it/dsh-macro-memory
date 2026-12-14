@@ -5737,6 +5737,55 @@ check(
         r.text.split('\n').slice(-1)[0].slice(0, 110),
       )
     }
+    // ── P261: 回退本地时，坏形状 / 空值 / 含糊的本地条件不能再说「真的用上了」 ──
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'graph', query: '泡泡', days: 'abc' })
+      check(
+        'P261a graph 回退本地时 days 是坏字符串，不许说「真的用上了」',
+        !r.text.includes('真的用上了') && !r.text.includes('这些是本地检索的条件'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'empty' }, { mode: 'graph', query: '泡泡', status: 'bogus' })
+      check(
+        'P261b 空图回退本地时 status 是坏状态，不许说「真的用上了」',
+        !r.text.includes('真的用上了') && !r.text.includes('这些是本地检索的条件'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'graph', query: '泡泡', project: '' })
+      check(
+        'P261c graph 回退本地时 project 是空串，不许说「真的用上了」',
+        !r.text.includes('真的用上了') && !r.text.includes('这些是本地检索的条件'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'graph', query: '泡泡', min_rel: true })
+      check(
+        'P261d graph 回退本地时 min_rel 形状不对，不许说「真的用上了」',
+        !r.text.includes('真的用上了') && !r.text.includes('这些是本地检索的条件'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'graph', query: '泡泡', explain: 'maybe' })
+      check(
+        'P261e graph 回退本地时 explain 含糊串退回默认，不许说「真的用上了」',
+        !r.text.includes('真的用上了') && r.text.includes('explain 给的是「maybe」'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'graph', query: '泡泡', min_rel: 0.9, days: 7 })
+      check(
+        'P261f 有效的 min_rel / days 回退本地时仍照旧承认「真的用上了」',
+        r.text.includes('days / min_rel 这些是本地检索的条件') && r.text.includes('它们真的用上了'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
   }
 
   // ── AX. 相似模式的那张表：只认 id / k / content_max，别的参数不许沉默（0.2.67）──
