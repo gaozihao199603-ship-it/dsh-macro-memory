@@ -5362,7 +5362,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     )
     check(
       'id/ids: 两道闸都看 mode（similar 的 id、graph/bridge 的 memory_ids 不许被误报）',
-      searchSrc69.includes("if (mode !== 'similar' && typeof args.id === 'string' && args.id.trim() !== '')") &&
+      searchSrc69.includes("if (mode !== 'similar' && args.id !== undefined && args.id !== null)") &&
         searchSrc69.includes("if (mode === 'local' && args.memory_ids !== undefined)"),
       'defs/search.js',
     )

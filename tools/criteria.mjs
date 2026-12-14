@@ -802,7 +802,7 @@ export function contractChecklist({
       id: 'search-id-memoryids-note',
       label: 'id 只有 similar 当基准、memory_ids 只有扩散当起点：写到别的模式里必须说话（三种处境分开说）',
       ok:
-        searchDefSrcS.includes("if (mode !== 'similar' && typeof args.id === 'string' && args.id.trim() !== '')") &&
+        searchDefSrcS.includes("if (mode !== 'similar' && args.id !== undefined && args.id !== null)") &&
         searchDefSrcS.includes('id 只在 mode=similar 里当基准') &&
         searchDefSrcS.includes('这次没用上它——这不是「这条记忆被排除了」') &&
         searchDefSrcS.includes("if (mode === 'local' && args.memory_ids !== undefined)") &&
@@ -1049,7 +1049,7 @@ export function readAnswerKind(text) { return 'ok' }`,
         '这不是「没有相似」，是这几个条件压根没算',
         '相似检索不扩散，这次没用上',
         '相似检索只看 id 指向的那一条，这次没用上',
-        "if (mode !== 'similar' && typeof args.id === 'string' && args.id.trim() !== '')",
+        "if (mode !== 'similar' && args.id !== undefined && args.id !== null)",
         'id 只在 mode=similar 里当基准',
         '这次没用上它——这不是「这条记忆被排除了」',
         "if (mode === 'local' && args.memory_ids !== undefined)",

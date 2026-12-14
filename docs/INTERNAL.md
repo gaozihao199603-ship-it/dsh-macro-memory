@@ -1,5 +1,14 @@
 # 内部日志（INTERNAL）
 
+## P259 · 非字符串 id 写错模式时静默丢掉，连「没用上」都不说（2026-12-15）
+
+- 病：`memory_search({query:"…", id:5})` 正常返回本地结果，完全不提 id 没用上；`id:true` / `id:[1]` / `id:{x:1}` 同样沉默；同样位置给字符串 `id:"abc"` 反而有「id 只在 mode=similar 里当基准（这一问是 local）」尾注。graph / bridge 模式同样。
+- 根因：`lib/macro/defs/search.js` 的 `modeNotes()` 只对 `typeof args.id === 'string' && args.id.trim() !== ''` 生成「id 只用得上在 similar」尾注；非字符串 id 被跳过，而 `mode !== 'similar'` 时 id 本来就不参与查询，坏形状也没有别处报错。
+- 改法（标 `[local-patch 2026-12-15 P259]`）：`modeNotes()` 在 `mode !== 'similar'` 且 id 非空（非字符串仍算给过）时也生成尾注；非字符串追一句「你给的是 shapeOf 形状，不是字符串 id」，再保留原来的「这次没用上它——这不是『这条记忆被排除了』」与改去 similar 的建议。空串与空白串仍按没给处理。
+- 判据：`tools/probe-fusion.mjs` 新增 AZ9–AZ11（818→821）：local + 数字 id、graph + 数组 id、local + 对象 id，要求尾注出现 mode=similar、对应模式名、形状、不是字符串 id 与这次没用上。
+- 红证：`git stash push -- lib/macro/defs/search.js` → `3 FAILURE(S)`（AZ9–AZ11 全红），恢复后 821/821 ALL PASS。
+- 读数：209 支 / **8,472 条断言**。
+
 ## P258 · list 模式的 limit 备用分页名未说明，坏形状还被错报成 k（2026-12-15）
 
 - 病：`memory_search({mode:"list", limit:2})` 实际按 2 条分页，但 `limit` 的 schema 只说 graph/bridge 用；`k:2, limit:4` 按 k 列 2 条且回执不提 limit 被忽略（`limit:true` 也一样静默）；只给 `limit:true` 时报错却写「k 要给成数字」。

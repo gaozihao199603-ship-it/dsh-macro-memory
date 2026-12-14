@@ -6073,6 +6073,42 @@ check(
       tail(r.text),
     )
   }
+  // [local-patch 2026-12-15 P259] id 在非 similar 模式里的坏形状以前静默：数字 / 布尔 /
+  // 数组 / 对象全都不提「id 只在 mode=similar 里当基准」，给了字符串反而有尾注。
+  {
+    const r = await run({}, { query: '泡泡', id: 5 })
+    check(
+      'AZ9 local 模式给数字 id：要说明它不是字符串 id 且这次没用上',
+      r.text.includes('id 只在 mode=similar 里当基准') &&
+        r.text.includes('（这一问是 local）') &&
+        r.text.includes('number') &&
+        r.text.includes('不是字符串') &&
+        r.text.includes('这次没用上它'),
+      tail(r.text),
+    )
+  }
+  {
+    const r = await run({}, { mode: 'graph', query: '泡泡', id: ['aaaa1111'] })
+    check(
+      'AZ10 graph 模式给数组 id：要点名形状、这一问是 graph、这次没用上它',
+      r.text.includes('id 只在 mode=similar 里当基准') &&
+        r.text.includes('（这一问是 graph）') &&
+        r.text.includes('数组') &&
+        r.text.includes('这次没用上它'),
+      tail(r.text),
+    )
+  }
+  {
+    const r = await run({}, { query: '泡泡', id: { x: 1 } })
+    check(
+      'AZ11 local 模式给对象 id：也要点名 object 而不是静默丢掉',
+      r.text.includes('id 只在 mode=similar 里当基准') &&
+        r.text.includes('object') &&
+        r.text.includes('不是字符串') &&
+        r.text.includes('这次没用上它'),
+      tail(r.text),
+    )
+  }
 }
 
 // ── BA. 运维面板的卡片：前缀是面板名、细节是这一轮的参数（0.2.70）──────────────
