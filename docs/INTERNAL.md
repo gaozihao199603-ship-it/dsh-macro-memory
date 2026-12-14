@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P223 · memory_ids 的非数组与混形状被静默丢掉（2026-12-14）
+- 病：`memory_search({mode:'graph', memory_ids:5})` 与 `memory_ids:'<id>'` 以前被星图 `Array.isArray` 判成空数组，回「需要 query 或 memory_ids 至少一个」；`memory_ids:['<id>', 5]` 里非字符串项也被 filter 静默筛掉，回执照样检索。
+- 改法：`lib/macro/defs/search.js` 的 execute 入口（`as_of` 守卫之前）先判 `memory_ids`：给了但非数组 → 抛 `memory_search：memory_ids 要给成数组（记忆 id 的字符串列表），你给的是 ${shapeOf(args.memory_ids)}——这跟「没给」不是一回事，这次一条都没查。`；数组里第 N 项非字符串 → 点名 `memory_ids 的第 N 项要给成字符串（记忆 id）` 并说明一条都没查。
+- 判据：`tools/probe-arg-shape.mjs` 164→168（P223a 数字、P223b 单个字符串、P223c 数组混 number 点名第 2 项、P223d 字符串数组正对照）。
+- 红证：stash `lib/macro/defs/search.js` → 3 条红（P223a/b/c），恢复后 168/168。
+- 读数：209 支 / **8,304 条断言**。
+
 ## P222 · 相似检索的 id 坏形状被说成没给（2026-12-14）
 - 病：`memory_search({mode:'similar', id:5})` 或 `id:['…']` 以前落到 `typeof args.id !== 'string'` 的「需要 id（基准记忆 id）」分支，像完全没给；明明给了东西，形状不对要说清。
 - 改法：`lib/macro/defs/search.js` 的 similar 分支在「需要 id」之前加守卫，非字符串 id 用 `shapeArgError('memory_search','id',args.id,'一条都没查')` 拒绝；真没给（undefined/null/空串）仍回原句，字符串 id 照旧进 `memory_find_similar`。

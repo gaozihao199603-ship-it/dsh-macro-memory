@@ -553,6 +553,33 @@ ok(simMissing.text.includes('需要 id'), 'P222c 真没给 id 仍说需要 id（
 const simOk = await call('memory_search', { mode: 'similar', id: p219id, k: 2 })
 ok(simOk.ok && !simOk.text.includes('要给成字符串') && !simOk.text.includes('需要 id'), 'P222d 字符串 id 正对照照常进相似检索', simOk.text.slice(0, 180))
 
+// [local-patch 2026-12-14 P223] memory_ids 以前非数组被当空数组、数组里的非字符串被静默筛掉，
+// 回执说成「需要 query 或 memory_ids 至少一个」。入口按形状拒绝，不查也不写。
+const midsNum = await call('memory_search', { mode: 'graph', memory_ids: 5 })
+ok(
+  !midsNum.ok && midsNum.text.includes('memory_ids 要给成数组') && midsNum.text.includes('number') && !midsNum.text.includes('需要 query'),
+  'P223a graph memory_ids:5 说形状，不说成没给',
+  midsNum.text.slice(0, 240),
+)
+const midsStr = await call('memory_search', { mode: 'graph', memory_ids: p219id })
+ok(
+  !midsStr.ok && midsStr.text.includes('memory_ids 要给成数组') && midsStr.text.includes('string'),
+  'P223b 单个字符串 id 也要写成数组',
+  midsStr.text.slice(0, 240),
+)
+const midsMixed = await call('memory_search', { mode: 'graph', query: '鲸', memory_ids: [p219id, 5] })
+ok(
+  !midsMixed.ok && midsMixed.text.includes('第 2 项') && midsMixed.text.includes('number'),
+  'P223c 数组里的非字符串项要点名第几项',
+  midsMixed.text.slice(0, 240),
+)
+const midsOk = await call('memory_search', { query: '鲸', memory_ids: [p219id], k: 1 })
+ok(
+  midsOk.ok && !midsOk.text.includes('memory_ids 要给成数组') && !midsOk.text.includes('第'),
+  'P223d 字符串数组正对照照常检索',
+  midsOk.text.slice(0, 180),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
