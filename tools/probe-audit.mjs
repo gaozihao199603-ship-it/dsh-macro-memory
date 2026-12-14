@@ -723,6 +723,69 @@ const wsD = join(tmp, 'ws-draft')
   )
 }
 
+// ── 十五（续）、未看分布超过三个项目：未列的项目数也要说（P287） ──────────────
+{
+  const wsHot2 = join(tmp, 'ws-hot2')
+  mkdirSync(join(wsHot2, '.dsh-meow'), { recursive: true })
+  const { DatabaseSync } = await import('node:sqlite')
+  const hotdb2 = new DatabaseSync(join(wsHot2, '.dsh-meow', 'memory.db'))
+  hotdb2.exec('CREATE TABLE fact (id TEXT PRIMARY KEY, status TEXT, content TEXT, updated_at INTEGER, project TEXT)')
+  const insHot2 = hotdb2.prepare('INSERT INTO fact (id, status, content, updated_at, project) VALUES (?, ?, ?, ?, ?)')
+  hotdb2.exec('BEGIN')
+  for (let i = 0; i < 2000; i += 1) {
+    insHot2.run(`factseen2${String(i).padStart(4, '0')}`, 'active', '干净', 100 + i, 'seen')
+  }
+  let mi = 0
+  for (const [name, n] of [['projA', 4], ['projB', 3], ['projC', 2], ['projD', 1], ['projE', 1]]) {
+    for (let i = 0; i < n; i += 1) insHot2.run(`factunseen2${mi += 1}`, 'active', '干净', mi, name)
+  }
+  hotdb2.exec('COMMIT')
+  hotdb2.close()
+
+  const neb5 = new DatabaseSync(join(process.env.DSH_HOME, 'memory-nebula', 'nebula.db'))
+  const insBp5 = neb5.prepare(
+    'INSERT INTO blueprints (id,title,project,workspace,status,deleted_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',
+  )
+  insBp5.run('bp-hot2-seen', '热点草稿', 'seen', wsHot2, 'draft', 0, 1, 1)
+  const dist5 = [['projA', 4], ['projB', 3], ['projC', 2], ['projD', 1], ['projE', 1]]
+  for (const [name] of dist5) insBp5.run(`bp-hot2-${name}`, name, name, wsHot2, 'draft', 0, 1, 1)
+  const insNode5 = neb5.prepare(
+    'INSERT INTO blueprint_nodes (id,blueprint_id,title,content,memory_id,updated_at) VALUES (?,?,?,?,?,?)',
+  )
+  neb5.exec('BEGIN')
+  for (let i = 0; i < 2000; i += 1) {
+    insNode5.run(`nodehotseen2${String(i).padStart(4, '0')}`, 'bp-hot2-seen', '', '干净草稿', '', 100 + i)
+  }
+  let ni = 0
+  for (const [name, n] of dist5) {
+    for (let i = 0; i < n; i += 1) insNode5.run(`nodehotunseen2${ni += 1}`, `bp-hot2-${name}`, '', '干净草稿', '', ni)
+  }
+  neb5.exec('COMMIT')
+  neb5.close()
+
+  const { audit } = cleanState()
+  const outHot2 = String(
+    await audit.execute({ scope: 'secret' }, { agent: { session: { header: { cwd: wsHot2 } } } }),
+  )
+  const fh2 = jsonOf(outHot2)?.findings ?? []
+  const memHot2 = fh2.find((x) => x.code === 'secret_scan_truncated' && /记忆库/.test(String(x.detail)))
+  const draftHot2 = fh2.find((x) => x.code === 'secret_scan_truncated' && /草稿/.test(String(x.detail)))
+  check(
+    'P287a 记忆库未看分布超过 3 个项目时，写清未列几个、共几个项目',
+    /未看 11 条/.test(String(memHot2?.evidence)) &&
+      /projA 4、projB 3、projC 2/.test(String(memHot2?.evidence)) &&
+      /共 5 个项目，只列了前 3 个，另有 2 个没列/.test(String(memHot2?.evidence)),
+    String(memHot2?.evidence),
+  )
+  check(
+    'P287b 草稿侧未看分布超过 3 个项目时，同样写清未列项目数',
+    /未看 11 条/.test(String(draftHot2?.evidence)) &&
+      /projA 4、projB 3、projC 2/.test(String(draftHot2?.evidence)) &&
+      /共 5 个项目，只列了前 3 个，另有 2 个没列/.test(String(draftHot2?.evidence)),
+    String(draftHot2?.evidence),
+  )
+}
+
 // ── 十五、命中太多也要有账（0.59.10）：被 limit 挤掉的命中不许从总数里消失 ──
 // 0.59.7 只给「扫描上限」出声；命中条数自己撞到 limit 时，多出来的那几条此前直接丢掉、
 // 连「共 N 项」都不算，读起来像「只有这么多」。这里钉住：丢掉几条要明写几条。

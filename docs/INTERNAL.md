@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P287 · 密钥扫描截断的项目分布只列前 3 个项目（2026-12-15）
+- 病：`lib/macro/defs/audit.js` 的 `secretFindings` 与草稿版 `draftSecretFindings` 在超过扫描上限时，用 `GROUP BY p ORDER BY n DESC LIMIT 3` 取项目分布，`topProjects(counter)` 又 `.slice(0, 3)`；`secretTruncatedFinding` 只把 `hot` 渲染成「（projA 4、projB 3、projC 2）」，当未看条目分布在 4 个以上项目时，剩余项目既不列也不报数，读者可能以为热点只有 3 个项目。
+- 改法（[local-patch 2026-12-15 P287]）：两处分布 SQL 去掉 `LIMIT 3`，把全部项目计数带入 Map；`topProjects` 仍只取前 3 条展示，但记录 `shown.total = counter.size`；`secretTruncatedFinding` 在 `total > hot.length` 时于括号内追加「；共 N 个项目，只列了前 3 个，另有 M 个没列」。3 个及以下项目文案不变。
+- 判据：`tools/probe-audit.mjs` 的 Q 段后新增 P287a/b（101→103）：a 记忆库未看 11 条、5 个项目（projA 4、projB 3、projC 2、projD 1、projE 1）时证据含「未看 11 条」「projA 4、projB 3、projC 2」「共 5 个项目，只列了前 3 个，另有 2 个没列」；b 草稿侧同分布同样写清。修前 101 pass / 2 fail（P287a/b 红），修后 103 pass / 0 fail；撤回 audit.js 红证仍 101/2。总 **209 支 / 8,599 条断言**。
+
+
 ## P286 · 增益面板「最划算」截前 3 条不报余量（2026-12-15）
 - 病：`lib/macro/leverage.js` 的 `readLeveragePanel` 把「最划算」按 `worth.slice(0, 3)` 列前三条，后面没有任何余量说明；紧邻的「白花」在同样的前三条截断后已有「（另有 N 条）」，两段口径不一致，读者会以为读过且划算的条目只有 3 条。
 - 改法（[local-patch 2026-12-15 P286]）：`worth` 截前 3 条后若还有剩余，追加 `` `（另有 ${worth.length - 3} 条）` ``，与白花文案一致；3 条及以下原文不变。
