@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P215 · 审计 limit 自相矛盾，读记忆的 as_of 被静默丢掉（2026-12-14）
+- 病：`memory_audit({scope:'budget', limit:true})` 的 `Number(true)` 让 `limit=1` 真生效，`limitNote` 却按「不是数字 → 默认 12 项」写；`limit:["5"]` 实际切 5 条却回「不是数字，按默认 12 项」；`limit:"5"` 同样被说成默认 12、`limit:"-3"` 实际按 1 项却写默认 12。`memory_read({id, as_of:20260101})` 只把字符串 as_of 传给 meow，非字符串整条省略，静默读当前版本且一字不说（`memory_search` 已在 P189 拒绝非字符串 as_of）。
+- 改法：`lib/macro/defs/audit.js` 的 `rawLimit` 只认数字与非空字符串 `Number()`，其余 NaN；`limitNote` 按 rawLimit 说明——非有限数字/字符串仍说「不是数字，按默认 12 项」，布尔/数组/对象用 `shapeOf` 说「limit 要给成数字（整数），你给的是 …——这次按默认 12 项，不是你给的那个值」，有数后按实际 rawLimit 说明下限/上限/小数。`lib/macro/defs/read.js` 入口对非 undefined/null 且非字符串的 `as_of` 抛 `shapeArgError('memory_read','as_of',args.as_of,'一条都没读')`。
+- 判据：`tools/probe-arg-shape.mjs` 124→131（P215a `limit:true` 说 boolean 与默认 12 项；P215b `limit:["5"]` 说数组与默认 12 项；P215c `limit:"-3"` 说至少 1 项、不说不是数字；P215d `limit:"5"` 正对照；P215e `memory_read` 的 `as_of:20260101` 拒绝并说 number/一条都没读；P215f as_of 数组拒绝；P215g as_of 字符串正对照读到那一刻版本）。
+- 红证：stash `lib/macro/defs/audit.js` 与 `lib/macro/defs/read.js` → 6 条红（P215a–f），恢复后 131/131。
+- 读数：209 支 / **8,267 条断言**。
+
 ## P214 · 本地检索的 days 自相矛盾，数值形状被说成坏数字（2026-12-14）
 - 病：`memory_search({query, days:true})` 一边回「days 给的是『true』，不是正数，过滤没生效」，一边被 `lib/macro/graphfilter.js` 的 `Number(args.days)` 当成 1 天，尾注写「days=1 已在本地结果上生效」；`days:["3"]` 被当成 3 天；`k:true` / `k:["2"]` / `content_max:true` / `min_rel:true` 被 `String()` 说成「给了一个坏数字」，没说形状；`days:[]` 因 `String([])===''` 被当成「没给」静默忽略。另 `vendor/meow-memory/lib/index.js` 的零命中文案用 `Number(parsed.days)>0` 和 `Number(parsed.days)` 也把布尔当数。
 - 改法：`vendor/meow-memory/lib/index.js` 新增 `argGiven(raw)`（非空字符串/数字等只有非空串才算没给，空数组、布尔、对象都算「给了」）与 `argKind(raw)`（复用已有 `describeArg`，非有限数显示 `NaN`/`Infinity`）；`daysGiven`/`kGiven`/`cmGiven`/`relGiven` 改用 `argGiven`；`daysNote`/`kNote`/`cmNote`/`relClampNote` 对非字符串用 `argKind()` 说形状并写「不是数字（要给成…）——这次按默认 N 处理，不是你给的那个值」；`filterOn` 与零命中列表改用 `coerceNumber(parsed.days)`；`lib/macro/graphfilter.js` 的 days 只认 number 与非空数字字符串（与 `coerceNumber` 同口径）。

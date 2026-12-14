@@ -368,6 +368,34 @@ ok(
   JSON.stringify({ gfBool, gfArr, gfStr }),
 )
 
+// [local-patch 2026-12-14 P215] memory_audit 的 limit 不再把布尔/数组 Number() 成 1/5；memory_read 的 as_of 非字符串要拒绝。
+const auditBool = await call('memory_audit', { scope: 'budget', limit: true })
+ok(
+  auditBool.text.includes('limit 要给成数字') && auditBool.text.includes('boolean') && auditBool.text.includes('按默认 12 项'),
+  'P215a memory_audit limit:true 要说形状并按默认 12 项，不许实际按 1 条却写 12',
+  auditBool.text.slice(-220),
+)
+const auditArr = await call('memory_audit', { scope: 'budget', limit: ['5'] })
+ok(
+  auditArr.text.includes('limit 要给成数字') && auditArr.text.includes('数组') && auditArr.text.includes('按默认 12 项'),
+  'P215b memory_audit limit:["5"] 说数组形状，不许按 5 条跑',
+  auditArr.text.slice(-220),
+)
+const auditNeg = await call('memory_audit', { scope: 'budget', limit: '-3' })
+ok(auditNeg.text.includes('limit 至少 1 项') && !auditNeg.text.includes('不是数字'), 'P215c memory_audit limit:"-3" 按夹值说明，不再谎称按默认 12 项', auditNeg.text.slice(-200))
+const auditOkStr = await call('memory_audit', { scope: 'budget', limit: '5' })
+ok(auditOkStr.text.includes('宏记忆｜审计') && !auditOkStr.text.includes('limit 给的是') && !auditOkStr.text.includes('默认 12'), 'P215d memory_audit limit:"5" 正对照：数字字符串照常生效', auditOkStr.text.slice(-160))
+const readAsNum = await call('memory_read', { id, as_of: 20260101 })
+ok(
+  !readAsNum.ok && readAsNum.text.includes('as_of 要给成字符串') && readAsNum.text.includes('number') && readAsNum.text.includes('一条都没读'),
+  'P215e memory_read as_of:20260101 要拒绝并说形状，不许静默读当前版',
+  readAsNum.text.slice(0, 220),
+)
+const readAsArr = await call('memory_read', { id, as_of: ['2026-12-31'] })
+ok(!readAsArr.ok && readAsArr.text.includes('as_of 要给成字符串') && readAsArr.text.includes('数组'), 'P215f memory_read as_of 数组同样拒绝', readAsArr.text.slice(0, 220))
+const readAsOk = await call('memory_read', { id, as_of: '2026-12-31' })
+ok(readAsOk.ok && readAsOk.text.includes('那一刻') && !readAsOk.text.includes('要给成'), 'P215g memory_read as_of 字符串正对照照常读', readAsOk.text.slice(0, 160))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
