@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P271 · 纯空白 limit 被当成 limit=0（2026-12-15）
+- 病：`memory_admin` 传 `limit: "   "`（或直接调 `readDreamPanel` 拿到纯空白）时，回执写「limit 给的是 0，这次一条账都不列」，并真的按 0 条出；纯空白本该按「没给」回默认。
+- 根因：`lib/macro/panel.js` 的 `limitOf` 只用 `raw === ''` 判空，随后 `Number("   ")=0`；`lib/macro/dreamledger.js` 的 `readDreamPanel` 自带一层 `Number(limit)` 解析，也把纯空白变成 0。
+- 改法（[local-patch 2026-12-15 P271]）：`limitOf` 与 `readDreamPanel` 都先按 `undefined || null || (typeof raw === "string" && raw.trim() === "")` 判为没给，回各自默认值且不加说明；`limit:0` 仍保留 0 与原来的说明。
+- 判据：`probe-arg-shape` 新增 P271a/P271b（直接调 `limitOf`，313→315），`probe-dream-panel` 新增 D9（15→16）。红证：撤回 `panel.js` 与 `dreamledger.js` 后 P271a 与 D9 红，P271b 正对照保持绿；恢复后全绿。总 **209 支 / 8,532 条断言**。
+
+
 ## P270 · limit=0 的四个本地面板仍把条目印出来（2026-12-15）
 - 病：`memory_admin` 的 `limitOf` 对 `limit=0` 已经给出「这次一条都不列——不是没有，是你要求不列」，但 `dream`、`budget`、`suspect`、`projects` 四个面板仍把 0 当假值兜回正数默认，正文继续印出账目、榜单、错边 id 与 mute 命令、项目归一候选。
 - 根因：`lib/macro/dreamledger.js` 的 `want = Number.isFinite(asked) && asked > 0 ? ... : 5`；`lib/macro/spend.js` 的 `Math.max(1, ...)`；`lib/macro/neighbor.js` 的 `Math.max(1, Math.floor(limit))`；`lib/macro/project-registry.js` 的 `Number.isFinite(limit) && limit > 0 ? ... : 20`。四处都把 0 落回默认或至少 1。

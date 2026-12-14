@@ -69,6 +69,17 @@ ok(
   zeroScope,
 )
 
+// [local-patch 2026-12-15 P271] 纯空白 limit 曾接到 limitOf 的 Number("   ")=0，被当成「你要一条都不列」。
+const blankPanel = panel({ limit: '   ' })
+const blankBody = String(blankPanel.body ?? '')
+const blankScope = String(blankPanel.scope ?? '')
+ok(
+  'D9 纯空白 limit 按没给处理，走默认 5 条并照常列账',
+  blankBody.includes('#1') && blankBody.includes('#5') && !blankScope.includes('limit 给的是 0') &&
+    blankScope.includes('账本里一共 5 次整理记录'),
+  blankScope.slice(0, 120),
+)
+
 // [local-patch 2026-12-13 P163 · issue #3 F7] 覆盖账：程序收集与封存分开念，
 // 模型自称写了几条不许冒充成写入数；全零要说「无变化跳过」而不是让读者自己数 0。
 const cover = String(panel({ id: '#2' }).body ?? '')

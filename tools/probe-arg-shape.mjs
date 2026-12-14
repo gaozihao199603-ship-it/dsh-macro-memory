@@ -1490,6 +1490,21 @@ ok(
   p264Default.text.slice(-280),
 )
 
+// [local-patch 2026-12-15 P271] limitOf 曾把纯空白当 Number("   ")=0，回执还说「是你要求不列」。
+const { limitOf } = await import(pathToFileURL(at('lib', 'macro', 'panel.js')).href)
+const p271Blank = limitOf({ defaultLimit: 5 }, { limit: '   ' })
+ok(
+  p271Blank.value === 5 && p271Blank.note === '',
+  'P271a limitOf 纯空白按没给，回默认 5 不说话',
+  JSON.stringify(p271Blank),
+)
+const p271Zero = limitOf({ defaultLimit: 5 }, { limit: 0 })
+ok(
+  p271Zero.value === 0 && p271Zero.note.includes('limit 给的是 0'),
+  'P271b limitOf limit:0 仍照办并说明（正对照）',
+  JSON.stringify(p271Zero),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
