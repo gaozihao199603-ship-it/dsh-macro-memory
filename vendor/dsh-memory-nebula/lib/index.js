@@ -657,6 +657,13 @@ export function apply(ctx) {
           oversize: '超重',
           unread: '没人读过',
           orphan: '孤立',
+          // [local-patch 2026-12-15 P275] 默认概览以前只遍历这 8 个旧类，
+          // 抬头却按 13 类求和——后加的 5 类有命中时既不出段，也不报警。
+          selfecho: '关键词自证',
+          unused: '召回过没人读',
+          inflate: '写得多收得少',
+          plainkw: '关键词夹泛词',
+          deadend: '死路缺要素',
         }
         const kinds = args.kind ? [args.kind] : Object.keys(NAME)
         // [macro-fusion 0.2.64] 不认识的类别不许打成「undefined（0）」：那行看起来像

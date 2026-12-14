@@ -317,6 +317,66 @@ check('G2 拿到第一条的完整 id', typeof firstId === 'string' && firstId.l
   check('M5 副本段落带处置说明（别在这边归档）', mirrorSec.includes('别在这边归档') && mirrorSec.includes('另一边'), mirrorSec.slice(0, 60))
 }
 
+// ── P275. 默认体检概览必须列出全部 13 类（不能只列旧 8 类，漏掉后加的 5 类）
+{
+  const { DatabaseSync } = await import('node:sqlite')
+  const dbP = new DatabaseSync(join(ws, '.dsh-meow', 'memory.db'))
+  const nowP = Date.now()
+  const P275_ID = 'p275unused01'
+  dbP.prepare(
+    `INSERT INTO fact (id,title,content,importance,keywords,status,source_session,hit_count,read_count,created_at,updated_at,last_accessed_at,project)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  ).run(
+    P275_ID,
+    '',
+    'P275 体检默认概览：这条被检索命中过但还没人读过，用来核对后加的新类有没有漏。',
+    2,
+    JSON.stringify(['P275', '体检', '默认概览', '命中未读']),
+    'active',
+    '',
+    5,
+    0,
+    nowP,
+    nowP,
+    null,
+    'P275 体检探针',
+  )
+  dbP.close()
+
+  const stripP = (s) => panelMod.stripHead(text(s))
+  let explicit = ''
+  const t0 = Date.now()
+  while (Date.now() - t0 < 40000) {
+    explicit = stripP(await run('memory_admin', { action: 'hygiene', kind: 'unused', limit: 20 }))
+    if (explicit.includes(P275_ID)) break
+    await new Promise((r) => setTimeout(r, 2000))
+  }
+  check('P275a 显式 kind=unused 能找到这条命中未读', explicit.includes(P275_ID), explicit.split('\n')[0])
+
+  const overview = stripP(await run('memory_admin', { action: 'hygiene', limit: 20 }))
+  const LABELS = [
+    '疑似重复', '同题旧账', '跨工作区副本', '该更新了', '关系是凑的', '超重', '没人读过', '孤立',
+    '关键词自证', '召回过没人读', '写得多收得少', '关键词夹泛词', '死路缺要素',
+  ]
+  const missing = LABELS.filter((lb) => !new RegExp(`^${lb}（\\d+）$`, 'm').test(overview))
+  check('P275b 默认概览把十三类全列出来，不静默漏掉后加的 5 类', missing.length === 0, missing.join('、') || '13/13')
+
+  const total = Number((overview.match(/^记忆体检：共 (\d+) 项/m) || [])[1])
+  const counts = LABELS.map((lb) => Number((overview.match(new RegExp(`^${lb}（(\\d+)）$`, 'm')) || [])[1]))
+  check(
+    'P275c 默认概览的各类计数之和等于抬头总数',
+    counts.every(Number.isFinite) && total === counts.reduce((a, b) => a + b, 0),
+    `抬头 ${total} / 各类 ${counts.join('+')}`,
+  )
+  const unusedSec = overview.split('\n\n').find((b) => b.startsWith('召回过没人读')) ?? ''
+  check('P275d 默认概览的「召回过没人读」列出这条命中未读的 id', unusedSec.includes(P275_ID), unusedSec.split('\n').slice(0, 3).join(' ⏎ '))
+  check(
+    'P275e 显式 kind=unused 仍只看这一类（不混进别的段）',
+    !explicit.includes('疑似重复（') && explicit.includes('召回过没人读（'),
+    explicit.split('\n')[0],
+  )
+}
+
 // GB: 星图概况的 hubs 参数（0.2.71）——给多少列多少
 // 0.2.75: 尾注只报读者能数到的三个数（这段列了几条 / 有连接的共几条 / 上限几条），
 // 不许再把「全图减这一撮」说成「还有 N 个枢纽没列」

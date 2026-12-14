@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P275 · 体检默认概览漏掉后加的 5 类（2026-12-15）
+- 病：`memory_admin({action:"hygiene"})` 只列旧 8 类（疑似重复/同题旧账/跨工作区副本/该更新了/关系是凑的/超重/没人读过/孤立），抬头 `h.total` 却按 13 类求和；`selfecho / unused / inflate / plainkw / deadend` 有命中时在默认概览里静默消失，显式 `kind="unused"` 还会显示英文键名 `unused（1）`。
+- 根因：`vendor/dsh-memory-nebula/lib/index.js` 的 `nebula_hygiene` 中 `NAME` 只有旧 8 类，`const kinds = args.kind ? [args.kind] : Object.keys(NAME)` 与 `labelOf` 都受它限制；而 `h.items`/`h.counts` 在 `vendor/dsh-memory-nebula/lib/host/graph.js` 已含 13 类（`[macro-fusion 0.4.0]` 的新类）。
+- 改法（[local-patch 2026-12-15 P275]）：在 `NAME` 中补齐 `selfecho:'关键词自证'`、`unused:'召回过没人读'`、`inflate:'写得多收得少'`、`plainkw:'关键词夹泛词'`、`deadend:'死路缺要素'` 五个中文标签；默认 `Object.keys(NAME)` 与显式 `kind` 都因此覆盖并正确命名 13 类。
+- 判据：`tools/probe-graph.mjs` 在 M 段后新增 P275 真引擎夹具（直接写入 `hit_count=5, read_count=0` 的 fact `p275unused01`）与 P275a–e（73→78）：a 显式 kind=unused 找到该 id；b 默认概览 13 个中文类别段齐全；c 13 段计数之和等于抬头「共 N 项」；d `召回过没人读` 段列出该 id；e 显式 kind=unused 用中文段名且不混入其它段。红证：撤回 `vendor/dsh-memory-nebula/lib/index.js` 后 P275b–e 红、P275a 绿（4 FAILURE(S)），恢复后 ALL PASS。总 **209 支 / 8,552 条断言**。
+
+
 ## P274 · secret 审计 limit=1 且无未扫时把唯一 high 命中挤没（2026-12-15）
 - 病：`memory_audit({scope:"secret",limit:1})` 在 `out.length>1`、`unseen=0` 时只剩一条 low `secret_hits_capped`（命中 3 条；已列 0 条；未列 3 条），high 的密钥命中一条都看不到；抬头仍写「共 1 项」。
 - 根因：`lib/macro/defs/audit.js` 的 `capScopeFindings` 保护逻辑 `if (dropped > 0 && kept.length + reserved >= limit && kept.length > 0) { kept.pop(); ... }` 在 limit=1、unseen=0 时把唯一的 high 命中 pop 成空，再补一条 low 汇总；P265/P266 只覆盖了 `unseen>0` 的 limit=1/2。
