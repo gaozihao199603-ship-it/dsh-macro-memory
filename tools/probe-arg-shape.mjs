@@ -806,6 +806,41 @@ ok(
   p234Good.text.slice(0, 260),
 )
 
+// [local-patch 2026-12-14 P235] level / status 给数字或布尔时，引擎当「没给」按默认查，
+// 融合层却印「level=5 已在本地结果上生效」——形状不对要停下，别查也别说生效。
+const p235Seed = await call('memory_remember', { content: 'P235 正对照：字符串过滤照常命中', project: 'shape149', importance: 2, keywords: ['p235good'] })
+ok(p235Seed.ok, 'P235 前置：写入正对照记忆', p235Seed.text.slice(0, 160))
+const p235LevelNum = await call('memory_search', { query: 'p235good', level: 5 })
+ok(
+  !p235LevelNum.ok && p235LevelNum.text.includes('level 要给成字符串') && p235LevelNum.text.includes('number') && p235LevelNum.text.includes('一条都没查') && !p235LevelNum.text.includes('已在本地结果上生效') && !p235LevelNum.text.includes('level=5'),
+  'P235a level 给数字要说形状，不许照查默认层还声称生效',
+  p235LevelNum.text.slice(0, 260),
+)
+const p235LevelBool = await call('memory_search', { query: 'p235good', level: true })
+ok(
+  !p235LevelBool.ok && p235LevelBool.text.includes('level 要给成字符串') && p235LevelBool.text.includes('boolean') && !p235LevelBool.text.includes('已在本地结果上生效') && !p235LevelBool.text.includes('level=true'),
+  'P235b level 给布尔要说形状，不许照查默认层还声称生效',
+  p235LevelBool.text.slice(0, 260),
+)
+const p235StatusBool = await call('memory_search', { query: 'p235good', status: true })
+ok(
+  !p235StatusBool.ok && p235StatusBool.text.includes('status 要给成字符串') && p235StatusBool.text.includes('boolean') && !p235StatusBool.text.includes('已在本地结果上生效') && !p235StatusBool.text.includes('status=true'),
+  'P235c status 给布尔要说形状，不许照查默认状态还声称生效',
+  p235StatusBool.text.slice(0, 260),
+)
+const p235StatusNum = await call('memory_search', { query: 'p235good', status: 5 })
+ok(
+  !p235StatusNum.ok && p235StatusNum.text.includes('status 要给成字符串') && p235StatusNum.text.includes('number') && !p235StatusNum.text.includes('已在本地结果上生效') && !p235StatusNum.text.includes('status=5'),
+  'P235d status 给数字要说形状，不许照查默认状态还声称生效',
+  p235StatusNum.text.slice(0, 260),
+)
+const p235Good = await call('memory_search', { query: 'p235good', level: 'fact', status: 'active' })
+ok(
+  p235Good.ok && p235Good.text.includes('P235 正对照') && !p235Good.text.includes('要给成字符串'),
+  'P235e 字符串 level/status 仍照旧生效（正对照）',
+  p235Good.text.slice(0, 260),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

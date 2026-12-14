@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P235 · 标量 level/status 给错形状时按默认查、尾注却声称过滤生效（2026-12-14）
+- 病：`memory_search({query:"P235信号", level:5})` 返回默认层的命中，尾注仍印「level=5 已在本地结果上生效」；`level:true`、`status:true`、`status:5` 同理。实际引擎只把字符串型 level/status 当过滤条件（`vendor/meow-memory/lib/index.js` 的 `levelAsked` / `statusAsked`），数字/布尔被当成没给，默认查全部层/active；融合层的 `splitList` 却把原坏值 `String()` 成标签写进说明。P233 只守了数组里的非字符串项，标量漏了。
+- 改法（标 `[local-patch 2026-12-14 P235]`）：`lib/macro/defs/search.js` 的 `normalizeFilterArgs` 在 P193 project 守卫之后、P233 数组守卫之前，对 `level` / `status` 的非 `undefined`/`null`、非字符串、非数组值直接抛 `memory_search：${key} 要给成字符串（${hint}，或只含字符串的数组），你给的是 ${shapeOf(raw)}——这跟「没给」不是一回事，这次一条都没查。`；字符串标量仍原样放行，数组仍交给 P233。
+- 判据：`tools/probe-arg-shape.mjs` 末尾新增 P235 前置 + P235a–e（208→214）：`level:5` / `level:true` / `status:true` / `status:5` 都要求拒绝、点名形状且不含「已在本地结果上生效」和 `level=5` 等；正对照用新写入的 `p235good` fact 验证字符串 `level:"fact", status:"active"` 照常命中。
+- 红证：stash `lib/macro/defs/search.js` → P235a–d 四红，恢复后 214/214；该支基线 208→214。
+- 读数：209 支 / **8,352 条断言**。
 ## P234 · 更新失败仍落融合层副作用、只给 links 时自相矛盾（2026-12-14）
 - 病：`memory_update({id:A,status:"bogus",links:[B],expires_hint:"2026-12-22"})` 回执上半说「这次什么都没改…没生效的是这些：status」，下半仍把 links 排进补连队列、把到期时间写进旁表（`memory_read(A)` 显示「⏳ 这条写着 2026-12-22 到期」），并把失败文案改写成「到期提醒…另存已记下」；`memory_update({id:A,links:[B]})` 说「只给了 id，别的字段一个都没带」却照样排队连线；`last_editor` 也在失败时被改动。
 - 改法（标 `[local-patch 2026-12-14 P234]`）：`lib/macro/defs/update.js` 在主更新之后先分三类：`vendorDropped = main.value.dropped.length > 0`；`vendorNoFields = ok:false && said 以「这次什么都没改」开头 && !vendorDropped`；`updateFailed = ok:false && !vendorNoFields`。真正失败时 `applyLinks` 不调用、`commitScope` 不提交、`touchOwnerFor` 不记、到期旁表和槽位不写、留底回执不报，并补「关联这次也没处理 / 到期提示这次也没记」；只带融合层字段（links / expires_hint / scope+links）时允许这些副作用按旧口径落盘，回执把「这次什么都没改」改成「库里的字段这次一个都没写…关联/到期另外记的」，不再自称「只给了 id」。嵌入或部分成功仍照旧处理。
