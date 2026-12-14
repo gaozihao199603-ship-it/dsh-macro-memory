@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P277 · 引擎传入的 sessionId 到 vendor 变成 null（2026-12-15）
+- 病：用 `createMacroEngine` / 共享服务传入 `sessionId` 时，同一工作区的两个会话共用 `sessions/unknown.json`：A 会话相似检索看过的候选被 B 会话当成「已端过」排除，写入条目的 `source_session` 全是 null，本会话刚写入的提示也认不出来。
+- 根因：`lib/core/engine.js` 的 `makeExec` 把 `sessionId` 放在 `session.id`，`session.header` 只有 `cwd`；vendor `sessionIdOf`（`vendor/meow-memory/lib/index.js:10892-10903`）只读 `exec.agent.session.header.id`，读不到就返回 null。DSH 真实会话的 header 里本来有 `id`，core 这层漏了同一个字段。
+- 改法（[local-patch 2026-12-15 P277]）：`makeExec` 归一 `sid`（非空字符串才认），放进 `header.id` 并作为 `session.id`；没传 / 空串仍用旧的 `core-<pid>` 兜底。
+- 判据：`tools/probe-core.mjs` 新增 C32a–d（109→113）：a 夹具写入成功；b 写入的 `source_session` 是 `p277-sess-A`；c sess-B 的相似检索结果与 sess-A 相同（不被 A 的 seen 排除）；d `sessions/` 下只生成 `p277-sess-A.json` / `p277-sess-B.json`，不出现 `unknown.json`。红证：改前 110 PASS / 3 FAIL（C32b–d 红、C32a 绿），改后 113 PASS / 0 FAIL。总 **209 支 / 8,564 条断言**。
+
+
 ## P276 · similar 的 k/content_max 夹值与取整不出声（2026-12-15）
 - 病：`memory_search({mode:"similar"})` 的 `k:0` 被静默当 1 条、`k:100` 当 20 条、`k:2.5` 当 3 条；`content_max:-5` 被静默当 0（回原文全文）、`content_max:6000` 当原值、`content_max:2.5` 当 3 字，回执都不提。
 - 根因：融合层 `lib/macro/defs/search.js` 只对坏形状调 `spreadNumArg`，有限数字/数字字符串原样递给 `memory_find_similar`；vendor `vendor/meow-memory/lib/index.js` 在 `:12974-12977` 自己做 `Math.max(1, Math.min(20, Math.round(kRaw)))` 与 `Math.max(0, Math.min(5e3, Math.round(cmRaw)))`，不返回任何说明。

@@ -996,6 +996,44 @@ await eng64.close().catch(() => {})
   await eng118.close().catch(() => {})
 }
 
+// ── C32 会话身份：makeExec 传进来的 sessionId 必须真的到达 vendor（P277） ──
+{
+  const ws277 = mkdtempSync(join(tmp, 'p277-ws-'))
+  const eng277 = await createMacroEngine({ dataDir: join(tmp, 'p277-data'), homeDir: home, projectDir: '.dsh-meow', withNebula: false, meow: { autoMigrate: false } })
+  await eng277.trust(ws277)
+  const ea = { cwd: ws277, agentId: 'p277', sessionId: 'p277-sess-A' }
+  const eb = { cwd: ws277, agentId: 'p277', sessionId: 'p277-sess-B' }
+  const BASE = 'P277 深海里鲸歌回荡，尾鳍划开长长的水痕。'
+  const w277 = await eng277.call('memory_remember', {
+    content: BASE,
+    level: 'fact',
+    project: 'p277',
+    keywords: ['p277鲸歌', '深海', '尾鳍', '水痕'],
+    importance: 2,
+  }, ea)
+  const id277 = (String(w277.text ?? '').match(/id=([0-9a-z-]+)/) || [])[1] ?? ''
+  check('C32a 夹具写入成功', id277 !== '', String(w277.text ?? '').slice(0, 80))
+  const V277 = await mod('vendor/meow-memory/lib/index.js')
+  const db277 = V277.getDb(ws277, '.dsh-meow')
+  for (let i = 0; i < 4; i++) {
+    db277.insert({
+      level: 'fact',
+      content: `P277 深海里鲸歌回荡，尾鳍划开水痕，样本 ${i}。`,
+      keywords: ['p277鲸歌', '深海', '尾鳍', '水痕', `样本${i}`],
+      importance: 2,
+      project: 'p277',
+    })
+  }
+  const row277 = db277.listSearchable('fact').find((r) => r.id === id277)
+  check('C32b 引擎写入把 sessionId 记进 source_session', row277?.source_session === 'p277-sess-A', `source_session=${JSON.stringify(row277?.source_session)}`)
+  const sa277 = String((await eng277.call('memory_search', { mode: 'similar', id: id277, k: 2, content_max: 40 }, ea)).text ?? '')
+  const sb277 = String((await eng277.call('memory_search', { mode: 'similar', id: id277, k: 2, content_max: 40 }, eb)).text ?? '')
+  check('C32c 换一个会话问相似检索，候选不被上一会话的 seen 吃掉', sb277 === sa277, `A=${sa277.split('\n')[0].slice(0, 60)} B=${sb277.split('\n')[0].slice(0, 60)}`)
+  const sf277 = readdirSync(join(ws277, '.dsh-meow', 'sessions')).sort()
+  check('C32d seen 账按传入的 sessionId 分开，不落进 unknown.json', sf277.includes('p277-sess-A.json') && sf277.includes('p277-sess-B.json') && !sf277.includes('unknown.json'), sf277.join(','))
+  await eng277.close().catch(() => {})
+}
+
 await eng.close().catch(() => {})
 try {
   rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
