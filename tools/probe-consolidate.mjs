@@ -238,6 +238,37 @@ check(
   '',
 )
 
+// ── 8. [local-patch 2026-12-15 P285] 巩固提示只列前 3 条时，必须把截掉的条数说出来 ────────────
+const many = [1, 2, 3, 4, 5].map(hit)
+const truncSuggest = await run({ consolidate: 'suggest' }, { hits: many })
+check(
+  'P285a suggest 有 5 条时列出前 3 条，并说明「…还有 2 条没列（共 5 条）」',
+  truncSuggest.text.includes('— 同一件事已经写了 5 条，该巩固了 —') &&
+    truncSuggest.text.includes('0old1000') &&
+    truncSuggest.text.includes('0old3000') &&
+    !truncSuggest.text.includes('0old4000') &&
+    !truncSuggest.text.includes('0old5000') &&
+    truncSuggest.text.includes('…还有 2 条没列（共 5 条）'),
+  truncSuggest.text.slice(0, 360),
+)
+const truncMerge = await run(
+  { consolidate: 'write' },
+  { hits: many, semantic: [10, 11, 12, 13, 14, 15, 16, 17].map((n) => hit(n, { level: 'fact' })) },
+)
+check(
+  'P285b merge 有 5 条时同样列出前 3 条，并说明「…还有 2 条没列（共 5 条）」',
+  truncMerge.text.includes('— 该并条，不是再加一条 —') &&
+    truncMerge.text.includes('0old3000') &&
+    !truncMerge.text.includes('0old4000') &&
+    truncMerge.text.includes('…还有 2 条没列（共 5 条）'),
+  truncMerge.text.slice(0, 360),
+)
+check(
+  'P285c 正对照：只有 3 条时列全 3 条，不出现「条没列」',
+  base.text.includes('0old3000') && !base.text.includes('条没列'),
+  base.text.slice(0, 240),
+)
+
 console.log('')
 if (fail === 0) {
   console.log(GREEN(`ALL PASS（${pass} 条）`))

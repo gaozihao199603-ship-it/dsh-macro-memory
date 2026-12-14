@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P285 · 巩固提示只列前 3 条却不报余量（2026-12-15）
+- 病：`memory_remember` 在 `consolidate: "suggest"` / `"write"` 时，若同话题命中的旧条超过 3 条（检索最多取 20 条），`consolidateNote` 只在「这批」里列前 3 条；`fire` 抬头写「同一件事已经写了 N 条」，`merge` 也只说「这批」，读者看不出后面还有没列的条目，现成调用形状里的 `supersedes` 也只带前 3 个 id。
+- 根因：`lib/macro/defs/remember.js` 的 `consolidateNote` 先做 `const rows = signal.rows.slice(0, CONSOLIDATE_MAX)`（`CONSOLIDATE_MAX = 3`），之后只渲染 `rows`，从未按 `signal.rows.length` 追加余量。
+- 改法（[local-patch 2026-12-15 P285]）：若 `signal.rows.length > rows.length`，在列表后追加 `…还有 N 条没列（共 M 条）`，`fire` 与 `merge` 两个分支共用 `list${more}`；3 条及以下原文不变。
+- 判据：`tools/probe-consolidate.mjs` 新增 P285a–c（15→18）：a `suggest` 5 条时含前 3 条、「…还有 2 条没列（共 5 条）」且不含第 4/5 条；b 语义层满的 `merge` 同样列前 3 条并报余量；c 正对照 3 条时不出现「条没列」。红证：撤回 `lib/macro/defs/remember.js` 后 P285a/b 红、P285c 绿（2 FAILED / 16 passed），恢复后 ALL PASS 18/18。总 **209 支 / 8,595 条断言**。
+
+
 ## P284 · why 前缀歧义列表截到 6 条却不报余量（2026-12-15）
 - 病：`memory_admin({action:"why",id:"<短前缀>"})` 在同前缀命中多条时提示「这个前缀…命中了 N 条」并列出候选，但候选最多列 6 条；命中 8 条时只看到 6 条，既没有省略号也没有剩余数量，读者不知道还有两条没列。
 - 根因：`lib/macro/why.js` 的 `buildWhy` 直接 `visible.slice(0, 6).map(...).join("、")`，没有按 `visible.length` 追加余量。
