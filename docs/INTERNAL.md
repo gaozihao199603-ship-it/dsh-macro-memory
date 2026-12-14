@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P284 · why 前缀歧义列表截到 6 条却不报余量（2026-12-15）
+- 病：`memory_admin({action:"why",id:"<短前缀>"})` 在同前缀命中多条时提示「这个前缀…命中了 N 条」并列出候选，但候选最多列 6 条；命中 8 条时只看到 6 条，既没有省略号也没有剩余数量，读者不知道还有两条没列。
+- 根因：`lib/macro/why.js` 的 `buildWhy` 直接 `visible.slice(0, 6).map(...).join("、")`，没有按 `visible.length` 追加余量。
+- 改法（[local-patch 2026-12-15 P284]）：列出前 6 条后，若 `visible.length > 6` 追加 `…还有 ${visible.length - 6} 条没列（共 ${visible.length} 条）`；6 条及以下原文不变。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P284a/b（335→337）：a 前缀命中 8 条时含前 6 条与 `…还有 2 条没列（共 8 条）`，且不泄露第 7 条；b 正对照命中 6 条时不出现「没列」。红证：撤回 `lib/macro/why.js` 后 P284a 红、P284b 绿（FAILURES: 1），恢复后 ALL PASS 337/337。总 **209 支 / 8,592 条断言**。
+
+
 ## P283 · 待补连线审计证据截断到 6 条却不报余量（2026-12-15）
 - 病：`memory_audit({scope:"links",limit:20})` 的 `pending_links` 发现里，`detail` 说「8 条连线还在待补队列里」，但 `evidence` 只列前 6 对，没有省略号也没有说明还剩 2 条；读者只看到 6 对，不知道队列还有别的连线。
 - 根因：`lib/macro/defs/audit.js` 的 `pending_links` 分支直接 `mine.slice(0, 6).map(...).join('；')`，没有按 `mine.length` 补余量。

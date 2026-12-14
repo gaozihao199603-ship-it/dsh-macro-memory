@@ -1541,6 +1541,31 @@ ok(
   p264Default.text.slice(-280),
 )
 
+// [local-patch 2026-12-15 P284] why 的前缀歧义列表最多列 6 条，超出的没交代。
+const Meow = await import(pathToFileURL(at('vendor', 'meow-memory', 'lib', 'index.js')).href)
+const p284Db = Meow.getDb(ws, '.dsh-meow')
+for (let i = 1; i <= 8; i += 1) {
+  p284Db.insert({ id: `p284a00${i}`, level: 'fact', content: `P284 前缀歧义 ${i}`, importance: 2 })
+}
+for (let i = 1; i <= 6; i += 1) {
+  p284Db.insert({ id: `p284b00${i}`, level: 'fact', content: `P284 前缀正对照 ${i}`, importance: 2 })
+}
+const p284Eight = await call('memory_admin', { action: 'why', id: 'p284a' })
+ok(
+  p284Eight.ok && p284Eight.text.includes('命中了 8 条') && p284Eight.text.includes('fact p284a001') &&
+    p284Eight.text.includes('fact p284a006') && p284Eight.text.includes('…还有 2 条没列（共 8 条）') &&
+    !p284Eight.text.includes('p284a007'),
+  'P284a why 前缀命中 8 条：列前 6 条并说明还有 2 条没列',
+  p284Eight.text.slice(0, 260),
+)
+const p284Six = await call('memory_admin', { action: 'why', id: 'p284b' })
+ok(
+  p284Six.ok && p284Six.text.includes('命中了 6 条') && p284Six.text.includes('fact p284b006') &&
+    !p284Six.text.includes('没列'),
+  'P284b why 前缀命中 6 条正对照：不出现余量句',
+  p284Six.text.slice(0, 260),
+)
+
 // [local-patch 2026-12-15 P271] limitOf 曾把纯空白当 Number("   ")=0，回执还说「是你要求不列」。
 const { limitOf } = await import(pathToFileURL(at('lib', 'macro', 'panel.js')).href)
 const p271Blank = limitOf({ defaultLimit: 5 }, { limit: '   ' })
