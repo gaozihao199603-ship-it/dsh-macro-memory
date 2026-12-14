@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P216 · restore 的布尔与数组被当成退第 1 版（2026-12-14）
+- 病：`memory_update({id, restore:true})` 里 `Number(true)=1`、`restore:["1"]` 里 `Number(["1"])=1`，两条都通过了 `Number.isInteger` 检查，于是真的退回第 1 版，回执写「✅ 已更新」，一字不提形状不对。
+- 改法：`lib/macro/defs/update.js` 在参数检查段（`expires_hint` 校验之后、`wantsRestore` 之前）加守卫：`restore` 非 undefined/null 且不是 number/string 时返回「这次没改：restore 要给成 1–3 的整数（1 是改之前那一版），你给的是 ${shapeOf(args.restore)}——这跟「没退版本」不是一回事。」；数字与数字字符串照旧走原有范围检查。
+- 判据：`tools/probe-arg-shape.mjs` 131→135（P216a `restore:true` 说形状、不说「已更新」；P216b 被拒后正文仍是第二版；P216c `restore:["1"]` 说数组；P216d `restore:"1"` 正对照真退回第一版）。
+- 红证：stash `lib/macro/defs/update.js` → 3 条红（P216a–c），恢复后 135/135。
+- 读数：209 支 / **8,271 条断言**。
+
 ## P215 · 审计 limit 自相矛盾，读记忆的 as_of 被静默丢掉（2026-12-14）
 - 病：`memory_audit({scope:'budget', limit:true})` 的 `Number(true)` 让 `limit=1` 真生效，`limitNote` 却按「不是数字 → 默认 12 项」写；`limit:["5"]` 实际切 5 条却回「不是数字，按默认 12 项」；`limit:"5"` 同样被说成默认 12、`limit:"-3"` 实际按 1 项却写默认 12。`memory_read({id, as_of:20260101})` 只把字符串 as_of 传给 meow，非字符串整条省略，静默读当前版本且一字不说（`memory_search` 已在 P189 拒绝非字符串 as_of）。
 - 改法：`lib/macro/defs/audit.js` 的 `rawLimit` 只认数字与非空字符串 `Number()`，其余 NaN；`limitNote` 按 rawLimit 说明——非有限数字/字符串仍说「不是数字，按默认 12 项」，布尔/数组/对象用 `shapeOf` 说「limit 要给成数字（整数），你给的是 …——这次按默认 12 项，不是你给的那个值」，有数后按实际 rawLimit 说明下限/上限/小数。`lib/macro/defs/read.js` 入口对非 undefined/null 且非字符串的 `as_of` 抛 `shapeArgError('memory_read','as_of',args.as_of,'一条都没读')`。

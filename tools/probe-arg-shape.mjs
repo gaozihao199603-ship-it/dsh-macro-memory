@@ -396,6 +396,24 @@ ok(!readAsArr.ok && readAsArr.text.includes('as_of 要给成字符串') && readA
 const readAsOk = await call('memory_read', { id, as_of: '2026-12-31' })
 ok(readAsOk.ok && readAsOk.text.includes('那一刻') && !readAsOk.text.includes('要给成'), 'P215g memory_read as_of 字符串正对照照常读', readAsOk.text.slice(0, 160))
 
+// [local-patch 2026-12-14 P216] restore 的布尔/数组不再被 Number() 成第 1 版，要按形状拒绝且不动正文。
+const p216 = await call('memory_remember', { content: 'P216 第一版正文', project: 'p216', keywords: ['p216'], importance: 2 })
+const p216id = /id=([0-9a-z-]+)/.exec(p216.text)?.[1] ?? ''
+await call('memory_update', { id: p216id, content: 'P216 第二版正文', allowShrink: true })
+const restoreBool = await call('memory_update', { id: p216id, restore: true })
+ok(
+  restoreBool.text.includes('restore 要给成 1–') && restoreBool.text.includes('boolean') && !restoreBool.text.includes('已更新'),
+  'P216a restore:true 要说形状，不许退第 1 版',
+  restoreBool.text.slice(0, 220),
+)
+const restoreAfter = await call('memory_read', { id: p216id })
+ok(restoreAfter.text.includes('P216 第二版正文') && !restoreAfter.text.includes('P216 第一版正文'), 'P216b 被拒的 restore:true 没动正文', restoreAfter.text.slice(0, 160))
+const restoreArr = await call('memory_update', { id: p216id, restore: ['1'] })
+ok(restoreArr.text.includes('restore 要给成 1–') && restoreArr.text.includes('数组'), 'P216c restore:["1"] 说数组形状', restoreArr.text.slice(0, 220))
+const restoreOk = await call('memory_update', { id: p216id, restore: '1' })
+const restoreBack = await call('memory_read', { id: p216id })
+ok(restoreOk.text.includes('已更新') && restoreBack.text.includes('P216 第一版正文'), 'P216d restore:"1" 正对照照常退回第 1 版', restoreOk.text.slice(0, 160))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
