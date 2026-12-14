@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P247 · update 的 importance 坏形状被 String() 印成 [object Object] 或假数字（2026-12-14）
+- 病：`memory_update({id, importance:{}})` 回「importance（[object Object] 不是数字）」；`importance:[2]` 回「importance（2 不是数字）」——把括号里唯一的元素印成了一个看起来合法的数字；`[2,3]` 回「2,3 不是数字」，布尔与字符串也没说清形状。
+- 根因：`vendor/meow-memory/lib/index.js:11039-11041` 在 `importanceRaw === void 0` 分支用 `String(parsed.importance)`；同文件 `argKind`（10733）已能把对象 / 数组 / 布尔 / 字符串说成 `object` / `array(N)` / `boolean` / `string("…")`。
+- 改法（标 `[local-patch 2026-12-14 P247]`）：改成 `importance（给的是 ${argKind(parsed.importance)}，不是数字——要给成 1–4 的整数）`；字符串、越界、小数分支不动。
+- 判据：`tools/probe-arg-shape.mjs` 末尾新增 P247a–e（267→272）：`{}` 说 object 且不印 `[object Object]`；`[2]` 说 `array(1)` 且不印「2 不是数字」；`true` 说 boolean；`"abc"` 说 `string("abc")`；`3` 正对照照常更新。
+- 红证：stash `vendor/meow-memory/lib/index.js` → P247a–d 四红（旧文案 `[object Object]` / `2 不是数字` / `true 不是数字` / `abc 不是数字`），恢复后 272/272。
+- 读数：209 支 / **8,416 条断言**。
 ## P246 · remember 的 subcategory / goal 坏形状被静默丢掉（2026-12-14）
 - 病：`memory_remember({level:"project", subcategory:7, ...})`、`memory_remember({level:"topic", goal:true, ...})`、数组子类与数字目标句都回「✅ 记忆已写入」，但上游用 `typeof === 'string'` 判断后把字段丢掉，不落库也不提；调用方以为层专属字段已经写进去了。
 - 根因：`lib/macro/defs/remember.js:480-487` 的入口只有 content / links / expires_hint / scope / docId / docTitle / corrected / overwrite 守卫，没有 `subcategory` / `goal`；`vendor/meow-memory/lib/index.js:11742-11744` 对非字符串只回退空值，`:11759-11766` 的 dropped 说明也只覆盖字符串非空的情况。

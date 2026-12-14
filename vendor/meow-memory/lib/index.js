@@ -11036,7 +11036,8 @@ function updateDropped(parsed, found, importanceRaw, importanceKept, keywordsGav
     dropped.push(`status（${String(parsed.status)} 不在 active/stale/archived 里）`);
   }
   if (has("importance") && importanceRaw === void 0) {
-    dropped.push(`importance（${String(parsed.importance)} 不是数字）`);
+    // [local-patch 2026-12-14 P247] 对象 String() 成 [object Object]、数组 [2] 印成「2 不是数字」；按形状说清楚。
+    dropped.push(`importance（给的是 ${argKind(parsed.importance)}，不是数字——要给成 1–4 的整数）`);
   }
   if (has("goal") && found.level !== "topic") {
     dropped.push(`goal（只有 topic 层有目标句，这条是 ${found.level}）`);

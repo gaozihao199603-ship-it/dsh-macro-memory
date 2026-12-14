@@ -1190,6 +1190,38 @@ const p246Ok = await call('memory_remember', {
 })
 ok(p246Ok.ok && p246Ok.text.includes('记忆已写入'), 'P246f 字符串 subcategory 正对照照常写入', p246Ok.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P247] update 的 importance 收到对象/数组等坏形状时，回执按形状说，不印 [object Object]。
+const p247Seed = await call('memory_remember', {
+  content: 'P247 形状测试：importance 坏形状', level: 'fact', project: 'shape247',
+  keywords: ['p247'], importance: 2,
+})
+const p247Id = /id=([0-9a-z-]+)/.exec(p247Seed.text)?.[1] ?? ''
+const p247Obj = await call('memory_update', { id: p247Id, importance: {} })
+ok(
+  p247Obj.ok && p247Obj.text.includes('importance（给的是 object，不是数字') && !p247Obj.text.includes('[object Object]'),
+  'P247a importance:{} 说 object 且不印 [object Object]', p247Obj.text.slice(0, 240),
+)
+const p247Arr = await call('memory_update', { id: p247Id, importance: [2] })
+ok(
+  p247Arr.ok && p247Arr.text.includes('importance（给的是 array(1)，不是数字') && !p247Arr.text.includes('2 不是数字'),
+  'P247b importance:[2] 说 array(1) 且不印「2 不是数字」', p247Arr.text.slice(0, 240),
+)
+const p247Bool = await call('memory_update', { id: p247Id, importance: true })
+ok(
+  p247Bool.ok && p247Bool.text.includes('importance（给的是 boolean，不是数字'),
+  'P247c importance:true 说 boolean', p247Bool.text.slice(0, 240),
+)
+const p247Str = await call('memory_update', { id: p247Id, importance: 'abc' })
+ok(
+  p247Str.ok && p247Str.text.includes('importance（给的是 string("abc")，不是数字'),
+  'P247d importance:"abc" 说 string("abc")', p247Str.text.slice(0, 240),
+)
+const p247Good = await call('memory_update', { id: p247Id, importance: 3 })
+ok(
+  p247Good.ok && p247Good.text.includes('已更新') && !p247Good.text.includes('不是数字'),
+  'P247e importance:3 正对照照常更新', p247Good.text.slice(0, 240),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
