@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P240 · list 在 query 形状校验前早退，非字符串 query 被静默忽略（2026-12-14）
+- 病：`memory_search({mode:"list", query:5})`、`query:true`、`query:["x"]`、`query:{x:1}` 都直接返回整页列表，既不报 `query` 形状错，也不说明过滤没生效——列表分支用 `typeof args.query === 'string' ? … : ''` 把非字符串当「没给」，而真正的形状校验在 `runSearchCore` 里，列表模式根本走不到。
+- 改法（标 `[local-patch 2026-12-14 P240]`）：`lib/macro/defs/search.js` 的 list 分支在取 query 前先判 `args.query !== undefined && args.query !== null && typeof args.query !== 'string'`，用 `shapeArgError('memory_search', 'query', args.query, '一条都没列')` 拒绝；字符串 query 仍走原「按条件浏览，不跑关键词排序」冲突提示，没给 query 的列表照常。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P240 前置及 P240a–f（223→230）：四种坏形状都要求拒绝、点名形状、含「一条都没列」且不出现「记忆列表」；字符串 query 与缺省 query 两个正对照照旧。
+- 红证：stash `lib/macro/defs/search.js` → P240a–d 四红（旧回执照样列出 21 条），恢复后 230/230。
+- 读数：209 支 / **8,374 条断言**。
 ## P239 · 星图失败也带 entry，mute/unmute 失败仍清错边账、写修过账（2026-12-14）
 - 病：`memory_link` 单对路径只要 `r2.entry` 在就无条件 `noteSuspectCleared`；`nebula_link` 的失败也返回带 entry 的正文（`nebula_link 没做成：找不到这两条记忆：…`、private 记忆、缺参数等）。复现：`mute` 回执说「这次静音没有记下」，错边账里的那条却被清空并写入修过账；`unmute` 失败/「这一对本来就没有被屏蔽」也会撤掉历史修过账。
 - 改法（标 `[local-patch 2026-12-14 P239]`）：`lib/macro/defs/link.js` 的 `MUTE_FAIL_HEADS` 补 `nebula_link 没做成：`、private 记忆、缺参数、非法 action 等失败头；单对路径改为仅在 `muteVerdict(r2.text).ok` 且非 unmute 空操作（`这一对本来就没有被屏蔽`）时才调用 `noteSuspectCleared`；批量路径沿用 `muteVerdict`，失败不再销账。

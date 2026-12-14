@@ -3674,7 +3674,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
   )
   check(
     'search: 模式名不合法时一句都不查（先挡住，再谈检索）',
-    /const mode = modeOf\(args\)[\s\S]{0,400}?if \(mode\.bad\) return badModeText\(mode\)[\s\S]{0,3200}?const text = await runSearch\(flow, args, exec, flags, budget(?:, config)?(?:, shorten)?(?:, \{ config, meowDir \})?\)/.test(
+    /const mode = modeOf\(args\)[\s\S]{0,400}?if \(mode\.bad\) return badModeText\(mode\)[\s\S]{0,4200}?const text = await runSearch\(flow, args, exec, flags, budget(?:, config)?(?:, shorten)?(?:, \{ config, meowDir \})?\)/.test(
       searchSrc,
     ),
     'badMode',

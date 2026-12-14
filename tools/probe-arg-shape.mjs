@@ -931,6 +931,31 @@ ok(
   p237Good.text.slice(-260),
 )
 
+// [local-patch 2026-12-14 P240] list 分支在 query 形状校验前就返回：query:5 / true / ['x'] 被
+// typeof 当「没给」，直接列出整页。形状不对要当场拒绝，不能假装没传。
+const p240Seed = await call('memory_remember', { content: 'P240 列表查询形状钳子', project: 'shape240', importance: 2, keywords: ['p240list'] })
+ok(p240Seed.ok, 'P240 前置：写入列表正对照记忆', p240Seed.text.slice(0, 160))
+for (const [suffix, badValue, shape] of [['a', 5, 'number'], ['b', true, 'boolean'], ['c', ['x'], '数组'], ['d', { x: 1 }, 'object']]) {
+  const r = await call('memory_search', { mode: 'list', query: badValue })
+  ok(
+    !r.ok && r.text.includes('query 要给成字符串') && r.text.includes(shape) && r.text.includes('一条都没列') && !r.text.includes('记忆列表'),
+    `P240${suffix} list 的 query 给${shape}要当场拒绝，不许静默列整页`,
+    r.text.slice(0, 260),
+  )
+}
+const p240Good = await call('memory_search', { mode: 'list', query: 'x' })
+ok(
+  !p240Good.ok && p240Good.text.includes('按条件浏览'),
+  'P240e list 给字符串 query 仍按冲突提示（正对照）',
+  p240Good.text.slice(0, 220),
+)
+const p240Plain = await call('memory_search', { mode: 'list', k: 3 })
+ok(
+  p240Plain.ok && p240Plain.text.includes('P240 列表查询形状钳子') && !p240Plain.text.includes('要给成字符串'),
+  'P240f 不给 query 的列表照常列出（正对照）',
+  p240Plain.text.slice(0, 220),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
