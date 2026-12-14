@@ -180,6 +180,24 @@ ok(
   ok('K16 limit=1 只列一条并说「后面还有 3 条」', one.body.includes('最吃额度的 1 条：') && one.body.includes('…后面还有 3 条（加大 limit 看全）'))
   const many = S.readSpendPanel({ workspace: ws, limit: 999 })
   ok('K17 limit 超上限夹到 50，一条不落也不炸', many.body.includes('最吃额度的 4 条（全库只有 4 条注入过）'))
+  // [local-patch 2026-12-15 P270] limit=0 曾被抬成 1 条，仍把榜单端出来。
+  const zero = S.readSpendPanel({ workspace: ws, limit: 0 })
+  ok(
+    'K17b limit=0 时榜单一条都不列，统计照算',
+    zero.body.includes('按 limit=0 这次榜单一条都不列（全库有 4 条注入过）') &&
+      zero.body.includes('注入过 4 条') &&
+      zero.body.includes('两个口子：') &&
+      !zero.body.includes('最吃额度的') &&
+      !zero.body.includes('同额的长') &&
+      zero.scope.includes('列了 0 条'),
+    zero.body.split('\n').slice(0, 2).join(' / '),
+  )
+  const zOne = S.readSpendPanel({ workspace: ws, limit: 1 })
+  ok(
+    'K17c 正对照：limit=1 仍列 1 条并说后面还有 3 条',
+    zOne.body.includes('最吃额度的 1 条：') && zOne.body.includes('…后面还有 3 条（加大 limit 看全）') && zOne.scope.includes('列了 1 条'),
+    zOne.scope,
+  )
 }
 // ── K18 同额按字数降序（估算相同再比正文长度） ──────────────────────────
 {

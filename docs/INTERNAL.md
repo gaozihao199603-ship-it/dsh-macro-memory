@@ -1,6 +1,14 @@
 # 内部日志（INTERNAL）
 
 
+## P270 · limit=0 的四个本地面板仍把条目印出来（2026-12-15）
+- 病：`memory_admin` 的 `limitOf` 对 `limit=0` 已经给出「这次一条都不列——不是没有，是你要求不列」，但 `dream`、`budget`、`suspect`、`projects` 四个面板仍把 0 当假值兜回正数默认，正文继续印出账目、榜单、错边 id 与 mute 命令、项目归一候选。
+- 根因：`lib/macro/dreamledger.js` 的 `want = Number.isFinite(asked) && asked > 0 ? ... : 5`；`lib/macro/spend.js` 的 `Math.max(1, ...)`；`lib/macro/neighbor.js` 的 `Math.max(1, Math.floor(limit))`；`lib/macro/project-registry.js` 的 `Number.isFinite(limit) && limit > 0 ? ... : 20`。四处都把 0 落回默认或至少 1。
+- 改法（[local-patch 2026-12-15 P270]）：dream `want` 允许 0，新增 `want === 0` 分支只报账本总条数与口径；spend `want` 允许 0，只报「一条都不列（全库有 N 条注入过）」与统计，scope 仅在 want>0 时标「前 N」；neighbor `lim` 允许 0，held 分支只报总跳数与不列说明，不给 id、不给 mute 命令；project `cap` 允许 0，近名/路径形只报「共 N 组」与「还有 N 组没列；limit=0」，别名不列，空列表不留悬空冒号。所有统计与余量说明保留。
+- 判据：四支各新增 2 条（共 +8）：`probe-dream-panel` D8a/D8b、`probe-spend` K17b/K17c、`probe-neighbor` N17d/N17e、`probe-project` P270a/P270b。红证：仅撤回四个源码文件后 dream D8a/D8b、spend K17b、neighbor N17d、project P270a 五红，其余三条正对照保持绿；恢复后四支全绿。
+- 读数：`probe-dream-panel` 15、`probe-spend` 30、`probe-neighbor` 146、`probe-project` 215（`--only=probe-project` 同时带动 scope 13 / alias 17），总 **209 支 / 8,529 条断言**；verify 待本轮复核。
+
+
 ## P269 · 近名候选被计划层与文案层双重截断（2026-12-15）
 - 病：`memory_admin({action:"projects"})` 在 14 组语义近名（另加 8 组路径形项目名）时只列前 6 组近名、不报还有几组；`memory_audit({scope:"project",limit:50})` 抬头报总数也少——14 组近名只计到 12 组，连同 8 组路径形共报 20 项而非真实的 22 项。
 - 根因：`lib/macro/project-registry.js` 的 `projectRepairPlan` 返回 `near: near.slice(0, 12)`，计划层就切掉了第 13 组以后的近名，审计只能统计截后的数组；`projectRepairText` 的 `plan.near.slice(0, 6)` 与 `plan.pathNames.slice(0, 6)` 只展示前 6 组，既没把 `limit` 用在这里，也不交代剩余数量。外层 `memory_admin` 虽然把 `limit` 传进 `projectRepairText`（默认 20），但两段文案固定切 6。

@@ -982,6 +982,15 @@ const recall = [
     /只带走列出的 1 跳/.test(panel7b.body) && /还剩 1 跳/.test(panel7b.body) && /limit 调大/.test(panel7b.body),
     panel7b.body.split('\n').filter((l) => /只带走|还剩/.test(l)).join(' | ').slice(0, 160))
 
+  // [local-patch 2026-12-15 P270] limit=0 曾被抬成 1 跳，还给出带这 1 跳的摘除命令。
+  const panel7z = NB.readSuspectPanel({ workspace: ws7, limit: 0 })
+  ok('N17d limit=0 只报压着几跳，不列 id 也不给摘除命令',
+    /现在压着 2 跳/.test(panel7z.body) && /按 limit=0 这次一条错边都不列/.test(panel7z.body) &&
+      !/↔/.test(panel7z.body) && !/memory_link\(action="mute"/.test(panel7z.body),
+    panel7z.body.split('\n').slice(0, 3).join(' / '))
+  ok('N17e limit=0 仍留总量口径（压着 2 跳 / 账上 2 跳）',
+    /压着 2 跳 \/ 账上 2 跳/.test(panel7z.scope), panel7z.scope)
+
   // 真走 memory_link(pairs=…)：一支能断、一支不存在 → 逐对报成败，成的那跳当场销账
   const LINK7 = await import(pathToFileURL(join(root, 'lib', 'macro', 'defs', 'link.js')).href)
   const calls7 = []

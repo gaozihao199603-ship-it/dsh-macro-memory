@@ -52,6 +52,23 @@ ok('D6 page=0 要说清页码从 1 起', pZero.includes('页码从 1 起') && pZ
 const clean = scopeOf({ limit: 2, page: 1 })
 ok('D7 合法 limit / page 不许多话', !clean.includes('最多列 50 条') && !clean.includes('不是数字') && !clean.includes('是负数') && !clean.includes('只能是整数') && clean.includes('列最近 2 次整理记录'), JSON.stringify(clean.slice(0, 100)))
 
+// [local-patch 2026-12-15 P270] limit=0 曾被打回默认 5 条，抬头说「一条都不列」却仍列出账目。
+const zeroPanel = panel({ limit: 0 })
+const zeroBody = String(zeroPanel.body ?? '')
+const zeroScope = String(zeroPanel.scope ?? '')
+ok(
+  'D8a limit=0 真的一条账都不列，总量仍照报',
+  zeroBody.includes('账本里一共 5 条整理记录') &&
+    zeroBody.includes('按 limit=0 这次一条账都不列') &&
+    !/^#\d/m.test(zeroBody),
+  zeroBody.split('\n').slice(0, 3).join(' / '),
+)
+ok(
+  'D8b limit=0 的 scope 说明不列口径，正对照 limit=1 仍列出 #1',
+  zeroScope.includes('limit 给的是 0') && zeroScope.includes('账本共 5 条') && /^#1/m.test(String(panel({ limit: 1 }).body ?? '')),
+  zeroScope,
+)
+
 // [local-patch 2026-12-13 P163 · issue #3 F7] 覆盖账：程序收集与封存分开念，
 // 模型自称写了几条不许冒充成写入数；全零要说「无变化跳过」而不是让读者自己数 0。
 const cover = String(panel({ id: '#2' }).body ?? '')

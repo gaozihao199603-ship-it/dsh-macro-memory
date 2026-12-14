@@ -1008,6 +1008,29 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
     'P269e 项目审计 limit=50 按真实 22 项计数（14 组近名 + 8 组路径形）',
     hi.split('\n').slice(0, 2).join(' / '),
   )
+  // [local-patch 2026-12-15 P270] limit=0 曾被当成默认 20，仍把近名/路径形条目列出来。
+  const zero = await admin(0)
+  ok(
+    zero.includes('limit 给的是 0') &&
+      zero.includes('语义近名（只是候选，不自动并；共 14 组）') &&
+      zero.includes('路径形项目名（像路径，不像项目名；共 8 组）') &&
+      zero.includes('还有 14 组没列；limit=0') &&
+      zero.includes('还有 8 组没列；limit=0') &&
+      !zero.includes('→'),
+    'P270a projects limit=0 不列任何候选，仍报近名 14 组 / 路径 8 组与余量',
+    zero.split('\n').filter((line) => /共 |还有/.test(line)).join(' | '),
+  )
+  const zeroOne = await admin(1)
+  const nearOne = zeroOne.split('\n').find((line) => line.startsWith('语义近名')) ?? ''
+  const pathOne = zeroOne.split('\n').find((line) => line.startsWith('路径形项目名')) ?? ''
+  ok(
+    (nearOne.match(/→/g) ?? []).length === 1 &&
+      (pathOne.match(/→/g) ?? []).length === 1 &&
+      zeroOne.includes('还有 13 组没列；limit=1') &&
+      zeroOne.includes('还有 7 组没列；limit=1'),
+    'P270b 正对照：limit=1 各列 1 组，余量仍为 13 / 7',
+    `${(nearOne.match(/→/g) ?? []).length}/${(pathOne.match(/→/g) ?? []).length}`,
+  )
   eng.close()
   try { rmSync(home, { recursive: true, force: true }) } catch {}
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
