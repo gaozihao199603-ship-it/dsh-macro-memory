@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P237 · similar 的 k / content_max 坏形状被静默当默认（2026-12-14）
+- 病：`memory_search({mode:"similar", id, k:true})` 返回命中却没有任何形状说明；`k:"abc"`、`content_max:true` 也无提示。`memory_find_similar` 的 `coerceNumber` 把非数字一律当没给（真实默认 `k=5`、`content_max=200`），融合层 similar 分支没有先归一，预算收紧和空结果兜底也都不会补说明。
+- 改法（标 `[local-patch 2026-12-14 P237]`）：`lib/macro/defs/search.js` 的 similar 分支在调用前用 `spreadNumArg('k', args.k, 5)` / `spreadNumArg('content_max', args.content_max, 200)` 归一，非数字写形状说明并按默认算；`similarArgs` 收下归一值交给 `memory_find_similar`，正常回执、空结果兜底和预算收紧后的回执都用 `withSimNotes` 拼上说明；工具 schema 的 `k` / `content_max` 描述补上 similar 默认。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P237a–d（214→218）：`k:true` 说 `boolean` 并按默认 5、`k:"abc"` 说不是数字并按默认 5、`content_max:true` 说 `boolean` 并按默认 200，正常数字正对照不许多话。
+- 红证：stash `lib/macro/defs/search.js` → P237a–c 三红（旧回执没有形状说明），恢复后 218/218。
+- 读数：209 支 / **8,357 条断言**。
 ## P236 · 预算收紧把相似检索的默认旋钮当成 10/300（2026-12-14）
 - 病：`memory_search({mode:"similar", id:..., budget:200})` 未给 `k` / `content_max` 时，真实 `memory_find_similar` 用的是 schema 默认 `k=5`、`content_max=200`（`vendor/meow-memory/lib/index.js:12873-12874`、`:12961-12964`），融合层 `PATH_KNOBS.similar` 却写成 10/300；预算触发收紧后回执报「content_max 300→60」「k 10→5」，把没给过的值当起点。探针 stub 也照抄了 10/300，所以 D64 一直没发现。
 - 改法（标 `[local-patch 2026-12-14 P236]`）：`lib/macro/defs/search.js` 的 `PATH_KNOBS.similar` 默认改为 `content_max:200`、`k:5`；`tools/probe-fusion.mjs` 的 similar stub 默认值同步为 5/200，D64 改断言 `content_max 200→`，并在 D64 后新增 P236 断言：未给参数时第一次调用不带 `k` / `content_max`，收紧回执按 200/5 起算，不得出现 300/10。

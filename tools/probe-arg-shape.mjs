@@ -841,6 +841,36 @@ ok(
   p235Good.text.slice(0, 260),
 )
 
+// [local-patch 2026-12-14 P237] similar 模式的 k / content_max 给坏形状时，memory_find_similar 静默按 5/200；
+// 融合层不改写、也不回执——现在先归一默认并把形状说明留在结果里（预算重查也不丢）。
+const p237A = await call('memory_remember', { content: 'P237 鲸歌在深海里回荡，尾鳍划开长长的水痕。', project: 'shape237', importance: 2, keywords: ['p237鲸歌'] })
+const p237Aid = /id=([0-9a-z-]+)/.exec(p237A.text)?.[1] ?? ''
+await call('memory_remember', { content: 'P237 另一条：鲸歌在深海里回荡，尾鳍划开水痕。', project: 'shape237', importance: 2, keywords: ['p237鲸歌'] })
+const p237K = await call('memory_search', { mode: 'similar', id: p237Aid, k: true })
+ok(
+  p237K.ok && p237K.text.includes('k 给的是 boolean') && p237K.text.includes('按默认 5 算') && !p237K.text.includes('k 1'),
+  'P237a similar 的 k:true 要按默认 5 并说形状',
+  p237K.text.slice(-300),
+)
+const p237KStr = await call('memory_search', { mode: 'similar', id: p237Aid, k: 'abc' })
+ok(
+  p237KStr.text.includes('k 给的是「abc」') && p237KStr.text.includes('按默认 5 算'),
+  'P237b similar 的 k:"abc" 要说清不是数字并按默认 5',
+  p237KStr.text.slice(-300),
+)
+const p237Cm = await call('memory_search', { mode: 'similar', id: p237Aid, content_max: true })
+ok(
+  p237Cm.text.includes('content_max 给的是 boolean') && p237Cm.text.includes('按默认 200 算'),
+  'P237c similar 的 content_max:true 要按默认 200 并说形状',
+  p237Cm.text.slice(-300),
+)
+const p237Good = await call('memory_search', { mode: 'similar', id: p237Aid, k: 2, content_max: 80 })
+ok(
+  p237Good.ok && !p237Good.text.includes('给的是') && !p237Good.text.includes('按默认'),
+  'P237d similar 的正常数字 k/content_max 不许多话（正对照）',
+  p237Good.text.slice(-260),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
