@@ -901,7 +901,7 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   const one = await page({ project: 'proj257', group: 'structure', limit: 1 })
   ok((one.match(/^- \[/gm) ?? []).length === 1 && (one.includes('STRUCT-A') !== one.includes('STRUCT-B')), 'P257b 短项目 group+limit=1 只留这一组的一条')
   const limAll = await page({ project: 'proj257', limit: 1, profile: false })
-  ok(/§ 结构 1 条/.test(limAll) && /§ 决策 1 条/.test(limAll) && (limAll.match(/^- \[/gm) ?? []).length === 2, 'P257c 短项目不分组只给 limit=1：每组最多一条')
+  ok(/§ 结构 2 条/.test(limAll) && /§ 决策 1 条/.test(limAll) && (limAll.match(/^- \[/gm) ?? []).length === 2 && limAll.includes('还有 1 条没列（每组最多 1 条，截掉 1 条）'), 'P257c 短项目不分组只给 limit=1：每组最多一条，总数仍报真实条数')
   const withProfile = await page({ project: 'proj257', limit: 1, budget: 3000 })
   ok(withProfile.includes('项目画像：proj257') && (withProfile.match(/^- \[/gm) ?? []).length === 2, 'P257d 画像路径也按 limit 截每组')
   const emptyGroup = await page({ project: 'proj257', group: 'quotes' })
@@ -1123,6 +1123,69 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
     zero.includes('文档视图（6 篇 / 8 条）') && !zero.includes('篇没列') && !zero.includes('budget 截断'),
     'P272f 正对照：budget=0 全量时不加余量说明',
     zero.split('\n').slice(0, 2).join(' / '),
+  )
+  eng.close()
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
+// ── P273 limit 先把每组切掉再排版，导致标题总数与「原文 N 条」被改小、且不报 limit 截断 ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-p273-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-p273-ws-'))
+  process.env.DSH_HOME = home
+  const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 'p273' }
+  const kw = ['p273', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']
+  for (const [content, sub] of [
+    ['P273 结构甲 STRUCT-A 的第一句。', 'structure'],
+    ['P273 结构乙 STRUCT-B 的第一句。', 'structure'],
+    ['P273 决策 DECISION-273 的第一句。', 'decisions'],
+  ]) {
+    await eng.call('memory_remember', { content, project: 'proj273', keywords: kw, importance: 1, level: 'project', subcategory: sub }, exec)
+  }
+  const page = (args) => eng.call('memory_project', args, exec).then((r) => String(r?.text ?? ''))
+  const all = await page({ project: 'proj273', profile: false })
+  ok(
+    all.includes('STRUCT-A') && all.includes('STRUCT-B') && all.includes('DECISION-273'),
+    'P273 前置：短项目全量包含结构 2 条与决策 1 条',
+    all.split('\n').slice(0, 2).join(' / '),
+  )
+  const limited = await page({ project: 'proj273', limit: 1, profile: false })
+  ok(
+    limited.includes('§ 结构 2 条') &&
+      !limited.includes('§ 结构 1 条') &&
+      limited.includes('§ 决策 1 条') &&
+      limited.includes('原文 3 条') &&
+      limited.includes('还有 1 条没列（每组最多 1 条，截掉 1 条）') &&
+      (limited.match(/^- \[/gm) ?? []).length === 2,
+    'P273a limit=1 时总数仍是结构 2 条 / 原文 3 条，并明说 limit 截掉 1 条',
+    limited.split('\n').filter((line) => /§ |原文|还有/.test(line)).join(' | '),
+  )
+  const oneGroup = await page({ project: 'proj273', group: 'structure', limit: 1 })
+  ok(
+    oneGroup.includes('§ 结构 2 条') &&
+      !oneGroup.includes('§ 结构 1 条') &&
+      oneGroup.includes('还有 1 条没列（每组最多 1 条，截掉 1 条）'),
+    'P273b group=structure limit=1 也保留整组真实 2 条并报 limit 截断',
+    oneGroup.split('\n').filter((line) => /§ |原文|还有/.test(line)).join(' | '),
+  )
+  const withProfile = await page({ project: 'proj273', limit: 1, budget: 3000 })
+  ok(
+    withProfile.includes('active 3 条（结构 2 / 决策 1）') &&
+      withProfile.includes('§ 结构 2 条') &&
+      withProfile.includes('原文 3 条') &&
+      withProfile.includes('还有 1 条没列（每组最多 1 条，截掉 1 条）'),
+    'P273c 画像说 3 条时明细与尾部不再把它改写成 2 条',
+    withProfile.split('\n').filter((line) => /§ |原文|还有|体检/.test(line)).join(' | '),
+  )
+  const two = await page({ project: 'proj273', limit: 2, profile: false })
+  ok(
+    two.includes('§ 结构 2 条') && !two.includes('条没列') && !two.includes('每组最多'),
+    'P273d 正对照：limit=2 装得下全部 3 条时不报余量',
+    two.split('\n').filter((line) => /§ |原文|还有/.test(line)).join(' | '),
   )
   eng.close()
   try { rmSync(home, { recursive: true, force: true }) } catch {}

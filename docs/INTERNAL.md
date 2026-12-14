@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P273 · 项目全景 limit 截断后总数也被截小、与画像打架（2026-12-15）
+- 病：`memory_project({limit:1, profile:false})` 把真实「结构 2 条 / 全文 3 条」说成「§ 结构 1 条」「原文 2 条」，且不说明 limit 截掉多少；画像路径写「体检 active 3 条（结构 2 / 决策 1）」，明细却只报结构 1 条 / 原文 2 条。
+- 根因：`lib/macro/defs/project.js` 的嵌套 `pickGroups()` 先按 `perGroup` 对每组 `list.slice(0, perGroup)`，`compactProject` 再用切后的列表长度当该组总数与 total。
+- 改法（[local-patch 2026-12-15 P273]）：`pickGroups` 只筛组不切片；`compactProject({project,groups,cap,perGroup})` 的标题/总数用完整 groups，按 `perGroup` 取候选展示并分别统计 `limitSkipped`、`budgetSkipped`、`extractSkipped`，尾部写「还有 N 条没列（每组最多 K 条，截掉 L 条；预算上限 X 字放不下 Y 条；已完结待办只抽取前 5 条，另有 Z 条）」。三处调用（无画像短入口、`group` 入口、画像入口）均传入 `perGroup`；`P257c` 同步改为断言真实总数 `§ 结构 2 条` 与 limit 余量说明。
+- 判据：`tools/probe-project.mjs` 新增 P273 前置与 P273a–d（222→227）：a `limit:1` 保留 `§ 结构 2 条` / `§ 决策 1 条` / `原文 3 条` 且 trailing `还有 1 条没列（每组最多 1 条，截掉 1 条）`；b `group=structure,limit:1` 同样保留本组真实 2 条；c 画像写 active 3 条时明细与尾部一致；d `limit:2` 正对照装得下 3 条时不报余量。红证：撤回 `project.js` 后 P257c、P273a、P273b、P273c 四红（`FAILURES: 4`），P273 前置与 d 绿；恢复后 `node tools/probe-project.mjs` exit=0、ALL PASS。总 **209 支 / 8,544 条断言**。
+
+
 ## P272 · docs 视图被预算截断时不报少列篇数/行数（2026-12-15）
 - 病：`memory_project({group:"docs", budget})` 在预算只能装下一篇、或连一篇都装不下时，不说明还有几篇被 budget 截掉；文档内最多展示两行，预算只够列一行时尾部仍写「…另 1 条」（总共 3 条，应「另 2 条」）。
 - 根因：`lib/macro/defs/project.js` 的 `docsOf` 循环因预算 break 后只按 `maxDocs < docs.length` 算 limit 余量，未记录 budget 截断；子行缺额用固定的 `shown.length`（2）而非实际列出的行数算差。
