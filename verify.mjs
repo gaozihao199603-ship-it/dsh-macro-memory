@@ -9572,7 +9572,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     'CT 融合层: 预算装不下时先关窗口（context 1→0），再走砍字砍条数',
-    searchSrc124.includes("const ctx0 = Number.isFinite(rawCtx) && rawCtx > 0 ? Math.min(3, Math.floor(rawCtx)) : 0") &&
+    searchSrc124.includes("const ctx0 = rawCtx > 0 ? Math.min(3, Math.floor(rawCtx)) : 0") &&
       searchSrc124.includes("const noCtx = await flow.call('memory_search', { ...baseArgs, context: 0 }, exec)") &&
       searchSrc124.includes('context ${ctx0}→0（邻居先不铺开）'),
   )

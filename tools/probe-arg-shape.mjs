@@ -633,6 +633,16 @@ ok(lnGood.items.length === 1 && lnGood.items[0].note === '真理由' && lnGood.d
 const lnPlain = linkflow.linkArgs(['abc'])
 ok(lnPlain.items.length === 1 && lnPlain.items[0].id === 'abc' && lnPlain.drop.total === 0, 'P226d 纯 id 字符串照常连（正对照）', JSON.stringify(lnPlain))
 
+// [local-patch 2026-12-14 P227] 预算收紧重查时把已说明「按默认算」的坏形状又 Number() 成 1：回执自相矛盾
+const p227Long = 'P227 鲸歌在深海里回荡，尾鳍划开长长的水痕。'.repeat(30)
+await call('memory_remember', { content: p227Long, project: 'shape227', importance: 2, keywords: ['p227', '鲸歌'] })
+const p227Ctx = await call('memory_search', { query: '鲸歌', budget: 120, context: true })
+ok(p227Ctx.text.includes('context 要给成整数') && p227Ctx.text.includes('按 0 算') && !p227Ctx.text.includes('context 1→0'), 'P227a 坏形状 context 不被预算收紧当成 1', p227Ctx.text.slice(-320))
+const p227K = await call('memory_search', { query: '鲸歌', budget: 120, k: true })
+ok(p227K.text.includes('按默认的 10 条') && !p227K.text.includes('k 1→1'), 'P227b 坏形状 k 不被预算收紧当成 1', p227K.text.slice(-320))
+const p227Cm = await call('memory_search', { query: '鲸歌', budget: 120, content_max: true })
+ok(p227Cm.text.includes('按默认的 300') && !p227Cm.text.includes('content_max 1→1'), 'P227c 坏形状 content_max 不被预算收紧当成 1', p227Cm.text.slice(-320))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

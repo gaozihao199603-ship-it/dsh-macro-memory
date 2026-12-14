@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P227 · 预算收紧重查把坏形状又当成 1（2026-12-14）
+- 病：`memory_search({budget:120,k:true})` 上游先说「k 给的是 boolean，按默认 10 条」，随后 `lib/macro/defs/search.js` 的 `fitBudget()` 用 `Number(baseArgs.k)` 得到 1，重查并换掉正文，最终回执写「k 1→1、content_max 300→150」；`content_max:true` 更把字数砍到 1（「content_max 1→1」）。`context:true` 也被算成 `context 1→0`。
+- 改法（标 `[local-patch 2026-12-14 P227]`）：`fitBudget` 的 `fitNum()` 只认数字与数字字符串，布尔/数组/对象与空串按上游默认（context 0、k 10、content_max 300）；`withShapes()` 把被重查覆盖掉的形状说明补回尾注；收紧文案只写真正改变的旋钮（不再打 `k 10→10`）。
+- 判据：`tools/probe-arg-shape.mjs` 181→184（P227a `context:true` 不说 `context 1→0`；P227b `k:true` 保留「按默认的 10 条」且不说 `k 1→1`；P227c `content_max:true` 保留「按默认的 300」且不说 `content_max 1→1`）。
+- 红证：stash `lib/macro/defs/search.js` → P227b/c 两红，恢复后 184/184。
+- 读数：209 支 / **8,320 条断言**。
 ## P226 · links 条目的 note 错形状被悄悄换成默认理由（2026-12-14）
 - 病：`lib/macro/linkflow.js` 的 `linkArgs()` 碰到 `{id:"…", note:5}` / `{id:"…", note:true}` 时，`typeof item.note === "string"` 判否后直接落 `LINK_NOTE`，丢掉了调用方给的理由，回执也不提，条目照样进 `items` 去连。
 - 改法（标 `[local-patch 2026-12-14 P226]`）：note 给定且非字符串（null/undefined 仍算没写）的条目计入新字段 `badNote`，不进 `items`；`drop.total` 加上它，`linkDropNote()` 写「N 条 note 不是字符串（note 要给成文本，不想写理由就整条去掉 note）」。
