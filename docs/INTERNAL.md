@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P278 · 小数预算被静默取整，超上界还报错原值（2026-12-15）
+- 病：`memory_read` / `memory_search` 的 `budget: 80.9` 被当成 80、`120.5` 当成 120、`20000.9` 当成 20000，回执只念 80/120/20000，不说小数被抹掉；`budget: 20001.5` 的说明还把原值写成「20001」。
+- 根因：`lib/macro/tokencost.js` 的 `budgetOf` 直接 `Math.floor(n)`，整数分支 `note` 为空；超上界分支也拿 `whole` 当原值。
+- 改法（[local-patch 2026-12-15 P278]）：保留原始 `n` 与 `rounded = whole !== n`；超上界时用原值并说明小数取整（如果同时有）与封顶；范围内的小数返回取整值与「token 数只认整数，这次按 N token 算」说明；整数路径不变。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P278a–g（323→330）：a `80.9` 按 80 并说明；b `400` 正对照；c `20000.9` 说明取整；d `20001.5` 同时说明原值、取整与上界；e `20.5` 仍按太小；f `memory_read budget:80.9` 回执带说明；g 字符串 `"120.5"` 同样说明。红证：撤回 `tokencost.js` 后 P278a/c/d/f/g 红、b/e 绿（5 FAILURES），恢复后 330 passed。总 **209 支 / 8,571 条断言**。
+
+
 ## P277 · 引擎传入的 sessionId 到 vendor 变成 null（2026-12-15）
 - 病：用 `createMacroEngine` / 共享服务传入 `sessionId` 时，同一工作区的两个会话共用 `sessions/unknown.json`：A 会话相似检索看过的候选被 B 会话当成「已端过」排除，写入条目的 `source_session` 全是 null，本会话刚写入的提示也认不出来。
 - 根因：`lib/core/engine.js` 的 `makeExec` 把 `sessionId` 放在 `session.id`，`session.header` 只有 `cwd`；vendor `sessionIdOf`（`vendor/meow-memory/lib/index.js:10892-10903`）只读 `exec.agent.session.header.id`，读不到就返回 null。DSH 真实会话的 header 里本来有 `id`，core 这层漏了同一个字段。

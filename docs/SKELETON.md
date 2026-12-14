@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 178.3 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1180.2 KB |
+| `lib/macro` | 60 | 1180.8 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -100,7 +100,7 @@
 | `lib/macro/spend.js` | 15.0 | `WASTE_MIN_HITS:35` `readSpend:86` `readSpendPanel:165` |
 | `lib/macro/store.js` | 12.1 | `macroHome:31` `dirKeyOf:50` `ledgerPath:67` `pendingPath:72` `neighborSeenPath:86` `neighborSuspectPath:102` `neighborFixesPath:116` `NEIGHBOR_SEEN_MAX_IDS:128` `pruneNeighborSeen:145` `readJsonlDetail:209` `readJsonl:244` `appendJsonlDetail:253` `appendJsonl:259` |
 | `lib/macro/supersede.js` | 18.2 | `SUPERSEDE_ROWS:15` `SUPERSEDE_MAX:16` `SUPERSEDE_SIM:17` `SUPERSEDE_REPEAT:18` `tokensOf:40` `conflictOf:186` `supersedeMode:230` `conflictCandidatesOf:240` `supersedeSuggestNote:281` `supersedeApplyLead:292` `DUP_HEAD:309` `DUP_TITLE:312` `duplicateCandidatesOf:322` `supersedeAdvice:360` |
-| `lib/macro/tokencost.js` | 4.9 | `COST_SHOW_MIN:24` `COST_HINT_MIN:27` `BUDGET_MIN:30` `estTokens:33` `fmtTokens:41` `budgetOf:56` `costSentence:81` `readCostTail:90` |
+| `lib/macro/tokencost.js` | 5.4 | `COST_SHOW_MIN:24` `COST_HINT_MIN:27` `BUDGET_MIN:30` `estTokens:33` `fmtTokens:41` `budgetOf:56` `costSentence:93` `readCostTail:102` |
 | `lib/macro/tools.js` | 5.3 | `createUnifiedTools:87` `createAliasTools:107` |
 | `lib/macro/topicpages.js` | 13.2 | `TOPIC_MIN_SHARED_KEYWORDS:30` `TOPIC_MIN_MEMBERS:31` `TOPIC_MIN_GRAPH_LINKS:32` `TOPIC_PAGE_MEMBER_MAX:41` `TOPIC_TITLE_MAX:43` `TOPIC_SUMMARY_MAX:45` `topicPagesMode:48` `keywordsOf:63` `topicRowsOf:112` `sharedKeywords:137` `buildTopicPages:160` `pageBytesOf:264` `coveredBytesOf:274` `inflateRatioOf:287` `topicNavOf:297` |
 | `lib/macro/tree.js` | 6.7 | `treeOf:49` `treeNote:128` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 842.3 |
+| `docs/CHANGELOG.md` | 842.7 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 254.0 |
+| `docs/EVAL-CLAIMS.md` | 254.4 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2252.1 |
+| `docs/INTERNAL.md` | 2253.3 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

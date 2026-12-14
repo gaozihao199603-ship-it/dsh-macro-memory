@@ -1556,6 +1556,52 @@ ok(
   JSON.stringify(p271Zero),
 )
 
+// [local-patch 2026-12-15 P278] budgetOf 曾把小数预算静默 Math.floor（80.9→80、20000.9→20000），
+// 还把 20001.5 的原始值报成取整后的 20001；read/search 都拿着这个值做事。
+const { budgetOf } = await import(pathToFileURL(at('lib', 'macro', 'tokencost.js')).href)
+const p278a = budgetOf(80.9)
+ok(
+  p278a.value === 80 && p278a.note.includes('budget 给的是「80.9」') &&
+    p278a.note.includes('token 数只认整数') && p278a.note.includes('按 80 token 算'),
+  'P278a budgetOf 80.9 要按 80 算并说明小数被抹掉', JSON.stringify(p278a),
+)
+const p278b = budgetOf(400)
+ok(p278b.value === 400 && p278b.note === '', 'P278b budgetOf 400 正对照不加说明', JSON.stringify(p278b))
+const p278c = budgetOf(20000.9)
+ok(
+  p278c.value === 20000 && p278c.note.includes('budget 给的是「20000.9」') &&
+    p278c.note.includes('token 数只认整数') && p278c.note.includes('按 20000 token 算'),
+  'P278c budgetOf 20000.9 要说明取整', JSON.stringify(p278c),
+)
+const p278d = budgetOf(20001.5)
+ok(
+  p278d.value === 20000 && p278d.note.includes('budget 给的是「20001.5」') &&
+    p278d.note.includes('超出上界 20000') && p278d.note.includes('按 20000 token 算'),
+  'P278d budgetOf 20001.5 既报原值又说明超上界', JSON.stringify(p278d),
+)
+const p278e = budgetOf(20.5)
+ok(
+  p278e.value === null && p278e.note.includes('最小可用预算 80'),
+  'P278e budgetOf 20.5 仍按太小处理（正对照）', JSON.stringify(p278e),
+)
+const p278Seed = await call('memory_remember', {
+  content: 'P278 长正文预算小数测试：' + '鲸鱼在深海里慢慢游过珊瑚与海草，尾鳍划开一层又一层水光。'.repeat(5),
+  level: 'fact', project: 'shape278', keywords: ['p278budget', '鲸鱼', '深海'], importance: 2,
+})
+const p278Id = /id=([0-9a-z-]+)/.exec(p278Seed.text)?.[1] ?? ''
+const p278Read = await call('memory_read', { id: p278Id, neighbors: 0, budget: 80.9 })
+ok(
+  p278Read.ok && p278Read.text.includes('budget 给的是「80.9」') &&
+    p278Read.text.includes('按 80 token 算') && p278Read.text.includes('预算 80 token'),
+  'P278f memory_read budget:80.9 要把取整说明带进回执', p278Read.text.slice(-420),
+)
+const p278Str = budgetOf('120.5')
+ok(
+  p278Str.value === 120 && p278Str.note.includes('budget 给的是「120.5」') &&
+    p278Str.note.includes('按 120 token 算'),
+  'P278g budgetOf "120.5" 数字字符串同样说明取整', JSON.stringify(p278Str),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
