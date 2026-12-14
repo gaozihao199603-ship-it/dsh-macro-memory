@@ -1,5 +1,14 @@
 # 内部日志（INTERNAL）
 
+## P253 · maxHops 坏形状被 String() 印成 [object Object] / 3 / true（2026-12-15）
+
+- 病：`memory_link({action:"path", ..., maxHops:{}})` 回「maxHops 给的是「[object Object]」…」；`["3"]` 回「给的是「3」」；`true` 回「给的是「true」」；`[]` 回「给的是「」」——看着像另一个合法值，实际都被按默认 6 跳算。
+- 根因：`lib/macro/defs/link.js:163-165` 的 `linkNotes` 只用 `String(args.maxHops)` 拼说明；P224 已让 payload 对坏形状不传跳数，但说明仍走 String()。
+- 改法（标 `[local-patch 2026-12-15 P253]`）：字符串保留 `「x」`（不加额外空格，兼容 P199d），数字原样，对象 / 数组 / 布尔用 `shapeOf`（object / 数组（"3"） / boolean / 数组（））；payload 与默认 6 跳口径不动。
+- 判据：`tools/probe-arg-shape.mjs` 在 P199e 后加 P253a–d（286→290）：对象、数组、布尔、空数组四条，均要求说形状并保留「默认 6 跳」，且不印错值；P199d 字符串与 P199e 数字正对照继续通过。
+- 红证：`git stash push -- lib/macro/defs/link.js` → P253a–d 四红（P199d/e 仍过），恢复后 290/290；`probe-graph`、`probe-link-pending`、`probe-neighbor` ALL PASS。
+- 读数：209 支 / **8,442 条断言**。
+
 
 ## P252 · 星图 numParam 把空数组当成没给（2026-12-15）
 

@@ -295,6 +295,16 @@ ok(hopsStr.text.includes('maxHops 给的是「x」') && hopsStr.text.includes('�
 const hopsNum = await call('memory_link', { action: 'path', a: id, b: topicId, maxHops: 3 })
 ok(!hopsNum.text.includes('maxHops 给的是'), 'P199e maxHops 给数字不多话（正对照）', hopsNum.text.slice(0, 200))
 
+// [local-patch 2026-12-15 P253] maxHops 的对象 / 数组 / 布尔经 String() 印成 [object Object]、「3」、true。
+const hopsObj = await call('memory_link', { action: 'path', a: id, b: topicId, maxHops: { x: 1 } })
+ok(hopsObj.text.includes('maxHops 给的是 object') && hopsObj.text.includes('默认 6 跳') && !hopsObj.text.includes('[object Object]'), 'P253a maxHops 给对象说形状，不印 [object Object]', hopsObj.text.slice(-240))
+const hopsArr = await call('memory_link', { action: 'path', a: id, b: topicId, maxHops: ['3'] })
+ok(hopsArr.text.includes('maxHops 给的是 数组（"3"）') && hopsArr.text.includes('默认 6 跳') && !hopsArr.text.includes('给的是「3」'), 'P253b maxHops 给数组说数组，不假装是字符串 3', hopsArr.text.slice(-240))
+const hopsBool = await call('memory_link', { action: 'path', a: id, b: topicId, maxHops: true })
+ok(hopsBool.text.includes('maxHops 给的是 boolean') && hopsBool.text.includes('默认 6 跳'), 'P253c maxHops 给布尔说 boolean', hopsBool.text.slice(-240))
+const hopsEmpty = await call('memory_link', { action: 'path', a: id, b: topicId, maxHops: [] })
+ok(hopsEmpty.text.includes('maxHops 给的是 数组（）') && hopsEmpty.text.includes('默认 6 跳'), 'P253d maxHops 给空数组说空数组', hopsEmpty.text.slice(-240))
+
 // [local-patch 2026-12-14 P201] scope 拼错一个字母，以前静默退回 workspace 照写，回执不提。
 const scopeTypo = await call('memory_remember', { content: 'P201 拼错 scope 的一条', project: 'p201', keywords: ['甲'], importance: 2, scope: 'privet' })
 ok(scopeTypo.text.includes('scope 只认 private') && scopeTypo.text.includes('这次没写'), 'P201a scope 拼错要拒绝且说清没写', scopeTypo.text.slice(0, 260))
