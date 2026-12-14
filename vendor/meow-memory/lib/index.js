@@ -11046,11 +11046,15 @@ function updateDropped(parsed, found, importanceRaw, importanceKept, keywordsGav
   } else if (has("project") && !(typeof parsed.project === "string" && (found.level === "project" || found.level === "fact" || found.level === "lesson" || found.level === "rules" || found.level === "topic"))) {
     dropped.push(`project（${found.level} 层不接受项目归属）`);
   }
+  // [local-patch 2026-12-14 P225] 标量 keywords 以前落到「归一后是空列表 / 空数组」，形状不对被说成没给内容
+  if (has("keywords") && typeof parsed.keywords !== "string" && !Array.isArray(parsed.keywords)) {
+    dropped.push(`keywords（给的是 ${describeArg(parsed.keywords)}，不是数组或字符串——要给成关键词数组，或逗号分隔的文本）`);
+  }
   if (has("keywords") && Array.isArray(parsed.keywords)) {
     const kwBad = parsed.keywords.reduce((n, one) => n + (typeof one === "string" ? 0 : 1), 0);
     if (kwBad > 0) dropped.push(`keywords（有 ${kwBad} 项不是字符串，没算进去；要保留就写成字符串）`);
   }
-  if (has("keywords") && normalizeKeywords(parsed.keywords).length === 0) {
+  if (has("keywords") && (typeof parsed.keywords === "string" || Array.isArray(parsed.keywords)) && normalizeKeywords(parsed.keywords).length === 0) {
     dropped.push("keywords（归一后是空列表——传空数组等于「不改」，要清空请传有意义的新词）");
   }
   return dropped;

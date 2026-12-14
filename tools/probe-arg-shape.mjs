@@ -611,6 +611,16 @@ ok(hopsStr3.hops === 3 && !hopsStr3.out.includes('按默认 6 跳'), 'P224d 数�
 const hopsNum3 = await runHops(3)
 ok(hopsNum3.hops === 3 && !hopsNum3.out.includes('按默认 6 跳'), 'P224e 数字 maxHops:3 照常传 3（正对照）', `hops=${JSON.stringify(hopsNum3.hops)}`)
 
+// [local-patch 2026-12-14 P225] update 的 keywords 给标量时被说成「归一后是空列表 / 空数组」，其实形状不对
+const kwNum = await call('memory_update', { id, keywords: 5 })
+ok(kwNum.text.includes('keywords（给的是 number') && kwNum.text.includes('不是数组或字符串') && !kwNum.text.includes('归一后是空列表'), 'P225a keywords:5 说形状不许说成空列表', kwNum.text.slice(0, 260))
+const kwBool = await call('memory_update', { id, keywords: true })
+ok(kwBool.text.includes('keywords（给的是 boolean') && !kwBool.text.includes('归一后是空列表'), 'P225b keywords:true 说形状', kwBool.text.slice(0, 260))
+const kwStr = await call('memory_update', { id, keywords: 'p225甲,p225乙' })
+ok(!kwStr.text.includes('keywords（给的是') && !kwStr.text.includes('归一后是空列表'), 'P225c 逗号分隔的 keywords 照常更新（正对照）', kwStr.text.slice(0, 260))
+const kwEmpty = await call('memory_update', { id, keywords: [] })
+ok(kwEmpty.text.includes('归一后是空列表'), 'P225d 空数组仍走旧口径（正对照）', kwEmpty.text.slice(0, 260))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

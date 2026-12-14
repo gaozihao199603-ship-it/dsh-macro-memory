@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P225 · update 的 keywords 标量被说成「空列表」（2026-12-14）
+- 病：`memory_update({id, keywords:5})` / `{keywords:true}` 在 `vendor/meow-memory/lib/index.js` 的 `dropped` 判定里走到 `normalizeKeywords(...).length === 0`，回执说「keywords（归一后是空列表——传空数组等于「不改」…）」，把形状不对说成空内容。
+- 改法（标 `[local-patch 2026-12-14 P225]`）：`has("keywords") && typeof !== "string" && !Array.isArray` 单列一条 drop：「给的是 number / boolean，不是数组或字符串——要给成关键词数组，或逗号分隔的文本」；空列表提示只对字符串/数组生效。
+- 判据：`tools/probe-arg-shape.mjs` 173→177（P225a `keywords:5`、P225b `true` 说形状且不许念「归一后是空列表」；P225c 逗号分隔字符串正对照；P225d 空数组仍走旧口径）。
+- 红证：stash `vendor/meow-memory/lib/index.js` → P225a/b 两红（旧文案），恢复后 177/177。
+- 读数：209 支 / **8,313 条断言**。
 ## P224 · maxHops 回执说按默认，payload 却传了 1 / 3 / 0（2026-12-14）
 - 病：`memory_link({action:'path', maxHops:true})` 回执说「按默认 6 跳算」，`lib/macro/defs/link.js` 的 payload 却仍 `Number(true)=1`；`maxHops:['3']` 传 3，`maxHops:''` 传 0 且不回执。文字与行为相反。
 - 改法：`lib/macro/defs/link.js` 新增 `pathHopsOf(raw)`：只认有限数字与非空数字字符串，其余返回 null；`linkNotes` 与 payload 共用它，坏形状不写 `payload.maxHops`，数字字符串与数字照常。
