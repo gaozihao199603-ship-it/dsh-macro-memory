@@ -1,6 +1,14 @@
 # 内部日志（INTERNAL）
 
 
+## P266 · audit 的 limit=2 仍把 high 密钥命中挤没（2026-12-15）
+- 病：`memory_audit({scope:"secret",limit:2})` 在 2006 条 fact（2000 已扫、6 未扫）且 2 条含密钥时，回执只有 `low:secret_scan_truncated`（未看 6 条）和 `low:secret_hits_capped`（命中 2 条；已列 0 条；未列 2 条），两条 high 的 `secret_in_memory` 全被挤掉。
+- 根因：`lib/macro/defs/audit.js` 的 `capScopeFindings` 在 `unseen>0` 时先给未扫留一格；`out.length>1` 时 `kept = out.slice(0, limit-1)` 只剩 1 条命中，随后因为 `dropped>0` 又执行 `kept.pop()`，命中清零；末尾 push 一条截断 + 一条 capped，主流程 `slice(0,2)` 正好把它们全留下，规格上「先列最重的」落空。
+- 改法（[local-patch 2026-12-15 P266]）：在 P265 分支后新增 `if (unseen > 0 && limit === 2 && out.length > 1)`：保留 `out[0]` 为独立 high 命中，第二条 `secretTruncatedFinding` 的 detail/evidence/verifyBy 并入「命中 N 条；已列 1 条；未列 N-1 条」，返回 `[first, tail]`。字面条数不再溢出 `limit=2`，也不改变 limit>=3 与 limit=1 的路径。
+- 判据：`tools/probe-audit.mjs` 在 P265 后新增独立库块 P266a–c（87→90）：a limit=2 的两条 findings 中第一条是 high 的 `secret_in_memory`；b 第二条证据含「未看 6 条」「命中 2 条」「已列 1 条」「未列 1 条」，抬头为「共 2 项」；c limit=3 正对照列出两条 high + 截断提示，不出现「未列」。红证 `git stash push -- lib/macro/defs/audit.js` 后 88 pass / 2 fail（a/b 红、c 绿），恢复后 90/90。
+- 读数：全量 **209 支 / 8,506 条断言**；verify 待本轮复核。
+
+
 ## P265 · audit 的 limit=1 把 high 密钥命中挤没（2026-12-15）
 - 病：`memory_audit({scope:"secret",limit:1})` 在 2006 条记忆（2000 条已扫、6 条未扫）且有 2 条密钥命中时，只回一条 low 的 `secret_scan_truncated`（未看 6 条），两条 high 的 `secret_in_memory` 都不见了；抬头还写「共 2 项，先列最重的 1 项」。
 - 根因：`lib/macro/defs/audit.js` 的 `capScopeFindings` 给未扫留一格后又补一条 `secret_hits_capped`，limit=1 时会返回 2 条 low 汇总（截断在前、命中未列在后），主执行最后 `findings.slice(0, limit)` 只留下截断，high 命中早在 cap 里就被 pop 掉。

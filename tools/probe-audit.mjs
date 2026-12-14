@@ -833,5 +833,57 @@ const wsD = join(tmp, 'ws-draft')
   )
 }
 
+// ── 十二、limit=2 时同样不许把高等级命中挤没（P266） ────────────────────────
+// P265 只补了 limit=1：limit=2 且有条目未扫、命中不少于两条时，给「未扫」留一格后
+// 只剩一条命中，又为「未列命中」让位 pop 掉，最后只塞两条 low 汇总，high 全消失。
+{
+  const ws266 = join(tmp, 'ws-p266')
+  mkdirSync(join(ws266, '.dsh-meow'), { recursive: true })
+  const { DatabaseSync } = await import('node:sqlite')
+  const db266 = new DatabaseSync(join(ws266, '.dsh-meow', 'memory.db'))
+  db266.exec('CREATE TABLE fact (id TEXT PRIMARY KEY, status TEXT, content TEXT, updated_at INTEGER, project TEXT)')
+  const ins266 = db266.prepare('INSERT INTO fact (id, status, content, updated_at, project) VALUES (?, ?, ?, ?, ?)')
+  db266.exec('BEGIN')
+  ins266.run('facthit0001', 'active', '第一条密钥：ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 9002, 'proj')
+  ins266.run('facthit0002', 'active', '第二条密钥：sk-proj-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 9001, 'proj')
+  for (let i = 0; i < 2004; i += 1) ins266.run(`factclean${String(i).padStart(4, '0')}`, 'active', '干净的正文', i, 'proj')
+  db266.exec('COMMIT')
+  db266.close()
+
+  const { audit } = cleanState()
+  const exec266 = { agent: { session: { header: { cwd: ws266 } } } }
+  const out266 = String(await audit.execute({ scope: 'secret', limit: 2 }, exec266))
+  const f266 = jsonOf(out266)?.findings ?? []
+  check(
+    'P266a limit=2 且有条目未扫、两条命中时，先列高等级命中而不是只剩两条汇总',
+    f266.length === 2 &&
+      f266[0]?.code === 'secret_in_memory' &&
+      f266[0]?.severity === 'high' &&
+      /facthit0001/.test(String(f266[0]?.evidence)),
+    JSON.stringify(f266.map((x) => `${x.severity}:${x.code}·${x.evidence}`)),
+  )
+  check(
+    'P266b 第二条同时交代未扫条数、命中总数与未列命中条数',
+    f266.length === 2 &&
+      /未看 6 条/.test(String(f266[1]?.evidence)) &&
+      /命中 2 条/.test(String(f266[1]?.evidence)) &&
+      /已列 1 条/.test(String(f266[1]?.evidence)) &&
+      /未列 1 条/.test(String(f266[1]?.evidence)) &&
+      out266.includes('共 2 项') &&
+      !out266.includes('共 3 项'),
+    `${String(f266[1]?.evidence)}｜${out266.split('\n').find((x) => x.includes('只读诊断')) ?? ''}`,
+  )
+  const out266c = String(await audit.execute({ scope: 'secret', limit: 3 }, exec266))
+  const f266c = jsonOf(out266c)?.findings ?? []
+  check(
+    'P266c limit=3 正对照：两条命中都列出，另有截断说明，不编造未列命中',
+    f266c.length === 3 &&
+      f266c.filter((x) => x.code === 'secret_in_memory').length === 2 &&
+      /未看 6 条/.test(String(f266c[2]?.evidence)) &&
+      !/未列/.test(String(f266c[2]?.evidence)),
+    JSON.stringify(f266c.map((x) => `${x.severity}:${x.code}·${x.evidence}`)),
+  )
+}
+
 console.log(`\n${pass} pass / ${fail} fail`)
 if (fail > 0) process.exitCode = 1
