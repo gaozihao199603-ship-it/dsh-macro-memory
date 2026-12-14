@@ -1,10 +1,16 @@
 # 内部日志（INTERNAL）
+## P209 · 反思只记「错了」不记「下次怎么做」（2026-12-14）
+- 病：`prompts/zh/reflect.md` 第 3 条要求错误/坑/解法写进 lesson，事故文案只写「现象 → 根因 → 修法 → 下次怎么早发现」，都没要求交代**下次的正确操作流程**（先查什么、先跑哪条判据、怎么挡）。主人明确要求：反思不仅记住出了什么错，还要记住下次怎么不错、正确流程是什么。
+- 改法：`zh/reflect.md` 增一条「四件事」要求（现象 / 根因 / 正确操作流程 / 早发现）；`zh/labels.md` 的 `incidentAsk`、`incidentRepeat` 与 `vendor/meow-memory/lib/index.js` 两处内置回退文案都改成「现象 → 根因 → 修法 → 下次的正确操作流程 → 下次怎么早发现」；`en/reflect.md` 与 `en/labels.md` 同步同义英文。
+- 判据：`tools/probe-edge-review.mjs` 9→12（R3 中文提示词含正确操作流程/根因/早发现，R4 labels 两处，R5 内置回退两处）。
+- 读数：209 支 / **8,245 条断言**。
+
 ## P208 · list 模式的 sort 给数组被 String() 静默拼成 recent（2026-12-14）
 - 病：`memory_search {mode:"list", sort:["recent"]}` 在 `runList` 里被 `String(opts.sort)` 拼成 `recent`，照常列条目、一个字不说；`sort: 1` 只回「sort 只认 recent / created / importance，这次给的是「1」」——两种都是给错形状，却被当成正常值或「只认这个词」。
 - 改法：`lib/macro/defs/search.js` 的 list 分支在 `runList` 前挡：`sort` 给了且不是字符串时抛 `shapeArgError('memory_search','sort',...,'一条都没列')`；字符串照旧。
 - 判据：`tools/probe-arg-shape.mjs` 108→111（P208a 数组要说形状且不出「记忆列表」、P208b 数字同样挡、P208c 正对照 sort 串照常列）。
 - 红证：stash `lib/macro/defs/search.js` → P208a/P208b 红（a 照列 11 条、b 只说「只认…」）；恢复后 111/111。
-- 读数：209 支 / **8,242 条断言**。
+- 读数：209 支 / **8,245 条断言**。
 
 ## 0.69.0 · 发版之后的补丁：开关与实参（2026-12-14）
 - 这一版收 0.68.0 发出去之后发现的三处：P205 `verbose:"no"` 被星图当成打开（现在融合层先折布尔并明说按 false 处理）、P206 `ingest`/`home` 的形状错误被说成「没给」、P207 Release 正文核对拿工作区 CHANGELOG 比导致发版后补记每次假红（现在读 tag 时刻原文）。

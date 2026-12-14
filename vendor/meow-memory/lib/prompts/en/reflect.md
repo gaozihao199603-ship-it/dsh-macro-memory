@@ -6,6 +6,7 @@ Look back over your chat history. A [Latest turn excerpt] is appended at the end
 2. [Connection spot-check | lightweight] Only look at neighbors injected this turn, or neighbors you just read; do not scan the whole graph. If a neighbor is marked " · 未沾词" or its body clearly contradicts the current topic, cut that wrong edge with memory_link(action="mute", a=<source id>, b=<neighbor id>); at most one. If it is merely irrelevant this turn, merely similar, or the evidence is thin, leave it alone — cut the edge, not the memory.
 3. Were you corrected by the user? Were you praised? Did you hit any pitfalls, and how did you solve them in the end? Store these as lesson memories.
 - Record your mistakes, but also your own excellent performances, the pitfalls you hit, and how you cleverly solved the problems in the end.
+- A lesson about a mistake must be brief but cover four things: (1) symptom — how it was noticed; (2) root cause; (3) the correct procedure next time — what to check first, which check to run, how to block it; (4) how to notice it earlier next time.
 - If it is something the user corrected, keep the corrected flag;
 4. Add entries at your discretion when any of these apply:
 - Did the user state a communication / working / coding preference? -> Global preferences go in user; project-specific ones go in project.

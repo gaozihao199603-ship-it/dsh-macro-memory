@@ -15473,12 +15473,12 @@ function incidentLines(incident, repeat) {
   if (incident.kinds.includes("turn-error")) lines.push(safeKeyed("reflect.incidentTurnError", "\u00b7 这一轮以错误收场（endReason=error）。"));
   if (incident.kinds.includes("user-cue")) lines.push(safeKeyed("reflect.incidentCue", "\u00b7 用户用了纠正或事故语气，可能刚发生了他不想再见到的事。"));
   if (repeat && repeat.count > 0) {
-    lines.push(safeKeyed("reflect.incidentRepeat", "\u00b7 这不是第一次：{detail} 已经被同一类故障撞过。孤立抖动解释不了它，写 lesson，不要只补一句结论。", { detail: describeRepeat(repeat) }));
+    lines.push(safeKeyed("reflect.incidentRepeat", "\u00b7 这不是第一次：{detail} 已经被同一类故障撞过。孤立抖动解释不了它，写 lesson（现象 → 根因 → 修法 → 下次的正确操作流程 → 下次怎么早发现），不要只补一句结论。", { detail: describeRepeat(repeat) }));
   }
   if (repeat && repeat.unfixed > 0) {
     lines.push(safeKeyed("reflect.incidentNoFollowup", "\u00b7 \u4e0a\u4e00\u6b21\u4e5f\u53cd\u601d\u8fc7\uff0c\u4f46\u4e8b\u540e\u4ec0\u4e48\u90fd\u6ca1\u5199\u8fdb\u8bb0\u5fc6\uff08\u8d26\u672c\u8bb0\u7740 {count} \u6b21\uff09\u2014\u2014\u90a3\u6b21\u53cd\u601d\u7b49\u4e8e\u767d\u505a\uff0c\u8fd9\u6b21\u522b\u53ea\u5199\u611f\u60f3\u3002", { count: repeat.unfixed }));
   }
-  lines.push(safeKeyed("reflect.incidentAsk", "先判断：这是真事故，还是一次能自己恢复的抖动？真事故写 lesson（现象 → 根因 → 修法 → 下次怎么早发现）；抖动把结论补进已有条目，别为它新建噪声。"));
+  lines.push(safeKeyed("reflect.incidentAsk", "先判断：这是真事故，还是一次能自己恢复的抖动？真事故写 lesson（现象 → 根因 → 修法 → 下次的正确操作流程 → 下次怎么早发现）；抖动把结论补进已有条目，别为它新建噪声。"));
   return lines;
 }
 // [macro-fusion 0.2.135] 一次事故可能是抖动，同一件事第二次就不是了。可「第几次」没法从这一轮的
