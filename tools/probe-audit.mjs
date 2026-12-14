@@ -885,5 +885,88 @@ const wsD = join(tmp, 'ws-draft')
   )
 }
 
+// ── 十三、错边账超过 8 对：建议要带全可见对，带不全的要说还剩多少（P268） ────
+{
+  const ws268 = join(tmp, 'ws-p268')
+  mkdirSync(join(ws268, '.dsh-meow'), { recursive: true })
+  const file268 = Store.neighborSuspectPath(ws268)
+  mkdirSync(join(file268, '..'), { recursive: true })
+  const edges268 = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => {
+    const a = `aaaa${String(i).padStart(4, '0')}`
+    const b = `bbbb${String(i).padStart(4, '0')}`
+    return [`${a}|${b}`, { n: 3 + i, first: 2, last: 5 }]
+  }))
+  const exec268 = { agent: { session: { header: { cwd: ws268 } } } }
+  const hit268 = async (args, ex = exec268) => {
+    const out = String(await cleanState().audit.execute({ scope: 'links', ...args }, ex))
+    return (jsonOf(out)?.findings ?? []).find((x) => x.code === 'suspect_edges')
+  }
+
+  writeFileSync(file268, JSON.stringify({ v: 1, round: 5, edges: edges268(10) }), 'utf8')
+  const hit268a = await hit268({ limit: 20 })
+  check(
+    'P268a 10 对错边时建议带全 10 对，不再硬顶 8 对',
+    hit268a?.suggestedArgs?.pairs?.length === 10,
+    JSON.stringify(hit268a?.suggestedArgs?.pairs?.length),
+  )
+  check(
+    'P268b 十对全带进建议时 verifyBy 仍说确认 suspect_edges 消失',
+    /确认 suspect_edges 消失/.test(String(hit268a?.verifyBy)),
+    String(hit268a?.verifyBy),
+  )
+
+  writeFileSync(file268, JSON.stringify({ v: 1, round: 5, edges: edges268(22) }), 'utf8')
+  const hit268c = await hit268({ limit: 50 })
+  check(
+    'P268c 22 对时建议只带 20 对（单次上限）并交代还剩 2 对',
+    hit268c?.suggestedArgs?.pairs?.length === 20 &&
+      /还有 2 对/.test(String(hit268c?.detail)) &&
+      /只剩 2 对|还剩 2 对/.test(String(hit268c?.verifyBy)),
+    `${hit268c?.suggestedArgs?.pairs?.length}｜${hit268c?.detail}｜${hit268c?.verifyBy}`,
+  )
+
+  writeFileSync(file268, JSON.stringify({ v: 1, round: 5, edges: edges268(15) }), 'utf8')
+  const hit268d = await hit268({ limit: 12 })
+  check(
+    'P268d limit=12 带 12 对并说明还剩 3 对，verifyBy 不承诺全部消失',
+    hit268d?.suggestedArgs?.pairs?.length === 12 &&
+      /还有 3 对/.test(String(hit268d?.detail)) &&
+      /只剩 3 对|还剩 3 对/.test(String(hit268d?.verifyBy)) &&
+      !/确认 suspect_edges 消失/.test(String(hit268d?.verifyBy)),
+    `${hit268d?.suggestedArgs?.pairs?.length}｜${hit268d?.detail}｜${hit268d?.verifyBy}`,
+  )
+
+  writeFileSync(file268, JSON.stringify({ v: 1, round: 5, edges: edges268(11) }), 'utf8')
+  const exec268hidden = {
+    agent: { session: { header: { cwd: ws268 } } },
+    visibility: { hidden: new Set(['aaaa0000']) },
+  }
+  const hit268e = await hit268({ limit: 20 }, exec268hidden)
+  check(
+    'P268e 夹一对 private 时只建议可见的 10 对，并交代还有 1 对不可见',
+    hit268e?.suggestedArgs?.pairs?.length === 10 &&
+      !JSON.stringify(hit268e?.suggestedArgs).includes('aaaa0000') &&
+      /另有 1 对/.test(String(hit268e?.detail)) &&
+      /1 对/.test(String(hit268e?.verifyBy)),
+    `${hit268e?.suggestedArgs?.pairs?.length}｜${hit268e?.detail}｜${hit268e?.verifyBy}`,
+  )
+
+  writeFileSync(file268, JSON.stringify({ v: 1, round: 5, edges: edges268(2) }), 'utf8')
+  const exec268allHidden = {
+    agent: { session: { header: { cwd: ws268 } } },
+    visibility: { hidden: new Set(['aaaa0000', 'aaaa0001']) },
+  }
+  const hit268f = await hit268({ limit: 20 }, exec268allHidden)
+  check(
+    'P268f 全部错边都在 private 里时不建议空 mute，改让稍后再查并说明 2 对不可见',
+    hit268f?.suggestedTool === 'memory_audit' &&
+      hit268f?.suggestedArgs?.scope === 'links' &&
+      hit268f?.requiresConfirmation === false &&
+      /2 对/.test(String(hit268f?.detail)) &&
+      !JSON.stringify(hit268f).includes('aaaa0000'),
+    `${hit268f?.suggestedTool}｜${JSON.stringify(hit268f?.suggestedArgs)}｜${hit268f?.detail}`,
+  )
+}
+
 console.log(`\n${pass} pass / ${fail} fail`)
 if (fail > 0) process.exitCode = 1

@@ -1,6 +1,14 @@
 # 内部日志（INTERNAL）
 
 
+## P268 · 错边账超过 8 对时审计建议缺对、verifyBy 仍说会消失（2026-12-15）
+- 病：`memory_audit({scope:"links",limit:20})` 面对 10 对压着的错边，`evidence` 来自 `readSuspectPanel({workspace,limit})`，面板列 10 对；但 `suggestedArgs.pairs` 只有 8 对，`verifyBy` 仍写「确认 suspect_edges 消失」。照建议摘完仍剩 2 对。22 对时只给 8 对；`limit=12` 给 8 对也不提 `limit` 截断；全部错边属于别人 private 记忆时还建议 `memory_link({action:"mute",pairs:[]})`。
+- 根因：`lib/macro/defs/audit.js` 的 `suspectPairs` 用 `Math.max(1, Math.min(8, limit))` 截 `pairs`，与 `readSuspectPanel` 的展示口径及 `memory_link` 单次 20 对上限都不一致；`linkFindings` 没算剩余对数，`verifyBy` 永远写「消失」，隐藏过滤后也可能给空 `pairs`。
+- 改法（[local-patch 2026-12-15 P268]）：`lib/macro/defs/link.js` 把 `MUTE_PAIRS_MAX = 20` 导出给审计共享；`suspectPairs` 返回 `{ pairs, withheld, total }`，`pairs` 按 `Math.min(MUTE_PAIRS_MAX, limit)` 取；`linkFindings` 计算 `remain = total - pairs.length`，在 `detail` 与 `verifyBy` 写明还留在账上的对数，不承诺全部消失；存在隐藏对时只从可见对里给建议并说明隐藏数量；可见对为 0 时建议改为只读的 `memory_audit({scope:"links"})`、`requiresConfirmation:false`。
+- 判据：`tools/probe-audit.mjs` 新增 P268a–f（90→96）：10 对给全 10 对且 `verifyBy` 仍说消失；22 对只给 20 对并交代还剩 2；`limit=12` 给 12 对并交代还剩 3；夹 1 对 private 时只给 10 对且说明 1 对不可见；全部不可见时不给空 mute、改成只读稍后再查。红证：stash 实现后 91 pass / 5 fail（a/c/d/e/f 红，b 正对照绿），恢复后 96/96。
+- 读数：`node tools/check-all.mjs --only=probe-audit --update-baselines` 收敛至 `probe-audit` 96，总 **209 支 / 8,516 条断言**；verify 待本轮复核。
+
+
 ## P267 · project 审计先截类再把总数报小（2026-12-15）
 - 病：`memory_audit({scope:"project",limit:2})` 在库里存在 5 组可归并项目名变体（10 条记忆）时，回执抬头写「共 2 项」，只列两组；`limit:12` 才显示「共 5 项」。
 - 根因：`lib/macro/defs/audit.js` 的 `projectFindings` 对 `plan.changes.slice(0, limit)`、`plan.pathNames.slice(0, limit)`、`plan.near.slice(0, limit)` 预截断，主流程随后排序并 `findings.slice(0, limit)` 展示；抬头 `findings.length` 拿到的是已被单类 limit 削过的条数，三类加起来的总数在进入主流程前就丢了。
