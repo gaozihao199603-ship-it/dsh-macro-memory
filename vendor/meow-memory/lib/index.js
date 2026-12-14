@@ -10709,6 +10709,17 @@ function coerceNumber(raw) {
   }
   return void 0;
 }
+// [local-patch 2026-12-14 P214] 空数组的 String() 是 ''，会被当成「没给」；布尔/对象 String() 非空，
+// 回执却把它写成「给了一个坏数字」——形状不同，要说形状。
+function argGiven(raw) {
+  if (raw === void 0 || raw === null) return false;
+  if (typeof raw === "string") return raw.trim().length > 0;
+  return true;
+}
+function argKind(raw) {
+  if (typeof raw === "number" && !Number.isFinite(raw)) return String(raw);
+  return describeArg(raw);
+}
 function coerceBoolean(raw) {
   if (raw === true) return true;
   if (typeof raw === "number") return raw === 1;
@@ -12169,7 +12180,7 @@ function searchTool(dir, view) {
       const statusDead = statusAsked.length > 0 && statusList.length === 0;
       const status = statusList.length > 0 ? statusList : null;
       const daysRaw = coerceNumber(parsed.days);
-      const daysGiven = parsed.days !== void 0 && parsed.days !== null && String(parsed.days).trim().length > 0;
+      const daysGiven = argGiven(parsed.days);
       const days = daysRaw !== void 0 && daysRaw > 0 ? daysRaw : null;
       // [0.44.0 · 时间有效版本] as_of：回到某一刻看「那时生效的是哪一版」。
       // 只接受能解析成时间的字符串；纯日期按本机时区当天 23:59:59.999 收口，
@@ -12178,7 +12189,7 @@ function searchTool(dir, view) {
       const asOfMs = asOfGiven ? asOfMsOf(parsed.as_of, "memory_search") : null;
       const asOfOn = asOfMs !== null;
       const kRaw = coerceNumber(parsed.k);
-      const kGiven = parsed.k !== void 0 && parsed.k !== null && String(parsed.k).trim().length > 0;
+      const kGiven = argGiven(parsed.k);
       const k = kRaw !== void 0 ? Math.max(1, Math.min(50, Math.round(kRaw))) : 10;
       // 整篇文档最多按 50 条取（与 k 的上限一致）；文档条目多于 50 时在回执里明说截断。
       const effectiveK = docScopeOn ? Math.max(k, 50) : k;
@@ -12186,7 +12197,7 @@ function searchTool(dir, view) {
 // [local-patch 2026-12-13 P112] k / content_max 给小数时 Math.round 静默抹掉零头，回执一个字不说。
 const kFrac = kGiven && kRaw !== void 0 && !Number.isInteger(kRaw);
       const cmRaw = coerceNumber(parsed.content_max);
-      const cmGiven = parsed.content_max !== void 0 && parsed.content_max !== null && String(parsed.content_max).trim().length > 0;
+      const cmGiven = argGiven(parsed.content_max);
       const contentMax = cmRaw !== void 0 ? Math.max(0, Math.min(5e3, Math.round(cmRaw))) : 300;
       const cmClamped = cmGiven && (cmRaw === void 0 || cmRaw < 0 || cmRaw > 5e3);
 const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
@@ -12199,7 +12210,7 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
       // 会砍掉正解——13 条换说法问句里 0.35 命中 9 条、0.30 命中 10 条，而回执只多 0.31 条（4.23 → 4.54）；
       // 自找池（150 题，问句就是关键词）两档都是 142 题，一题不伤。0.25 与 0.30 同分，取条数更少的 0.30。
       const relRaw = coerceNumber(parsed.min_rel);
-      const relGiven = parsed.min_rel !== void 0 && parsed.min_rel !== null && String(parsed.min_rel).trim().length > 0;
+      const relGiven = argGiven(parsed.min_rel);
       const minRel = relRaw !== void 0 ? Math.max(0, Math.min(1, relRaw)) : 0.3;
       const relClamped = relGiven && (relRaw === void 0 || relRaw < 0 || relRaw > 1);
       // [macro-fusion 0.2.51] 层名过滤原来是静默的：拼错 / 复数 / 一个都不认识 → 过滤后数组变空
@@ -12221,10 +12232,34 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
         : statusBad.length > 0
           ? `这几个状态值没生效：${statusBad.join("、")}（不在 ${STATUS_VALUES.join(" / ")} 里）——这次只按 ${statusList.join(" / ")} 过滤。`
           : "";
-      const daysNote = daysGiven && days === null ? `days 给的是「${String(parsed.days)}」，不是正数，这个「最近 N 天」的过滤没生效——等于查了全部时段。` : "";
-      const kNote = kClamped ? (kRaw === void 0 ? `k 给的是「${String(parsed.k)}」，不是数字，这次按默认的 ${k} 条处理。` : `k 给的是「${String(parsed.k)}」，超出 1–50，这次按 ${k} 条处理。`) : kFrac ? `k 给的是「${String(parsed.k)}」，只能是整数条数，这次按 ${k} 条处理（零头不算）。` : "";
-      const cmNote = cmClamped ? (cmRaw === void 0 ? `content_max 给的是「${String(parsed.content_max)}」，不是数字，这次按默认的 ${contentMax} 处理。` : `content_max 给的是「${String(parsed.content_max)}」，超出 0–5000，这次按 ${contentMax} 处理。`) : cmFrac ? `content_max 给的是「${String(parsed.content_max)}」，只能是整数字数，这次按 ${contentMax} 处理（零头不算）。` : "";
-      const relClampNote = relClamped ? (relRaw === void 0 ? `min_rel 给的是「${String(parsed.min_rel)}」，不是数字，这次按默认的 ${minRel} 处理。` : `min_rel 给的是「${String(parsed.min_rel)}」，不在 0–1 里，这次按 ${minRel} 处理。`) : "";
+      const daysNote = daysGiven && days === null
+        ? (daysRaw === void 0
+          ? (typeof parsed.days === "string"
+            ? `days 给的是「${String(parsed.days)}」，不是数字，这个「最近 N 天」的过滤没生效——等于查了全部时段。`
+            : `days 给的是 ${argKind(parsed.days)}，不是数字（要给成正数天数）——这个「最近 N 天」的过滤没生效，等于查了全部时段。`)
+          : `days 给的是「${String(parsed.days)}」，不是正数，这个「最近 N 天」的过滤没生效——等于查了全部时段。`)
+        : "";
+      const kNote = kClamped
+        ? (kRaw === void 0
+          ? (typeof parsed.k === "string"
+            ? `k 给的是「${String(parsed.k)}」，不是数字，这次按默认的 ${k} 条处理。`
+            : `k 给的是 ${argKind(parsed.k)}，不是数字（要给成条数）——这次按默认的 ${k} 条处理，不是你给的那个值。`)
+          : `k 给的是「${String(parsed.k)}」，超出 1–50，这次按 ${k} 条处理。`)
+        : kFrac ? `k 给的是「${String(parsed.k)}」，只能是整数条数，这次按 ${k} 条处理（零头不算）。` : "";
+      const cmNote = cmClamped
+        ? (cmRaw === void 0
+          ? (typeof parsed.content_max === "string"
+            ? `content_max 给的是「${String(parsed.content_max)}」，不是数字，这次按默认的 ${contentMax} 处理。`
+            : `content_max 给的是 ${argKind(parsed.content_max)}，不是数字（要给成字数）——这次按默认的 ${contentMax} 处理，不是你给的那个值。`)
+          : `content_max 给的是「${String(parsed.content_max)}」，超出 0–5000，这次按 ${contentMax} 处理。`)
+        : cmFrac ? `content_max 给的是「${String(parsed.content_max)}」，只能是整数字数，这次按 ${contentMax} 处理（零头不算）。` : "";
+      const relClampNote = relClamped
+        ? (relRaw === void 0
+          ? (typeof parsed.min_rel === "string"
+            ? `min_rel 给的是「${String(parsed.min_rel)}」，不是数字，这次按默认的 ${minRel} 处理。`
+            : `min_rel 给的是 ${argKind(parsed.min_rel)}，不是数字（要给成 0–1 的比例）——这次按默认的 ${minRel} 处理，不是你给的那个值。`)
+          : `min_rel 给的是「${String(parsed.min_rel)}」，不在 0–1 里，这次按 ${minRel} 处理。`)
+        : "";
       let rows = statusDead ? [] : levels.flatMap((lv) => {
         if (asOfOn) return db.list(lv); // 历史查询不能只看“现在活着”的：当时活着、现在归档的也要能回溯。
         if (statusList.includes("all")) return db.list(lv);
@@ -12569,7 +12604,7 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
       // 「这个词一次都没出现过」——它其实出现过，只是 project / status / days 把它挡在候选之外。
       const filterOn = String(parsed.project ?? "").trim() !== ""
         || String(parsed.status ?? "").trim() !== "all"
-        || Number(parsed.days) > 0;
+        || (coerceNumber(parsed.days) ?? 0) > 0;
       const forcedEmptyLib = docs.length === 0 && libraryCount > 0 && filterOn;
       const verdict = verdictOn
         ? (forcedEmptyLib ? { kind: "emptyLib", libraryCount } : verdictOf(docs, searchQuery, reordered, { dropped: Number(ranked.trimmed) || 0, libraryCount }))
@@ -12590,8 +12625,8 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
             const stRaw = String(parsed.status ?? "").trim();
             if (stRaw !== "" && stRaw !== "all") on.push(`status=${stRaw}`);
             if (stRaw === "") on.push("status=active（默认）");
-            const daysGiven = Number(parsed.days);
-            if (Number.isFinite(daysGiven) && daysGiven > 0) on.push(`days=${daysGiven}`);
+            const daysGiven = coerceNumber(parsed.days);
+            if (daysGiven !== void 0 && daysGiven > 0) on.push(`days=${daysGiven}`);
             const shown = on.length > 0 ? on.join(" / ") : "没认出具体是哪一项";
             const stHint = stRaw === "all"
               ? ""

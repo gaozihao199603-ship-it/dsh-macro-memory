@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P214 · 本地检索的 days 自相矛盾，数值形状被说成坏数字（2026-12-14）
+- 病：`memory_search({query, days:true})` 一边回「days 给的是『true』，不是正数，过滤没生效」，一边被 `lib/macro/graphfilter.js` 的 `Number(args.days)` 当成 1 天，尾注写「days=1 已在本地结果上生效」；`days:["3"]` 被当成 3 天；`k:true` / `k:["2"]` / `content_max:true` / `min_rel:true` 被 `String()` 说成「给了一个坏数字」，没说形状；`days:[]` 因 `String([])===''` 被当成「没给」静默忽略。另 `vendor/meow-memory/lib/index.js` 的零命中文案用 `Number(parsed.days)>0` 和 `Number(parsed.days)` 也把布尔当数。
+- 改法：`vendor/meow-memory/lib/index.js` 新增 `argGiven(raw)`（非空字符串/数字等只有非空串才算没给，空数组、布尔、对象都算「给了」）与 `argKind(raw)`（复用已有 `describeArg`，非有限数显示 `NaN`/`Infinity`）；`daysGiven`/`kGiven`/`cmGiven`/`relGiven` 改用 `argGiven`；`daysNote`/`kNote`/`cmNote`/`relClampNote` 对非字符串用 `argKind()` 说形状并写「不是数字（要给成…）——这次按默认 N 处理，不是你给的那个值」；`filterOn` 与零命中列表改用 `coerceNumber(parsed.days)`；`lib/macro/graphfilter.js` 的 days 只认 number 与非空数字字符串（与 `coerceNumber` 同口径）。
+- 判据：`tools/probe-arg-shape.mjs` 116→124（P214a `days:true` 说 `boolean`、不许出现 `days=1` 与「已在本地结果上生效」；P214b `days:["3"]` 说 `array(1)`、不许出现 `days=3`；P214c `k:true` 按默认 10 条；P214d `content_max:["20"]` 按默认 300；P214e `min_rel:true` 按默认 0.3；P214f `days:[]` 说 `array(0)`；P214g `days:"3"` 正对照；P214h `graphFiltersOf` 对 true / ["3"] 不激活、对 "3" 激活且 label=days=3）。
+- 红证：stash `vendor/meow-memory/lib/index.js` 与 `lib/macro/graphfilter.js` → 7 条红（P214a–f、h），恢复后 124/124。
+- 读数：209 支 / **8,260 条断言**。
+
 ## P213 · list 模式的 days/k/offset/content_max 把布尔与数组 Number() 成了数字（2026-12-14）
 - 病：`memory_search {mode:"list", days:true}` 被 `numberArg` 的 `Number()` 当成 1 天，`k:["2"]` 当成 2 条，`offset:true` 当成跳过第一条（回「offset=1 已超过总数」），`content_max:true` 当成只预览 1 字；回执没有任何形状说明。
 - 改法：`lib/macro/list.js` 的 `numberArg` 在 `Number()` 前只放行 `number` 与 `string`，其余抛「`${name} 要给成数字（天数/条数/起始位置/字数），你给的是 ${shapeOf(raw)}——这跟「没给」不是一回事，这一页没有列`」；数字字符串照旧。

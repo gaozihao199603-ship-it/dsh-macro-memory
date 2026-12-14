@@ -318,6 +318,56 @@ ok(listCmNum.text.includes('content_max 要给成数字') && listCmNum.text.incl
 const listStrOk = await call('memory_search', { mode: 'list', days: '3', k: '5' })
 ok(listStrOk.text.includes('记忆列表') && !listStrOk.text.includes('要给成数字'), 'P213e 正对照：数字字符串照常列', listStrOk.text.slice(0, 160))
 
+// [local-patch 2026-12-14 P214] 本地检索的数值参数：形状不对要说形状，且融合层的 days 过滤要跟 meow 同口径。
+const localDaysBool = await call('memory_search', { query: 'P149 甲', days: true, expand: false })
+ok(
+  localDaysBool.text.includes('days 给的是 boolean') && localDaysBool.text.includes('不是数字') &&
+    !localDaysBool.text.includes('days=1') && !localDaysBool.text.includes('已在本地结果上生效'),
+  'P214a days:true 说形状，且不再出现「days=1 已生效」的自相矛盾',
+  localDaysBool.text.slice(0, 260),
+)
+const localDaysArr = await call('memory_search', { query: 'P149 甲', days: ['3'], expand: false })
+ok(
+  localDaysArr.text.includes('days 给的是 array(1)') && !localDaysArr.text.includes('days=3'),
+  'P214b days:["3"] 说数组形状，不覆盖成 3 天',
+  localDaysArr.text.slice(0, 260),
+)
+const localKBool = await call('memory_search', { query: 'P149 甲', k: true, expand: false })
+ok(
+  localKBool.text.includes('k 给的是 boolean') && localKBool.text.includes('按默认的 10 条'),
+  'P214c k:true 说形状并按默认条数',
+  localKBool.text.slice(0, 260),
+)
+const localCmArr = await call('memory_search', { query: 'P149 甲', content_max: ['20'], expand: false })
+ok(
+  localCmArr.text.includes('content_max 给的是 array(1)') && localCmArr.text.includes('按默认的 300'),
+  'P214d content_max:["20"] 说形状并按默认字数',
+  localCmArr.text.slice(0, 260),
+)
+const localRelBool = await call('memory_search', { query: 'P149 甲', min_rel: true, expand: false })
+ok(
+  localRelBool.text.includes('min_rel 给的是 boolean') && localRelBool.text.includes('默认的 0.3'),
+  'P214e min_rel:true 说形状并按默认相关度',
+  localRelBool.text.slice(0, 260),
+)
+const localDaysEmpty = await call('memory_search', { query: 'P149 甲', days: [], expand: false })
+ok(
+  localDaysEmpty.text.includes('days 给的是 array(0)') && localDaysEmpty.text.includes('不是数字'),
+  'P214f days:[] 不再被当「没给」静默忽略',
+  localDaysEmpty.text.slice(0, 260),
+)
+const localDaysOk = await call('memory_search', { query: 'P149 甲', days: '3', expand: false })
+ok(localDaysOk.text.includes('P149') && !localDaysOk.text.includes('不是数字'), 'P214g 正对照：days:"3" 照常', localDaysOk.text.slice(0, 160))
+const { graphFiltersOf } = await import(pathToFileURL(at('lib', 'macro', 'graphfilter.js')).href)
+const gfBool = graphFiltersOf({ days: true })
+const gfArr = graphFiltersOf({ days: ['3'] })
+const gfStr = graphFiltersOf({ days: '3' })
+ok(
+  gfBool.active === false && gfBool.days === 0 && gfArr.active === false && gfArr.days === 0 && gfStr.active === true && gfStr.label === 'days=3',
+  'P214h graphFiltersOf 的 days 只认数字和数字字符串',
+  JSON.stringify({ gfBool, gfArr, gfStr }),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
