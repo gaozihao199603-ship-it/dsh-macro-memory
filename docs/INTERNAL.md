@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P272 · docs 视图被预算截断时不报少列篇数/行数（2026-12-15）
+- 病：`memory_project({group:"docs", budget})` 在预算只能装下一篇、或连一篇都装不下时，不说明还有几篇被 budget 截掉；文档内最多展示两行，预算只够列一行时尾部仍写「…另 1 条」（总共 3 条，应「另 2 条」）。
+- 根因：`lib/macro/defs/project.js` 的 `docsOf` 循环因预算 break 后只按 `maxDocs < docs.length` 算 limit 余量，未记录 budget 截断；子行缺额用固定的 `shown.length`（2）而非实际列出的行数算差。
+- 改法（[local-patch 2026-12-15 P272]）：`shownDocs` / `budgetCut` 记录实际列入篇数与是否发生预算截断；缺行数改为 `d.rows.length - shownRows`；尾部按 `unshownDocs = docs.length - shownDocs` 拼出「还有 N 篇没列（limit=K，budget 截断前只列了 M 篇）」。
+- 判据：`probe-project` 新增 7 条（P272 前置、P272a–f，215→222）；红证：撤回 `project.js` 后 P272a–d 四红、e/f 正对照绿；恢复后全绿。总 **209 支 / 8,539 条断言**。
+
+
 ## P271 · 纯空白 limit 被当成 limit=0（2026-12-15）
 - 病：`memory_admin` 传 `limit: "   "`（或直接调 `readDreamPanel` 拿到纯空白）时，回执写「limit 给的是 0，这次一条账都不列」，并真的按 0 条出；纯空白本该按「没给」回默认。
 - 根因：`lib/macro/panel.js` 的 `limitOf` 只用 `raw === ''` 判空，随后 `Number("   ")=0`；`lib/macro/dreamledger.js` 的 `readDreamPanel` 自带一层 `Number(limit)` 解析，也把纯空白变成 0。

@@ -1036,5 +1036,98 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
 }
 
+// ── P272 docs 视图 budget 截断时少列文档/行却不报余量 ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-p272-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-p272-ws-'))
+  process.env.DSH_HOME = home
+  const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 'p272' }
+  const kw = ['p272', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']
+  for (let i = 0; i < 6; i += 1) {
+    await eng.call('memory_remember', {
+      content: `P272 DOC ${i} ` + 'alpha beta gamma delta '.repeat(8),
+      project: 'p272proj', keywords: kw, importance: 1, level: 'fact',
+      docId: `p272-doc-${i}`, docTitle: `第 ${i} 篇很长的文档标题用于测试预算截断`,
+    }, exec)
+  }
+  for (let i = 0; i < 2; i += 1) {
+    await eng.call('memory_remember', {
+      content: `P272 第 0 篇的补充记录 ${i}：` + (i === 0 ? 'ocean tide moon river star cloud' : 'forest mountain valley stone wind snow'),
+      project: 'p272proj', keywords: kw, importance: 1, level: 'fact',
+      docId: 'p272-doc-0', docTitle: '第 0 篇很长的文档标题用于测试预算截断',
+    }, exec)
+  }
+  const page = (args) => eng.call('memory_project', args, exec).then((r) => String(r?.text ?? ''))
+  const full = await page({ project: 'p272proj', group: 'docs', budget: 0 })
+  ok(
+    full.includes('文档视图（6 篇 / 8 条）') &&
+      (full.match(/^- /gm) ?? []).length === 6 &&
+      full.includes('…另 1 条，整篇读用 memory_search({docScope:"p272-doc-0"})'),
+    'P272 前置：两行/多行文档全量时 6 篇都列，doc0 还余 1 条',
+    full.split('\n').slice(0, 2).join(' / '),
+  )
+  const tiny = await page({ project: 'p272proj', group: 'docs', budget: 380 })
+  ok(
+    tiny.includes('…另 2 条，整篇读用 memory_search({docScope:"p272-doc-0"})') &&
+      tiny.includes('还有 5 篇没列（budget 截断前只列了 1 篇）') &&
+      !tiny.includes('还有 5 篇没列（limit='),
+    'P272a budget=380 只列 1 篇：doc0 明说还余 2 条，尾部报 5 篇被预算截掉',
+    tiny.split('\n').filter((line) => line.includes('还有') || line.includes('另 ')).join(' | '),
+  )
+  const mid = await page({ project: 'p272proj', group: 'docs', budget: 460 })
+  ok(
+    (mid.match(/^  · \[/gm) ?? []).length === 2 &&
+      mid.includes('…另 1 条，整篇读用 memory_search({docScope:"p272-doc-0"})') &&
+      mid.includes('还有 5 篇没列（budget 截断前只列了 1 篇）'),
+    'P272b budget=460 doc0 两行都在，仍报 5 篇预算截掉',
+    mid.split('\n').filter((line) => line.includes('还有') || line.includes('另 ')).join(' | '),
+  )
+  const wide = await page({ project: 'p272proj', group: 'docs', budget: 540 })
+  const docBlocks = []
+  for (const line of wide.split('\n')) {
+    if (line.startsWith('- ')) docBlocks.push({ head: line, subs: 0, rest: null })
+    else if (docBlocks.length === 0) continue
+    else if (line.startsWith('  · [')) docBlocks.at(-1).subs += 1
+    else if (line.startsWith('  · …另 ')) docBlocks.at(-1).rest = Number(line.match(/另 (\d+) 条/)?.[1] ?? -1)
+  }
+  const badRows = docBlocks.filter((one) => {
+    const n = Number(one.head.match(/ (\d+) 条/)?.[1] ?? -1)
+    return n < 1 || one.subs > 2 || one.rest !== (n > one.subs ? n - one.subs : null)
+  })
+  const cutWide = wide.match(/还有 (\d+) 篇没列（budget 截断前只列了 (\d+) 篇）/)
+  ok(
+    badRows.length === 0 &&
+      cutWide !== null &&
+      Number(cutWide[1]) === 6 - docBlocks.length &&
+      Number(cutWide[2]) === docBlocks.length,
+    'P272c budget=540 每篇缺的行数=总数-已列行数，尾部篇数也对得上实际列出的篇数',
+    JSON.stringify({ listed: docBlocks.length, cut: cutWide?.[0] ?? '', bad: badRows.map((one) => one.head) }),
+  )
+  const empty = await page({ project: 'p272proj', group: 'docs', budget: 200 })
+  ok(
+    empty.includes('还有 6 篇没列（budget 截断前只列了 0 篇）') && !/^- /m.test(empty),
+    'P272d budget=200 一篇都装不下时要报 6 篇全被预算截掉，不装作没有',
+    empty.split('\n').slice(-1)[0],
+  )
+  const byLimit = await page({ project: 'p272proj', group: 'docs', limit: 2, budget: 0 })
+  ok(
+    byLimit.includes('还有 4 篇没列（limit=2）') && !byLimit.includes('budget 截断'),
+    'P272e 正对照：limit=2 仍报 limit 余量，不误说成 budget 截断',
+    byLimit.split('\n').slice(-1)[0],
+  )
+  const zero = await page({ project: 'p272proj', group: 'docs', budget: 0 })
+  ok(
+    zero.includes('文档视图（6 篇 / 8 条）') && !zero.includes('篇没列') && !zero.includes('budget 截断'),
+    'P272f 正对照：budget=0 全量时不加余量说明',
+    zero.split('\n').slice(0, 2).join(' / '),
+  )
+  eng.close()
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1
