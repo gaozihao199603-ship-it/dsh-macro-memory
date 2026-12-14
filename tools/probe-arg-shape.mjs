@@ -300,6 +300,13 @@ ok(ingMix.text.includes('第 2 项') && ingMix.text.includes('number'), 'P206d i
 const homeNum = await call('memory_admin', { action: 'home', target: 123 })
 ok(homeNum.text.includes('target 要给成字符串') && !homeNum.text.includes('当前全局数据目录'), 'P206e home target:123 不许悄悄当成没给', homeNum.text.slice(0, 260))
 
+const sortArr = await call('memory_search', { mode: 'list', sort: ['recent'] })
+ok(sortArr.text.includes('sort 要给成字符串') && sortArr.text.includes('数组') && !sortArr.text.includes('记忆列表'), 'P208a sort:["recent"] 要说形状，不许静默按 recent 列', sortArr.text.slice(0, 240))
+const sortNum = await call('memory_search', { mode: 'list', sort: 1 })
+ok(sortNum.text.includes('sort 要给成字符串') && sortNum.text.includes('number') && !sortNum.text.includes('记忆列表'), 'P208b sort:1 同样挡', sortNum.text.slice(0, 240))
+const sortOk = await call('memory_search', { mode: 'list', sort: 'created' })
+ok(sortOk.text.includes('记忆列表') && sortOk.text.includes('sort=created'), 'P208c 正对照：sort 串照常列', sortOk.text.slice(0, 160))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
