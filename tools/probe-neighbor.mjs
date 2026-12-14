@@ -1193,6 +1193,78 @@ const recall = [
     })())
 }
 
+// ── P239 [2026-12-14] 星图失败也带 entry：不能拿它去销错边账 / 记修过账 / 撤修过账 ──
+{
+  const STORE = await import(pathToFileURL(join(root, 'lib', 'macro', 'store.js')).href)
+  const LINK9 = await import(pathToFileURL(join(root, 'lib', 'macro', 'defs', 'link.js')).href)
+  const A9 = '0mfa9aa1'
+  const B9 = '0mfb9bb2'
+  const C9 = '0mfc9cc3'
+  const D9 = '0mfd9dd4'
+  const seedLedger = (ws) => {
+    const file = STORE.neighborSuspectPath(ws)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, JSON.stringify({
+      v: 1,
+      at: new Date().toISOString(),
+      round: 3,
+      edges: {
+        [`${A9}|${B9}`]: { n: 3, first: 1, last: 2 },
+        [`${C9}|${D9}`]: { n: 2, first: 1, last: 2 },
+      },
+    }), 'utf8')
+  }
+  const makeTool = (text) => LINK9.createLink({
+    flow: {
+      resolveIdDetail: async (id) => ({ kind: 'ok', id }),
+      tryCall: async () => ({ entry: true, text }),
+      flushLinks: async () => {},
+    },
+    meowDir: () => '.dsh-meow',
+  })
+  const exec9 = (ws) => ({ agent: { session: { header: { cwd: ws } } } })
+
+  const ws9a = join(tmpHome, 'ws-p239-mute')
+  seedLedger(ws9a)
+  const out9a = await makeTool(`nebula_link 没做成：找不到这两条记忆：${A9}、${B9}`).execute({ action: 'mute', a: A9, b: B9 }, exec9(ws9a))
+  const led9a = NB.readSuspectLedger(ws9a)
+  ok('P239a mute 失败时错边账原样留着、不记修过账（不再把失败当销账）',
+    led9a.edges[`${A9}|${B9}`]?.n === 3 && NB.readNeighborFixes(ws9a, 8).length === 0,
+    `${JSON.stringify(led9a.edges)} / ${JSON.stringify(NB.readNeighborFixes(ws9a, 8))}`)
+
+  const ws9b = join(tmpHome, 'ws-p239-batch')
+  seedLedger(ws9b)
+  const out9b = await makeTool(`nebula_link 没做成：找不到这两条记忆：${A9}、${B9}`).execute({
+    action: 'mute', pairs: [[A9, B9], [C9, D9]],
+  }, exec9(ws9b))
+  const led9b = NB.readSuspectLedger(ws9b)
+  ok('P239b 批量 mute 全失败时两条错边都留着、修过账为空、回执说一条都没摘掉',
+    led9b.edges[`${A9}|${B9}`]?.n === 3 && led9b.edges[`${C9}|${D9}`]?.n === 2 &&
+      NB.readNeighborFixes(ws9b, 8).length === 0 && /一条都没摘掉/.test(out9b),
+    `${JSON.stringify(led9b.edges)} / ${out9b.split('\n')[0]}`)
+
+  const ws9c = join(tmpHome, 'ws-p239-unmute')
+  NB.recordNeighborFix(ws9c, { a: A9, b: B9, round: 3 })
+  await makeTool(`nebula_link 没做成：图炸了：${A9}`).execute({ action: 'unmute', a: A9, b: B9 }, exec9(ws9c))
+  ok('P239c unmute 失败时修过账那条还在（不误撤「已断过」的记录）',
+    NB.readNeighborFixes(ws9c, 8).length === 1 && NB.readNeighborFixes(ws9c, 8)[0].a === A9,
+    JSON.stringify(NB.readNeighborFixes(ws9c, 8)))
+
+  const ws9d = join(tmpHome, 'ws-p239-noop')
+  NB.recordNeighborFix(ws9d, { a: A9, b: B9, round: 3 })
+  await makeTool('这一对本来就没有被屏蔽。').execute({ action: 'unmute', a: A9, b: B9 }, exec9(ws9d))
+  ok('P239d unmute 回「本来就没有被屏蔽」是空操作，不撤历史修过账',
+    NB.readNeighborFixes(ws9d, 8).length === 1 && NB.readNeighborFixes(ws9d, 8)[0].a === A9,
+    JSON.stringify(NB.readNeighborFixes(ws9d, 8)))
+
+  const ws9e = join(tmpHome, 'ws-p239-generic')
+  seedLedger(ws9e)
+  await makeTool('nebula_link 没做成：内部错误').execute({ action: 'mute', a: A9, b: B9 }, exec9(ws9e))
+  ok('P239e 星图任意 nebula_link 失败（不只「找不到记忆」）都按失败处理，不销账',
+    NB.readSuspectLedger(ws9e).edges[`${A9}|${B9}`]?.n === 3 && NB.readNeighborFixes(ws9e, 8).length === 0,
+    JSON.stringify(NB.readSuspectLedger(ws9e).edges))
+}
+
 // 那个句柄在 Windows 上会占住临时工作区，不关就删不掉（EPERM）。收尾前统一关掉。
 const MeowMod = await import(pathToFileURL(join(root, 'vendor/meow-memory/lib/index.js')).href)
 MeowMod.closeAllDbs()

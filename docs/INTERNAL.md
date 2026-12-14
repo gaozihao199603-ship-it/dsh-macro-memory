@@ -1,4 +1,9 @@
 # 内部日志（INTERNAL）
+## P239 · 星图失败也带 entry，mute/unmute 失败仍清错边账、写修过账（2026-12-14）
+- 病：`memory_link` 单对路径只要 `r2.entry` 在就无条件 `noteSuspectCleared`；`nebula_link` 的失败也返回带 entry 的正文（`nebula_link 没做成：找不到这两条记忆：…`、private 记忆、缺参数等）。复现：`mute` 回执说「这次静音没有记下」，错边账里的那条却被清空并写入修过账；`unmute` 失败/「这一对本来就没有被屏蔽」也会撤掉历史修过账。
+- 改法（标 `[local-patch 2026-12-14 P239]`）：`lib/macro/defs/link.js` 的 `MUTE_FAIL_HEADS` 补 `nebula_link 没做成：`、private 记忆、缺参数、非法 action 等失败头；单对路径改为仅在 `muteVerdict(r2.text).ok` 且非 unmute 空操作（`这一对本来就没有被屏蔽`）时才调用 `noteSuspectCleared`；批量路径沿用 `muteVerdict`，失败不再销账。
+- 判据：`tools/probe-neighbor.mjs` 新增 P239a–e（139→144），覆盖单条失败、批量失败、unmute 失败、空操作、通用 nebula_link 失败；红证 stash `lib/macro/defs/link.js` → 5 红，恢复后 144/144。
+- 读数：209 支 / **8,367 条断言**。
 ## P238 · graph / bridge 空图回退时丢掉星图旋钮的形状说明（2026-12-14）
 - 病：`memory_search` 的 `mode:"graph"` / `mode:"bridge"` 在星图为空（`recallAnswerKind === 'emptyGraph'`）或星图未接上时退回本地检索，`nebula` 的 `numParam` 形状说明只留在星图自己的回执里，回退后完全消失。真实引擎复现：graph `limit:true` / `hops:["2"]`、bridge `chars:true` / `limit:{x:1}` 的本地结果没有任何说明。
 - 改法（标 `[local-patch 2026-12-14 P238]`）：`lib/macro/defs/search.js` 新增 `graphKnobShapeNotes(mode, args)`，对 graph 的 `limit(10)` / `hops(2)`、bridge 的 `chars(900)` / `limit(4)` / `min_weight(0.5)` / `hops(1)` 调 `spreadNumArg` 生成说明；graph/bridge 分支开头算出 `knobShapeNote`，在空图无 query、空图本地兜底、星图缺席无 query、星图缺席本地兜底四个出口都拼上。未改归一值传给星图的 payload。
