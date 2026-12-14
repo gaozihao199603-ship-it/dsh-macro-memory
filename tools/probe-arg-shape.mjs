@@ -1226,6 +1226,51 @@ ok(
   p244LinkOut.text.slice(-320),
 )
 
+// [local-patch 2026-12-15 P256] mute 带 pairs 时 a / b 不参与，以前连坏形状都不提。
+const p256Dir = mkdtempSync(join(tmpdir(), 'p256-link-'))
+const p256Flow = {
+  meowDir: p256Dir,
+  linkCallMs: 1000,
+  resolveIdDetail: async (id) => ({ kind: 'ok', id: String(id) }),
+  flushLinks: async () => {},
+  tryCall: async (name, payload) => ({ entry: { tool: name }, text: `已屏蔽这条关联：${payload.a} ↔ ${payload.b}` }),
+}
+const p256Link = createLink({ flow: p256Flow, meowDir: p256Dir })
+const p256Run = async (args) => {
+  try {
+    return { ok: true, text: String(await p256Link.execute(args, exec)) }
+  } catch (err) {
+    return { ok: false, text: String(err?.message ?? err) }
+  }
+}
+const p256BadA = await p256Run({ action: 'mute', pairs: [['aaaa', 'bbbb']], a: true })
+ok(
+  p256BadA.ok && p256BadA.text.includes('pairs 已经给了') && p256BadA.text.includes('a / b 没用上') &&
+    p256BadA.text.includes('a 给的是 boolean') && p256BadA.text.includes('已屏蔽这条关联') && !p256BadA.text.includes('[object Object]'),
+  'P256a mute 带 pairs 又给坏形状 a 要说没用上且点明形状',
+  p256BadA.text.slice(-320),
+)
+const p256ExtraEnds = await p256Run({ action: 'mute', pairs: [['aaaa', 'bbbb']], a: 'zzzz', b: 'yyyy' })
+ok(
+  p256ExtraEnds.ok && p256ExtraEnds.text.includes('pairs 已经给了') && p256ExtraEnds.text.includes('a / b 没用上') &&
+    !p256ExtraEnds.text.includes('给的是') && p256ExtraEnds.text.includes('已屏蔽这条关联'),
+  'P256b mute 带 pairs 又给 a / b 要说没用上，不把它们当成额外一对',
+  p256ExtraEnds.text.slice(-320),
+)
+const p256Plain = await p256Run({ action: 'mute', pairs: [['aaaa', 'bbbb']] })
+ok(
+  p256Plain.ok && !p256Plain.text.includes('a / b 没用上') && p256Plain.text.includes('已屏蔽这条关联'),
+  'P256c 只给 pairs 不多话（正对照）',
+  p256Plain.text.slice(-220),
+)
+const p256Fallback = await p256Run({ action: 'mute', pairs: [['only']], a: 'aaaa', b: 'bbbb' })
+ok(
+  p256Fallback.ok && p256Fallback.text.includes('有 1 对形状不对') && p256Fallback.text.includes('已屏蔽这条关联') &&
+    !p256Fallback.text.includes('a / b 没用上'),
+  'P256d pairs 全坏而 a / b 合法时回退用 a / b，不说它们没用上（正对照）',
+  p256Fallback.text.slice(-320),
+)
+
 // [local-patch 2026-12-14 P246] remember 的 subcategory / goal 给非字符串时，
 // 上游用 typeof === 'string' 判断后静默丢掉，回执照说写入成功。
 const p246SubNum = await call('memory_remember', {

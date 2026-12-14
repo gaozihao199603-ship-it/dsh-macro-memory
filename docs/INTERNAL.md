@@ -1,5 +1,14 @@
 # 内部日志（INTERNAL）
 
+## P256 · mute 的 pairs 生效时 a / b 静默没用上（2026-12-15）
+
+- 病：`memory_link({action:"mute", pairs:[[a,b]], a:true})` 回执只说「已屏蔽这条关联：…」，完全不提 `a` 没用上、也不说形状是 boolean；给合法 `a/b` 也一样静默丢掉，容易被理解成又按 a/b 屏蔽了一对。
+- 根因：`lib/macro/defs/link.js` 的 `execute` 在 `batch.pairs.length > 0` 时把 `ends` 置为 `[]`，而 `linkNotes` 只提示 `pairs` 在非 mute 动作上没用，没有反过来提示 mute 已有 pairs 时 a/b 没用。
+- 改法（标 `[local-patch 2026-12-15 P256]`）：`link.js` 在 `ends` 后筛出非 null 的 a/b；有可用 pairs 时拼一条尾注「pairs 已经给了（这次按 pairs 里的 N 对来），a / b 没用上——不会当成额外的一对，也不会顶替 pairs」，坏形状逐个按 `shapeOf` 点出；pairs 全坏时走原来的 a/b 回退，不误报没用上。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P256a–d（298→302）：pairs + `a:true` 要点形状与没用上且不印 `[object Object]`；pairs + 合法 a/b 要提示没用上；只给 pairs 正对照不多话；pairs 全坏 + 合法 a/b 要回退成功且提示坏对、不报 a/b 没用上。
+- 红证：`git stash push -- lib/macro/defs/link.js` → `FAILURES: 2`（P256a/b 红），恢复后 302/302；`probe-link-pending` ALL PASS、`probe-neighbor` 144/144 ALL PASS。
+- 读数：209 支 / **8,454 条断言**。
+
 ## P255 · nebula_path 早退丢掉 maxHops 的夹值说明（2026-12-15）
 
 - 病：`memory_link({action:"path", a, b, maxHops:0})` 在空图时只回「星图里还没有节点（图是空的），这次 nebula_path 等于没算……」，完全不提 `maxHops:0` 已按 1 算；`maxHops:2.5` 也不提按 2 算；privateBlocked、取路径出错、同一条记忆的早退同样没有说明。

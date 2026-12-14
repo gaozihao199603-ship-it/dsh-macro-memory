@@ -4543,7 +4543,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
   )
   check(
     'link: 薄壳先拦动作名、再拦两端 id、最后才跑主体（顺序不许换）',
-    /if \(act\.bad\) return badActionText\(act\)[\s\S]{0,420}if \(ends\.length > 0\) \{[\s\S]{0,240}missingEndsText\(act, ends\)[\s\S]{0,600}const text = await runLink\(flow, act\.name, args, exec\)/.test(
+    /if \(act\.bad\) return badActionText\(act\)[\s\S]{0,1200}if \(ends\.length > 0\) \{[\s\S]{0,240}missingEndsText\(act, ends\)[\s\S]{0,1500}const text = await runLink\(flow, act\.name, args, exec\)/.test(
       linkSrc59,
     ),
     'gate-order',
@@ -4552,7 +4552,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     'link: 参数给错动作要带尾注（maxHops 只 path 用、note 只 link/mute 存），且只在薄壳里拼一次',
     linkSrc59.includes('maxHops 只在 path 这个动作生效') &&
       linkSrc59.includes('note 只有 link / mute 会存下来') &&
-      /const notes = \[\.\.\.linkNotes\(act\.name, args\), \.\.\.batch\.notes\]/.test(linkSrc59) &&
+      /const notes = \[\.\.\.linkNotes\(act\.name, args\), unusedPairEndsNote, \.\.\.batch\.notes\]/.test(linkSrc59) &&
       /notes\.length > 0 \? `\$\{text\}\\n\\n\$\{notes\.join\('\\n'\)\}` : text/.test(linkSrc59),
     'linkNotes',
   )
