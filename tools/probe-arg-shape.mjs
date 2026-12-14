@@ -580,6 +580,37 @@ ok(
   midsOk.text.slice(0, 180),
 )
 
+// [local-patch 2026-12-14 P224] maxHops 的回执与 payload 必须同一口径：布尔/数组原来说「按默认 6 跳」，
+// 星图却收到 1 / 3；空串更悄悄传了 0。
+const linkflow = await import(pathToFileURL(at('lib', 'macro', 'linkflow.js')).href)
+const { createLink } = await import(pathToFileURL(at('lib', 'macro', 'defs', 'link.js')).href)
+const hopsSeen = []
+const hopsFlow = linkflow.createLinkFlow({
+  bridge: {
+    async call(name, args) {
+      hopsSeen.push({ name, args })
+      return { entry: { name }, text: name === 'nebula_path' ? 'a → b（1 跳）\n每一步都来自建图时算出的边' : 'ok' }
+    },
+    async tryCall(name, args) { return this.call(name, args) },
+  },
+  config: { linkWaitMs: 100, linkCallMs: 2000, flushThrottleMs: 0 },
+})
+const hopsTool = createLink({ flow: hopsFlow })
+const FULL = (x) => String(x).padEnd(36, '0')
+const runHops = async (maxHops) => {
+  hopsSeen.length = 0
+  const out = String(await hopsTool.execute({ action: 'path', a: FULL('a'), b: FULL('b'), maxHops }, {}))
+  return { out, hops: hopsSeen.find((x) => x.name === 'nebula_path')?.args?.maxHops }
+}
+for (const [label, raw] of [['a', true], ['b', ['3']], ['c', '']]) {
+  const r = await runHops(raw)
+  ok(r.hops === undefined && r.out.includes('按默认 6 跳'), `P224${label} maxHops=${JSON.stringify(raw)} 说按默认就真按默认`, `hops=${JSON.stringify(r.hops)} ${r.out.slice(-100)}`)
+}
+const hopsStr3 = await runHops('3')
+ok(hopsStr3.hops === 3 && !hopsStr3.out.includes('按默认 6 跳'), 'P224d 数字字符串 maxHops:"3" 照常传 3（正对照）', `hops=${JSON.stringify(hopsStr3.hops)}`)
+const hopsNum3 = await runHops(3)
+ok(hopsNum3.hops === 3 && !hopsNum3.out.includes('按默认 6 跳'), 'P224e 数字 maxHops:3 照常传 3（正对照）', `hops=${JSON.stringify(hopsNum3.hops)}`)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
