@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P220 · dream 的项目筛选被 String() 把数字和数组凑成项目名（2026-12-14）
+- 病：`memory_admin({action:'dream', project:5})` 经 `projectOf` 的 `String(raw).trim()` 变成「5」并真的按项目筛账，回执「按项目段「5」筛：0 条」；`project:['甲']` 被拍平成「甲」，看起来像这个项目没有账。
+- 改法：`lib/macro/defs/admin.js` 的 `projectOf(raw)` 在 undefined/null 之后先判 `typeof raw !== 'string'`，用 `shapeArgError('memory_admin','project',raw,'这次没有筛任何账')` 抛形状错误；空串与字符串照旧，超长/换行仍走原说明。
+- 判据：`tools/probe-arg-shape.mjs` 153→156（P220a 数字含 `number` 与「这次没有筛任何账」；P220b 数组含「数组」；P220c 字符串项目名正对照照常）。
+- 红证：stash `lib/macro/defs/admin.js` → 2 条红（P220a/b），恢复后 156/156。
+- 读数：209 支 / **8,292 条断言**。
+
 ## P219 · memory_update 的错形状被说成没给、空串和漏写（2026-12-14）
 - 病：`content:5`、`content:["新正文"]`、`append:5` 被 `typeof x === 'string'` 判成没给，回执说「只给了 id，别的字段一个都没带」；`patch` 的 `find:5` 在 `applyPatches` 被折成空串后回「find 是空串」，`replace:5` 回「只给了 find、没写 replace」；`links:"bad"` 先走一遍空白 update 再说 links 不是数组，两段话互相矛盾。
 - 改法：`lib/macro/defs/update.js` 在 patch 对象形状检查之后补逐条 `find` / `replace` 类型校验（`replace` 只在给了但不是字符串时拦，漏写仍走原「少写一个键」文案）；在入口补 `content` / `append` 非字符串守卫与 `links` 非数组守卫，都用 `shapeOf` 说清类型并明说「这次没改 / 别的字段也一条都没动」。

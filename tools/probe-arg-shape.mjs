@@ -497,6 +497,23 @@ const updPatchOk = await call('memory_update', { id: p219id, patch: [{ find: '�
 const p219after2 = await call('memory_read', { id: p219id })
 ok(updPatchOk.text.includes('已更新') && p219after2.text.includes('P219 改过的正文'), 'P219h 字符串 patch 正对照照常改', updPatchOk.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P220] memory_admin dream 的 project 收到数字/数组时以前被
+// String() 成「5」/「甲,乙」再去筛账，回执像「这个项目没有账」。
+const dreamProjectNum = await call('memory_admin', { action: 'dream', project: 5 })
+ok(
+  !dreamProjectNum.ok && dreamProjectNum.text.includes('project 要给成字符串') && dreamProjectNum.text.includes('number') && dreamProjectNum.text.includes('这次没有筛任何账'),
+  'P220a dream project:5 说形状且说明没有筛账',
+  dreamProjectNum.text.slice(0, 240),
+)
+const dreamProjectArr = await call('memory_admin', { action: 'dream', project: ['甲'] })
+ok(
+  !dreamProjectArr.ok && dreamProjectArr.text.includes('project 要给成字符串') && dreamProjectArr.text.includes('数组'),
+  'P220b dream project:["甲"] 说数组形状',
+  dreamProjectArr.text.slice(0, 240),
+)
+const dreamProjectOk = await call('memory_admin', { action: 'dream', project: 'p220' })
+ok(dreamProjectOk.ok && !dreamProjectOk.text.includes('要给成字符串'), 'P220c dream project:"p220" 正对照照常按项目筛', dreamProjectOk.text.slice(0, 160))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
