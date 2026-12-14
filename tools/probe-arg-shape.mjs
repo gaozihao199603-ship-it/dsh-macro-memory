@@ -987,6 +987,37 @@ ok(
   p241Bool.text.slice(-260),
 )
 
+// [local-patch 2026-12-14 P242] contextClampNote 对布尔/数组说「按 0 算」，可 vendor 的
+// Number(true)/Number([2]) 仍会铺开 1 / 2 条邻居：回执与真实结果互相矛盾。
+for (const one of [
+  ['种子苹果在左边', 'P242alpha'],
+  ['银河列车在星期三晚点', '列车'],
+  ['珊瑚礁里藏着蓝鲸的歌声', '珊瑚'],
+  ['旧灯塔在雾里亮了一夜', '灯塔'],
+]) {
+  const wrote = await call('memory_remember', { content: one[0], project: 'shape242', keywords: [one[1], 'p242ctx'], importance: 2 })
+  ok(wrote.ok, `P242 前置：写入相邻上下文夹具备 ${one[0].slice(0, 6)}`, wrote.text.slice(0, 160))
+}
+const p242Query = '种子苹果在左边'
+const p242True = await call('memory_search', { query: p242Query, project: 'shape242', k: 1, context: true, pack: false, expand: false })
+ok(
+  p242True.text.includes('context 要给成整数') && p242True.text.includes('按 0') && !p242True.text.includes('银河列车'),
+  'P242a context:true 说按 0 就必须真不铺邻居',
+  p242True.text.slice(0, 600),
+)
+const p242Arr = await call('memory_search', { query: p242Query, project: 'shape242', k: 1, context: [2], pack: false, expand: false })
+ok(
+  p242Arr.text.includes('context 要给成整数') && p242Arr.text.includes('按 0') && !p242Arr.text.includes('银河列车') && !p242Arr.text.includes('珊瑚礁'),
+  'P242b context:[2] 说按 0 就必须真不铺邻居',
+  p242Arr.text.slice(0, 600),
+)
+const p242One = await call('memory_search', { query: p242Query, project: 'shape242', k: 1, context: 1, pack: false, expand: false })
+ok(
+  p242One.text.includes('银河列车') && !p242One.text.includes('珊瑚礁') && !p242One.text.includes('要给成整数'),
+  'P242c 正常 context:1 照常铺一条相邻邻居（正对照）',
+  p242One.text.slice(0, 500),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

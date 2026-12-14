@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P242 · context 回执说按 0 算，实际却铺开了 1 / 2 条邻居（2026-12-14）
+- 病：`memory_search` 的 `context:true` / `context:[2]` 让 `contextClampNote` 回「这次没铺开邻居（按 0 算）」，但 `localArgs` 仍把原值交给 vendor；`vendor/meow-memory/lib/index.js:12571` 的 `Number(parsed.context ?? 0)` 把 true 变 1、[2] 变 2，实际铺出了相邻邻居，回执和结果互相矛盾。
+- 改法（标 `[local-patch 2026-12-14 P242]`）：`lib/macro/defs/search.js` 新增 `contextValueOf(raw)`，布尔 / 数组 / 对象返回 0；主本地检索与星图空图 / 缺席回退的 `localArgs` / `fallbackArgs` 均用 `context: contextValueOf(args.context)`。合法数字与数字字符串仍原样传给上游。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P242 前置及 P242a–c（238→245）：种四条相邻记忆，`context:true` / `context:[2]` 回执仍说按 0 且不含邻居正文；`context:1` 正对照照常铺一条邻居。
+- 红证：stash `lib/macro/defs/search.js` → P242a / P242b 两红（旧代码铺出邻居），恢复后 245/245。
+- 读数：209 支 / **8,389 条断言**。
 ## P241 · 布尔开关被 String() 成词、数组和对象静默生效（2026-12-14）
 - 病：`memory_search` 的 `expand` / `dedupe` / `rrf` / `band_keep` / `pack` / `explain` / `abstract` / `entity` / `dynamic_hops` 走 `normalizeBoolArgs` 时对任意值先 `String()`：`expand:[false]` 变 `"false"` 真关掉扩散，`rrf:["no"]`、`explain:[0]` 同样生效，回执还把它写成字符串词；`abstract:{x:1}` 则印出 `[object Object]`。
 - 改法（标 `[local-patch 2026-12-14 P241]`）：`lib/macro/defs/search.js` 的 `normalizeBoolArgs` 跳过 `null`，只放行布尔值与字符串；其它形状在入口抛「`${key} 要给成布尔值（true / false，或 true/false/yes/no/on/off 词），你给的是 ${shapeOf(next[key])}——这跟「没给」不是一回事，这次一条都没查。`」；含糊字符串仍按 P183 默认并说明。
