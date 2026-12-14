@@ -5786,6 +5786,68 @@ check(
         r.text.split('\n').slice(-1)[0].slice(0, 110),
       )
     }
+    // ── P262: 星图回退本地以后，星图侧旋钮不能静默丢掉 ──
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'graph', query: '泡泡', limit: 2 })
+      check(
+        'P262a graph 缺席回退本地时，limit 要说明是星图侧旋钮且没参与',
+        r.text.includes('limit 是星图侧的旋钮') &&
+          r.text.includes('没参与这次结果') &&
+          !r.text.includes('limit 这次真的用上了'),
+        r.text.split('\n').slice(-1)[0].slice(0, 130),
+      )
+    }
+    {
+      const r = await run({ graph: 'empty' }, { mode: 'graph', query: '泡泡', hops: 3, entity: false })
+      check(
+        'P262b 空图回退本地时，hops / entity 都要列为没参与的星图旋钮',
+        r.text.includes('hops / entity 是星图侧的旋钮') && r.text.includes('没参与这次结果'),
+        r.text.split('\n').slice(-1)[0].slice(0, 130),
+      )
+    }
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'bridge', query: '泡泡', limit: 2, hops: 3, chars: 500, min_weight: 0.9 })
+      check(
+        'P262c bridge 回退本地时，limit / hops / chars / min_weight 都算星图侧旋钮',
+        r.text.includes('limit / hops / chars / min_weight 是星图侧的旋钮') &&
+          r.text.includes('没参与这次结果') &&
+          !r.text.includes('只在 bridge 模式生效'),
+        r.text.split('\n').slice(-1)[0].slice(0, 130),
+      )
+    }
+    {
+      const r = await run({ graph: 'empty' }, { mode: 'bridge', query: '泡泡', chars: 500, entity: false })
+      check(
+        'P262d bridge 回退时 chars 没参与，entity 仍只归 graph，不混成一句',
+        r.text.includes('chars 是星图侧的旋钮') && r.text.includes('entity 只在 graph 模式生效，这次没用上。'),
+        r.text.split('\n').slice(-1)[0].slice(0, 130),
+      )
+    }
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'graph', query: '泡泡' })
+      check(
+        'P262e 没给星图侧旋钮时，不许多冒「星图侧的旋钮」',
+        !r.text.includes('星图侧的旋钮'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'ok' }, { mode: 'graph', query: '泡泡', limit: 2 })
+      check(
+        'P262f 星图接上时 limit 真的传给星图，不冒「没参与」',
+        !r.text.includes('星图侧的旋钮') && r.seen.some((s) => s.name === 'nebula_recall' && s.args.limit === 2),
+        JSON.stringify(r.seen.map((s) => [s.name, s.args.limit])),
+      )
+    }
+    {
+      const r = await run({ graph: 'ok' }, { mode: 'bridge', query: '泡泡', limit: 2, chars: 500 })
+      check(
+        'P262g 星图接上时 bridge 的 limit / chars 真的传给星图，不冒「没参与」',
+        !r.text.includes('星图侧的旋钮') &&
+          r.seen.some((s) => s.name === 'nebula_bridge' && s.args.limit === 2 && s.args.chars === 500),
+        JSON.stringify(r.seen.map((s) => [s.name, s.args.limit, s.args.chars])),
+      )
+    }
   }
 
   // ── AX. 相似模式的那张表：只认 id / k / content_max，别的参数不许沉默（0.2.67）──

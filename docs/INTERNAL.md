@@ -1,5 +1,14 @@
 # 内部日志（INTERNAL）
 
+## P262 · 星图回退本地时，星图侧旋钮被静默丢掉（2026-12-15）
+
+- 病：`memory_search({mode:"graph", query:"鲸鱼", limit:2})` 在星图缺席或空图、退回本地检索时，实际本地检索只收到 `{query, abstract}`；`limit` / `hops` / `entity` / `dynamic_hops` 全被静默忽略。`mode:"bridge"` 的 `limit` / `hops` / `chars` / `min_weight` 同样静默（`chars` / `min_weight` 在 graph 模式还有旧尾注，bridge 模式连这句都没有）。
+- 根因：`lib/macro/defs/search.js` 的 `fallbackArgs` 只 pick 本地检索认的字段；`modeNotes()` 只交代本地条件与「只在别的模式生效」的旋钮，当前模式自己的星图侧旋钮在 `flags.graphFellBack` 下无人交代。
+- 改法（标 `[local-patch 2026-12-15 P262]`）：`modeNotes()` 在 graph / bridge 的 `fell` 分支按当前模式挑出给了的星图侧旋钮（graph：`limit / hops / entity / dynamic_hops`；bridge：`limit / hops / chars / min_weight`），追加一句说明它们是星图侧旋钮、星图没接上（或空图）、这一问退到本地检索、这些参数都没参与这次结果（本地条数用 k，不跑星图扩散）。非本模式的旧说明保持不变，不重复。
+- 判据：`tools/probe-fusion.mjs` AW 块新增 P262a–g（831→838）：graph 缺席 limit、空图 hops/entity、bridge 缺席 limit/hops/chars/min_weight、bridge 空图 chars/entity、无旋钮正对照、graph 接上 limit 传参正对照、bridge 接上 limit/chars 传参正对照。
+- 红证：`git stash push -- lib/macro/defs/search.js` → 4 FAILURE(S)（P262a–d 红，P262e–g 正对照绿），恢复后 838/838 ALL PASS。
+- 读数：209 支 / **8,489 条断言**。
+
 ## P261 · 星图回退本地时，没被采用的条件也被说成「真的用上了」（2026-12-15）
 
 - 病：`memory_search({mode:"graph", query:"鲸鱼", days:"abc"})` 空图回退本地时，引擎回执说 days 过滤没生效，模式尾注却说「days 这些是本地检索的条件…它们真的用上了」。同类还有 `days:0`、`status:"bogus"`、`level:"bogus"`、`project:""`、`min_rel:true`、`content_max:"abc"` 与 `explain:"maybe"` 等含糊布尔串退回默认的情况。
