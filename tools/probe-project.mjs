@@ -915,5 +915,40 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
 }
 
+// ── P267 项目审计 limit 预截断会让抬头报小总数 ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-p267-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-p267-ws-'))
+  process.env.DSH_HOME = home
+  const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 'p267' }
+  const kw = ['p267', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']
+  for (let i = 1; i <= 5; i += 1) {
+    for (const tail of ['alpha', 'beta']) {
+      await eng.call('memory_remember', { content: `P267 unique body ${i} ${tail}`, project: `p267proj${i}`, keywords: kw, importance: 1, level: 'fact' }, exec)
+    }
+  }
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(join(ws, '.dsh-meow', 'memory.db'))
+  for (let i = 1; i <= 5; i += 1) {
+    db.prepare('UPDATE fact SET project = ? WHERE content = ?').run(`p267-proj${i}`, `P267 unique body ${i} alpha`)
+  }
+  db.close()
+  const listed = await eng.call('memory_project', { project: '*' }, exec).then((r) => String(r?.text ?? ''))
+  ok(listed.includes('共 10 个项目名'), 'P267 前置：10 个项目名都在库中', listed.split('\n').slice(0, 3).join(' / '))
+  const audit = (limit) => eng.call('memory_audit', { scope: 'project', limit }, exec).then((r) => String(r?.text ?? ''))
+  const lo = await audit(2)
+  ok(lo.includes('共 5 项，先列最重的 2 项') && !lo.includes('共 2 项') && (lo.match(/project_variant_duplicates/g) ?? []).length >= 2, 'P267a project 审计 limit=2 时报真实总数 5 并只列 2 条', lo.split('\n').slice(0, 3).join(' / '))
+  const mid = await audit(1)
+  ok(mid.includes('共 5 项，先列最重的 1 项') && !mid.includes('共 1 项'), 'P267b project 审计 limit=1 时也不把总数报成 1', mid.split('\n').slice(0, 3).join(' / '))
+  const hi = await audit(12)
+  ok(hi.includes('共 5 项 · 未执行任何修正') && (hi.match(/project_variant_duplicates/g) ?? []).length >= 5, 'P267c 正对照：limit=12 时 5 条全部列出且总数 5', hi.split('\n').slice(0, 3).join(' / '))
+  eng.close()
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

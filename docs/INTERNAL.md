@@ -1,6 +1,14 @@
 # 内部日志（INTERNAL）
 
 
+## P267 · project 审计先截类再把总数报小（2026-12-15）
+- 病：`memory_audit({scope:"project",limit:2})` 在库里存在 5 组可归并项目名变体（10 条记忆）时，回执抬头写「共 2 项」，只列两组；`limit:12` 才显示「共 5 项」。
+- 根因：`lib/macro/defs/audit.js` 的 `projectFindings` 对 `plan.changes.slice(0, limit)`、`plan.pathNames.slice(0, limit)`、`plan.near.slice(0, limit)` 预截断，主流程随后排序并 `findings.slice(0, limit)` 展示；抬头 `findings.length` 拿到的是已被单类 limit 削过的条数，三类加起来的总数在进入主流程前就丢了。
+- 改法（[local-patch 2026-12-15 P267]）：`projectFindings` 去掉三处 `.slice(0, limit)`，`projectFindings` 形参与调用处一并去掉不再使用的 `limit`；全局排序和 `shown = findings.slice(0, limit)` 保留，抬头按完整 `findings.length` 计并给「先列最重的 N 项」。
+- 判据：`tools/probe-project.mjs` 新增 P267 双行夹具（5 组 × alpha/beta，alpha 直接改库为连字符变体）与前置+a–c 共 4 条：limit=2 抬头「共 5 项，先列最重的 2 项」且列出 2 条；limit=1 同样报真实总数 5；limit=12 正对照 5 条全列。修前 2 fail（a/b），修后 208/208；基线 209 支 / 8,510 条断言。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛至 `probe-project` 208，总 **209 支 / 8,510 条断言**；verify 待本轮复核。
+
+
 ## P266 · audit 的 limit=2 仍把 high 密钥命中挤没（2026-12-15）
 - 病：`memory_audit({scope:"secret",limit:2})` 在 2006 条 fact（2000 已扫、6 未扫）且 2 条含密钥时，回执只有 `low:secret_scan_truncated`（未看 6 条）和 `low:secret_hits_capped`（命中 2 条；已列 0 条；未列 2 条），两条 high 的 `secret_in_memory` 全被挤掉。
 - 根因：`lib/macro/defs/audit.js` 的 `capScopeFindings` 在 `unseen>0` 时先给未扫留一格；`out.length>1` 时 `kept = out.slice(0, limit-1)` 只剩 1 条命中，随后因为 `dropped>0` 又执行 `kept.pop()`，命中清零；末尾 push 一条截断 + 一条 capped，主流程 `slice(0,2)` 正好把它们全留下，规格上「先列最重的」落空。
