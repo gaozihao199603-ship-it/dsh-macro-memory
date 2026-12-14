@@ -3,6 +3,7 @@
 ## 0.70.0 · 全面审查 P208–P279（70 项）：参数、预算与限额说真话（2026-12-15）
 - 这一版收紧三类回执可信度问题：参数形状被 `String()`/`Number()` 悄悄强转、预算/限额截断不报余量或把 0 当默认、回执把没参与计算的星图侧或本地侧旋钮说成用过。覆盖 list/search/update/remember/admin/link/project 的入口形状守卫、`lim`/`budget`/`context`/`k`/`content_max` 的取整与封顶说明、graph/bridge 回落本地时的旋钮说明、`limit=0` 真的一条不列、审计在高等级密钥命中与截断汇总之间的让位规则、项目审计总数与近名不提前截、错边建议最多 20 对并报剩余、文档预算与各类分组的余量、hygiene 默认概览补全 13 类。
 - 读数：209 支 / **8,576 条断言**（0.69.0 的 8,239 加 337）；`probe-arg-shape` 108→335、`probe-project` 196→227、`probe-fusion` 807→838、`probe-audit` 84→99、`probe-list` 44→51、`probe-neighbor` 139→146、`probe-graph` 73→78、`probe-edge-review` 9→14、`probe-core` 109→113、`probe-dream-panel` 13→16、`probe-spend` 28→30；`verify`、`doctor`、`skeleton --check` 全绿，红证逐条做过。
+- **发版记录（2026-12-15）：** 版本 `0.70.0`；提交 `7f954619b8cf98195aa61efd49257bdf75247589`；tag `v0.70.0`；Release https://github.com/hanhan9999999999999999999/dsh-macro-memory/releases/tag/v0.70.0（id `482271623`，四份二进制与 `SHA256SUMS.txt` 均已上传）；npm `macro-memory@0.70.0` 与 `dsh-macro-memory@0.70.0` 均已可见且为 `latest`（发布后约 12 分钟两包全部出现，未重发）；formula 与市场索引提交 `0742c46f75e433e5a876f75b295f91126ade9817`（市场条目钉发布提交 `7f954619…`）；验收：`check-all` 208/208 通过 + 1 支 `check-market` 按发版场景 SKIP · 8,521 条断言 · 918.3s，`check-market` ALL PASS，`check-release` ALL PASS，`doctor` 一切正常；已知问题：无。
 
 ## P279 · context 取整与越界同时发生时说明只报一半（2026-12-15）
 - 病：`memory_search` 的 `context` 给 `4.5` 时被取成 3，回执只说「邻居只能整条数——这次按 3 条算（零头不算）」，像是丢零头应该得 4；`-0.5` 取成 0 时不提负数，只说「零头不算」。
