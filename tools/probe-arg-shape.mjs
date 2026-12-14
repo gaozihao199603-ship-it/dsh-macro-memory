@@ -1434,6 +1434,62 @@ ok(
   'P248e budget:-5 仍说负数', p248Neg.text.slice(0, 240),
 )
 
+// [local-patch 2026-12-15 P264] why 的 limit=0 以前被默认 3 吞掉、limit>8 又静默压到 8；现在 0 真不列、上限与截断都说清楚。
+// 这组夹具放最后，避免“鲸”等常见词污染前面已有的检索正对照。
+const p264Prefix = 'P264 鲸鱼海流歌者长期观察海洋潮汐变化并记录同一现象'
+const p264Target = await call('memory_remember', {
+  content: `${p264Prefix} 原始目标条目在这里`, level: 'fact', project: 'shape264',
+  keywords: ['p264shape', '鲸鱼', '潮汐'], importance: 2,
+})
+const p264Id = /id=([0-9a-z-]+)/.exec(p264Target.text)?.[1] ?? ''
+const p264Suffixes = [
+  '随后研究珊瑚礁灯光的月相周期', '另外记录海藻森林盐度浮动规律', '并追踪极地浮冰边缘的季节性移动',
+  '还比较不同洋流深度温度计读数', '同时整理深水鱼群迁徙路线的变化', '接着描述海豚回声定位信号特征',
+  '补充潮间带贝类附着密度的观察', '再分析暴风浪对浅滩沉积物的影响', '也留意鲸歌频率随纬度变化的差异',
+  '最后归纳长期航海日志里的异常涌浪',
+]
+for (let i = 0; i < p264Suffixes.length; i += 1) {
+  await call('memory_remember', {
+    content: `${p264Prefix}，${p264Suffixes[i]}。`, level: 'fact', project: 'shape264',
+    keywords: ['p264shape', '候选', String(i + 1)], importance: 2,
+  })
+}
+const p264Why = async (extra = {}) => call('memory_admin', { action: 'why', id: p264Id, ...extra })
+const p264Overlaps = (text) => (text.match(/词面重叠 \d+%/g) ?? []).length
+const p264Zero = await p264Why({ limit: 0 })
+ok(
+  p264Zero.ok && p264Zero.text.includes('limit 给的是 0') && p264Zero.text.includes('同题冲突一条都没列') &&
+    p264Zero.text.includes('不是没有冲突') && p264Overlaps(p264Zero.text) === 0 && !p264Zero.text.includes('没有发现同题冲突'),
+  'P264a why limit:0 要真一条都不列，且不能说成没有冲突',
+  p264Zero.text.slice(-320),
+)
+const p264Nine = await p264Why({ limit: 9 })
+ok(
+  p264Nine.ok && p264Overlaps(p264Nine.text) === 9 && !p264Nine.text.includes('最多检查、显示前'),
+  'P264b why limit:9 要列 9 条，不再静默压到 8',
+  p264Nine.text.slice(-320),
+)
+const p264Twenty = await p264Why({ limit: 20 })
+ok(
+  p264Twenty.ok && p264Overlaps(p264Twenty.text) === 10 && !p264Twenty.text.includes('最多检查、显示前'),
+  'P264c why limit:20 有几条列几条（这里 10 条），不被隐藏的 8 条上限截断',
+  p264Twenty.text.slice(-320),
+)
+const p264Huge = await p264Why({ limit: 500 })
+ok(
+  p264Huge.ok && p264Overlaps(p264Huge.text) === 10 && p264Huge.text.includes('最多检查、显示前 120 条') &&
+    p264Huge.text.includes('你要的是 500 条') && p264Huge.text.includes('按 120 条的上限来'),
+  'P264d why limit:500 要说明最多检查/显示前 120 条，不许沉默',
+  p264Huge.text.slice(-360),
+)
+const p264Default = await p264Why()
+ok(
+  p264Default.ok && p264Overlaps(p264Default.text) === 3 && !p264Default.text.includes('最多检查、显示前') &&
+    !p264Default.text.includes('limit 给的是'),
+  'P264e why 不给 limit 正对照：仍按默认 3 条，不添上限说明',
+  p264Default.text.slice(-280),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

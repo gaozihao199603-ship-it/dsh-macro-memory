@@ -1,6 +1,14 @@
 # 内部日志（INTERNAL）
 
 
+## P264 · why 的 limit=0 被默认 3 吞掉、limit>8 被静默压到 8（2026-12-15）
+- 病：`memory_admin({action:"why"})` 给 `limit:0` 时，抬头按 `limitOf` 说「一条都不列」，正文的 `### 同题冲突` 仍列 3 条；给 `limit:9/20/500` 时只列 8 条，没有任何上限说明。
+- 根因：`lib/macro/why.js` 的 `conflictRows` 用 `Math.max(1, Math.min(8, Number(limit) || CONFLICT_SHOW))`——`Number(0) || 3` 把 0 变回默认 3，8 是隐藏硬上限，`CONFLICT_SCAN=120` 的候选扫描上限也没在正文交代；即便把 0 照办，`buildWhy` 的 `conflicts.length === 0` 分支还会误说「没有发现同题冲突」。
+- 改法（[local-patch 2026-12-15 P264]）：`cap` 改为 `Number.isFinite(asked) ? Math.max(0, Math.min(CONFLICT_SCAN, Math.floor(asked))) : CONFLICT_SHOW`，`cap === 0` 在收集 `compare` 之前直接返回空；`buildWhy` 单独判 `askedLimit === 0`，输出「这次 limit=0：同题冲突一条都没列（compare 点名的那条也没列）——不是没有冲突，是你要一条都不列」；`askedLimit > 120` 时追加「同题冲突最多检查、显示前 120 条同层 active 候选；你要的是 N 条，这次按 120 条的上限来」。`admin.js` 的 limit schema 描述补「why 同题冲突最多 120 条」。
+- 判据：`tools/probe-arg-shape.mjs` 末尾（避免「鲸」等词污染前面检索正对照）新增 P264a–e（308→313）：a `limit:0` 无词面重叠列表、带「limit 给的是 0」「同题冲突一条都没列」「不是没有冲突」且不出现「没有发现同题冲突」；b `limit:9` 恰好 9 条且无上限说明；c `limit:20` 列全 10 条；d `limit:500` 列 10 条并说明最多检查、显示前 120 条与「按 120 条的上限来」；e 不给 limit 正对照仍 3 条、无上限或 limit 说明。红证 `git stash push -- lib/macro/why.js` → 4 FAILURE(S)（P264a–d 红、e 绿），恢复后 313/313 ALL PASS。
+- 读数：全量 **209 支 / 8,500 条断言**；verify 待本轮复核。
+
+
 ## P263 · dream 面板 page / id 的小数与超上限被悄悄改写（2026-12-15）
 - 病：`memory_admin({action:"dream"})` 的 `page:1.9` 按第 1 页列，`page:"1000000"` 被压成第 100000 页还照样成功；`id:2.9` / `id:"#2.9"` 按第 2 条展开，`id:100000000` 压成第 1000000 条。回执按改过的数念，一个字不提。
 - 根因：`lib/macro/defs/admin.js` 的 `pageOf` / `idOf` 先 `Math.trunc(Number(...))` 再 `Math.min(100000 / 1000000, n)`，没有整数与上限守卫。
