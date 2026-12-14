@@ -204,6 +204,44 @@ function cleanState({ hygiene = '记忆体检：共 0 项（只诊断，不动�
   writeFileSync(p, rawSaved, 'utf8')
 }
 
+// P283：待补队列超过 6 条时，evidence 要说明还有多少条没列。
+{
+  const dbx = Meow.getDb(ws, '.dsh-meow')
+  const ids = []
+  for (let i = 1; i <= 16; i += 1) {
+    const id = `p283-a-${String(i).padStart(4, '0')}`
+    ids.push(id)
+    dbx.insert({ id, level: 'fact', content: `P283 待补夹具 ${i}`, importance: 2 })
+  }
+  const p = Store.pendingPath()
+  const saved = readFileSync(p, 'utf8')
+  const rows = Array.from({ length: 8 }, (_, i) => ({
+    a: ids[i * 2],
+    b: ids[i * 2 + 1],
+    note: '',
+    ts: Date.now() - i,
+    reason: '待补测试',
+  }))
+  writeFileSync(p, rows.map((e) => JSON.stringify(e)).join('\n') + '\n', 'utf8')
+  const hit = (jsonOf(String(await cleanState().audit.execute({ scope: 'links' }, exec)))?.findings ?? []).find((x) => x.code === 'pending_links')
+  check(
+    'P283a 队列 8 条：evidence 只列前 6 条时说明还有 2 条没列',
+    hit?.evidence?.includes('…还有 2 条没列（共 8 条）') &&
+      hit.evidence.includes(ids[0]) &&
+      hit.evidence.includes(ids[10]) &&
+      !hit.evidence.includes(ids[12]),
+    JSON.stringify(String(hit?.evidence ?? '').slice(-90)),
+  )
+  writeFileSync(p, rows.slice(0, 6).map((e) => JSON.stringify(e)).join('\n') + '\n', 'utf8')
+  const hit6 = (jsonOf(String(await cleanState().audit.execute({ scope: 'links' }, exec)))?.findings ?? []).find((x) => x.code === 'pending_links')
+  check(
+    'P283b 正对照：队列 6 条时不出现「没列」，第 6 对仍列出',
+    hit6?.evidence?.includes(ids[10]) && hit6.evidence.includes(ids[11]) && !hit6.evidence.includes('没列'),
+    JSON.stringify(String(hit6?.evidence ?? '').slice(-90)),
+  )
+  writeFileSync(p, saved, 'utf8')
+}
+
 // ── 五、错边账：压着的跳给出 mute，不替你断 ───────────────────────────────────
 {
   const file = Store.neighborSuspectPath(ws)

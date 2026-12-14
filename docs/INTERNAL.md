@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P283 · 待补连线审计证据截断到 6 条却不报余量（2026-12-15）
+- 病：`memory_audit({scope:"links",limit:20})` 的 `pending_links` 发现里，`detail` 说「8 条连线还在待补队列里」，但 `evidence` 只列前 6 对，没有省略号也没有说明还剩 2 条；读者只看到 6 对，不知道队列还有别的连线。
+- 根因：`lib/macro/defs/audit.js` 的 `pending_links` 分支直接 `mine.slice(0, 6).map(...).join('；')`，没有按 `mine.length` 补余量。
+- 改法（[local-patch 2026-12-15 P283]）：先计算完整 `shownLinks`，`mine.length > 6` 时追加 `；…还有 ${mine.length - 6} 条没列（共 ${mine.length} 条）`；不超过 6 条时原文不变。
+- 判据：`tools/probe-audit.mjs` 新增 P283a/b（99→101）：a 队列 8 条时 `evidence` 列出前 6 对并含 `…还有 2 条没列（共 8 条）`，且不泄露第 7 对；b 正对照 6 条时不出现「没列」。红证：撤回 `lib/macro/defs/audit.js` 后 P283a 红（100 pass / 1 fail），P283b 绿，恢复后 ALL PASS 101/101。总 **209 支 / 8,590 条断言**。
+
+
 ## P282 · 入库检测回执截断行号、类型与条目却不报余量（2026-12-15）
 - 病：`secretNote` 在单条入库回执里最多列 6 行、4 类，多出来的行号与密钥类型被直接丢掉；`importSecretNote` 在批量导入回执里最多列 4 类、3 条 id，多的类型不交代，条目只写「等 N 条」看不出漏了几条。7 行 7 类的正文会看到「第 1、2、3、4、5、6 行像 OpenAI 密钥 / Anthropic 密钥 / AWS access key / GitHub token」，像只有这些命中和这些类型。
 - 根因：`lib/macro/secret.js` 的 `secretNote` 直接 `lines = [...new Set(...)].slice(0, 6)`、`what = kinds.slice(0, 4)...`；`importSecretNote` 直接 `[...kinds].slice(0, 4)`、`hitIds.slice(0, 3)`，两处都没有按原始长度补余量。
