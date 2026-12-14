@@ -723,6 +723,66 @@ ok(
   `${JSON.stringify(p231Good.spread)} ${p231Good.text.slice(-300)}`,
 )
 
+// [local-patch 2026-12-14 P238] graph / bridge 空图退回本地时，星图 numParam 的形状说明会被丢掉；
+// 融合层必须在回退出口补回来，且不能把正常数字说成形状错误。
+const runP238 = async (args) => {
+  const seen = []
+  const bridge = {
+    has: (n) => ['memory_search', 'nebula_recall', 'nebula_bridge'].includes(n),
+    get: () => undefined,
+    names: () => ['memory_search', 'nebula_recall', 'nebula_bridge'],
+    awaitTool: async (n) => ({ name: n }),
+    call: async (name, callArgs) => {
+      seen.push({ name, args: callArgs })
+      return { entry: { name }, value: undefined, text: '本地结果：P238 假记忆' }
+    },
+    tryCall: async (name, callArgs) => {
+      seen.push({ name, args: callArgs })
+      if (name === 'memory_search') return { entry: { name }, value: undefined, text: '本地结果：P238 假记忆' }
+      return {
+        entry: { name },
+        value: undefined,
+        text: `${name === 'nebula_recall' ? 'nebula_recall' : 'nebula_bridge'}：星图里还没有节点（图是空的），这次没算。`,
+      }
+    },
+    promptDeclarations: () => [],
+  }
+  const tools = createUnifiedTools({ bridge, config: { toolWaitMs: 10, linkWaitMs: 10, flushThrottleMs: 0 } })
+  const tool = tools.find((t) => t.name === 'memory_search')
+  const text = String(await tool.execute({ query: 'P238', ...args }, {}))
+  return { text, seen }
+}
+const p238GraphLim = await runP238({ mode: 'graph', limit: true })
+ok(
+  p238GraphLim.text.includes('星图现在还') && p238GraphLim.text.includes('limit 给的是 boolean') && p238GraphLim.text.includes('按默认 10 算'),
+  'P238a graph 空图回退时 limit:true 的形状说明不能丢',
+  p238GraphLim.text.slice(-320),
+)
+const p238GraphHops = await runP238({ mode: 'graph', hops: ['2'] })
+ok(
+  p238GraphHops.text.includes('hops 给的是 数组') && p238GraphHops.text.includes('按默认 2 算'),
+  'P238b graph 空图回退时 hops 数组的形状说明不能丢',
+  p238GraphHops.text.slice(-320),
+)
+const p238BridgeChars = await runP238({ mode: 'bridge', chars: true })
+ok(
+  p238BridgeChars.text.includes('chars 给的是 boolean') && p238BridgeChars.text.includes('按默认 900 算'),
+  'P238c bridge 空图回退时 chars:true 的形状说明不能丢',
+  p238BridgeChars.text.slice(-320),
+)
+const p238BridgeLimit = await runP238({ mode: 'bridge', limit: { x: 1 } })
+ok(
+  p238BridgeLimit.text.includes('limit 给的是 object') && p238BridgeLimit.text.includes('按默认 4 算'),
+  'P238d bridge 空图回退时 limit 对象的形状说明不能丢',
+  p238BridgeLimit.text.slice(-320),
+)
+const p238Good = await runP238({ mode: 'graph', limit: 5 })
+ok(
+  !p238Good.text.includes('limit 给的是') && !p238Good.text.includes('按默认 10 算'),
+  'P238e graph 正常数字 limit=5 不要多话（正对照）',
+  p238Good.text.slice(-260),
+)
+
 // [local-patch 2026-12-14 P232] mute 给 pairs:[] 时，以前说「缺 a / 缺 b」；同时给了 a/b 还会把空清单丢一边照摘。
 const p232Empty = await call('memory_link', { action: 'mute', pairs: [] })
 ok(

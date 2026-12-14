@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P238 · graph / bridge 空图回退时丢掉星图旋钮的形状说明（2026-12-14）
+- 病：`memory_search` 的 `mode:"graph"` / `mode:"bridge"` 在星图为空（`recallAnswerKind === 'emptyGraph'`）或星图未接上时退回本地检索，`nebula` 的 `numParam` 形状说明只留在星图自己的回执里，回退后完全消失。真实引擎复现：graph `limit:true` / `hops:["2"]`、bridge `chars:true` / `limit:{x:1}` 的本地结果没有任何说明。
+- 改法（标 `[local-patch 2026-12-14 P238]`）：`lib/macro/defs/search.js` 新增 `graphKnobShapeNotes(mode, args)`，对 graph 的 `limit(10)` / `hops(2)`、bridge 的 `chars(900)` / `limit(4)` / `min_weight(0.5)` / `hops(1)` 调 `spreadNumArg` 生成说明；graph/bridge 分支开头算出 `knobShapeNote`，在空图无 query、空图本地兜底、星图缺席无 query、星图缺席本地兜底四个出口都拼上。未改归一值传给星图的 payload。
+- 判据：`tools/probe-arg-shape.mjs` 新增假 bridge 夹具 `runP238` 与 P238a–e（218→223）：graph `limit:true`、graph `hops:["2"]`、bridge `chars:true`、bridge `limit:{x:1}` 均保留形状说明并按默认，正常 `limit:5` 正对照不许多话。
+- 红证：stash `lib/macro/defs/search.js` → P238a–d 四红（旧回执没有形状说明），恢复后 223/223。
+- 读数：209 支 / **8,362 条断言**。
 ## P237 · similar 的 k / content_max 坏形状被静默当默认（2026-12-14）
 - 病：`memory_search({mode:"similar", id, k:true})` 返回命中却没有任何形状说明；`k:"abc"`、`content_max:true` 也无提示。`memory_find_similar` 的 `coerceNumber` 把非数字一律当没给（真实默认 `k=5`、`content_max=200`），融合层 similar 分支没有先归一，预算收紧和空结果兜底也都不会补说明。
 - 改法（标 `[local-patch 2026-12-14 P237]`）：`lib/macro/defs/search.js` 的 similar 分支在调用前用 `spreadNumArg('k', args.k, 5)` / `spreadNumArg('content_max', args.content_max, 200)` 归一，非数字写形状说明并按默认算；`similarArgs` 收下归一值交给 `memory_find_similar`，正常回执、空结果兜底和预算收紧后的回执都用 `withSimNotes` 拼上说明；工具 schema 的 `k` / `content_max` 描述补上 similar 默认。
