@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P219 · memory_update 的错形状被说成没给、空串和漏写（2026-12-14）
+- 病：`content:5`、`content:["新正文"]`、`append:5` 被 `typeof x === 'string'` 判成没给，回执说「只给了 id，别的字段一个都没带」；`patch` 的 `find:5` 在 `applyPatches` 被折成空串后回「find 是空串」，`replace:5` 回「只给了 find、没写 replace」；`links:"bad"` 先走一遍空白 update 再说 links 不是数组，两段话互相矛盾。
+- 改法：`lib/macro/defs/update.js` 在 patch 对象形状检查之后补逐条 `find` / `replace` 类型校验（`replace` 只在给了但不是字符串时拦，漏写仍走原「少写一个键」文案）；在入口补 `content` / `append` 非字符串守卫与 `links` 非数组守卫，都用 `shapeOf` 说清类型并明说「这次没改 / 别的字段也一条都没动」。
+- 判据：`tools/probe-arg-shape.mjs` 145→153（P219a–h：content 数字/数组、append 数字、patch find/replace 数字、links 字符串各说形状且正文不变，字符串 patch 正对照照常改）。
+- 红证：stash `lib/macro/defs/update.js` → 6 条红（P219a–f），恢复后 153/153；`probe-update-guard` 回归全绿。
+- 读数：209 支 / **8,289 条断言**。
+
 ## P218 · 注入预算的段值和开关被 Number()/Boolean 悄悄凑成合法值（2026-12-14）
 - 病：`memory_admin({action:'inject_budget', inject:{initial:true}})` 里 `Number(true)=1`，回执说「initial 从 1 夹到 2000」；`initial:['3000']` 被 `Number()` 成 3000 并静默写入；`reason:5` 被 `typeof inject.reason === 'string' ? ... : ''` 折成空串；`reset:'yes'` 只认 `=== true`，于是回「至少要给一个段（…）」，没删文件也不说开关形状不对。
 - 改法：`vendor/meow-memory/lib/index.js` 的 `normalizeInjectBudget` 在 `Number(raw)` 前拦 `typeof raw !== 'number' && typeof raw !== 'string'`，按 `布尔值（true）/数组（N 项）/对象` 写「不是数字——按默认 X 算」并跳过夹取（标 `[local-patch 2026-12-14 P218]`）；`lib/macro/injectbudget.js` 的 `setInjectionBudget` 对非字符串 `reason` 用 `shapeOf` 抛错且明说「一个字段都没改」，`reset` 走 `boolArg('memory_admin','inject.reset',...,false)`，`reset:'yes'` 照常删覆盖、`'maybe'` 按形状拒绝。

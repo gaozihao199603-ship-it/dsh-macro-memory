@@ -459,6 +459,44 @@ ok(
 const ibResetOk = await call('memory_admin', { action: 'inject_budget', inject: { reset: 'yes' } })
 ok(ibResetOk.ok && ibResetOk.text.includes('已删除这个工作区的运行时覆盖文件'), 'P218e reset:"yes" 正对照按 true 删掉覆盖', ibResetOk.text.slice(0, 200))
 
+// [local-patch 2026-12-14 P219] memory_update 的 content / append / patch 字段 / links 收到
+// 错形状时以前说成「没给」「空串」「漏写 replace」；现在按形状拒绝，正文一条不动。
+const p219 = await call('memory_remember', { content: 'P219 原始正文：这段谁都不许被坏形状的更新改掉。', project: 'p219', keywords: ['p219'], importance: 2 })
+const p219id = /id=([0-9a-z-]+)/.exec(p219.text)?.[1] ?? ''
+const updContentNum = await call('memory_update', { id: p219id, content: 5 })
+ok(
+  updContentNum.text.includes('content 要给成字符串') && updContentNum.text.includes('number') && !updContentNum.text.includes('只给了 id'),
+  'P219a content:5 说形状，不许说成只给了 id',
+  updContentNum.text.slice(0, 240),
+)
+const updContentArr = await call('memory_update', { id: p219id, content: ['新正文'] })
+ok(updContentArr.text.includes('content 要给成字符串') && updContentArr.text.includes('数组'), 'P219b content 数组说形状', updContentArr.text.slice(0, 220))
+const updAppendNum = await call('memory_update', { id: p219id, append: 5 })
+ok(updAppendNum.text.includes('append 要给成字符串') && updAppendNum.text.includes('number'), 'P219c append:5 说形状', updAppendNum.text.slice(0, 240))
+const updFindNum = await call('memory_update', { id: p219id, patch: [{ find: 5, replace: 'x' }] })
+ok(
+  updFindNum.text.includes('第 1 条 patch 的 find 要给成字符串') && updFindNum.text.includes('number') && !updFindNum.text.includes('空串'),
+  'P219d patch find:5 说形状，不许说成空串',
+  updFindNum.text.slice(0, 240),
+)
+const updReplaceNum = await call('memory_update', { id: p219id, patch: [{ find: '原始正文', replace: 5 }] })
+ok(
+  updReplaceNum.text.includes('第 1 条 patch 的 replace 要给成字符串') && updReplaceNum.text.includes('number') && !updReplaceNum.text.includes('只给了 find、没写 replace'),
+  'P219e patch replace:5 说形状，不许说成没写 replace',
+  updReplaceNum.text.slice(0, 240),
+)
+const updLinksStr = await call('memory_update', { id: p219id, links: 'bad' })
+ok(
+  updLinksStr.text.includes('links 要给成数组') && updLinksStr.text.includes('string') && updLinksStr.text.includes('一条都没连') && !updLinksStr.text.includes('只给了 id'),
+  'P219f links:"bad" 说形状且不先跑一遍空白更新',
+  updLinksStr.text.slice(0, 240),
+)
+const p219after = await call('memory_read', { id: p219id })
+ok(p219after.text.includes('P219 原始正文'), 'P219g 被拒的形状一个都没动正文', p219after.text.slice(0, 180))
+const updPatchOk = await call('memory_update', { id: p219id, patch: [{ find: '原始正文', replace: '改过的正文' }] })
+const p219after2 = await call('memory_read', { id: p219id })
+ok(updPatchOk.text.includes('已更新') && p219after2.text.includes('P219 改过的正文'), 'P219h 字符串 patch 正对照照常改', updPatchOk.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
