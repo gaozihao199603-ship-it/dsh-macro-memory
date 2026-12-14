@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P234 · 更新失败仍落融合层副作用、只给 links 时自相矛盾（2026-12-14）
+- 病：`memory_update({id:A,status:"bogus",links:[B],expires_hint:"2026-12-22"})` 回执上半说「这次什么都没改…没生效的是这些：status」，下半仍把 links 排进补连队列、把到期时间写进旁表（`memory_read(A)` 显示「⏳ 这条写着 2026-12-22 到期」），并把失败文案改写成「到期提醒…另存已记下」；`memory_update({id:A,links:[B]})` 说「只给了 id，别的字段一个都没带」却照样排队连线；`last_editor` 也在失败时被改动。
+- 改法（标 `[local-patch 2026-12-14 P234]`）：`lib/macro/defs/update.js` 在主更新之后先分三类：`vendorDropped = main.value.dropped.length > 0`；`vendorNoFields = ok:false && said 以「这次什么都没改」开头 && !vendorDropped`；`updateFailed = ok:false && !vendorNoFields`。真正失败时 `applyLinks` 不调用、`commitScope` 不提交、`touchOwnerFor` 不记、到期旁表和槽位不写、留底回执不报，并补「关联这次也没处理 / 到期提示这次也没记」；只带融合层字段（links / expires_hint / scope+links）时允许这些副作用按旧口径落盘，回执把「这次什么都没改」改成「库里的字段这次一个都没写…关联/到期另外记的」，不再自称「只给了 id」。嵌入或部分成功仍照旧处理。
+- 判据：`tools/probe-arg-shape.mjs` 204→208（P234a 失败不排队、不记到期且回执说明两样都没处理；P234b 读回没有写入的到期时间；P234c 只给 links 时如实说明且不说只给了 id；P234d 正常更新仍应用 links 正对照）；该支引擎把 `macro.linkWaitMs` / `pollStepMs` 调成 10ms，避免新增的 links 用例把耗时从 5.3s 拉到 29s。
+- 红证：stash `lib/macro/defs/update.js` → P234a/P234b/P234c 三红（旧代码真的排队/写到到期，并输出「只给了 id」），恢复后 208/208；`probe-expiry-only`、`probe-update-guard`、`probe-update-private`、`probe-scope-change`、`probe-fusion` 全绿。
+- 读数：209 支 / **8,346 条断言**。
 ## P231 · 本地扩散的坏形状与空图尾注（2026-12-14）
 - 病：`memory_search` local 扩散把 `limit:true` / `hops:'no'` 原样传给星图，融合层尾注却印成「这次扩散真的用了它（limit=true）」；星图为空时星图回执说「关联扩散这次没算」，融合层却因为 `spread.entry` 已存在把 `flags.spread` 置真，同一份回执两面都说。
 - 改法（标 `[local-patch 2026-12-14 P231]`）：`lib/macro/defs/search.js` 新增 `spreadNumArg(name, raw, def)`，在发起扩散前把布尔/数组/对象/非数字字符串/空串按默认 5 / 2 规范化，把说明记进 `flags.spreadShapeNotes` 并由 `modeNotes` 补出；`recallAnswerKind === 'emptyGraph'` 时把 `flags.spread` 撤回、记 `flags.spreadEmpty`，`modeNotes` 对 limit/hops/memory_ids 的这段分支改说「星图现在是空的（还没建完）——它没参与这次结果」。

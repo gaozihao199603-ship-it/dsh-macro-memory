@@ -10,7 +10,7 @@ const home = mkdtempSync(join(tmpdir(), 'p149-shape-home-'))
 const ws = mkdtempSync(join(tmpdir(), 'p149-shape-ws-'))
 process.env.DSH_HOME = home
 const { createMacroEngine } = await import(pathToFileURL(at('lib', 'core', 'engine.js')).href)
-const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false }, macro: { linkWaitMs: 10, pollStepMs: 10 } })
 await eng.trust(ws)
 const exec = { cwd: ws, agentId: 'A', sessionId: 'p149' }
 const text = (r) => String(r?.text ?? r ?? '')
@@ -773,6 +773,37 @@ ok(
   p233Good.ok && p233Good.text.includes('project=shape149') && p233Good.text.includes('按里面的「shape149」查了'),
   'P233e project 数组里全是字符串照旧查（正对照）',
   p233Good.text.slice(0, 260),
+)
+
+// [local-patch 2026-12-14 P234] 更新失败时以前仍把 links 排队、把 expires_hint 记进旁表；
+// 只给 links 时又说「只给了 id，别的字段一个都没带」。
+const p234A = await call('memory_remember', { content: 'P234 甲：失败更新不许落副作用', project: 'shape149', importance: 2, keywords: ['p234'] })
+const p234B = await call('memory_remember', { content: 'P234 乙：作为连线目标', project: 'shape149', importance: 2, keywords: ['p234'] })
+const p234Aid = /id=([0-9a-z-]+)/.exec(p234A.text)?.[1] ?? ''
+const p234Bid = /id=([0-9a-z-]+)/.exec(p234B.text)?.[1] ?? ''
+const p234Failed = await call('memory_update', { id: p234Aid, status: 'bogus', links: [p234Bid], expires_hint: '2026-12-22' })
+ok(
+  p234Failed.text.includes('没生效的是这些：status') && p234Failed.text.includes('关联这次也没处理') && p234Failed.text.includes('到期提示这次也没记') && !p234Failed.text.includes('关联已排队') && !p234Failed.text.includes('记下到期时间') && !p234Failed.text.includes('只给了 id'),
+  'P234a 更新失败时不排队连线、不记到期，并说明两样都没处理',
+  p234Failed.text.slice(0, 360),
+)
+const p234Read = await call('memory_read', { id: p234Aid })
+ok(
+  !p234Read.text.includes('2026-12-22'),
+  'P234b 失败的更新没有把到期时间写进旁表',
+  p234Read.text.slice(0, 260),
+)
+const p234LinksOnly = await call('memory_update', { id: p234Aid, links: [p234Bid] })
+ok(
+  p234LinksOnly.text.includes('库里的字段这次一个都没写') && p234LinksOnly.text.includes('关联已排队') && !p234LinksOnly.text.includes('只给了 id') && !p234LinksOnly.text.includes('这次什么都没改'),
+  'P234c 只给 links 时如实说库里字段没写、关联已处理，不许自称只给了 id',
+  p234LinksOnly.text.slice(0, 360),
+)
+const p234Good = await call('memory_update', { id: p234Bid, status: 'stale', links: [p234Aid] })
+ok(
+  p234Good.text.includes('已更新') && p234Good.text.includes('关联已排队'),
+  'P234d 正常更新仍照旧应用 links（正对照）',
+  p234Good.text.slice(0, 260),
 )
 
 const failed = results.filter((one) => !one.cond)
