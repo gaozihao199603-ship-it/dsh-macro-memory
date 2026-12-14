@@ -5669,6 +5669,41 @@ check(
         r.text.split('\n').slice(-1)[0].slice(0, 90),
       )
     }
+    // ── P251: 本地专属参数与 graph 专属参数在别的模式里不许沉默 ──
+    // [local-patch 2026-12-15 P251] min_rel / dedupe / pack / band_keep / rrf /
+    // private_boost / abstract 只有本地检索会读，graph / bridge / similar 以前一声不吭。
+    {
+      const r = await run({ graph: 'ok' }, { mode: 'graph', query: '泡泡', min_rel: 0.9, abstract: false })
+      check(
+        'P251a graph 走星图时 min_rel / abstract 要说清只在本地生效、这次没用上',
+        r.text.includes('min_rel / abstract 只在本地检索生效') && r.text.includes('这次没用上它们'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'absent' }, { mode: 'graph', query: '泡泡', min_rel: 0.9, abstract: false })
+      check(
+        'P251b graph 退回本地时 min_rel / abstract 要承认真的用上了',
+        r.text.includes('min_rel / abstract 这些是本地检索的条件') && r.text.includes('它们真的用上了'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'ok' }, { mode: 'graph', query: '泡泡', entity: false, dynamic_hops: false })
+      check(
+        'P251c graph 用 entity / dynamic_hops 是正当用法，不许说没用上',
+        !r.text.includes('只在 graph 模式生效') && !r.text.includes('这次没用上'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ graph: 'ok' }, { mode: 'bridge', query: '泡泡', entity: false, dynamic_hops: false })
+      check(
+        'P251d bridge 收到 entity / dynamic_hops 要说只在 graph 生效',
+        r.text.includes('entity / dynamic_hops 只在 graph 模式生效，这次没用上。'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
   }
 
   // ── AX. 相似模式的那张表：只认 id / k / content_max，别的参数不许沉默（0.2.67）──
@@ -5802,6 +5837,53 @@ check(
         'AX9 相似模式缺 id 时报错说清「需要 id」，不许静默比一场空',
         message.includes('mode=similar 需要 id'),
         message.slice(0, 96),
+      )
+    }
+    // ── P251: 相似模式漏列的本地专属参数 / graph 专属参数 ──
+    {
+      const r = await run({
+        mode: 'similar',
+        id: 'abc12345',
+        min_rel: 0.9,
+        dedupe: false,
+        pack: true,
+        band_keep: false,
+        rrf: false,
+        private_boost: 0,
+        abstract: false,
+      })
+      check(
+        'P251e similar 收到本地专属检索参数时逐个点名并说这次没用上',
+        r.text.includes('min_rel / dedupe / pack / band_keep / rrf / private_boost / abstract 是本地检索的条件') &&
+          r.text.includes('这次没用上它们') &&
+          r.text.includes('相似检索只认 id / k / content_max'),
+        r.text.split('\n').slice(-1)[0].slice(0, 140),
+      )
+    }
+    {
+      const r = await run({ mode: 'similar', id: 'abc12345', entity: false, dynamic_hops: false })
+      check(
+        'P251f similar 收到 entity / dynamic_hops 要说只在 graph 生效',
+        r.text.includes('entity / dynamic_hops 只在 graph 模式生效，这次没用上。'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ query: '泡泡', min_rel: 0, dedupe: false, abstract: false })
+      check(
+        'P251g local 用这些参数是正当用法，不许冒「没用上 / 本地条件」的尾注',
+        !r.text.includes('是本地检索的条件') &&
+          !r.text.includes('只在 graph 模式生效') &&
+          !r.text.includes('这次没用上'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
+      )
+    }
+    {
+      const r = await run({ query: '泡泡', entity: false, dynamic_hops: true })
+      check(
+        'P251h local 收到 entity / dynamic_hops 也要说只在 graph 生效',
+        r.text.includes('entity / dynamic_hops 只在 graph 模式生效，这次没用上。'),
+        r.text.split('\n').slice(-1)[0].slice(0, 110),
       )
     }
   }

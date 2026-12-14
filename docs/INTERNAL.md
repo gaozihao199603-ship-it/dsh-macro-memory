@@ -1,5 +1,15 @@
 # 内部日志（INTERNAL）
 
+
+## P251 · graph / bridge / similar 静默忽略不适用于该模式的参数（2026-12-15）
+
+- 病：`memory_search({mode:"similar", min_rel:0.9, dedupe:false, abstract:false})`、`mode:"bridge", entity:false`、`mode:"graph", query:"x", min_rel:0.9` 等只回结果，不说明这些参数没有参与；bridge / similar / local 收到 `entity` / `dynamic_hops` 也静默丢掉；`LOCAL_ONLY_PARAMS` 只列了最早的几项（少 `min_rel` / `dedupe` / `pack` / `band_keep` / `rrf` / `private_boost` / `abstract`）。
+- 根因：`lib/macro/defs/search.js` 的 `modeNotes` 只有 `bridgeOnly`（graph/bridge 专属参数的反向说明），没有 graph 专属参数的反向说明；`LOCAL_ONLY_PARAMS` 与 `similarIgnored` / `graphOnlyIgnored` 的清单不完整。
+- 改法（标 `[local-patch 2026-12-15 P251]`）：补齐 `LOCAL_ONLY_PARAMS`；新增 `graphOnly = ['entity', 'dynamic_hops']` 检查，非 graph 模式收到时追加「...只在 graph 模式生效，这次没用上。」；graph 走星图时说本地参数没用上，星图缺席退回本地时（P251b）说本地参数真的用上；similar 说只认 id / k / content_max。
+- 判据：`tools/probe-fusion.mjs` P251a–h（810→818）：a graph 走星图说 min_rel/abstract 仅本地生效；b graph 退回本地承认真的用上；c graph 用 entity/dynamic_hops 不多嘴；d bridge 收到 entity/dynamic_hops 说只在 graph；e similar 七个本地参数逐个点名；f similar 收到 entity/dynamic_hops 说只在 graph；g local 用 min_rel/dedupe/abstract 不许多话；h local 收到 entity/dynamic_hops 也要说只在 graph。
+- 红证：`git stash push -- lib/macro/defs/search.js` 后 P251a/b/d/e/f/h 六红，恢复后 818/818；`probe-fusion` ALL PASS。
+- 读数：209 支 / **8,433 条断言**。
+
 ## P250 · 来源面板在空图时把会话数印成 undefined（2026-12-14）
 
 - 病：`memory_admin(action="sources")` 在空图 / 初始占位图时回「星图：0 节点 / 0 边 / 0 工作区 / undefined 会话」。

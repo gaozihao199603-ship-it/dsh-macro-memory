@@ -5105,7 +5105,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     'fb: 两条退路（星图缺席 / 图是空的）都置了 flag，尾注才有依据',
     searchSrc66.split('flags.graphFellBack = true').length - 1 === 2 &&
       searchSrc66.split('flags.graphAbsentNoLocal = true').length - 1 === 2 &&
-      searchSrc66.includes("const LOCAL_ONLY_PARAMS = ['level', 'project', 'status', 'days', 'docScope', 'content_max', 'context', 'explain']"),
+      searchSrc66.includes("const LOCAL_ONLY_PARAMS = ['level', 'project', 'status', 'days', 'docScope', 'content_max', 'context', 'explain', 'min_rel', 'dedupe', 'pack', 'band_keep', 'rrf', 'private_boost', 'abstract']"),
     'defs/search.js',
   )
   const criteria66 = await import(pathToFileURL(join(root, 'tools', 'criteria.mjs')).href)
@@ -9569,7 +9569,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     'CT 融合层: context 进了 LOCAL_ONLY_PARAMS（graph/similar 会明说用不上）',
-    searchSrc124.includes("'content_max', 'context', 'explain']"),
+    searchSrc124.includes("'content_max', 'context', 'explain', 'min_rel', 'dedupe', 'pack', 'band_keep', 'rrf', 'private_boost', 'abstract'"),
   )
   check(
     'CT 融合层: 预算装不下时先关窗口（context 1→0），再走砍字砍条数',
