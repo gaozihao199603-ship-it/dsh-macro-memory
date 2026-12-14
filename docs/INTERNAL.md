@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P282 · 入库检测回执截断行号、类型与条目却不报余量（2026-12-15）
+- 病：`secretNote` 在单条入库回执里最多列 6 行、4 类，多出来的行号与密钥类型被直接丢掉；`importSecretNote` 在批量导入回执里最多列 4 类、3 条 id，多的类型不交代，条目只写「等 N 条」看不出漏了几条。7 行 7 类的正文会看到「第 1、2、3、4、5、6 行像 OpenAI 密钥 / Anthropic 密钥 / AWS access key / GitHub token」，像只有这些命中和这些类型。
+- 根因：`lib/macro/secret.js` 的 `secretNote` 直接 `lines = [...new Set(...)].slice(0, 6)`、`what = kinds.slice(0, 4)...`；`importSecretNote` 直接 `[...kinds].slice(0, 4)`、`hitIds.slice(0, 3)`，两处都没有按原始长度补余量。
+- 改法（[local-patch 2026-12-15 P282]）：两处都保留完整 `allLines` / `allKinds` 再切片；行数 >6 追加 `…还有 N 行没列（共 M 行）`，类型 >4 追加 `…还有 N 类没列（共 M 类）`，批量条目的 id >3 追加 `…还有 N 条没列（共 M 条）`；未超限时原文不变。
+- 判据：`tools/probe-redact.mjs` 新增 P282a–e（51→56）：a 单条 7 行/7 类同时报行与类余量且不复述原文；b 7 行/1 类只报行余量；c 3 行/6 类只报类余量；d 批量 5 条/7 类同时报条目与类余量；e 正对照 2 条/2 类不出现「没列」。红证：撤回 `lib/macro/secret.js` 后 4 FAILURES（a–d 红、e 绿），恢复后 ALL PASS 56/56。总 **209 支 / 8,588 条断言**。
+
+
 ## P281 · 注入账本明细只列前 4 跳而不说剩几条（2026-12-15）
 - 病：`memory_admin(action="inject")` 的明细里，`neighbor-skip`（邻域没带）与 `neighbor-suspect`（错边压住）超过 4 跳时只列前 4 个 id，头部却写「N 跳：…」，既没有省略号也没说明剩余数量。
 - 根因：`lib/macro/injectledger.js` 两处展示直接 `heldIds.slice(0, 4).join('、')` / `e.ids.slice(0, 4).join('、')`，没有按长度追加余量。

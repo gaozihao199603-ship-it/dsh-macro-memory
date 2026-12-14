@@ -273,7 +273,7 @@ for (const [id, text] of CLEAN) {
 // ── R36–R39 入库检测（L0）：认得出、不泄密、不改正文、两侧都接上 ──────────
 {
   const S = await import(pathToFileURL(join(root, 'lib', 'macro', 'secret.js')).href)
-  const { secretNote, recordSecretHits } = S
+  const { secretNote, importSecretNote, recordSecretHits } = S
 
   // R36a：12 条含密样本必须逐类认出，行号不许是 0；命中结果里不许出现原文。
   let found = 0
@@ -450,6 +450,71 @@ for (const [id, text] of CLEAN) {
       countOf(vendorSrc, 'versionSplitUpdate') === 2 &&
       countOf(vendorSrc, 'insertMany') === 2,
     `split=${countOf(vendorSrc, 'versionSplitUpdate')} many=${countOf(vendorSrc, 'insertMany')}`,
+  )
+
+  // P282：行号与密钥类型都有上限，超出的必须交代还有多少条。
+  const p282Lines = [
+    'sk-proj-AbCdEf0123456789AbCdEf0123456789',
+    'ANTHROPIC_API_KEY=sk-ant-api03-XyZ0123456789AbCdEfGh',
+    'AKIAIOSFODNN7EXAMPLE',
+    'token: ghp_16C7e42F292c6912E7710c838347Ae178B4a',
+    `STRIPE=${SK().join('')}`,
+    'AIzaSyD-1a2B3c4D5e6F7g8H9i0J1k2L3m4N5o6P',
+    'HF_TOKEN=hf_AbCdEfGhIjKlMnOpQrStUvWxYz012345',
+  ]
+  const p282a = secretNote({ content: p282Lines.join('\n') })
+  ok(
+    'P282a 单条入库：7 行 / 7 类超过显示上限时，行号与类型都报余量',
+    p282a.includes('第 1、2、3、4、5、6 行…还有 1 行没列（共 7 行）') &&
+      p282a.includes('…还有 3 类没列（共 7 类）') &&
+      !p282Lines.some((one) => p282a.includes(one)),
+    `note=${JSON.stringify(p282a.slice(0, 120))}`,
+  )
+  const p282bContent = Array.from({ length: 7 }, (_, i) => `sk-proj-AbCdEf0123456789AbCdEf012345678${i}`).join('\n')
+  const p282b = secretNote({ content: p282bContent })
+  ok(
+    'P282b 单条入库：只有行数超限时，只报行余量、不误报类型余量',
+    p282b.includes('…还有 1 行没列（共 7 行）') && !p282b.includes('类没列'),
+    `note=${JSON.stringify(p282b.slice(0, 120))}`,
+  )
+  const p282cContent = [
+    'sk-proj-AbCdEf0123456789AbCdEf0123456789 ANTHROPIC_API_KEY=sk-ant-api03-XyZ0123456789AbCdEfGh',
+    'AKIAIOSFODNN7EXAMPLE token: ghp_16C7e42F292c6912E7710c838347Ae178B4a',
+    `STRIPE=${SK().join('')} AIzaSyD-1a2B3c4D5e6F7g8H9i0J1k2L3m4N5o6P`,
+  ].join('\n')
+  const p282c = secretNote({ content: p282cContent })
+  ok(
+    'P282c 单条入库：只有类型超限时，只报类型余量、不误报行余量',
+    p282c.includes('…还有 2 类没列（共 6 类）') && !p282c.includes('行没列'),
+    `note=${JSON.stringify(p282c.slice(0, 140))}`,
+  )
+  const p282dItems = [
+    { id: 'm1', content: p282Lines.join('\n') },
+    { id: 'm2', content: 'sk-proj-AbCdEf0123456789AbCdEf0123456780' },
+    { id: 'm3', content: 'sk-proj-AbCdEf0123456789AbCdEf0123456781' },
+    { id: 'm4', content: 'sk-proj-AbCdEf0123456789AbCdEf0123456782' },
+    { id: 'm5', content: 'sk-proj-AbCdEf0123456789AbCdEf0123456783' },
+  ]
+  const p282d = importSecretNote({ items: p282dItems })
+  ok(
+    'P282d 批量导入：5 条 / 7 类超限时，条目与类型都报余量',
+    p282d.includes('（m1、m2、m3…还有 2 条没列（共 5 条））') &&
+      p282d.includes('…还有 3 类没列（共 7 类）') &&
+      !p282d.includes('sk-proj-'),
+    `note=${JSON.stringify(p282d.slice(0, 140))}`,
+  )
+  const p282e = importSecretNote({
+    items: [
+      { id: 'n1', content: 'sk-proj-AbCdEf0123456789AbCdEf0123456789' },
+      { id: 'n2', content: 'ANTHROPIC_API_KEY=sk-ant-api03-XyZ0123456789AbCdEfGh' },
+    ],
+  })
+  ok(
+    'P282e 批量导入正对照：未超限时不出现「没列」，两条 id 与两类都列出',
+    p282e.includes('（n1、n2）') &&
+      p282e.includes('OpenAI 密钥 / Anthropic 密钥') &&
+      !p282e.includes('没列'),
+    `note=${JSON.stringify(p282e.slice(0, 120))}`,
   )
 }
 
