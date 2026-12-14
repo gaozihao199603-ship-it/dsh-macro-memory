@@ -1409,8 +1409,9 @@ try {
     add('memory_find_similar', async (a) => {
       costStore.calls.push({ tool: 'similar', k: a.k, content_max: a.content_max })
       if (costStore.rigid) return `固定长相似：${'相似'.repeat(900)}`
-      const k = Number(a.k ?? 10)
-      const cm = Number(a.content_max ?? 300)
+      // [local-patch 2026-12-14 P236] 与真实 memory_find_similar 的 schema 默认值一致。
+      const k = Number(a.k ?? 5)
+      const cm = Number(a.content_max ?? 200)
       let out = '['
       for (let i = 0; i < k; i += 1) {
         out += `${i ? ',' : ''}{"id":"x${i}","content":"${'相似'.repeat(Math.max(1, Math.ceil(cm / 2)))}"}`
@@ -1516,8 +1517,21 @@ try {
   const costSimilarFit = await costRun({ mode: 'similar', id: 'abc', budget: 300 })
   check(
     'D64 相似这一路按预算收字（content_max），不是只砍条数',
-    costSimilarFit.includes('相似条目这一路按 300 token 预算收紧了') && /content_max 300→\d+/.test(costSimilarFit),
+    costSimilarFit.includes('相似条目这一路按 300 token 预算收紧了') && /content_max 200→\d+/.test(costSimilarFit),
     `调用 ${costStore.calls.length} 次 · ${costSimilarFit.slice(-140)}`,
+  )
+  costStore.calls = []
+  const p236Similar = await costRun({ mode: 'similar', id: 'abc', budget: 200 })
+  check(
+    'P236 相似检索没给 k/content_max 时，预算收紧按真实默认 5/200 起算，不冒充 10/300',
+    costStore.calls[0]?.tool === 'similar' &&
+      costStore.calls[0].k === undefined &&
+      costStore.calls[0].content_max === undefined &&
+      p236Similar.includes('content_max 200→') &&
+      p236Similar.includes('k 5→') &&
+      !p236Similar.includes('content_max 300→') &&
+      !p236Similar.includes('k 10→'),
+    `调用 ${costStore.calls.length} 次 · ${JSON.stringify(costStore.calls.slice(0, 3))} · ${p236Similar.slice(-180)}`,
   )
   costStore.rigid = true
   const costGraphTiny = await costRun({ mode: 'graph', query: 'x', budget: 200 })

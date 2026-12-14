@@ -1,4 +1,9 @@
 # 内部日志（INTERNAL）
+## P236 · 预算收紧把相似检索的默认旋钮当成 10/300（2026-12-14）
+- 病：`memory_search({mode:"similar", id:..., budget:200})` 未给 `k` / `content_max` 时，真实 `memory_find_similar` 用的是 schema 默认 `k=5`、`content_max=200`（`vendor/meow-memory/lib/index.js:12873-12874`、`:12961-12964`），融合层 `PATH_KNOBS.similar` 却写成 10/300；预算触发收紧后回执报「content_max 300→60」「k 10→5」，把没给过的值当起点。探针 stub 也照抄了 10/300，所以 D64 一直没发现。
+- 改法（标 `[local-patch 2026-12-14 P236]`）：`lib/macro/defs/search.js` 的 `PATH_KNOBS.similar` 默认改为 `content_max:200`、`k:5`；`tools/probe-fusion.mjs` 的 similar stub 默认值同步为 5/200，D64 改断言 `content_max 200→`，并在 D64 后新增 P236 断言：未给参数时第一次调用不带 `k` / `content_max`，收紧回执按 200/5 起算，不得出现 300/10。
+- 红证：stash `lib/macro/defs/search.js` → D64 与 P236 两红（旧回执 `content_max 300→…` / `k 10→…`）；恢复后 810 条 ALL PASS。基线 `probe-fusion` 809→810，总计 209 支 / 8,353 条断言。
+- 读数：209 支 / **8,353 条断言**。
 ## P235 · 标量 level/status 给错形状时按默认查、尾注却声称过滤生效（2026-12-14）
 - 病：`memory_search({query:"P235信号", level:5})` 返回默认层的命中，尾注仍印「level=5 已在本地结果上生效」；`level:true`、`status:true`、`status:5` 同理。实际引擎只把字符串型 level/status 当过滤条件（`vendor/meow-memory/lib/index.js` 的 `levelAsked` / `statusAsked`），数字/布尔被当成没给，默认查全部层/active；融合层的 `splitList` 却把原坏值 `String()` 成标签写进说明。P233 只守了数组里的非字符串项，标量漏了。
 - 改法（标 `[local-patch 2026-12-14 P235]`）：`lib/macro/defs/search.js` 的 `normalizeFilterArgs` 在 P193 project 守卫之后、P233 数组守卫之前，对 `level` / `status` 的非 `undefined`/`null`、非字符串、非数组值直接抛 `memory_search：${key} 要给成字符串（${hint}，或只含字符串的数组），你给的是 ${shapeOf(raw)}——这跟「没给」不是一回事，这次一条都没查。`；字符串标量仍原样放行，数组仍交给 P233。
