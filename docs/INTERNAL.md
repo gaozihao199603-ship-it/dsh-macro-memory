@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P245 · ingest 的 importance 越界被原样写进 JSONL，NaN 还说成 number（2026-12-14）
+- 病：`memory_admin({action:"ingest"})` 的 `guardIngest` 对 `importance` 只查 `typeof === 'number' && Number.isFinite(...)`，错误文案却写「importance 要给成数字（0–4）」；`99` / `-3` 一路通过并被 `appendIngest` 原样写进 JSONL，读取侧再夹到 0–4，写入值与图里值不一致。`NaN` 被 `shapeOf` 说成 `number`，看不出实际给了什么。
+- 根因：`lib/macro/defs/admin.js:265-271` 的守卫没有范围检查；`vendor/dsh-memory-nebula/lib/host/adapters/ingest.js:201` 写入时只做 `Number(raw.importance) || 0`，`:113` 读取时才夹取。
+- 改法（标 `[local-patch 2026-12-14 P245]`）：入口仍先按形状说清（非有限数字改显示 `NaN` / `Infinity` 本身），再新增 `one.importance < 0 || > 4` 的拒绝：「importance 要在 0–4 之间，你给的是 N——这批一条都没推进去」；0 与 4 两个边界照常放行。
+- 判据：`tools/probe-arg-shape.mjs` 的 P230 段后新增 P245a–e（256→261）：99 / -3 / NaN 在入口被拒且不出现 `nebula.ingest`，99 与 -3 文案含实际值，0 与 4 正对照能走到星图。
+- 红证：stash `lib/macro/defs/admin.js` → P245a / P245b / P245c 三红（旧代码把 99 / -3 推进 JSONL，NaN 说成 number），恢复后 261/261。
+- 读数：209 支 / **8,405 条断言**。
 ## P244 · 缺节点失败时把 path / unmute / unlink 都说成「这次静音没有记下」（2026-12-14）
 - 病：`memory_link` 收到星图「找不到这两条记忆」时，外层只看正文命不命中，不看当前 action，固定追加「这次静音没有记下，等一会儿再调一次 memory_link(action="mute")」。`path` 只是查询路径，却被说成静音失败并让用户去 mute；`unmute` 与 `unlink` 同样被误写成静音。
 - 根因：`lib/macro/defs/link.js:311-313` 的 `batch.notes.push(...)` 文案写死了 mute；`link` 的 `runLink` 已把缺节点转成「连线已排队」自定义文案，不会命中正则，其余动作直接把星图原文透传出来。

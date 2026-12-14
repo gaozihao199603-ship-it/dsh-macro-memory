@@ -674,6 +674,19 @@ ok(p230Time.text.includes('createdAt 要给成时间') && p230Time.text.includes
 const p230Ok = await call('memory_admin', { action: 'ingest', provider: 'p230', items: [{ title: '甲', content: '乙', level: 'fact', keywords: ['k'], importance: 2, createdAt: '2026-12-14T00:00:00Z' }] })
 ok(!p230Ok.text.includes('要给成') && !p230Ok.text.includes('第 1 项'), 'P230e 合法形状的条目不被入口守卫拦（正对照）', p230Ok.text.slice(0, 220))
 
+// [local-patch 2026-12-14 P245] ingest 的 importance 只验有限数字会放过 99 / -3：入口说 0–4，
+// 写入侧原样落 JSONL，读取侧却夹到 0–4。范围不符要在入口一次拒绝。
+const p245Big = await call('memory_admin', { action: 'ingest', provider: 'p245', items: [{ content: '甲', importance: 99 }] })
+ok(p245Big.text.includes('importance 要在 0–4 之间') && p245Big.text.includes('99') && p245Big.text.includes('一条都没推进去') && !p245Big.text.includes('nebula.ingest'), 'P245a importance:99 不许绕过 0–4 范围', p245Big.text.slice(0, 240))
+const p245Neg = await call('memory_admin', { action: 'ingest', provider: 'p245', items: [{ content: '甲', importance: -3 }] })
+ok(p245Neg.text.includes('importance 要在 0–4 之间') && p245Neg.text.includes('-3') && p245Neg.text.includes('一条都没推进去') && !p245Neg.text.includes('nebula.ingest'), 'P245b importance:-3 同样拒绝', p245Neg.text.slice(0, 240))
+const p245Nan = await call('memory_admin', { action: 'ingest', provider: 'p245', items: [{ content: '甲', importance: NaN }] })
+ok(p245Nan.text.includes('importance 要给成数字（0–4）') && p245Nan.text.includes('NaN') && p245Nan.text.includes('一条都没推进去') && !p245Nan.text.includes('nebula.ingest'), 'P245c importance:NaN 要说清坏数字、不许说成 number 形状', p245Nan.text.slice(0, 240))
+const p245Ok4 = await call('memory_admin', { action: 'ingest', provider: 'p245', items: [{ content: '甲', importance: 4 }] })
+ok(!p245Ok4.text.includes('importance 要') && !p245Ok4.text.includes('0–4 之间'), 'P245d importance:4 是合法上界（正对照）', p245Ok4.text.slice(0, 220))
+const p245Ok0 = await call('memory_admin', { action: 'ingest', provider: 'p245', items: [{ content: '甲', importance: 0 }] })
+ok(!p245Ok0.text.includes('importance 要') && !p245Ok0.text.includes('0–4 之间'), 'P245e importance:0 是合法下界（正对照）', p245Ok0.text.slice(0, 220))
+
 // [local-patch 2026-12-14 P231] local 扩散的 limit/hops：坏形状以前原样递给星图、尾注照原样印；
 // 星图为空时还把「没算」说成「真的用了它」。用假 bridge 固定返回空图，不靠后台索引时机。
 const { createUnifiedTools } = await import(pathToFileURL(at('lib', 'macro', 'tools.js')).href)
