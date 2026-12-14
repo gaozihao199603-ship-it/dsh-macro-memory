@@ -195,7 +195,7 @@ ok(
 )
 ok(
   'F4d execute 里 fixDebt 走独立分支（不进 runLink，四参签名不变）',
-  /act0\.name === 'fixDebt'[\s\S]{0,80}return runFixDebt\(flow, exec\)/.test(defSrc) &&
+  /act0\.name === 'fixDebt'[\s\S]{0,160}const said = await runFixDebt\(flow, exec\)[\s\S]{0,220}return notes\.length/.test(defSrc) &&
     /async function runLink\(flow, action, args, exec\)/.test(defSrc),
 )
 ok(
