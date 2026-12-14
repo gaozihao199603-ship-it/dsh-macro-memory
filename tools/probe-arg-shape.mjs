@@ -1084,6 +1084,57 @@ ok(
   p237Good.text.slice(-260),
 )
 
+// [local-patch 2026-12-15 P276] similar 的 k / content_max 有限数值：meow 静默四舍五入/夹值，
+// 回执要给出原值与实际采用的数，不能假装原样生效。
+const p276K0 = await call('memory_search', { mode: 'similar', id: p237Aid, k: 0 })
+ok(
+  p276K0.text.includes('k 给的是 0') && p276K0.text.includes('小于下限 1') && p276K0.text.includes('按 1 条算'),
+  'P276a similar 的 k:0 要说明低于下限并按 1 条算',
+  p276K0.text.slice(-260),
+)
+const p276K100 = await call('memory_search', { mode: 'similar', id: p237Aid, k: 100 })
+ok(
+  p276K100.text.includes('k 给的是 100') && p276K100.text.includes('超过上限 20') && p276K100.text.includes('按 20 条算'),
+  'P276b similar 的 k:100 要说明超过上限并按 20 条算',
+  p276K100.text.slice(-260),
+)
+const p276K25 = await call('memory_search', { mode: 'similar', id: p237Aid, k: 2.5 })
+ok(
+  p276K25.text.includes('k 给的是 2.5') && p276K25.text.includes('只认整数') && p276K25.text.includes('按 3 条算（四舍五入）'),
+  'P276c similar 的 k:2.5 要说明取整并按 3 条算',
+  p276K25.text.slice(-260),
+)
+const p276CmNeg = await call('memory_search', { mode: 'similar', id: p237Aid, content_max: -5 })
+ok(
+  p276CmNeg.text.includes('content_max 给的是 -5') && p276CmNeg.text.includes('小于下限 0') && p276CmNeg.text.includes('按 0 字算'),
+  'P276d similar 的 content_max:-5 要说明低于下限并按 0 字算',
+  p276CmNeg.text.slice(-260),
+)
+const p276CmBig = await call('memory_search', { mode: 'similar', id: p237Aid, content_max: 6000 })
+ok(
+  p276CmBig.text.includes('content_max 给的是 6000') && p276CmBig.text.includes('超过上限 5000') && p276CmBig.text.includes('按 5000 字算'),
+  'P276e similar 的 content_max:6000 要说明超过上限并按 5000 字算',
+  p276CmBig.text.slice(-260),
+)
+const p276Cm25 = await call('memory_search', { mode: 'similar', id: p237Aid, content_max: 2.5 })
+ok(
+  p276Cm25.text.includes('content_max 给的是 2.5') && p276Cm25.text.includes('只认整数') && p276Cm25.text.includes('按 3 字算（四舍五入）'),
+  'P276f similar 的 content_max:2.5 要说明取整并按 3 字算',
+  p276Cm25.text.slice(-260),
+)
+const p276KStr = await call('memory_search', { mode: 'similar', id: p237Aid, k: '2.5' })
+ok(
+  p276KStr.text.includes('k 给的是「2.5」') && p276KStr.text.includes('按 3 条算（四舍五入）'),
+  'P276g similar 的数字字符串 k:"2.5" 也要说清取整',
+  p276KStr.text.slice(-260),
+)
+const p276Ok = await call('memory_search', { mode: 'similar', id: p237Aid, k: 2, content_max: 80 })
+ok(
+  p276Ok.ok && !p276Ok.text.includes('k 给的是') && !p276Ok.text.includes('content_max 给的是') && !p276Ok.text.includes('只认整数'),
+  'P276h similar 的正常数字仍不许多话（正对照）',
+  p276Ok.text.slice(-260),
+)
+
 // [local-patch 2026-12-14 P240] list 分支在 query 形状校验前就返回：query:5 / true / ['x'] 被
 // typeof 当「没给」，直接列出整页。形状不对要当场拒绝，不能假装没传。
 const p240Seed = await call('memory_remember', { content: 'P240 列表查询形状钳子', project: 'shape240', importance: 2, keywords: ['p240list'] })

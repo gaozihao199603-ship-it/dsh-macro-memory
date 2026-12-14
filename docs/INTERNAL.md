@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P276 · similar 的 k/content_max 夹值与取整不出声（2026-12-15）
+- 病：`memory_search({mode:"similar"})` 的 `k:0` 被静默当 1 条、`k:100` 当 20 条、`k:2.5` 当 3 条；`content_max:-5` 被静默当 0（回原文全文）、`content_max:6000` 当原值、`content_max:2.5` 当 3 字，回执都不提。
+- 根因：融合层 `lib/macro/defs/search.js` 只对坏形状调 `spreadNumArg`，有限数字/数字字符串原样递给 `memory_find_similar`；vendor `vendor/meow-memory/lib/index.js` 在 `:12974-12977` 自己做 `Math.max(1, Math.min(20, Math.round(kRaw)))` 与 `Math.max(0, Math.min(5e3, Math.round(cmRaw)))`，不返回任何说明。
+- 改法（[local-patch 2026-12-15 P276]）：在 `search.js` 新增 `similarRangeArg(name, raw, fallback, min, max, unit)`，在坏形状/空白交给 `spreadNumArg` 后，对越界与小数返回归一后的值和说明（「超过上限 N——这次按 M 单位算」「只认整数——这次按 M 单位算（四舍五入）」等）；similar 分支把归一后的 `k`/`content_max` 传给上游，并在命中/空结果/预算重查后保留这些说明。
+- 判据：`tools/probe-arg-shape.mjs` 在 P237d 后新增 P276a–h（315→323）：a `k:0` 报「小于下限 1 / 按 1 条算」；b `k:100` 报「超过上限 20 / 按 20 条算」；c `k:2.5` 报「只认整数 / 按 3 条算（四舍五入）」；d `content_max:-5` 报「小于下限 0 / 按 0 字算」；e `content_max:6000` 报「超过上限 5000 / 按 5000 字算」；f `content_max:2.5` 报「按 3 字算（四舍五入）」；g `k:"2.5"` 报「k 给的是「2.5」」并取整到 3；h 正常 `k:2, content_max:80` 没有这些说明。红证：撤回 `lib/macro/defs/search.js` 后 P276a–g 红、h 绿（7 FAILURES），恢复后 ALL PASS。总 **209 支 / 8,560 条断言**。
+
+
 ## P275 · 体检默认概览漏掉后加的 5 类（2026-12-15）
 - 病：`memory_admin({action:"hygiene"})` 只列旧 8 类（疑似重复/同题旧账/跨工作区副本/该更新了/关系是凑的/超重/没人读过/孤立），抬头 `h.total` 却按 13 类求和；`selfecho / unused / inflate / plainkw / deadend` 有命中时在默认概览里静默消失，显式 `kind="unused"` 还会显示英文键名 `unused（1）`。
 - 根因：`vendor/dsh-memory-nebula/lib/index.js` 的 `nebula_hygiene` 中 `NAME` 只有旧 8 类，`const kinds = args.kind ? [args.kind] : Object.keys(NAME)` 与 `labelOf` 都受它限制；而 `h.items`/`h.counts` 在 `vendor/dsh-memory-nebula/lib/host/graph.js` 已含 13 类（`[macro-fusion 0.4.0]` 的新类）。
