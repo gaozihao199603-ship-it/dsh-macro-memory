@@ -1,5 +1,13 @@
 # 内部日志（INTERNAL）
 
+
+## P263 · dream 面板 page / id 的小数与超上限被悄悄改写（2026-12-15）
+- 病：`memory_admin({action:"dream"})` 的 `page:1.9` 按第 1 页列，`page:"1000000"` 被压成第 100000 页还照样成功；`id:2.9` / `id:"#2.9"` 按第 2 条展开，`id:100000000` 压成第 1000000 条。回执按改过的数念，一个字不提。
+- 根因：`lib/macro/defs/admin.js` 的 `pageOf` / `idOf` 先 `Math.trunc(Number(...))` 再 `Math.min(100000 / 1000000, n)`，没有整数与上限守卫。
+- 改法（[local-patch 2026-12-15 P263]）：先取原值判断；非有限 / 小于 1 保留原错误；非整数抛「只认整数……小数不会自动取整成另一页 / 另一条」；超上限抛「最多 100000 页 / 最多 1000000（第几近编号）……不会悄悄压到上限再翻页 / 展开」。整数与数字字符串正对照不变。
+- 判据：`tools/probe-arg-shape.mjs` 在 P217e 后新增 P263a–f（302→308）：小数 page、超上限 page、小数 id、`#2.9` id、超上限 id 各自拒绝且点名原值，整数 page:2,id:2 正对照照常成功且不多话。红证 stash `lib/macro/defs/admin.js` → 5 红（P263a–e），恢复后 308/308 ALL PASS；`tools/probe-fusion.mjs` 仍 838/838。
+- 读数：全量 **209 支 / 8,495 条断言**；verify 待本轮复核。
+
 ## P262 · 星图回退本地时，星图侧旋钮被静默丢掉（2026-12-15）
 
 - 病：`memory_search({mode:"graph", query:"鲸鱼", limit:2})` 在星图缺席或空图、退回本地检索时，实际本地检索只收到 `{query, abstract}`；`limit` / `hops` / `entity` / `dynamic_hops` 全被静默忽略。`mode:"bridge"` 的 `limit` / `hops` / `chars` / `min_weight` 同样静默（`chars` / `min_weight` 在 graph 模式还有旧尾注，bridge 模式连这句都没有）。

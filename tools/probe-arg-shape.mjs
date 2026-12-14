@@ -536,6 +536,40 @@ ok(!dreamIdArr.ok && dreamIdArr.text.includes('id 要给成') && dreamIdArr.text
 const dreamPageOk = await call('memory_admin', { action: 'dream', page: '2' })
 ok(!dreamPageOk.text.includes('要给成数字'), 'P217e page:"2" 正对照：数字字符串照常', dreamPageOk.text.slice(0, 160))
 
+// [local-patch 2026-12-15 P263] page / id 给小数或超过上限时以前直接截断/夹值，回执还按被改过的数念。
+const dreamPageFraction = await call('memory_admin', { action: 'dream', page: 1.9 })
+ok(
+  !dreamPageFraction.ok && dreamPageFraction.text.includes('整数') && dreamPageFraction.text.includes('小数') && dreamPageFraction.text.includes('1.9'),
+  'P263a page:1.9 要打回，不许悄悄截成第 1 页',
+  dreamPageFraction.text.slice(0, 240),
+)
+const dreamPageHuge = await call('memory_admin', { action: 'dream', page: '1000000' })
+ok(
+  !dreamPageHuge.ok && dreamPageHuge.text.includes('最多 100000') && dreamPageHuge.text.includes('1000000'),
+  'P263b page 超过上限要打回，不许悄悄夹成第 100000 页',
+  dreamPageHuge.text.slice(0, 240),
+)
+const dreamIdFraction = await call('memory_admin', { action: 'dream', id: 2.9 })
+ok(
+  !dreamIdFraction.ok && dreamIdFraction.text.includes('整数') && dreamIdFraction.text.includes('小数') && dreamIdFraction.text.includes('2.9'),
+  'P263c id:2.9 要打回，不许悄悄截成第 2 条',
+  dreamIdFraction.text.slice(0, 240),
+)
+const dreamIdHashFraction = await call('memory_admin', { action: 'dream', id: '#2.9' })
+ok(
+  !dreamIdHashFraction.ok && dreamIdHashFraction.text.includes('整数') && dreamIdHashFraction.text.includes('2.9'),
+  'P263d id:"#2.9" 也要打回',
+  dreamIdHashFraction.text.slice(0, 240),
+)
+const dreamIdHuge = await call('memory_admin', { action: 'dream', id: 100000000 })
+ok(
+  !dreamIdHuge.ok && dreamIdHuge.text.includes('最多 1000000') && dreamIdHuge.text.includes('100000000'),
+  'P263e id 超过上限要打回，不许悄悄夹成第 1000000 条',
+  dreamIdHuge.text.slice(0, 240),
+)
+const dreamIntOk = await call('memory_admin', { action: 'dream', page: 2, id: 2 })
+ok(dreamIntOk.ok && !dreamIntOk.text.includes('只认整数'), 'P263f 整数 page/id 正对照照常', dreamIntOk.text.slice(0, 160))
+
 // [local-patch 2026-12-14 P218] 注入预算的段值收到布尔/数组时以前被 Number() 当数值，
 // reason 非字符串被折成空串，reset:"yes" 被当没给；现在都按形状说明。
 const ibBool = await call('memory_admin', { action: 'inject_budget', inject: { initial: true } })
