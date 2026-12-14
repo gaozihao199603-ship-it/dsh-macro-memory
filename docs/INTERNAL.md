@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P217 · dream 面板的 page 与 id 被布尔和数组悄悄凑成合法值（2026-12-14）
+- 病：`memory_admin({action:'dream', page:true})` 里 `Number(true)=1`，于是把第 1 页账本当作用户要的第 1 页；`page:["2"]` 被 `Number()` 成 2；`id:true` 走 `String(raw)` 变成「true」后报的是「只认两种写法，给的是 true」而不是形状错误；`id:["r1"]` 被 `String()` 成 `r1` 并真的按引用展开。
+- 改法：`lib/macro/defs/admin.js` 的 `pageOf` 与 `idOf` 开头在 undefined/null/空串之外先判 `typeof raw !== 'number' && typeof raw !== 'string'`，用 `shapeOf(raw)` 抛出「要给成数字（从 1 起的整数）…这次没有列账」/「要给成「3」/「#3」这种编号或「r128」这种账本引用（字符串或数字）…这次没有展开任何一条」。
+- 判据：`tools/probe-arg-shape.mjs` 135→140（P217a page:true 说 boolean 且不是第 1 页；P217b page:["2"] 说数组；P217c id:true 说 boolean；P217d id:["r1"] 说数组；P217e page:"2" 正对照）。
+- 红证：stash `lib/macro/defs/admin.js` → 4 条红（P217a–d），恢复后 140/140。
+- 读数：209 支 / **8,276 条断言**。
+
 ## P216 · restore 的布尔与数组被当成退第 1 版（2026-12-14）
 - 病：`memory_update({id, restore:true})` 里 `Number(true)=1`、`restore:["1"]` 里 `Number(["1"])=1`，两条都通过了 `Number.isInteger` 检查，于是真的退回第 1 版，回执写「✅ 已更新」，一字不提形状不对。
 - 改法：`lib/macro/defs/update.js` 在参数检查段（`expires_hint` 校验之后、`wantsRestore` 之前）加守卫：`restore` 非 undefined/null 且不是 number/string 时返回「这次没改：restore 要给成 1–3 的整数（1 是改之前那一版），你给的是 ${shapeOf(args.restore)}——这跟「没退版本」不是一回事。」；数字与数字字符串照旧走原有范围检查。

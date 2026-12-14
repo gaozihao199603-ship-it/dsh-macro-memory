@@ -414,6 +414,22 @@ const restoreOk = await call('memory_update', { id: p216id, restore: '1' })
 const restoreBack = await call('memory_read', { id: p216id })
 ok(restoreOk.text.includes('已更新') && restoreBack.text.includes('P216 第一版正文'), 'P216d restore:"1" 正对照照常退回第 1 版', restoreOk.text.slice(0, 160))
 
+// [local-patch 2026-12-14 P217] dream 面板的 page / id 收到布尔与数组时按形状拒绝，不再被 Number()/String() 当成合法页码或编号。
+const dreamPageBool = await call('memory_admin', { action: 'dream', page: true })
+ok(
+  !dreamPageBool.ok && dreamPageBool.text.includes('page 要给成数字') && dreamPageBool.text.includes('boolean'),
+  'P217a dream page:true 要说形状，不许被当成第 1 页',
+  dreamPageBool.text.slice(0, 240),
+)
+const dreamPageArr = await call('memory_admin', { action: 'dream', page: ['2'] })
+ok(!dreamPageArr.ok && dreamPageArr.text.includes('page 要给成数字') && dreamPageArr.text.includes('数组'), 'P217b dream page:["2"] 说数组形状', dreamPageArr.text.slice(0, 240))
+const dreamIdBool = await call('memory_admin', { action: 'dream', id: true })
+ok(!dreamIdBool.ok && dreamIdBool.text.includes('id 要给成') && dreamIdBool.text.includes('boolean'), 'P217c dream id:true 要说形状，不许当成编号', dreamIdBool.text.slice(0, 240))
+const dreamIdArr = await call('memory_admin', { action: 'dream', id: ['r1'] })
+ok(!dreamIdArr.ok && dreamIdArr.text.includes('id 要给成') && dreamIdArr.text.includes('数组'), 'P217d dream id:["r1"] 说数组形状', dreamIdArr.text.slice(0, 240))
+const dreamPageOk = await call('memory_admin', { action: 'dream', page: '2' })
+ok(!dreamPageOk.text.includes('要给成数字'), 'P217e page:"2" 正对照：数字字符串照常', dreamPageOk.text.slice(0, 160))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
