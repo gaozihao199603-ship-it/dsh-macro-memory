@@ -956,6 +956,37 @@ ok(
   p240Plain.text.slice(0, 220),
 )
 
+// [local-patch 2026-12-14 P241] memory_search 的布尔开关以前 String() 一切：[false] 变 "false" 真生效，
+// {x:1} 被印成「[object Object]」。只认布尔值和明确词串，其它形状入口拒绝。
+const p241Seed = await call('memory_remember', { content: 'P241 布尔开关形状测试', project: 'shape241', importance: 2, keywords: ['p241bool'] })
+ok(p241Seed.ok, 'P241 前置：写入布尔开关正对照记忆', p241Seed.text.slice(0, 160))
+for (const [suffix, args, field, shape] of [
+  ['a', { query: 'p241bool', expand: [false] }, 'expand', '数组'],
+  ['b', { query: 'p241bool', rrf: ['no'] }, 'rrf', '数组'],
+  ['c', { query: 'p241bool', abstract: { x: 1 } }, 'abstract', 'object'],
+  ['d', { query: 'p241bool', entity: ['true'] }, 'entity', '数组'],
+  ['e', { query: 'p241bool', explain: 1 }, 'explain', 'number'],
+]) {
+  const r = await call('memory_search', args)
+  ok(
+    !r.ok && r.text.includes(`${field} 要给成布尔值`) && r.text.includes(shape) && r.text.includes('一条都没查') && !r.text.includes('处理了') && !r.text.includes('[object Object]'),
+    `P241${suffix} ${field} 给${shape}要在入口按形状拒绝，不许 String() 成词生效`,
+    r.text.slice(0, 260),
+  )
+}
+const p241Word = await call('memory_search', { query: 'p241bool', rrf: 'no' })
+ok(
+  p241Word.ok && p241Word.text.includes('rrf 给的是「no」，按 false 处理了') && p241Word.text.includes('P241 布尔开关形状测试'),
+  'P241f 明确词串 rrf:"no" 仍按 false 处理（正对照）',
+  p241Word.text.slice(-300),
+)
+const p241Bool = await call('memory_search', { query: 'p241bool', expand: false })
+ok(
+  p241Bool.ok && p241Bool.text.includes('P241 布尔开关形状测试') && !p241Bool.text.includes('要给成布尔值'),
+  'P241g 真布尔 expand:false 照常放行（正对照）',
+  p241Bool.text.slice(-260),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

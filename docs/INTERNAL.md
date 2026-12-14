@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P241 · 布尔开关被 String() 成词、数组和对象静默生效（2026-12-14）
+- 病：`memory_search` 的 `expand` / `dedupe` / `rrf` / `band_keep` / `pack` / `explain` / `abstract` / `entity` / `dynamic_hops` 走 `normalizeBoolArgs` 时对任意值先 `String()`：`expand:[false]` 变 `"false"` 真关掉扩散，`rrf:["no"]`、`explain:[0]` 同样生效，回执还把它写成字符串词；`abstract:{x:1}` 则印出 `[object Object]`。
+- 改法（标 `[local-patch 2026-12-14 P241]`）：`lib/macro/defs/search.js` 的 `normalizeBoolArgs` 跳过 `null`，只放行布尔值与字符串；其它形状在入口抛「`${key} 要给成布尔值（true / false，或 true/false/yes/no/on/off 词），你给的是 ${shapeOf(next[key])}——这跟「没给」不是一回事，这次一条都没查。`」；含糊字符串仍按 P183 默认并说明。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P241 前置及 P241a–g（230→238）：`expand:[false]`、`rrf:["no"]`、`abstract:{x:1}`、`entity:["true"]`、`explain:1` 都按形状拒绝且不出现「处理了」「[object Object]」；`rrf:"no"` 与 `expand:false` 两个正对照照常。
+- 红证：stash `lib/macro/defs/search.js` → P241a–e 五红（旧代码接受坏形状继续查），恢复后 238/238。
+- 读数：209 支 / **8,382 条断言**。
 ## P240 · list 在 query 形状校验前早退，非字符串 query 被静默忽略（2026-12-14）
 - 病：`memory_search({mode:"list", query:5})`、`query:true`、`query:["x"]`、`query:{x:1}` 都直接返回整页列表，既不报 `query` 形状错，也不说明过滤没生效——列表分支用 `typeof args.query === 'string' ? … : ''` 把非字符串当「没给」，而真正的形状校验在 `runSearchCore` 里，列表模式根本走不到。
 - 改法（标 `[local-patch 2026-12-14 P240]`）：`lib/macro/defs/search.js` 的 list 分支在取 query 前先判 `args.query !== undefined && args.query !== null && typeof args.query !== 'string'`，用 `shapeArgError('memory_search', 'query', args.query, '一条都没列')` 拒绝；字符串 query 仍走原「按条件浏览，不跑关键词排序」冲突提示，没给 query 的列表照常。
