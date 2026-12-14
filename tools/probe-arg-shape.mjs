@@ -1602,6 +1602,41 @@ ok(
   'P278g budgetOf "120.5" 数字字符串同样说明取整', JSON.stringify(p278Str),
 )
 
+// [local-patch 2026-12-15 P279] context 同时带小数又越界时，旧说明只提「零头不算」，
+// 会让 4.5→3 看起来像丢零头得到的 4；-0.5 也只说零头、不说负数。
+const p279Search = (context) => call('memory_search', {
+  query: 'P278 长正文预算小数测试', mode: 'local', context, k: 3,
+})
+const p279a = await p279Search(4.5)
+ok(
+  p279a.ok && p279a.text.includes('context 给的是「4.5」') && p279a.text.includes('只认整数') &&
+    p279a.text.includes('最多铺 3 条') && p279a.text.includes('按 3 条算') && !p279a.text.includes('按 4 条算'),
+  'P279a context:4.5 要同时说明取整与封顶 3 条', p279a.text.slice(-560),
+)
+const p279b = await p279Search(-0.5)
+ok(
+  p279b.ok && p279b.text.includes('context 给的是「-0.5」') && p279b.text.includes('是负数') &&
+    p279b.text.includes('只认整数') && p279b.text.includes('按 0 条算'),
+  'P279b context:-0.5 要同时说明负数与取整', p279b.text.slice(-560),
+)
+const p279c = await p279Search(2.5)
+ok(
+  p279c.ok && p279c.text.includes('邻居只能整条数') && p279c.text.includes('按 2 条算（零头不算）') &&
+    !p279c.text.includes('最多铺'),
+  'P279c context:2.5 原有单条件说明不变（正对照）', p279c.text.slice(-560),
+)
+const p279d = await p279Search(5)
+ok(
+  p279d.ok && p279d.text.includes('最多铺 3 条') && p279d.text.includes('按 3 条算') &&
+    !p279d.text.includes('只认整数'),
+  'P279d context:5 原有封顶说明不变（正对照）', p279d.text.slice(-560),
+)
+const p279e = await p279Search(0)
+ok(
+  p279e.ok && !p279e.text.includes('context 给的是'),
+  'P279e context:0 不许多嘴（正对照）', p279e.text.slice(-560),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
