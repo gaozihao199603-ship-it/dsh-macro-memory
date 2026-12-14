@@ -514,6 +514,26 @@ ok(
 const dreamProjectOk = await call('memory_admin', { action: 'dream', project: 'p220' })
 ok(dreamProjectOk.ok && !dreamProjectOk.text.includes('要给成字符串'), 'P220c dream project:"p220" 正对照照常按项目筛', dreamProjectOk.text.slice(0, 160))
 
+// [local-patch 2026-12-14 P221] memory_remember 的 links 非数组时以前先写库再报「链接没生效」；
+// 与 update 的 P219 入口守卫统一：坏形状一条都不写。
+const recLinksStr = await call('memory_remember', { content: 'P221 不该被写进去的正文：形状标记甲', project: 'p221', keywords: ['p221'], importance: 2, links: 'bad' })
+ok(
+  !recLinksStr.ok && recLinksStr.text.includes('links 要给成数组') && recLinksStr.text.includes('string') && recLinksStr.text.includes('一条都没写'),
+  'P221a remember links:"bad" 按形状拒绝且一条都没写',
+  recLinksStr.text.slice(0, 240),
+)
+const recLinksNum = await call('memory_remember', { content: 'P221 不该被写进去的正文：形状标记乙', project: 'p221', keywords: ['p221'], importance: 2, links: 5 })
+ok(
+  !recLinksNum.ok && recLinksNum.text.includes('links 要给成数组') && recLinksNum.text.includes('number'),
+  'P221b remember links:5 说数字形状',
+  recLinksNum.text.slice(0, 240),
+)
+const recLinksAfter = await call('memory_search', { query: 'P221 不该被写进去的正文：形状标记', k: 3 })
+ok(!recLinksAfter.text.includes('不该被写进去的正文'), 'P221c 被拒的两次都没有落库', recLinksAfter.text.slice(0, 240))
+const recLinksArr = await call('memory_remember', { content: 'P221 数组空链接正对照：这段要照常写入', project: 'p221', keywords: ['p221'], importance: 2, links: [] })
+const recLinksOk = await call('memory_search', { query: 'P221 数组空链接正对照', k: 1 })
+ok(recLinksArr.ok && recLinksOk.text.includes('P221 数组空链接正对照'), 'P221d links:[] 数组正对照照常写入', recLinksArr.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

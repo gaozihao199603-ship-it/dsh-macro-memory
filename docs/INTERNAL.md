@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P221 · memory_remember 的 links 坏形状先写库再报错（2026-12-14）
+- 病：`memory_remember({…, links:"bad"})` 或 `links:5` 以前先把记忆写进库，到写完才由 `applyLinks` 回「links 给的不是数组（整份用法没生效）」；`memory_update` 已在 P219 入口先拒后写，同一字段两套口径会让调用方以为 remember 的链接已排队。
+- 改法：`lib/macro/defs/remember.js` 在 execute 入口（content/expires_hint 守卫之前）判 `args.links !== undefined && args.links !== null && !Array.isArray(args.links)`，抛 `memory_remember：links 要给成数组（邻居 id，或 {id, note} 对象），你给的是 ${shapeOf(args.links)}——这跟「没给 links」不是一回事，这次一条都没写。把 links 写成数组再调一次。`
+- 判据：`tools/probe-arg-shape.mjs` 156→160（P221a/b 字符串与数字说形状且一条没写；P221c 检索不到被拒正文；P221d 空数组正对照照常写入）。
+- 红证：stash `lib/macro/defs/remember.js` → 3 条红（P221a/b/c），恢复后 160/160。
+- 读数：209 支 / **8,296 条断言**。
+
 ## P220 · dream 的项目筛选被 String() 把数字和数组凑成项目名（2026-12-14）
 - 病：`memory_admin({action:'dream', project:5})` 经 `projectOf` 的 `String(raw).trim()` 变成「5」并真的按项目筛账，回执「按项目段「5」筛：0 条」；`project:['甲']` 被拍平成「甲」，看起来像这个项目没有账。
 - 改法：`lib/macro/defs/admin.js` 的 `projectOf(raw)` 在 undefined/null 之后先判 `typeof raw !== 'string'`，用 `shapeArgError('memory_admin','project',raw,'这次没有筛任何账')` 抛形状错误；空串与字符串照旧，超长/换行仍走原说明。
