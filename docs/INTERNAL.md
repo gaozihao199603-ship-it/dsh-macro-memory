@@ -1,4 +1,11 @@
 # 内部日志（INTERNAL）
+## P246 · remember 的 subcategory / goal 坏形状被静默丢掉（2026-12-14）
+- 病：`memory_remember({level:"project", subcategory:7, ...})`、`memory_remember({level:"topic", goal:true, ...})`、数组子类与数字目标句都回「✅ 记忆已写入」，但上游用 `typeof === 'string'` 判断后把字段丢掉，不落库也不提；调用方以为层专属字段已经写进去了。
+- 根因：`lib/macro/defs/remember.js:480-487` 的入口只有 content / links / expires_hint / scope / docId / docTitle / corrected / overwrite 守卫，没有 `subcategory` / `goal`；`vendor/meow-memory/lib/index.js:11742-11744` 对非字符串只回退空值，`:11759-11766` 的 dropped 说明也只覆盖字符串非空的情况。
+- 改法（标 `[local-patch 2026-12-14 P246]`）：按 P167 的 `shapeArgError` 口径，在写入前对 `subcategory` / `goal` 的非 `string` 值直接拒绝，说明字段、实际形状（number / boolean / 数组…）和「一条都没写」；合法字符串与其它参数原样透传。
+- 判据：`tools/probe-arg-shape.mjs` 末尾新增 P246a–f（261→267）：`subcategory:7` / `goal:true` 拒绝且回执说形状；随后 `memory_search` 查不到被拒内容；`subcategory:["ops"]` / `goal:12` 同样拒绝；字符串 `subcategory:"ops"` 正对照照常写入。
+- 红证：stash `lib/macro/defs/remember.js` → P246a–e 五红（旧代码把 7 / true / 数组 / 12 都当成功写入），恢复后 267/267。
+- 读数：209 支 / **8,411 条断言**。
 ## P245 · ingest 的 importance 越界被原样写进 JSONL，NaN 还说成 number（2026-12-14）
 - 病：`memory_admin({action:"ingest"})` 的 `guardIngest` 对 `importance` 只查 `typeof === 'number' && Number.isFinite(...)`，错误文案却写「importance 要给成数字（0–4）」；`99` / `-3` 一路通过并被 `appendIngest` 原样写进 JSONL，读取侧再夹到 0–4，写入值与图里值不一致。`NaN` 被 `shapeOf` 说成 `number`，看不出实际给了什么。
 - 根因：`lib/macro/defs/admin.js:265-271` 的守卫没有范围检查；`vendor/dsh-memory-nebula/lib/host/adapters/ingest.js:201` 写入时只做 `Number(raw.importance) || 0`，`:113` 读取时才夹取。

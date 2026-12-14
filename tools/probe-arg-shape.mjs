@@ -1120,6 +1120,76 @@ ok(
   p244LinkOut.text.slice(-320),
 )
 
+// [local-patch 2026-12-14 P246] remember 的 subcategory / goal 给非字符串时，
+// 上游用 typeof === 'string' 判断后静默丢掉，回执照说写入成功。
+const p246SubNum = await call('memory_remember', {
+  content: 'P246 甲：子类给数字不该写进去',
+  level: 'project',
+  project: 'shape246',
+  subcategory: 7,
+  keywords: ['p246unique'],
+  importance: 2,
+})
+ok(
+  !p246SubNum.ok && p246SubNum.text.includes('subcategory 要给成字符串') && p246SubNum.text.includes('number') && p246SubNum.text.includes('一条都没写'),
+  'P246a remember subcategory:7 要说形状且一条都没写',
+  p246SubNum.text.slice(0, 240),
+)
+const p246GoalBool = await call('memory_remember', {
+  content: 'P246 乙：目标句给布尔不该写进去',
+  level: 'topic',
+  project: 'shape246',
+  goal: true,
+  keywords: ['p246unique'],
+  importance: 2,
+})
+ok(
+  !p246GoalBool.ok && p246GoalBool.text.includes('goal 要给成字符串') && p246GoalBool.text.includes('boolean') && p246GoalBool.text.includes('一条都没写'),
+  'P246b remember goal:true 要说形状且一条都没写',
+  p246GoalBool.text.slice(0, 240),
+)
+const p246After = await call('memory_search', { query: 'p246unique', k: 3 })
+ok(
+  !p246After.text.includes('P246 甲：') && !p246After.text.includes('P246 乙：'),
+  'P246c 被拒的两条都没落库',
+  p246After.text.slice(0, 240),
+)
+const p246SubArr = await call('memory_remember', {
+  content: 'P246 丙：子类给数组',
+  level: 'project',
+  project: 'shape246',
+  subcategory: ['ops'],
+  keywords: ['p246c'],
+  importance: 2,
+})
+ok(
+  !p246SubArr.ok && p246SubArr.text.includes('subcategory 要给成字符串') && p246SubArr.text.includes('数组'),
+  'P246d remember subcategory:["ops"] 说数组形状',
+  p246SubArr.text.slice(0, 240),
+)
+const p246GoalNum = await call('memory_remember', {
+  content: 'P246 丁：目标句给数字',
+  level: 'topic',
+  project: 'shape246',
+  goal: 12,
+  keywords: ['p246d'],
+  importance: 2,
+})
+ok(
+  !p246GoalNum.ok && p246GoalNum.text.includes('goal 要给成字符串') && p246GoalNum.text.includes('number'),
+  'P246e remember goal:12 说数字形状',
+  p246GoalNum.text.slice(0, 240),
+)
+const p246Ok = await call('memory_remember', {
+  content: 'P246 正对照：子类和目标句都给字符串',
+  level: 'project',
+  project: 'shape246',
+  subcategory: 'ops',
+  keywords: ['p246ok'],
+  importance: 2,
+})
+ok(p246Ok.ok && p246Ok.text.includes('记忆已写入'), 'P246f 字符串 subcategory 正对照照常写入', p246Ok.text.slice(0, 200))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
