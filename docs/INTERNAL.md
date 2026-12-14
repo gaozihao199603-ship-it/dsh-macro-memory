@@ -1,6 +1,14 @@
 # 内部日志（INTERNAL）
 
 
+## P265 · audit 的 limit=1 把 high 密钥命中挤没（2026-12-15）
+- 病：`memory_audit({scope:"secret",limit:1})` 在 2006 条记忆（2000 条已扫、6 条未扫）且有 2 条密钥命中时，只回一条 low 的 `secret_scan_truncated`（未看 6 条），两条 high 的 `secret_in_memory` 都不见了；抬头还写「共 2 项，先列最重的 1 项」。
+- 根因：`lib/macro/defs/audit.js` 的 `capScopeFindings` 给未扫留一格后又补一条 `secret_hits_capped`，limit=1 时会返回 2 条 low 汇总（截断在前、命中未列在后），主执行最后 `findings.slice(0, limit)` 只留下截断，high 命中早在 cap 里就被 pop 掉。
+- 改法（[local-patch 2026-12-15 P265]）：`capScopeFindings` 在 `unseen > 0 && limit === 1` 时若还有命中，保留第一条命中（code/severity/suggestedArgs 不变），把「未扫 N 条、未列命中 M 条」并入它的 detail/evidence/verifyBy 并只返回这一条；没有命中时仍只回截断提示。其余 limit 路径不变。
+- 判据：`tools/probe-audit.mjs` 末尾新增 P265a–c（84→87）：a `limit=1` 时 findings 长度为 1、是 high 的 `secret_in_memory` 且仍指 `facthit0001`；b 同一条 evidence 带「未扫 6 条」「未列命中 1 条」，抬头是「共 1 项」且不再有「共 2 项」；c 只有一条命中时仍是 high 命中并注明「未扫 6 条」，不编造未列命中。红证先跑新断言得 3 FAIL（84 pass / 3 fail），改后 87/87 ALL PASS。
+- 读数：全量 **209 支 / 8,503 条断言**；verify 待本轮复核。
+
+
 ## P264 · why 的 limit=0 被默认 3 吞掉、limit>8 被静默压到 8（2026-12-15）
 - 病：`memory_admin({action:"why"})` 给 `limit:0` 时，抬头按 `limitOf` 说「一条都不列」，正文的 `### 同题冲突` 仍列 3 条；给 `limit:9/20/500` 时只列 8 条，没有任何上限说明。
 - 根因：`lib/macro/why.js` 的 `conflictRows` 用 `Math.max(1, Math.min(8, Number(limit) || CONFLICT_SHOW))`——`Number(0) || 3` 把 0 变回默认 3，8 是隐藏硬上限，`CONFLICT_SCAN=120` 的候选扫描上限也没在正文交代；即便把 0 照办，`buildWhy` 的 `conflicts.length === 0` 分支还会误说「没有发现同题冲突」。

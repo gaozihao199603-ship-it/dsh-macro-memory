@@ -781,5 +781,57 @@ const wsD = join(tmp, 'ws-draft')
   check('P87d 合法 limit 不许多话', !ok5.includes('不是数字') && !ok5.includes('按 5 项算'), ok5.split('\n').slice(-1)[0].slice(0, 100))
 }
 
+// ── 十一、limit=1 时命中和「没扫完」都得在（P265） ──────────────────────────
+// capScopeFindings 给「没扫完」留了一格，又给「命中太多」补一条，可最后主流程还要
+// slice(0, limit)。limit=1 时两条 low 汇总里只剩前一条，high 的密钥命中被挤没，
+// 回执却写「先列最重的 1 项」。这里钉住单条额度下高等级命中不能被吞，数字也不能丢。
+{
+  const ws265 = join(tmp, 'ws-p265')
+  mkdirSync(join(ws265, '.dsh-meow'), { recursive: true })
+  const { DatabaseSync } = await import('node:sqlite')
+  const db265 = new DatabaseSync(join(ws265, '.dsh-meow', 'memory.db'))
+  db265.exec('CREATE TABLE fact (id TEXT PRIMARY KEY, status TEXT, content TEXT, updated_at INTEGER, project TEXT)')
+  const ins265 = db265.prepare('INSERT INTO fact (id, status, content, updated_at, project) VALUES (?, ?, ?, ?, ?)')
+  db265.exec('BEGIN')
+  ins265.run('facthit0001', 'active', '第一条密钥：ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 9002, 'proj')
+  ins265.run('facthit0002', 'active', '第二条密钥：sk-proj-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 9001, 'proj')
+  for (let i = 0; i < 2004; i += 1) ins265.run(`factclean${String(i).padStart(4, '0')}`, 'active', '干净的正文', i, 'proj')
+  db265.exec('COMMIT')
+  db265.close()
+
+  const { audit } = cleanState()
+  const exec265 = { agent: { session: { header: { cwd: ws265 } } } }
+  const out265 = String(await audit.execute({ scope: 'secret', limit: 1 }, exec265))
+  const f265 = jsonOf(out265)?.findings ?? []
+  check(
+    'P265a limit=1 且有条目未扫时，先列高等级密钥命中而不是只留截断提示',
+    f265.length === 1 && f265[0]?.code === 'secret_in_memory' && f265[0]?.severity === 'high' && /facthit0001/.test(String(f265[0]?.evidence)),
+    JSON.stringify(f265.map((x) => `${x.severity}:${x.code}·${x.evidence}`)),
+  )
+  check(
+    'P265b 这一条同时交代未扫条数与未列命中条数',
+    /未扫 6 条/.test(String(f265[0]?.evidence)) &&
+      /未列命中 1 条/.test(String(f265[0]?.evidence)) &&
+      !out265.includes('共 2 项') &&
+      out265.includes('共 1 项'),
+    `${String(f265[0]?.evidence)}｜${out265.split('\n').find((x) => x.includes('只读诊断')) ?? ''}`,
+  )
+
+  const one = new DatabaseSync(join(ws265, '.dsh-meow', 'memory.db'))
+  one.prepare('UPDATE fact SET content = ? WHERE id = ?').run('干净的正文', 'facthit0002')
+  one.close()
+  const out265c = String(await audit.execute({ scope: 'secret', limit: 1 }, exec265))
+  const f265c = jsonOf(out265c)?.findings ?? []
+  check(
+    'P265c 只有一条命中时仍列高等级命中并注明未扫 6 条，不编造未列命中',
+    f265c.length === 1 &&
+      f265c[0]?.code === 'secret_in_memory' &&
+      f265c[0]?.severity === 'high' &&
+      /未扫 6 条/.test(String(f265c[0]?.evidence)) &&
+      !/未列命中/.test(String(f265c[0]?.evidence)),
+    JSON.stringify(f265c.map((x) => `${x.severity}:${x.code}·${x.evidence}`)),
+  )
+}
+
 console.log(`\n${pass} pass / ${fail} fail`)
 if (fail > 0) process.exitCode = 1
