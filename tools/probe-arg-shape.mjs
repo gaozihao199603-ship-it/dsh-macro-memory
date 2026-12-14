@@ -674,6 +674,55 @@ ok(p230Time.text.includes('createdAt 要给成时间') && p230Time.text.includes
 const p230Ok = await call('memory_admin', { action: 'ingest', provider: 'p230', items: [{ title: '甲', content: '乙', level: 'fact', keywords: ['k'], importance: 2, createdAt: '2026-12-14T00:00:00Z' }] })
 ok(!p230Ok.text.includes('要给成') && !p230Ok.text.includes('第 1 项'), 'P230e 合法形状的条目不被入口守卫拦（正对照）', p230Ok.text.slice(0, 220))
 
+// [local-patch 2026-12-14 P231] local 扩散的 limit/hops：坏形状以前原样递给星图、尾注照原样印；
+// 星图为空时还把「没算」说成「真的用了它」。用假 bridge 固定返回空图，不靠后台索引时机。
+const { createUnifiedTools } = await import(pathToFileURL(at('lib', 'macro', 'tools.js')).href)
+const runP231 = async (args) => {
+  const seen = []
+  const bridge = {
+    has: (n) => n === 'memory_search' || n === 'nebula_recall',
+    get: () => undefined,
+    names: () => ['memory_search', 'nebula_recall'],
+    awaitTool: async (n) => ({ name: n }),
+    call: async (name, callArgs) => {
+      seen.push({ name, args: callArgs })
+      return { entry: { name }, value: { hits: [{ id: 'm1', level: 'fact', content: 'P231 假记忆' }] }, text: '检索到 1 条记忆：\n- [m1] P231 假记忆' }
+    },
+    tryCall: async (name, callArgs) => {
+      seen.push({ name, args: callArgs })
+      return { entry: { name }, value: undefined, text: 'nebula_recall: 星图里还没有节点（图是空的），沿关联扩散这次没算。' }
+    },
+    promptDeclarations: () => [],
+  }
+  const tools = createUnifiedTools({ bridge, config: { toolWaitMs: 10, linkWaitMs: 10, flushThrottleMs: 0 } })
+  const tool = tools.find((t) => t.name === 'memory_search')
+  const text = String(await tool.execute({ query: 'P231', expand: true, ...args }, {}))
+  return { text, spread: seen.find((s) => s.name === 'nebula_recall')?.args }
+}
+const p231Limit = await runP231({ limit: true })
+ok(
+  p231Limit.spread?.limit === 5 && p231Limit.text.includes('limit 给的是 boolean，不是数字') && p231Limit.text.includes('按默认 5 算') && !p231Limit.text.includes('limit=true'),
+  'P231a limit:true 传给星图默认 5 并说清，不许印成 limit=true',
+  `${JSON.stringify(p231Limit.spread)} ${p231Limit.text.slice(-300)}`,
+)
+ok(
+  p231Limit.text.includes('星图现在是空的') && p231Limit.text.includes('没参与这次结果') && !p231Limit.text.includes('真的用了它'),
+  'P231b 星图为空时不许说「这次扩散真的用了它」',
+  p231Limit.text.slice(-300),
+)
+const p231Hops = await runP231({ hops: 'no' })
+ok(
+  p231Hops.spread?.hops === 2 && p231Hops.text.includes('hops 给的是「no」，不是数字') && p231Hops.text.includes('按默认 2 算') && !p231Hops.text.includes('hops=no'),
+  'P231c hops:"no" 传给星图默认 2 并说清，不许印成 hops=no',
+  `${JSON.stringify(p231Hops.spread)} ${p231Hops.text.slice(-300)}`,
+)
+const p231Good = await runP231({ limit: 7 })
+ok(
+  p231Good.spread?.limit === 7 && p231Good.text.includes('会用 limit=7') && p231Good.text.includes('没参与这次结果') && !p231Good.text.includes('真的用了它'),
+  'P231d 正常数字 limit=7 在空图时也不冒充真的用了',
+  `${JSON.stringify(p231Good.spread)} ${p231Good.text.slice(-300)}`,
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

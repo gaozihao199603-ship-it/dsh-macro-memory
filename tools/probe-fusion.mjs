@@ -3894,9 +3894,11 @@ try {
   // 0.2.133 起扩散默认开：同一句 limit 的说法必须跟着默认值走，不能说成「没用上」
   const aoLimitOn = String(await run('memory_search', { query: 'AG探针', limit: 20 }))
   check(
-    'AO6b 默认扩散下给了 limit：说清它这次真的被扩散用上了',
-    aoLimitOn.includes('这次扩散真的用了它') && !aoLimitOn.includes('这次没有扩散'),
-    aoLimitOn.slice(-140),
+    'AO6b 默认扩散下给了 limit：星图有结果就说真的用了，空图就说没参与（不许说没用上）',
+    !aoLimitOn.includes('这次没有扩散') &&
+      (aoLimitOn.includes('这次扩散真的用了它（limit=20）') ||
+        (aoLimitOn.includes('星图现在是空的') && aoLimitOn.includes('会用 limit=20') && aoLimitOn.includes('没参与这次结果'))),
+    aoLimitOn.slice(-300),
   )
   const aoWeight = String(await run('memory_search', { query: 'AG探针', min_weight: 0.3 }))
   check(

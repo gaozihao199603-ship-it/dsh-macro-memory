@@ -5015,9 +5015,10 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     'defs/search.js',
   )
   check(
-    'lim: 扩散用的是 args 原值（limit=0 也照递），不是悄悄换回默认',
-    searchSrc65.includes('const spreadLimit = args.limit ?? 5') &&
-      searchSrc65.includes('const spreadHops = args.hops ?? 2') &&
+    'lim: 扩散用的是规范后的值（合法数字含 limit=0 原值照递，坏形状按默认并说明）',
+    searchSrc65.includes('const spreadLimit = spreadLimitPick.value') &&
+      searchSrc65.includes('const spreadHops = spreadHopsPick.value') &&
+      /function spreadNumArg[\s\S]{0,900}?return \{ value: raw, note: '' \}/.test(searchSrc65) &&
       searchSrc65.includes('limit: spreadLimit, hops: spreadHops') &&
       /if \(spread\.entry\) flags\.spread = true/.test(searchSrc65),
     'defs/search.js',
