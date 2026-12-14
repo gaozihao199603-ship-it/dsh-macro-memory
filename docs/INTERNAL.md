@@ -1,4 +1,10 @@
 # 内部日志（INTERNAL）
+## P230 · 外部推入的条目字段被静默强转成字符串或数字（2026-12-14）
+- 病：`memory_admin {action:"ingest"}` 只检查 items 是对象数组；条目内部的 `title:123`、`level:5`、`status:true`、`keywords:[5,"文"]` 被适配器 `String()` 写成 "123" / "5" / "true" / ["5","文"]，`importance:"high"` 和 `createdAt:"明天"` 被 `Number()` 静默变成 0，回执只说「已推入 N 条」。
+- 改法（标 `[local-patch 2026-12-14 P230]`）：`lib/macro/defs/admin.js` 的 `guardIngest` 在推进星图前逐条逐字段按 schema 验形状——`uid/title/content/level/project/status/ws/workspace/wsPath/sessionId/subcategory/goal` 必须字符串；`keywords` 必须字符串数组且逐项点名非字符串；`importance` 必须有限数字；`createdAt/updatedAt/accessedAt` 必须为有限数字时间戳或可解析的日期字符串；任一不合就整批拒绝并说「这批一条都没推进去」，合法条目照常。
+- 判据：`tools/probe-arg-shape.mjs` 187→192（P230a title 数字、P230b keywords 混数字、P230c importance 字符串、P230d createdAt 非法字符串；P230e 合法形状正对照）。
+- 红证：stash `lib/macro/defs/admin.js` → P230a–d 四红，恢复后 192/192。
+- 读数：209 支 / **8,330 条断言**。
 ## P229 · 正文更新被拦时可见范围却已经改了（2026-12-14）
 - 病：`memory_update({id, scope:'private', content:'短'})` 先把 `mem_owner.scope` 改成 private，再走 `shrinkGuard`；正文被拦下回执写「这次没改」，但别的 agent 已经读不到这条。`status:'active', scope:'private'` 同状态分支也只回「status 已经是 active」，scope 已悄悄变。
 - 改法（标 `[local-patch 2026-12-14 P229]`）：在 `lib/macro/defs/update.js` 把 scope 的 `store.record` 与 private 历史清理封装进 `commitScope`，正文校验与 `flow.call` 都通过（`main.value.ok !== false` 且不是「这次没改 / 但没写进库」）后才执行；scope-only 校验完即提交；同状态 + scope 时只改 scope 并明说 status 没动。

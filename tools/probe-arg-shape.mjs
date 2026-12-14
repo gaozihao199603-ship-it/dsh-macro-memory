@@ -662,6 +662,18 @@ const p229same = await call('memory_update', { id: p229id2, status: 'active', sc
 const p229readB3 = String((await eng.call('memory_read', { id: p229id2 }, p229execB))?.text ?? '')
 ok(p229same.text.includes('只改了可见范围') && p229readB3.includes('另一个 agent 的 private'), 'P229c 同状态加 scope 时仍真的改了可见范围', `${p229same.text.slice(0, 180)} / ${p229readB3.slice(0, 120)}`)
 
+// [local-patch 2026-12-14 P230] ingest 条目内部字段以前被 String()/Number() 静默强转：title:123 写成 "123"、importance:"high" 变 0
+const p230Title = await call('memory_admin', { action: 'ingest', provider: 'p230', items: [{ title: 123, content: '甲' }] })
+ok(p230Title.text.includes('items 第 1 项') && p230Title.text.includes('title 要给成字符串') && p230Title.text.includes('number') && p230Title.text.includes('一条都没推进去'), 'P230a ingest 的 title:123 要说形状、不许写成 "123"', p230Title.text.slice(0, 260))
+const p230Kw = await call('memory_admin', { action: 'ingest', provider: 'p230', items: [{ content: '甲' }, { content: '乙', keywords: [5, '文'] }] })
+ok(p230Kw.text.includes('items 第 2 项') && p230Kw.text.includes('keywords 第 1 个不是字符串') && p230Kw.text.includes('number') && p230Kw.text.includes('一条都没推进去'), 'P230b ingest 的 keywords 混数字要指出来', p230Kw.text.slice(0, 280))
+const p230Imp = await call('memory_admin', { action: 'ingest', provider: 'p230', items: [{ content: '甲', importance: 'high' }] })
+ok(p230Imp.text.includes('importance 要给成数字') && p230Imp.text.includes('string') && p230Imp.text.includes('一条都没推进去'), 'P230c importance:"high" 不许悄悄变 0', p230Imp.text.slice(0, 260))
+const p230Time = await call('memory_admin', { action: 'ingest', provider: 'p230', items: [{ content: '甲', createdAt: '明天' }] })
+ok(p230Time.text.includes('createdAt 要给成时间') && p230Time.text.includes('明天') && p230Time.text.includes('一条都没推进去'), 'P230d createdAt:"明天" 不许悄悄变 0', p230Time.text.slice(0, 260))
+const p230Ok = await call('memory_admin', { action: 'ingest', provider: 'p230', items: [{ title: '甲', content: '乙', level: 'fact', keywords: ['k'], importance: 2, createdAt: '2026-12-14T00:00:00Z' }] })
+ok(!p230Ok.text.includes('要给成') && !p230Ok.text.includes('第 1 项'), 'P230e 合法形状的条目不被入口守卫拦（正对照）', p230Ok.text.slice(0, 220))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
