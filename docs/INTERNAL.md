@@ -1,5 +1,14 @@
 # 内部日志（INTERNAL）
 
+## P254 · fixDebt 早退吞掉多余参数与坏形状 note（2026-12-15）
+
+- 病：`memory_link({action:"fixDebt", a, b, pairs, note, maxHops})` 回「待补连线：0 条，没有死链要修。」，五个参数一字不提；`fixDebt` 的 `note:true` 或 `unlink` 的 `note:true` 也无任何提醒。
+- 根因：`lib/macro/defs/link.js` 的 execute 在 `act0.name === "fixDebt"` 时直接 `return runFixDebt(flow, exec)`，绕过 `linkNotes`；`linkNotes` 又把 fixDebt 排除在 `maxHops` 提醒外，且 `note` 只在非空字符串时才提醒未保存。
+- 改法（标 `[local-patch 2026-12-15 P254]`）：fixDebt 分支先取回执再拼 `linkNotes("fixDebt", args)`；`linkNotes` 对 fixDebt 的 a/b 说明「它扫的是整个待补队列，不是某一对」；`maxHops` 提醒不再排除 fixDebt；非 link/mute 动作上任何非空值（含布尔/数组/对象）的 `note` 都提示不会保存，空字符串仍不啰嗦。
+- 判据：`tools/probe-arg-shape.mjs` 在 P253d 后加 P254a–d（290→294）：fixDebt 同时带五项多余参数逐项说明且保留队列回执；fixDebt 的 `note:true` 要提示；干净的 fixDebt 不多话（正对照）；unlink 的 `note:true` 也要提示。
+- 红证：`git stash push -- lib/macro/defs/link.js` → P254a/b/d 三红（P254c 仍过），恢复后 294/294。
+- 读数：209 支 / **8,446 条断言**。
+
 ## P253 · maxHops 坏形状被 String() 印成 [object Object] / 3 / true（2026-12-15）
 
 - 病：`memory_link({action:"path", ..., maxHops:{}})` 回「maxHops 给的是「[object Object]」…」；`["3"]` 回「给的是「3」」；`true` 回「给的是「true」」；`[]` 回「给的是「」」——看着像另一个合法值，实际都被按默认 6 跳算。

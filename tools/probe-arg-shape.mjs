@@ -305,6 +305,30 @@ ok(hopsBool.text.includes('maxHops 给的是 boolean') && hopsBool.text.includes
 const hopsEmpty = await call('memory_link', { action: 'path', a: id, b: topicId, maxHops: [] })
 ok(hopsEmpty.text.includes('maxHops 给的是 数组（）') && hopsEmpty.text.includes('默认 6 跳'), 'P253d maxHops 给空数组说空数组', hopsEmpty.text.slice(-240))
 
+// [local-patch 2026-12-15 P254] fixDebt 早退绕过 linkNotes：多余参数全被静默吞掉，note 形状也没提示。
+const fixDebtExtra = await call('memory_link', { action: 'fixDebt', a: id, b: topicId, pairs: [[id, topicId]], note: '理由', maxHops: 4 })
+ok(
+  (fixDebtExtra.text.includes('待补连线：0 条') || fixDebtExtra.text.includes('死链二次 pass')) &&
+    fixDebtExtra.text.includes('fixDebt 不用 a / b') &&
+    fixDebtExtra.text.includes('maxHops 只在 path 这个动作生效（这次是 fixDebt）') &&
+    fixDebtExtra.text.includes('note 只有 link / mute 会存下来（这次是 fixDebt）') &&
+    fixDebtExtra.text.includes('pairs 只在 mute 生效（这次是 fixDebt）'),
+  'P254a fixDebt 的多余参数逐项说明没用上',
+  fixDebtExtra.text.slice(-420),
+)
+const fixDebtNoteShape = await call('memory_link', { action: 'fixDebt', note: true })
+ok(fixDebtNoteShape.text.includes('note 只有 link / mute 会存下来（这次是 fixDebt）'), 'P254b fixDebt 给非字符串 note 也要提醒不存', fixDebtNoteShape.text.slice(-220))
+const fixDebtPlain = await call('memory_link', { action: 'fixDebt' })
+ok(
+  (fixDebtPlain.text.includes('待补连线：0 条') || fixDebtPlain.text.includes('死链二次 pass')) &&
+    !fixDebtPlain.text.includes('没用上') &&
+    !fixDebtPlain.text.includes('只有 link / mute'),
+  'P254c 干净 fixDebt 不多话（正对照）',
+  fixDebtPlain.text.slice(-200),
+)
+const unlinkBadNote = await call('memory_link', { action: 'unlink', a: id, b: topicId, note: true })
+ok(unlinkBadNote.text.includes('note 只有 link / mute 会存下来（这次是 unlink）'), 'P254d unlink 给非字符串 note 也要提醒不存', unlinkBadNote.text.slice(-220))
+
 // [local-patch 2026-12-14 P201] scope 拼错一个字母，以前静默退回 workspace 照写，回执不提。
 const scopeTypo = await call('memory_remember', { content: 'P201 拼错 scope 的一条', project: 'p201', keywords: ['甲'], importance: 2, scope: 'privet' })
 ok(scopeTypo.text.includes('scope 只认 private') && scopeTypo.text.includes('这次没写'), 'P201a scope 拼错要拒绝且说清没写', scopeTypo.text.slice(0, 260))
