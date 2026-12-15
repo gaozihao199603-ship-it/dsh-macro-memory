@@ -13327,10 +13327,10 @@ function updateTool(dir) {
       const hiddenSet = hiddenOf(exec);
       const writable = matches.filter((m) => !isHidden(hiddenSet, m.row.id));
       if (matches.length > 0 && writable.length === 0) {
-        return { ok: false, id, level: "", changed: [], dropped: [], note: `更新失败：这条（${String(matches[0].row.id).slice(0, 8)}）是另一个 agent 的 private 记忆，不给你改。private 只对写它的那个 agent 开放；确实要共享，让写它的 agent 把 scope 改成 workspace，或者你自己另写一条。` };
+        return { ok: false, id, level: "", changed: [], dropped: [], note: `更新失败：这条（${uniqueShortId(db, matches[0].level, matches[0].row.id)}）是另一个 agent 的 private 记忆，不给你改。private 只对写它的那个 agent 开放；确实要共享，让写它的 agent 把 scope 改成 workspace，或者你自己另写一条。` };
       }
       if (writable.length > 1) {
-        const list = writable.map((m) => `${m.level}:${m.row.id.slice(0, 8)} ${m.row.title || m.row.content.slice(0, 40)}`).join("\uFF1B");
+        const list = writable.map((m) => `${m.level}:${uniqueShortId(db, m.level, m.row.id)} ${m.row.title || m.row.content.slice(0, 40)}`).join("\uFF1B");
         throw new Error(`memory_update: \u77ED id "${id}" \u547D\u4E2D ${writable.length} \u6761\uFF08${list}\uFF09\uFF0C\u8BF7\u6539\u7528\u5B8C\u6574 id`);
       }
       const found = writable[0];
@@ -13375,11 +13375,12 @@ function updateTool(dir) {
           + `要改就带上 ${String(found.level)} 层支持的字段再调一次——这不是「已经更新好了」。`;
       } else {
         ok = db.update(found.level, found.row.id, patch) === true;
+        const foundShort = uniqueShortId(db, found.level, found.row.id);
         note = ok
           ? (dropped.length > 0
-            ? `✅ 已更新（${found.level} ${String(found.row.id).slice(0, 8)}）：${changed.join(" / ")}。但这几个字段没生效：${dropped.join("；")}——这是「部分生效」，不是全部。`
-            : `✅ 已更新（${found.level} ${String(found.row.id).slice(0, 8)}）：${changed.join(" / ")}。`)
-          : `找到了这条记忆，但没写进库（${found.level} ${String(found.row.id).slice(0, 8)}）：可能是这行刚被合并/归档，也可能是库被锁住了。稍后再试一次，或先用 memory_read 确认它还在。`;
+            ? `✅ 已更新（${found.level} ${foundShort}）：${changed.join(" / ")}。但这几个字段没生效：${dropped.join("；")}——这是「部分生效」，不是全部。`
+            : `✅ 已更新（${found.level} ${foundShort}）：${changed.join(" / ")}。`)
+          : `找到了这条记忆，但没写进库（${found.level} ${foundShort}）：可能是这行刚被合并/归档，也可能是库被锁住了。稍后再试一次，或先用 memory_read 确认它还在。`;
       }
       if (ok) markWritten(workspace, sessionId ?? "unknown", [found.row.id], dir);
       // [0.2.137] 改内容和写新条目一样会让两个版本并排躺着。原来只有 remember 查冲突，

@@ -601,6 +601,42 @@ check(
   )
 }
 
+// ── P375：更新回执与歧义清单里的短 id 也要唯一，不能把同前缀两条印成同一个 ──
+{
+  const p375A = `0mp375aa-${'1'.repeat(32)}`
+  const p375B = `0mp375aa-${'2'.repeat(32)}`
+  for (const [id, n] of [[p375A, 1], [p375B, 2]]) {
+    db.insert({
+      id,
+      level: 'fact',
+      title: `P375 撞车条 ${n}`,
+      content: `P375 更新回执撞车测试正文 ${n}：两条同前缀但内容不同。`,
+      project: 'p375',
+      keywords: ['p375update'],
+      importance: 2,
+      status: 'active',
+      created_at: Date.parse(`2026-12-16T04:02:0${n}.000Z`),
+    })
+  }
+  const p375Upd = await eng.call('memory_update', { id: p375A, content: 'P375 更新后的正文。' }, as('claude'))
+  const p375UpdText = String(p375Upd?.text ?? '')
+  check(
+    'P375a memory_update 成功回执印唯短前缀（同 8 位前缀两条时不再印成歧义 id）',
+    p375UpdText.includes('✅ 已更新（fact 0mp375aa-1）') && !p375UpdText.includes('✅ 已更新（fact 0mp375aa）'),
+    p375UpdText.split('\n')[0]?.slice(0, 160) ?? '',
+  )
+  const p375Ambig = await eng
+    .call('memory_update', { id: '0mp375aa', content: 'P375 歧义更新。' }, as('claude'))
+    .catch((e) => ({ text: String(e?.message ?? e) }))
+  const p375AmbigText = String(p375Ambig?.text ?? '')
+  check(
+    'P375b memory_update 的歧义清单给两条不同可照抄的前缀，不再都印 fact:0mp375aa',
+    p375AmbigText.includes('fact:0mp375aa-1') && p375AmbigText.includes('fact:0mp375aa-2') &&
+      !p375AmbigText.includes('fact:0mp375aa P375'),
+    p375AmbigText.split('\n').find((l) => l.includes('memory_update'))?.slice(0, 200) ?? p375AmbigText.slice(0, 160),
+  )
+}
+
 // ── S7 归属账坏了也不挡写入 ─────────────────────────────────
 db.db.exec('DROP TABLE mem_owner')
 const stillWrites = await eng.call(

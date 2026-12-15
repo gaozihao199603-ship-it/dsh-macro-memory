@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P375 · memory_update 回执与歧义清单仍把 id 截成 8 位（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `memory_update` 在成功/部分成功/未写进库回执（:13380-13382）和 private 拒绝（:13330）里用 `row.id.slice(0, 8)`，歧义清单（:13333）也用 `row.id.slice(0, 8)`；同 8 位前缀两条同时存在时，回执与歧义清单都指不明。
+- 改法（[local-patch 2026-12-16 P375]）：四处改用 `uniqueShortId(db, level, id)`，同层内找最短唯一前缀；歧义清单的两条候选现在各印 `0mp375aa-1` / `0mp375aa-2`。
+- 判据：`tools/probe-share.mjs` S7 前新增 P375a–b（54→56）：成功回执印 `✅ 已更新（fact 0mp375aa-1）`；模糊 id 的歧义清单包含两条唯短前缀。修前 `.analysis/p375-share-red.log` 54 PASS / 2 FAIL；修后 `.analysis/p375-share-green.log` 56 PASS / 0 FAIL；相邻 `probe-merge` ALL PASS、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL；重跑 `tools/make-vendor-manifest.mjs` 更新 `vendor/VENDOR.json`。
+- 读数：`node tools/check-all.mjs --only=probe-share --update-baselines` 收敛（`.analysis/p375-baseline.log`），`probe-share` 54→56；总 **209 支 / 8,906 条断言**（0.69.0 基线 8,239，+667）。备份、同步与提交在收尾时补记。
+
 ## P374 · meow 合并回执仍把合并目标 id 截成 8 位（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js:11623` 的 `applyMerge` 返回句写 `${merged.id.slice(0, 8)}`，但紧邻注释（`:11625` 起）明确说明回执必须印完整 id、防止同 36 ms 窗口的 8 位前缀撞车；`memory_remember` 返回值虽带完整 `id: merged.id`，回执正文却让用户照抄一个可能歧义的前缀。
 - 改法（[local-patch 2026-12-16 P374]）：`applyMerge` 回执改为完整 `${merged.id}`；重新生成 `vendor/VENDOR.json` 记账。
