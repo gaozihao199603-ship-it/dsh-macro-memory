@@ -254,6 +254,40 @@ check(
   fracStr.adjustments.join('；'),
 )
 
+// ── 十一、P294：写回执要带 present，刚写的覆盖值不能标成「继承」 ──────────────────
+const wsPresentA = join(tmp, 'present-a-ws')
+mkdirSync(join(wsPresentA, dir), { recursive: true })
+const savedPresentA = Meow.writeRuntimeInjectBudget(wsPresentA, dir, { replay: 2300 }, { reason: 'P294：覆盖标签' })
+check(
+  'P294a 写预算的回执带 present 且含刚写入的 replay',
+  Array.isArray(savedPresentA.present) && savedPresentA.present.includes('replay'),
+  JSON.stringify(savedPresentA.present),
+)
+const setPresentA = Budget.setInjectionBudget({ workspace: wsPresentA, dir, inject: { replay: 2300 }, config })
+check(
+  'P294b 工具口写完后，刚写的 replay 标「覆盖」而不是「继承」',
+  setPresentA.body.includes('重放总上限（replay）：2300 字（覆盖）') && !setPresentA.body.includes('2300 字（继承）'),
+  setPresentA.body.split('\n').find((one) => one.includes('重放总上限')) ?? '',
+)
+const wsPresentB = join(tmp, 'present-b-ws')
+mkdirSync(join(wsPresentB, dir), { recursive: true })
+Meow.writeRuntimeInjectBudget(wsPresentB, dir, { initial: 3000 }, { reason: 'P294：先前覆盖' })
+const savedPresentB = Meow.writeRuntimeInjectBudget(wsPresentB, dir, { replay: 2400 }, { reason: 'P294：合并覆盖' })
+const setPresentB = Budget.setInjectionBudget({ workspace: wsPresentB, dir, inject: { replay: 2400 }, config })
+check(
+  'P294c 多次写入时 present 保留旧覆盖段并并入新段',
+  Array.isArray(savedPresentB.present) && savedPresentB.present.includes('initial') && savedPresentB.present.includes('replay') && setPresentB.body.includes('首轮总上限（initial）：3000 字（覆盖）') && setPresentB.body.includes('重放总上限（replay）：2400 字（覆盖）'),
+  JSON.stringify(savedPresentB.present),
+)
+const wsPresentC = join(tmp, 'present-c-ws')
+mkdirSync(join(wsPresentC, dir), { recursive: true })
+const cleanPresentPanel = Budget.readInjectionBudgetPanel({ workspace: wsPresentC, dir, config })
+check(
+  'P294d 正对照：没有覆盖文件时显示「生效」，不冒出「覆盖」',
+  cleanPresentPanel.body.includes('首轮总上限（initial）：4800 字（生效）') && !cleanPresentPanel.body.includes('（覆盖）'),
+  cleanPresentPanel.body.split('\n').find((one) => one.includes('首轮总上限')) ?? '',
+)
+
 console.log(`\n${fail === 0 ? 'ALL PASS' : `${fail} FAILURE(S)`} (${pass} pass, ${fail} fail)`)
 console.log(`临时目录：${tmp}`)
 process.exit(fail === 0 ? 0 : 1)

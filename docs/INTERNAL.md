@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P294 · 写预算的回执少了 present，刚写的覆盖段被标成「继承」（2026-12-15）
+- 病：`vendor/meow-memory/lib/index.js` 的 `writeRuntimeInjectBudget` 返回 `{ ...record, path, adjustments: norm.adjustments }`，没带 `present`；`lib/macro/injectbudget.js` 的 `budgetTable` 用 `Array.isArray(current?.present) ? current.present : []`，于是 `setInjectionBudget` 写完后紧接的面板把所有段都当未覆盖，刚写的 replay 2300 显示成「2300 字（继承）」。多次写入时旧覆盖段虽在 record 里，回执同样没有合并后的 present 清单。
+- 改法（[local-patch 2026-12-15 P294]）：`writeRuntimeInjectBudget` 合并旧文件 `current.present` 与本次 `norm.present` 为 `mergedPresent`，在回执里返回 `present: mergedPresent`；写盘内容、夹值与调整说明（含 P293 小数说明）都不变。
+- 判据：`tools/probe-inject-budget.mjs` 在 P293f 后新增 P294a–d（47→51）：a 原生回执的 present 含 replay；b 工具口写 replay 2300 后回执标「覆盖」且不标「继承」；c 先写 initial 3000 再写 replay 2400，present 保留两者且两行都标「覆盖」；d 无覆盖文件正对照 initial 4800「生效」且不冒出「覆盖」。修前 48 pass / 3 fail（a/b/c 红、d 绿），修后 51/0；撤掉 vendor 修复的红证日志 `.analysis/p294-injectbudget-red.log` 仍 3 红。总 **209 支 / 8,628 条断言**。
+
+
 ## P293 · 注入预算小数被静默取整，越界只报取整后的数（2026-12-15）
 - 病：`vendor/meow-memory/lib/index.js` 的 `normalizeInjectBudget` 对每个段用 `const whole = Math.round(n)`、`const clamped = Math.min(max, Math.max(min, whole))`：范围内小数（replay 2500.5）静默变成 2501 且 `adjustments` 为空；越界小数（written 50.5）先取整成 51，调整说明写成「written 从 51 夹到 300（允许 300–3000）」，看不到原值 50.5 和小数这回事。手改预算文件与工具写回执都走同一函数，只读面板也没提示「读入时夹过」。
 - 改法（[local-patch 2026-12-15 P293]）：在 `normalizeInjectBudget` 保留 `rawText`（字符串带「」、数字带前导空格）与 `fractional = !Number.isInteger(n)`；范围内小数说明「给的是 X，注入预算只认整数——四舍五入后按 N 算，不是你原样给的那个」；取整后仍越界时说明「四舍五入后是 N，又超出 min–max，这次按 clamped 算」；整数越界沿用原句。`INJECT_BUDGET_LIMITS`、夹值结果与写入文件格式不变。
