@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P301 · why 同题冲突漏掉多项目条目（2026-12-15）
+- 病：`lib/macro/why.js` 的 `conflictRows` 用 `projectKey(other.project) !== mineProject` 做整串等值比较；`project="a,b"` 与 `project="a"`、`" b , c "` 这类多项目写法共享项目却不算同项目，同题冲突提醒会漏掉。
+- 改法（[local-patch 2026-12-15 P301]）：引入 `splitProjectNames`，新增 `sameProject(a,b)`：两边拆成项目名数组，任意一边为空时只在两边都为空才算同项目；否则要求存在同名项目。`conflictRows` 过滤改用 `sameProject(other.project, row.project)`。
+- 判据：`tools/probe-arg-shape.mjs` 在 P284 后新增 P301a–d（`p301a001`–`p301a008`）：a 多项目目标应列共享 A/B 的 002/003/008，不含 004/006/007 且不说「没有发现同题冲突」；b 单项目 D 应列 `E, D` 的 006；c 全局空项目仍匹配空白项目 007；d 字面相同项目 008 仍命中 002。修前 a/b 红、c/d 绿（`.analysis/p301-arg-shape-before.log`），修后 ALL PASS 344；撤 `why.js` 修复红证 `.analysis/p301-arg-shape-red.log` 仍 2 红。
+- 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛 `probe-arg-shape` 340→344，总 **209 支 / 8,654 条断言**。
+
+
 ## P300 · 导出按项目过滤漏掉多项目条目（2026-12-15）
 - 病：`lib/macro/portability.js` 的 `collectEntries` 拿整串 `String(row.project ?? "") !== proj` 做等值比较；记忆的 `project` 支持「甲,乙」多项目写法，`bin/macro-memory.mjs export --project 甲` 会把 `project="甲,乙"` 与 `" 甲 , 乙 "` 的条目漏掉，导出的备份悄悄少一半。`exportMemories` 与 CLI 走同一过滤。
 - 改法（[local-patch 2026-12-15 P300]）：顶部引入 `splitProjectNames`；`collectEntries` 用 `new Set(splitProjectNames(proj))` 建请求项目集合，过滤改为 `splitProjectNames(row.project).some((one) => wantedProjects.has(one))`；请求里给多个项目名（如 `"甲, 乙"`）时取并集，空项目过滤与不存在的项目行为不变。

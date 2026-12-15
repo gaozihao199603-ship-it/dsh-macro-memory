@@ -1566,6 +1566,49 @@ ok(
   p284Six.text.slice(0, 260),
 )
 
+// [local-patch 2026-12-15 P301] 同题冲突比较项目时拿整串等值，多项目「a,b」与单项目「a」不算同项目。
+const p301Base = 'P301 潮汐观测记录：鲸鱼迁徙与海流温度变化，长期追踪珊瑚礁生长周期和鱼群活动规律。'
+const p301Rows = [
+  ['p301a001', 'p301pA,p301pB', '多项目目标'],
+  ['p301a002', 'p301pA', '只归A'],
+  ['p301a003', ' p301pB , p301pC ', '带空格的B和C'],
+  ['p301a004', 'p301pD', '只归D'],
+  ['p301a005', '', '全局目标'],
+  ['p301a006', 'p301pE, p301pD', 'E和D'],
+  ['p301a007', '   ', '空白项目'],
+  ['p301a008', 'p301pA', '只归A甲'],
+]
+for (const [id, project, tail] of p301Rows) {
+  p284Db.insert({ id, level: 'fact', content: `${p301Base} ${tail}`, project, importance: 2 })
+}
+const p301a = await call('memory_admin', { action: 'why', id: 'p301a001', limit: 20 })
+ok(
+  p301a.ok && p301a.text.includes('p301a002') && p301a.text.includes('p301a003') && p301a.text.includes('p301a008') &&
+    !p301a.text.includes('p301a004') && !p301a.text.includes('p301a006') && !p301a.text.includes('p301a007') &&
+    !p301a.text.includes('没有发现同题冲突'),
+  'P301a why 多项目目标应认共享 A 或 B 的同项目条目',
+  p301a.text.slice(-320),
+)
+const p301b = await call('memory_admin', { action: 'why', id: 'p301a004', limit: 20 })
+ok(
+  p301b.ok && p301b.text.includes('p301a006') && !p301b.text.includes('p301a002') && !p301b.text.includes('p301a003') &&
+    !p301b.text.includes('没有发现同题冲突'),
+  'P301b why 单项目 D 应认「E,D」里的 D',
+  p301b.text.slice(-320),
+)
+const p301c = await call('memory_admin', { action: 'why', id: 'p301a005', limit: 20 })
+ok(
+  p301c.ok && p301c.text.includes('p301a007') && !p301c.text.includes('p301a002') && !p301c.text.includes('没有发现同题冲突'),
+  'P301c why 全局条目仍与空白项目算同项目（旧口径正对照）',
+  p301c.text.slice(-320),
+)
+const p301d = await call('memory_admin', { action: 'why', id: 'p301a008', limit: 20 })
+ok(
+  p301d.ok && p301d.text.includes('p301a002') && !p301d.text.includes('没有发现同题冲突'),
+  'P301d why 字面相同项目仍命中（旧口径正对照）',
+  p301d.text.slice(-320),
+)
+
 // [local-patch 2026-12-15 P271] limitOf 曾把纯空白当 Number("   ")=0，回执还说「是你要求不列」。
 const { limitOf } = await import(pathToFileURL(at('lib', 'macro', 'panel.js')).href)
 const p271Blank = limitOf({ defaultLimit: 5 }, { limit: '   ' })
