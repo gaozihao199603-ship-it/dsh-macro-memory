@@ -156,6 +156,21 @@ check('边表是空的也不炸（只剩起点自己）', (() => { const nb = NS
     grab('repulse') === NS.FORCE_BASE.repulse && grab('springRest') === NS.FORCE_BASE.springRest && grab('clusterPull') === NS.FORCE_BASE.clusterPull && grab('damping') === NS.FORCE_BASE.damping,
     `lit=${grab('repulse')}/${grab('springRest')}/${grab('clusterPull')}/${grab('damping')}`,
   )
+
+  // ── P343：三维项目筛选与二维同键（projectPrimary 优先，旧图回退原始 project）──
+  const pm = typeof NS.projectMatchesFilter === 'function' ? NS.projectMatchesFilter : null
+  const pmMulti = pm ? pm({ project: 'Alpha,Gamma', projectPrimary: 'Alpha' }, new Set(['Alpha'])) : null
+  const pmRawOnly = pm ? pm({ project: 'Alpha,Gamma', projectPrimary: 'Alpha' }, new Set(['Alpha,Gamma'])) : null
+  const pmLegacy = pm ? pm({ project: 'Alpha', projectPrimary: null }, new Set(['Alpha'])) : null
+  check(
+    'P343a 3D 项目筛选按 projectPrimary（与 2D 同键）',
+    !!pm && pmMulti === true && pmRawOnly === false && pmLegacy === true,
+    `multi=${pmMulti} rawOnly=${pmRawOnly} legacy=${pmLegacy}`,
+  )
+  check(
+    'P343b space3d 的 visible() 走 projectMatchesFilter',
+    /if \(!projectMatchesFilter\(n, f\.projects\)\) return false/.test(spaceSrc),
+  )
 }
 
 // ── 2. space3d.js 的接线 ───────────────────────────────────────────────────

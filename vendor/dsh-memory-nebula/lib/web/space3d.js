@@ -196,6 +196,12 @@
     return (f - d) / (f - n)
   }
 
+  function projectMatchesFilter(node, projects) {
+    if (!projects) return true
+    const key = !node || node.projectPrimary == null ? String((node && node.project) || '') : String(node.projectPrimary)
+    return projects.has(key)
+  }
+
   function create(canvas, labelCanvas, opts) {
     opts = opts || {}
     // 三维一帧最多画这么多：再多就不是「星空」，是一团发光的雾，
@@ -813,7 +819,7 @@
       if (f.levels && !f.levels.has(n.level)) return false
       if (f.providers && !f.providers.has(n.provider || 'meow-memory')) return false
       // 项目筛选（画像里「只看这个项目」）：项目名空着的节点在项目口径里不属于任何项目。
-      if (f.projects && !f.projects.has(n.project || '')) return false
+      if (!projectMatchesFilter(n, f.projects)) return false
       if (f.minImp && (n.importance || 0) < f.minImp) return false
       return true
     }
@@ -1915,5 +1921,5 @@
     return api
   }
 
-  window.NebulaSpace = { create, LEVEL_COLOR, TYPE_COLOR, neighborhoodIds, forceParams, labelAlpha, FORCE_BASE }
+  window.NebulaSpace = { create, LEVEL_COLOR, TYPE_COLOR, neighborhoodIds, forceParams, labelAlpha, projectMatchesFilter, FORCE_BASE }
 })()

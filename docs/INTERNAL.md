@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P343 · 三维画布项目筛选仍拿原始 project 串（2026-12-16）
+- 病：`vendor/dsh-memory-nebula/lib/web/space3d.js` 的 `visible()` 写 `if (f.projects && !f.projects.has(n.project || '')) return false`；左栏项目轨和 2D `render.js` 都按 `projectPrimary` 归组，选 `Alpha` 时，原始项目 `Alpha,Gamma`、主项目 `Alpha` 的节点在 2D 可见、在 3D 消失。
+- 改法（[local-patch 2026-12-16 P343]）：新增纯函数 `projectMatchesFilter(node, projects)`，与 2D `projectLabelOf()` 同键：`projectPrimary` 非 `null` 用它，旧图回退原始 `project`；`visible()` 改调该函数并从 `window.NebulaSpace` 导出。
+- 判据：`tools/probe-nebula.mjs` 152→154（P343a 多项目节点按主项目命中、不再按原始串命中、旧图仍回退；P343b `visible()` 接线）。修前 `.analysis/p343-nebula-red.log` 152/154（两项均失败）；修后 `.analysis/p343-nebula-green.log` 154/154。`node build.mjs` 重跑、`check-client-bundle` ALL PASS（`lib/client.js` 归一化后内容与改动前相同，仓库 blob 未变）；`probe-hull` 21/21、`probe-nebula-routes` 4/4。
+- 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛，`probe-nebula` 152→154；总 **209 支 / 8,804 条断言**（0.69.0 基线 8,239，+565）。vendor 清单重记：`dsh-memory-nebula@1.11.79` 67 文件 / 1,540,336 B / `60d231f30f9aa07a`；`meow-memory@0.33.0` 47 文件 / 2,604,317 B / `0129b1e1041b0580`。备份、同步与提交在收尾时补记。
+
+
 ## P342 · 单一真源看板拿整串项目名当组名（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `truthSources()` 用 `n.project && !this.isGlobalProject(n.project) ? n.project : n.wsTitle || n.ws` 分组，多项目记忆 `Alpha,Gamma` 被看板显示成一个叫 `Alpha,Gamma` 的项目，`Alpha,全齐` 留下全局标记，单一真源的“项目组数”也随之虚高。
 - 改法（[local-patch 2026-12-16 P342]）：优先用节点已归一化的 `projectPrimary`（非空且非全局），否则从 `splitProjects(n.project, this.isGlobalProject)` 取第一个非全局成员；只有纯全局/无项目才回落到工作区名。

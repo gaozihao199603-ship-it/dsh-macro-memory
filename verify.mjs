@@ -10501,7 +10501,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     s3d.includes('function neighborhoodIds(edges, id, depth)') &&
       s3d.includes('function forceParams(ui)') &&
       s3d.includes('function labelAlpha(dist, near, far)') &&
-      s3d.includes('window.NebulaSpace = { create, LEVEL_COLOR, TYPE_COLOR, neighborhoodIds, forceParams, labelAlpha, FORCE_BASE }'),
+      s3d.includes('window.NebulaSpace = { create, LEVEL_COLOR, TYPE_COLOR, neighborhoodIds, forceParams, labelAlpha, projectMatchesFilter, FORCE_BASE }'),
   )
   check(
     'FR 收口: 局部图只在 visible() 里裁（检索、计数不走它，所以「看得见」和「算得到」不会打架）',
