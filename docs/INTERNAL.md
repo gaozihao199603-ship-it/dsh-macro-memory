@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P337 · 项目索引把全局标记当成项目名（2026-12-16）
+- 病：`lib/macro/projects.js:162` 的 `projectIndex` 对 `splitProjectNames(row?.project)` 直接写入 map，未跳过 `Meow.isGlobalProject(name)`；`projectIndexText` 于是把 `全局` / `global` / promptLang 自定义全局标记（如「全齐」）当成项目名，`memory_project(project="*")` 的「共 N 个项目名、M 条归属」与建议候选都把它们算进去。P324/P327/P328 已确定「全局不是项目名」。
+- 改法（[local-patch 2026-12-16 P337]）：`projects.js` 的 projectIndex 在拆分后过滤 `!Meow.isGlobalProject(name)`；未改计数、层级、样本与多项目每个真实项目各计一次的逻辑。
+- 判据：`tools/probe-project.mjs` 248→250，新增 P337a/b（临时 home 语言包把 `project.global` 设为「全齐」；夹具 `global`、`全齐`、`Alpha,全局`、`Alpha`、`Alpha,Gamma`）：P337a 要求索引名字只 `Alpha,Gamma`；P337b 要求文本「共 2 个项目名、4 条归属」且不含 `全局`/`global`/`全齐`，Alpha=3、Gamma=1。修前 `.analysis/p337-project-red.log` 2 FAIL（5 个项目名、7 条归属）；修后 `.analysis/p337-project-green.log` ALL PASS。相邻 `probe-project-scope` 13 passed、`probe-arg-shape` 350 passed、`probe-stats-cli` 26/26。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛，`probe-project` 248→250，总 **209 支 / 8,791 条断言**（0.69.0 基线 8,239，+552）。备份、同步与提交在收尾时补记。
+
+
 ## P336 · 快照切片与 hide 按整串比较 project，漏掉多项目与全局别名（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/share.js` 的 `hidesNode` 用 `String(node.project || '') === rule.value`，`buildShareSlice` 的项目范围也用 `String(n.project || '') === scope.value` 整串相等。多项目字段 `Alpha,Gamma`、夹带全局标记 `Alpha,global` / `Alpha,全齐` 会被项目范围漏掉；`hide=project:Alpha` 因此漏藏共享 Alpha 的条目（隐私边界漏）；`global`、`全局` 与 promptLang 自定义全局标记也互不相认。
 - 改法（[local-patch 2026-12-16 P336]）：`share.js` 从同包 `graph.js` 导入 `defaultIsGlobalProject, splitProjects`，新增 `nodeMatchesProject(nodeProject, target, isGlobalProject)`：按 `splitProjects` 拆成员，目标是全局标记时用 `names.some(isGlobalProject)`（各全局写法互认），否则小写相等。`hidesNode(node, rules, isGlobalProject)` 与 `buildShareSlice` 的范围选择改用它；`buildShareSlice` 优先用 `nebula.isGlobalProject`，没有时回退默认判断。只 import 同包 graph.js，符合热载副本禁止跨包 import 的约束。

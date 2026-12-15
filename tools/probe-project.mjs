@@ -1435,5 +1435,51 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws324, { recursive: true, force: true }) } catch {}
 }
 
+// ── [local-patch 2026-12-16 P337] 项目索引不把全局标记算成项目名 ──────────────
+{
+  const home337 = mkdtempSync(join(tmpdir(), 'probe-project-p337-home-'))
+  const ws337 = mkdtempSync(join(tmpdir(), 'probe-project-p337-ws-'))
+  mkdirSync(join(home337, 'prompts', 'p337'), { recursive: true })
+  const labels = readFileSync(join(root, 'vendor/meow-memory/lib/prompts/zh/labels.md'), 'utf8')
+  writeFileSync(
+    join(home337, 'prompts', 'p337', 'labels.md'),
+    labels.replace(/^- project\.global:.*$/m, '- project.global: 全齐'),
+    'utf8',
+  )
+  Meow.setActiveHomeDir(home337)
+  Meow.setPromptLang('p337')
+  const marker = Meow.globalProjectMarker()
+  const db337 = Meow.getDb(ws337, DIR)
+  for (const [id, project] of [
+    ['p337g', 'global'],
+    ['p337c', marker],
+    ['p337m', 'Alpha,全局'],
+    ['p337a', 'Alpha'],
+    ['p337mg', 'Alpha,Gamma'],
+  ]) {
+    db337.insert({ id, level: 'fact', project, content: `P337 ${id} 条目`, keywords: ['p337'], importance: 2 })
+  }
+  const idx337 = Projects.projectIndex({ workspace: ws337, dir: DIR })
+  const names337 = idx337.map((one) => one.name).sort()
+  const text337 = Projects.projectIndexText(idx337, { anchor: '' })
+  ok(
+    marker === '全齐' && JSON.stringify(names337) === JSON.stringify(['Alpha', 'Gamma']),
+    'P337a 项目索引只列真实项目，不列 全局 / global / 自定义全局标记',
+    `marker=${marker} names=${names337.join(',')}`,
+  )
+  const alpha = idx337.find((one) => one.name === 'Alpha')
+  const gamma = idx337.find((one) => one.name === 'Gamma')
+  ok(
+    alpha?.count === 3 && gamma?.count === 1 &&
+      text337.includes('共 2 个项目名、4 条归属') && !/全局|global|全齐/i.test(text337),
+    'P337b project="*" 文本与计数不展示全局标记，多项目真实成员仍各计一次',
+    `alpha=${alpha?.count} gamma=${gamma?.count} text=${text337.slice(0, 260)}`,
+  )
+  db337.close()
+  Meow.setPromptLang('zh')
+  try { rmSync(home337, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws337, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1
