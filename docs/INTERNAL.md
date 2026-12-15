@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P344 · why 同题冲突的全局标记互不相认（2026-12-16）
+- 病：`lib/macro/why.js` 的 `sameProject(a,b)` 用 `splitProjectNames` 拆名后只做字面成员比较与空数组等长判断；`project="global"` 与 `project="全局"`（或 promptLang 自定义 `project.global`，如「全齐」）虽同属引擎 `projectScopesMeet` 的全局口径，却互不相认，`memory_admin({action:"why"})` 的同题冲突列表会漏掉另一写法的同题条目。
+- 改法（[local-patch 2026-12-16 P344]）：拆名后先判断两侧是否「成员全是 `Meow.isGlobalProject`」；任一侧为纯全局时，仅两边都为纯全局才返回 true（普通项目与纯全局仍不混）。否则沿用原共享成员判断；空白归属仍只和空白成组（P301c），夹带全局标记的多项目仍按普通成员匹配（P344c）。
+- 判据：`tools/probe-arg-shape.mjs` 350→354（新增 P344a–d：global↔全局 双向、纯全局不混夹带 Alpha 的多项目、自定义 `全齐` 与 global/全局 同口径、Alpha 阴性对照）。修前 `.analysis/p344-arg-shape-red.log` 3 FAIL（P344a/b/d；P344c 通过）；修后 `.analysis/p344-arg-shape-green.log` 354 passed。相邻 `probe-fusion` ALL PASS、`probe-supersede` 37 passed、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛，`probe-arg-shape` 350→354；总 **209 支 / 8,808 条断言**（0.69.0 基线 8,239，+569）。备份、同步与提交在收尾时补记。
+
+
 ## P343 · 三维画布项目筛选仍拿原始 project 串（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/web/space3d.js` 的 `visible()` 写 `if (f.projects && !f.projects.has(n.project || '')) return false`；左栏项目轨和 2D `render.js` 都按 `projectPrimary` 归组，选 `Alpha` 时，原始项目 `Alpha,Gamma`、主项目 `Alpha` 的节点在 2D 可见、在 3D 消失。
 - 改法（[local-patch 2026-12-16 P343]）：新增纯函数 `projectMatchesFilter(node, projects)`，与 2D `projectLabelOf()` 同键：`projectPrimary` 非 `null` 用它，旧图回退原始 `project`；`visible()` 改调该函数并从 `window.NebulaSpace` 导出。

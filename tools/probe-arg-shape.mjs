@@ -1,6 +1,6 @@
 // [local-patch 2026-12-13 P149] id / project 收到数组、数字、对象时，以前一律说「不能为空」——
 // 调用方明明给了东西，回执却说没给。形状不对与没给要分开说。
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -1608,6 +1608,57 @@ ok(
   'P301d why 字面相同项目仍命中（旧口径正对照）',
   p301d.text.slice(-320),
 )
+
+// [local-patch 2026-12-16 P344] why 的同题冲突比较项目时只认字面成员：global 与 全局 互不相认，
+// 自定义 project.global 标记也不进同一个全局口径；普通项目与空白归属的既有判据保持不动。
+const p344Base = 'P344 海雾观测记录：潮位、盐度和浮游生物密度每天同一时刻采样，异常值写进航海日志。'
+const p344Rows = [
+  ['p344g001', 'global', '英文全局'],
+  ['p344g002', '全局', '中文全局'],
+  ['p344g003', 'Alpha', '普通项目'],
+  ['p344m001', 'Alpha,global', '带全球标记的甲'],
+  ['p344m002', 'Alpha', '甲项目'],
+  ['p344m003', 'Beta', '乙项目'],
+]
+for (const [id, project, tail] of p344Rows) {
+  p284Db.insert({ id, level: 'fact', content: `${p344Base} ${tail}`, project, importance: 2 })
+}
+const p344a = await call('memory_admin', { action: 'why', id: 'p344g001', limit: 20 })
+ok(
+  p344a.ok && p344a.text.includes('p344g002') && !p344a.text.includes('p344g003') && !p344a.text.includes('没有发现同题冲突'),
+  'P344a why global 与 全局 是同一个全局口径（不混普通项目）',
+  p344a.text.slice(-320),
+)
+const p344b = await call('memory_admin', { action: 'why', id: 'p344g002', limit: 20 })
+ok(
+  p344b.ok && p344b.text.includes('p344g001') && !p344b.text.includes('p344g003') && !p344b.text.includes('没有发现同题冲突'),
+  'P344b why 反向：全局 也能看到 global 的同题条目',
+  p344b.text.slice(-320),
+)
+const p344c = await call('memory_admin', { action: 'why', id: 'p344m001', limit: 20 })
+ok(
+  p344c.ok && p344c.text.includes('p344m002') && !p344c.text.includes('p344g002') && !p344c.text.includes('p344m003'),
+  'P344c why 夹带全局标记的多项目仍按共享普通项目匹配，不并入纯全局',
+  p344c.text.slice(-320),
+)
+mkdirSync(join(home, 'prompts', 'p344'), { recursive: true })
+writeFileSync(
+  join(home, 'prompts', 'p344', 'labels.md'),
+  readFileSync(at('vendor', 'meow-memory', 'lib', 'prompts', 'zh', 'labels.md'), 'utf8').replace('- project.global: 全局', '- project.global: 全齐'),
+)
+const p344OldLang = typeof Meow.getPromptLang === 'function' ? Meow.getPromptLang() : null
+try {
+  Meow.setPromptLang('p344')
+  p284Db.insert({ id: 'p344c001', level: 'fact', content: `${p344Base} 自定义全局`, project: '全齐', importance: 2 })
+  const p344d = await call('memory_admin', { action: 'why', id: 'p344c001', limit: 20 })
+  ok(
+    p344d.ok && p344d.text.includes('p344g001') && p344d.text.includes('p344g002') && !p344d.text.includes('p344g003'),
+    'P344d why 自定义全局标记 全齐 与 global/全局 同口径，不含 Alpha',
+    p344d.text.slice(-320),
+  )
+} finally {
+  if (p344OldLang !== null) Meow.setPromptLang(p344OldLang)
+}
 
 // [local-patch 2026-12-15 P271] limitOf 曾把纯空白当 Number("   ")=0，回执还说「是你要求不列」。
 const { limitOf } = await import(pathToFileURL(at('lib', 'macro', 'panel.js')).href)
