@@ -91,6 +91,17 @@ try {
     assert.match(gainPart, /不在你的可见范围/)
     assert.match(gainPart, /略去/)
   })
+
+  writeFileSync(
+    join(ws, '.dsh-meow', 'dream-debug.log'),
+    line + `[2026-12-13T09:40:02.000Z] hit-chain sid=sess-A textLen=10 hit=yes floor=0.2 gated=0 picks=ghost.id:10:full:0:fact drops=-\n`,
+    'utf8',
+  )
+  const dotBody = String(await adminOf().execute({ action: 'inject' }, adminExec(new Set(['ghost.id']))))
+  check('P385 隐藏 id 含正则元字符时也要照样遮掉，不能因转义失效漏出去', () => {
+    assert.ok(!dotBody.includes('ghost.id'), '带点的隐藏 id 漏出面板：' + dotBody.slice(0, 500))
+    assert.match(dotBody, /不在你的可见范围/)
+  })
 } finally {
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
 }

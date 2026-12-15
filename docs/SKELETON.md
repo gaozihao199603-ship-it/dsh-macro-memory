@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 178.3 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1208.9 KB |
+| `lib/macro` | 60 | 1208.8 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -72,7 +72,7 @@
 | `lib/macro/fusion.js` | 10.1 | `RRF_K:10` `graphNodesOf:29` `uidOf:65` `fuseRanked:85` `routeOf:156` `fusedText:173` |
 | `lib/macro/graphfilter.js` | 7.0 | `GRAPH_FILTER_KEYS:21` `GRAPH_LEVELS:24` `graphFiltersOf:38` `projectCoversAny:70` `filterGraphNodes:91` `graphFilterNote:137` |
 | `lib/macro/injectbudget.js` | 11.3 | `readInjectionBudgetPanel:78` `setInjectionBudget:131` `injectBudgetDreamReport:215` |
-| `lib/macro/injectledger.js` | 49.8 | `parseInjectLog:181` `readInjectPanel:339` |
+| `lib/macro/injectledger.js` | 49.7 | `parseInjectLog:181` `readInjectPanel:339` |
 | `lib/macro/ledgerroute.js` | 5.3 | `installLedgerRoute:73` |
 | `lib/macro/leverage.js` | 12.9 | `LEVERAGE_WINDOW_DEF:27` `leverageRows:60` `readLeveragePanel:150` |
 | `lib/macro/linkflow.js` | 31.2 | `LINK_NOTE:18` `LINKS_SCHEMA:21` `linkArgs:47` `normalizeLinks:83` `linkDropNote:93` `saysMissing:125` `LINK_AMBIGUOUS_LINE:138` `LINK_UNAVAILABLE_LINE:140` `LINK_MISSING_LINE:142` `LINK_HIDDEN_LINE:146` `FLUSH_LINKS_BUDGET_MS:156` `FLUSH_LINKS_LIMIT:157` `FLUSH_NOW_BUDGET_MS:158` `FLUSH_NOW_LIMIT:159` `POLL_STEP_MS:162` `createLinkFlow:169` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 893.3 |
+| `docs/CHANGELOG.md` | 893.6 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 306.8 |
+| `docs/EVAL-CLAIMS.md` | 307.2 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2422.6 |
+| `docs/INTERNAL.md` | 2424.3 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

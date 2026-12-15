@@ -1,6 +1,16 @@
 # 内部日志（INTERNAL）
 
 
+## P385 · 注入账本隐藏 id 转义串被旧补丁污染（2026-12-16）
+- 病：`lib/macro/injectledger.js:330` 的 `maskedHiddenIds` 用 `key.replace(/[.*+?^${}()|[\]\\]/g, replacement)` 转义正则元字符，但 replacement 实际是 `"\\export function readInjectPanel({ workspace, dir, limit = 12, config = {} } = {}) {"` 而不是预期的 `"\\
+## P384 ·"`——疑似旧补丁脚本在外层替换模板里把 `
+## P384 ·` 展开成了外层匹配文本。隐藏 id 含 `.` 等元字符时，转义结果变成一个不匹配原 id 的长正则，遮罩失效，注入账本把该隐藏 id 原样印出来。
+- 改法（[local-patch 2026-12-16 P385]）：`lib/macro/injectledger.js:330` 的替换参数改成函数 replacer `(ch) => "\\" + ch`，对每个正则元字符只补一个反斜杠，彻底避开替换串里的 `# 内部日志（INTERNAL）
+
+ 特殊语法。
+- 判据：`tools/probe-inject-hidden.mjs` 在 P355d 后新增 P385：向 `dream-debug.log` 追加含 `picks=ghost.id:10:full:0:fact` 的合法 hit-chain 行，以 `adminExec(new Set(["ghost.id"]))` 调 `memory_admin(action: "inject")`，要求面板含 `不在你的可见范围` 且不含 `ghost.id`。修前 `.analysis/p385-inject-red.log` EXIT=1（9 passed, 1 failed，带点隐藏 id 漏出）；修后 `.analysis/p385-inject-green.log` 10 passed, 0 failed；相邻 `probe-leverage` 24/24 ALL PASS、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-inject-hidden --update-baselines` 收敛（`.analysis/p385-baseline.log`），`probe-inject-hidden` 9→10；总 **209 支 / 8,922 条断言**（0.69.0 基线 8,239，+683）。备份、同步与提交在收尾时补记。
+
 ## P384 · 检索过期尾注仍按 12 位截断 id（2026-12-16）
 - 病：`lib/macro/defs/search.js:751-763` 的 `withExpiryFooter` 把 `flags.expiredHits` 里的记忆 id 固定 `.slice(0, 12)` 后再拼进「⏳ 过期提醒」；同 12 位前缀的两条会印成同一个 id，使用者照抄去查会撞歧义。`flags.expiredHits` 在 `:1060-1077` 由 `readExpiries` 的完整 id 生成，检索层 `execute` 里已有 `shorten = shortenerOf(exec, meowDir)`。
 - 改法（[local-patch 2026-12-16 P384]）：构造 `expiredHits` 时为每条算 `short = typeof shorten === 'function' ? shorten(one.id) : String(one.id).slice(0, 8)`，`withExpiryFooter` 改读 `h.short`，缺省回退 8 位而非 12 位。
