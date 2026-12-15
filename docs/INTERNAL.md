@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P305 · 自动取代只列/只处理前 3 条候选却不说明还有多少（2026-12-15）
+- 病：`lib/macro/supersede.js` 的 `conflictCandidatesOf` 与 `duplicateCandidatesOf` 默认 `max = SUPERSEDE_MAX`（3），`supersedeAdvice` 只拿到截断后的列表，不回传候选总数；`supersedeSuggestNote`/`supersedeApplyLead` 于是让「5 条冲突只列 3 条」「apply 只自动取代 3 条」看起来像全部，剩余候选没被列也没被提示。
+- 改法（[local-patch 2026-12-15 P305]）：`supersedeAdvice` 先用 `max: Math.max(hits.length, 1)` 取全量 `allConflicts`/`allDups`，展示与自动处理仍各取前 `SUPERSEDE_MAX` 条；用 `new Set([...allConflicts ids, ...allDups ids]).size - shown.length` 算出去重余量，并在返回数组上挂不可枚举 `candMeta = { hidden, conflictTotal, duplicateTotal }`。`supersedeSuggestNote` 与 `supersedeApplyLead` 在 `hidden > 0` 时补「- …还有 N 条同类候选没列（冲突候选共 C 条、重复候选共 D 条，这次只列了前 K 条）。」；suggest 另说其余没列条目这次没动，apply 另说它们没被自动取代。未截断时文案保持原样。
+- 判据：`tools/probe-supersede.mjs` 新增 P305a–d（33→37）：a 5 条冲突 suggest 须报还有 2 条没列且冲突总数 5；b 5 条冲突 apply 只更新 3 条且须说明还有 2 条未列、没被自动取代；c 2 条正对照全部列出且不出现「没列」；d 4 条冲突 + 4 条重复混合时去重后共 8 条、只列 6 条并报余量 2。修前 `.analysis/p305-supersede-red.log` 3 FAILED / 34 passed（a/b/d 红、c 绿）；修后 `.analysis/p305-supersede-green.log` 37 passed。
+- 读数：`node tools/check-all.mjs --only=probe-supersede --update-baselines` 收敛 `probe-supersede` 33→37，总 **209 支 / 8,671 条断言**。
+
+
 ## P304 · 现状串截断规矩/项目/待办后不说明还有多少没列（2026-12-15）
 - 病：`lib/macro/ambient.js` 的 `buildAmbient` 把规矩（默认 3 条、宽预算 6 条）、项目（默认 3 个、宽预算 5 个）和待办（默认 2 条、宽预算 4 条）按 caps 截断后，头部只报各层总数，不说明展示行省了多少条/个项目；注入的现状串会被误当成全部。
 - 改法（[local-patch 2026-12-15 P304]）：先算截断前并过滤空标题的 `ruleAll`/`allProjects`/`todoAll`，再取前 caps 条；`你的规矩` 与 `项目` 行尾在有余量时分别补「（共 N 条，另 M 条未列）」「（共 N 个项目，另 M 个未列）」，待办行把「M 条未列」与「M 条已过期，不再列」合并成「（另有 …）」说明；未截断的小库不误报。

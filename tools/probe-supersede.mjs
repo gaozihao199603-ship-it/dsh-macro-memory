@@ -385,6 +385,54 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
 }
 
+// ── P305：自动取代/建议只列前 3 条时必须说明还有多少同类候选没列 ───────────────
+{
+  const many = [0, 2, 3, 4, 5].map((v, i) => hit(`p305${String(i).padStart(4, '0')}-x`, 'fact', `当前 0.4.${v}，判据全绿`, 0.9 - i * 0.05, 0.9))
+  const sug = await run({ config: { autoSupersede: 'suggest' }, hits: many })
+  check(
+    'P305a suggest 只列 3 条冲突时说明总共 5 条、还有 2 条没列',
+    sug.text.includes('还有 2 条同类候选没列') &&
+      sug.text.includes('冲突候选共 5 条') &&
+      sug.text.includes('重复候选共 0 条') &&
+      !sug.text.includes('p3050003') &&
+      !sug.text.includes('p3050004'),
+    sug.text.split('\n').slice(-2).join(' | '),
+  )
+  const readRows = {}
+  for (const one of many) readRows[one.id] = rowOf(one.id, one.content)
+  const app = await run({ config: { autoSupersede: 'apply' }, hits: many, readRows })
+  check(
+    'P305b apply 只自动取代前 3 条时说明还有 2 条未列、也没被自动取代',
+    app.flow.updates.length === 3 &&
+      app.text.includes('还有 2 条同类候选没列') &&
+      app.text.includes('冲突候选共 5 条') &&
+      app.text.includes('也没被自动取代'),
+    app.text.split('\n').slice(-2).join(' | '),
+  )
+  const few = await run({ config: { autoSupersede: 'suggest' }, hits: [many[0], many[2]] })
+  check(
+    'P305c 两条候选正对照：都列出且不出现「没列」',
+    few.text.includes('p3050000') &&
+      few.text.includes('p3050002') &&
+      !few.text.includes('没列') &&
+      !few.text.includes('也没被自动取代'),
+    few.text.split('\n').slice(-2).join(' | '),
+  )
+  const mixNew = '当前 0.4.1，判据全绿，版本记录已复核'
+  const mix = [
+    ...[0, 2, 3, 4].map((v, i) => hit(`mc${String(i).padStart(6, '0')}-x`, 'fact', `当前 0.4.${v}，判据全绿，版本记录已复核`, 0.92 - i * 0.03, 0.9)),
+    ...Array.from({ length: 4 }, (_, i) => hit(`md${String(i).padStart(6, '0')}-x`, 'fact', mixNew, 0.8 - i * 0.02, 0.9)),
+  ]
+  const mixed = await run({ config: { autoSupersede: 'suggest' }, hits: mix, args: { content: mixNew } })
+  check(
+    'P305d 冲突与重复混合时按去重后的总候选数报余量（共 8 条，只列 6 条）',
+    mixed.text.includes('还有 2 条同类候选没列') &&
+      mixed.text.includes('冲突候选共 4 条') &&
+      mixed.text.includes('重复候选共 4 条'),
+    mixed.text.split('\n').slice(-3).join(' | '),
+  )
+}
+
 // ── S14：与 meow 的判据同结论（版本 / 日期两类）───────────────
 {
   const pairs = [
