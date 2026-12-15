@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P388 · 梦境隐藏过滤把完整 id 截成 8 位误伤公开兄弟（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `dreamHiddenSql` / `dreamRowHidden` 把 `hidden` 集合里的每个 id 做 `String(id).slice(0, 8)` 后拿子串匹配 summary/note/changes；但 `lib/core/owner.js` 的 `hiddenFor` 返回完整 id。P361/P380 后短 id 前缀可以超过 8 位，账本里只引用同 8 位前缀公开兄弟的梦境记录也会被当成引用 private 整行隐藏，`readDreamRecordByRef` 还会把公开账判成 `hidden`。
+- 改法（[local-patch 2026-12-16 P388]）：新增 `dreamHiddenKeys(db, hidden)`，对每个隐藏全 id 用 `uniqueShortId(db, "", full, 8)` 取全库唯一前缀；`dreamHiddenSql(hidden, prefix = "", db = null)` 与新增的 `dreamTextMatch` 对 summary/note/json_tree 文本用 `instr(text, key) > 0`，并保留旧账本裸 8 位引用：仅当后一个字符不是 `[0-9a-z-]` 或到末尾时用 GLOB 边界命中（`dreamGlobEsc` 转义），公开兄弟的 `0mp388aa-1` 不会命中隐藏 `0mp388aa-2…` 的唯短前缀或边界。`dreamRowHidden(row, hidden, db = null)` 用同样规则做 JS 匹配；`recentDreamsPage`、`dreamCountOf`、`dreamProjects`、`dreamRankOf` 传 `this`，`readDreamRecordByRef` 传 `db`。
+- 判据：`tools/probe-share.mjs` 在 P383 后、S7 前新增 P388：插入同 8 位前缀 fact `0mp388aa-1…`（公开）/ `0mp388aa-2…`（private），写公开梦境账引用 `0mp388aa-1`、私密账引用 `0mp388aa-2`、旧账本裸 8 位引用 `0mp388aa`；用 `hidden = new Set([p388Priv])` 断言公开账可见、私密账与旧账隐藏、`total === rows.length`、按引用读公开账可读而私密账 `missing === "hidden"`。修前 `.analysis/p388-share-red.log` 59 PASS / 2 FAIL（P388a pub=false priv=false total=2/2，P388b pub=hidden priv=hidden）；修后 `.analysis/p388-share-green2.log` 62 PASS / 0 FAIL（P388a pub=true priv=false total=3/3，P388c legacyVisible=false，P388b pub= priv=hidden）。相邻 `probe-dream-panel`、`probe-dream-slim`、`probe-dream-supersedes`、`probe-dream-empty`、`probe-dream-unsent`、`probe-inject-hidden`、`probe-fusion`、`probe-arg-shape`（367 passed）、`probe-core`（113 PASS / 0 FAIL）全绿。
+- 读数：`node tools/check-all.mjs --only=probe-share --update-baselines` 收敛（`.analysis/p388-baseline.log`），`probe-share` 59→62；总 **209 支 / 8,928 条断言**（0.69.0 基线 8,239，+689）；已重跑 `tools/make-vendor-manifest.mjs` 更新 `vendor/VENDOR.json`。备份、同步与提交在收尾时补记。
+
 ## P387 · 稠密闸门最近条目的短 id 仍按 8 位印（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `denseGate` 在烧掉时把 `info.why` 写成 `与全库最近的一条（${String(near.id).slice(0, 8)}）…`，搜索结果 `gateNote`（约 :12765）又把 `gate.nearest` 截成前 8 位；`searchTool` 调 `denseGate` 时没传 `db`，所以闸门拿不到层级，无法算唯一短前缀。同 8 位前缀的兄弟条目时，回执把最近条目印成歧义 8 位，模型照抄去 `memory_read` 会命中多条。
 - 改法（[local-patch 2026-12-16 P387]）：`denseGate` 新增 `nearestShort`：从 `docs` 找到 `near.id` 对应的 `level`，在 `opts.db` 存在时调 `uniqueShortId(opts.db, level, near.id)`，失败或没有 db 时回退 8 位；`info.why` 与 `gateNote` 都改用 `nearestShort`；`searchTool` 调 `denseGate(searchQuery, docs, { k: docs.length, explain, db })`，并把 `docScopeOn` 短路项也补 `nearestShort: null`。

@@ -732,6 +732,68 @@ check(
   )
 }
 
+// ── P388：梦境账本按唯短前缀隐藏 private，不能按 8 位前缀误伤同前缀公开兄弟 ──
+{
+  const p388Pub = `0mp388aa-${'1'.repeat(32)}`
+  const p388Priv = `0mp388aa-${'2'.repeat(32)}`
+  for (const [id, title, content] of [
+    [p388Pub, 'P388 公开兄弟条', 'P388 公开正文：同前缀公开兄弟。'],
+    [p388Priv, 'P388 私密条', 'P388 私密正文：不给别人看。'],
+  ]) {
+    db.insert({
+      id,
+      level: 'fact',
+      title,
+      content,
+      project: 'p388',
+      keywords: ['p388dream'],
+      importance: 2,
+      status: 'active',
+      created_at: id === p388Pub ? Date.parse('2026-12-16T05:57:01.000Z') : Date.parse('2026-12-16T05:57:02.000Z'),
+    })
+  }
+  db.logDream(
+    'P388 公开梦境账：只引用公开兄弟 0mp388aa-1',
+    { plan: { rounds: 11, rows: 11, pairs: [{ a: '0mp388aa-1', b: '0mp388cc-1' }], projects: ['p388'] } },
+    '',
+  )
+  db.logDream(
+    'P388 私密梦境账：引用隐藏条目 0mp388aa-2',
+    { plan: { rounds: 12, rows: 12, pairs: [{ a: '0mp388aa-2', b: '0mp388cc-2' }], projects: ['p388'] } },
+    '',
+  )
+  db.logDream(
+    'P388 旧账本裸 8 位引用：0mp388aa',
+    { plan: { rounds: 13, rows: 13, pairs: [{ a: '0mp388aa', b: '0mp388cc-3' }], projects: ['p388'] } },
+    '',
+  )
+  const p388Raw = Meow.readDreamLedger(ws, '.dsh-meow', 200, 0)
+  const p388RawPub = p388Raw.rows.find((r) => r.summary.includes('P388 公开梦境账'))
+  const p388RawPriv = p388Raw.rows.find((r) => r.summary.includes('P388 私密梦境账'))
+  const p388Hidden = new Set([p388Priv])
+  const p388Vis = Meow.readDreamLedger(ws, '.dsh-meow', 200, 0, '', 0, 0, p388Hidden)
+  const p388VisPub = p388Vis.rows.some((r) => r.summary.includes('P388 公开梦境账'))
+  const p388VisPriv = p388Vis.rows.some((r) => r.summary.includes('P388 私密梦境账'))
+  const p388VisLegacy = p388Vis.rows.some((r) => r.summary.includes('P388 旧账本裸 8 位引用'))
+  check(
+    'P388a 梦境列表按唯短前缀隐藏 private：同 8 位前缀公开兄弟的账本不被误隐藏',
+    p388VisPub && !p388VisPriv && p388Vis.total === p388Vis.rows.length,
+    `pub=${p388VisPub} priv=${p388VisPriv} total=${p388Vis.total}/${p388Vis.rows.length}`,
+  )
+  check(
+    'P388c 旧账本里只写裸 8 位的 private 引用仍按边界识别并隐藏，不因公开兄弟漏出',
+    !p388VisLegacy,
+    `legacyVisible=${p388VisLegacy}`,
+  )
+  const p388RefPub = Meow.readDreamRecordByRef(ws, '.dsh-meow', p388RawPub?.id ?? 0, p388Hidden)
+  const p388RefPriv = Meow.readDreamRecordByRef(ws, '.dsh-meow', p388RawPriv?.id ?? 0, p388Hidden)
+  check(
+    'P388b 按引用读：公开账本仍可读，私密账本明确 hidden',
+    !!p388RefPub.row?.summary?.includes('P388 公开梦境账') && p388RefPriv.missing === 'hidden',
+    `pub=${p388RefPub.missing ?? 'ok'} priv=${p388RefPriv.missing ?? (p388RefPriv.row ? 'row' : 'none')}`,
+  )
+}
+
 // ── S7 归属账坏了也不挡写入 ─────────────────────────────────
 db.db.exec('DROP TABLE mem_owner')
 const stillWrites = await eng.call(

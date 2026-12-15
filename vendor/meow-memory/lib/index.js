@@ -1220,7 +1220,7 @@ var MemoryDb = class {
       parts.push("run_at <= ?");
       args.push(Math.trunc(to));
     }
-    const hiddenFilter = dreamHiddenSql(hidden);
+    const hiddenFilter = dreamHiddenSql(hidden, "", this);
     if (hiddenFilter.sql !== "") {
       parts.push(hiddenFilter.sql);
       args.push(...hiddenFilter.args);
@@ -1278,7 +1278,7 @@ var MemoryDb = class {
       parts.push("run_at <= ?");
       args.push(Math.trunc(to));
     }
-    const hiddenFilter = dreamHiddenSql(hidden, "dream_log.");
+    const hiddenFilter = dreamHiddenSql(hidden, "dream_log.", this);
     if (hiddenFilter.sql !== "") {
       parts.push(hiddenFilter.sql);
       args.push(...hiddenFilter.args);
@@ -1294,7 +1294,7 @@ var MemoryDb = class {
   dreamProjects(limit = 5, hidden = null) {
     const asked = Math.trunc(Number(limit));
     const n = Math.min(20, Math.max(1, Number.isFinite(asked) && asked > 0 ? asked : 5));
-    const hf = dreamHiddenSql(hidden, "dream_log.");
+    const hf = dreamHiddenSql(hidden, "dream_log.", this);
     const extra = hf.sql === "" ? "" : " AND " + hf.sql;
     const rows = this.db
       .prepare(
@@ -1346,10 +1346,10 @@ var MemoryDb = class {
     } catch {
       changes = null;
     }
-    if (dreamRowHidden({ summary: String(raw.summary ?? ""), note: String(raw.note ?? ""), changes }, hidden)) return 0;
+    if (dreamRowHidden({ summary: String(raw.summary ?? ""), note: String(raw.note ?? ""), changes }, hidden, this)) return 0;
     const at = Number(raw.run_at) || 0;
     const self = Number(raw.id) || 0;
-    const hf = dreamHiddenSql(hidden, "dream_log.");
+    const hf = dreamHiddenSql(hidden, "dream_log.", this);
     const extra = hf.sql === "" ? "" : " AND " + hf.sql;
     const before = this.db
       .prepare("SELECT COUNT(*) AS n FROM dream_log WHERE (run_at > ? OR (run_at = ? AND id > ?))" + extra)
@@ -10890,31 +10890,73 @@ function isHidden(set, id) {
 // private 条目的短 id 只要在任意一段里出现，这一行就整行不展示——不展示正文，也不展示
 // 「有一对 private 条目在冲突」这种存在性。SQL 走 json_tree 扫 changes 里的所有文本值；
 // 目标行再扫一遍同样的前缀，给「按引用读」一个明确的 hidden 态。
-function dreamHiddenSql(hidden, prefix = "") {
+// [local-patch 2026-12-16 P388] mem_owner 存完整 id，旧账本才存 8 位。直接 slice(0,8) 会把
+// 同前缀公开兄弟的梦境账一起藏掉；用全库唯短前缀，旧 8 位引用只在不接 id 字符时认。
+function dreamGlobEsc(s) {
+  let out = "";
+  for (const ch of String(s)) {
+    if (ch === "*" || ch === "?" || ch === "[") out += `[${ch}]`;
+    else if (ch === "]") out += "[]]";
+    else out += ch;
+  }
+  return out;
+}
+function dreamHiddenKeys(db, hidden) {
   const set = hidden && typeof hidden.has === "function" && hidden.size > 0 ? hidden : null;
-  if (set === null) return { sql: "", args: [] };
+  if (set === null) return [];
+  const keys = [];
+  for (const id of set) {
+    const full = String(id ?? "");
+    if (full === "") continue;
+    const bare = full.slice(0, 8);
+    let key = bare;
+    if (db && typeof db.p === "function" && full.length > 8) {
+      try { key = uniqueShortId(db, "", full, 8); } catch { key = bare; }
+    }
+    keys.push({ key, bare, legacy: key.length > 8 });
+  }
+  return keys;
+}
+function dreamTextMatch(expr, k, args) {
+  let s = `instr(${expr}, ?) > 0`;
+  args.push(k.key);
+  if (k.legacy) {
+    s += ` OR ${expr} GLOB ? OR ${expr} GLOB ?`;
+    args.push(`*${dreamGlobEsc(k.bare)}[^0-9a-z-]*`, `*${dreamGlobEsc(k.bare)}`);
+  }
+  return `(${s})`;
+}
+function dreamHiddenSql(hidden, prefix = "", db = null) {
+  const keys = dreamHiddenKeys(db, hidden);
+  if (keys.length === 0) return { sql: "", args: [] };
   const bits = [];
   const args = [];
-  for (const id of set) {
-    const key = String(id).slice(0, 8);
-    if (key === "") continue;
+  for (const k of keys) {
     bits.push(
-      `(instr(${prefix}summary, ?) > 0 OR instr(${prefix}note, ?) > 0 OR EXISTS (` +
+      `(${dreamTextMatch(`${prefix}summary`, k, args)} OR ${dreamTextMatch(`${prefix}note`, k, args)} OR EXISTS (` +
         `SELECT 1 FROM json_tree(CASE WHEN json_valid(${prefix}changes) THEN ${prefix}changes ELSE '{}' END) AS jt ` +
-        `WHERE jt.type = 'text' AND instr(jt.value, ?) > 0))`,
+        `WHERE jt.type = 'text' AND ${dreamTextMatch("jt.value", k, args)}))`,
     );
-    args.push(key, key, key);
   }
-  return bits.length > 0 ? { sql: `NOT (${bits.join(" OR ")})`, args } : { sql: "", args: [] };
+  return { sql: `NOT (${bits.join(" OR ")})`, args };
 }
-function dreamRowHidden(row, hidden) {
-  const set = hidden && typeof hidden.has === "function" && hidden.size > 0 ? hidden : null;
-  if (set === null || !row) return false;
-  const text = `${row.summary ?? ""}\n${row.note ?? ""}\n${JSON.stringify(row.changes ?? null)}`;
-  for (const id of set) {
-    const key = String(id).slice(0, 8);
-    if (key !== "" && text.includes(key)) return true;
+function dreamTextHasHidden(text, k) {
+  if (text.includes(k.key)) return true;
+  if (!k.legacy) return false;
+  let from = 0;
+  while (true) {
+    const at = text.indexOf(k.bare, from);
+    if (at < 0) return false;
+    const next = text.charAt(at + k.bare.length);
+    if (next === "" || !/[0-9a-z-]/.test(next)) return true;
+    from = at + k.bare.length;
   }
+}
+function dreamRowHidden(row, hidden, db = null) {
+  const keys = dreamHiddenKeys(db, hidden);
+  if (keys.length === 0 || !row) return false;
+  const text = `${row.summary ?? ""}\n${row.note ?? ""}\n${JSON.stringify(row.changes ?? null)}`;
+  for (const k of keys) if (dreamTextHasHidden(text, k)) return true;
   return false;
 }
 function filterSearchable(rows, opts) {
@@ -13720,7 +13762,7 @@ function readDreamRecordByRef(workspace, dir = ".dsh-meow", ref = 0, hidden = nu
     const row = db.dreamById(key);
     if (!row) return { row: null, prev: null, rank: 0, path, missing: "no-row", total };
     // 这一行引用了别人的 private：不是「没有这条」，是「有，但不给你看」。
-    if (dreamRowHidden(row, hidden)) return { row: null, prev: null, rank: 0, path, missing: "hidden", total };
+    if (dreamRowHidden(row, hidden, db)) return { row: null, prev: null, rank: 0, path, missing: "hidden", total };
     const rank = db.dreamRankOf(key, hidden);
     const rows = rank > 0 ? db.recentDreamsPage(2, rank - 1, "", 0, 0, hidden) : [];
     return { row: row ?? rows[0] ?? null, prev: rows[1] ?? null, rank, path, missing: "", total };
