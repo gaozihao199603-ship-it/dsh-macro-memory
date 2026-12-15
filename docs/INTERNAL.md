@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P390 · 注入现状快照漏传 workspace/dir，过期待办在生产路径照旧出现（2026-12-16）
+- 病：`lib/macro/ambient.js` 的 `createAmbient.text()` 调 `buildAmbient(meow.getDb(workspace, dir), { maxChars, now, hidden: hiddenIds })` 漏传 `workspace`/`dir`；`buildAmbient` 只在 `opts.workspace` 非空时调 `readExpiries({ workspace, dir, ids })`，所以生产注入路径永远得到空 Map，过期待办每轮照旧出现在「还没收尾」。现有 P81a–c 直接调 `buildAmbient(db2, { workspace: ws, dir })`，掩盖了 `createAmbient` 的接线缺口。
+- 改法（[local-patch 2026-12-16 P390]）：`createAmbient.text()` 改为 `buildAmbient(meow.getDb(workspace, dir), { maxChars, now, hidden: hiddenIds, workspace, dir })`，让 `buildAmbient` 能按真实 workspace/dir 读取到期表；`buildAmbient` 直调路径与缓存逻辑不变。
+- 判据：`tools/probe-ambient.mjs` 汇总前新增 P390：用真实 `Meow.getDb(ws, `.dsh-meow-p390`)` 插两条 project todo（过期的 `0mp390aa-111…` 写 2020-01-01 expiry，活着的 `0mp390aa-222…`），经 `createAmbient({ dirOf: () => dir, meow: Meow, existsSync, now: () => now390, ... })` 的 `text(ctx)` 断言过期待办消失（P390a）、未过期待办保留（P390b）、文本含「另有 1 条已过期」（P390c）。修前 `.analysis/p390-ambient-red.log` EXIT=1、88/90 PASS（P390a/P390c 失败，实际仍列「P390 过期待办：删掉临时脚本（今天）」）；修后 `.analysis/p390-ambient-green.log` EXIT=0、90/90 PASS（「还没收尾：P390 活着待办：留住长期脚本（今天）（另有 1 条已过期，不再列）」）。相邻 `probe-expiry` ALL PASS、`probe-fusion` ALL PASS、`probe-arg-shape` 367 passed、`probe-core` 113 PASS / 0 FAIL、`probe-ambient-view` ALL PASS、`probe-expiry-only` ALL PASS（7 passed）。
+- 读数：`node tools/check-all.mjs --only=probe-ambient --update-baselines` 收敛（`.analysis/p390-baseline.log`），`probe-ambient` 87→90；总 **209 支 / 8,934 条断言**（0.69.0 基线 8,239，+695）。备份、同步与提交在收尾时补记。
+
 ## P389 · 审计 hiddenHit 单向匹配漏掉 private 错边短 id（2026-12-16）
 - 病：`lib/macro/defs/audit.js` 的局部 `hiddenHit(hidden, id)` 只做 `hidden.has(s)` 与 `s.startsWith(String(one))`。生产 `exec.visibility.hidden` 由 `lib/core/owner.js` 的 `hiddenFor` 返回完整 id，而 P363 后 `neighborSuspectPath` 错边账键存的是全库唯一短前缀（`0mp389aa-1|0mp389aa-2`），单向匹配把短前缀判成未隐藏，`memory_audit(scope="links")` 的 `suspect_edges` 证据与 `suggestedArgs.pairs` 就把别人 private 的 id 原样泄漏。`lib/macro/visibility.js` 的 `hiddenHit` 同类单向缺口也被调用方传入短前缀时触发。
 - 改法（[local-patch 2026-12-16 P389]）：`audit.js` 删除局部 `hiddenHit`，从 `../shared.js` 导入统一的 `hiddenHit`（P142 起已双向匹配）；`visibility.js` 的 `hiddenHit` 补反向判断 `full.startsWith(s) || (full.length >= 8 && s.startsWith(full))` 并加空串保护，与 `shared.js` 同口径（生产完整 hidden 与唯一短前缀两个方向都能隐藏）。

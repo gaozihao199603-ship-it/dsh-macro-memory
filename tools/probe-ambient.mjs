@@ -487,6 +487,27 @@ const row = (over = {}) => ({
   )
 }
 
+// ── [local-patch 2026-12-16 P390] createAmbient 要把 workspace/dir 传下去，生产路径才读得到到期表
+{
+  const ws = mkdtempSync(join(tmpdir(), 'amb-p390-'))
+  const dir = '.dsh-meow-p390'
+  const db390 = Meow.getDb(ws, dir)
+  const now390 = Date.now()
+  const gone390 = '0mp390aa-' + '1'.repeat(32)
+  const live390 = '0mp390aa-' + '2'.repeat(32)
+  db390.insert({ id: gone390, level: 'project', title: 'P390 过期待办：删掉临时脚本', content: 'P390 过期待办：删掉临时脚本', subcategory: 'todo', project: 'p390amb', importance: 2, status: 'active', created_at: now390 - 1000, updated_at: now390 - 1000 })
+  db390.insert({ id: live390, level: 'project', title: 'P390 活着待办：留住长期脚本', content: 'P390 活着待办：留住长期脚本', subcategory: 'todo', project: 'p390amb', importance: 2, status: 'active', created_at: now390 - 1000, updated_at: now390 - 1000 })
+  saveExpiry({ workspace: ws, dir, id: gone390, at: Date.parse('2020-01-01T00:00:00Z') })
+  const amb390 = createAmbient({ enabled: true, maxChars: 400, ttlMs: 0, dirOf: () => dir, meow: Meow, existsSync, now: () => now390, log: () => {} })
+  const ctx390 = { agent: { session: { header: { cwd: ws } } } }
+  const txt390 = amb390.decl.text(ctx390)
+  check('P390a createAmbient 接线按 workspace/dir 读到到期表，过期待办不再进「还没收尾」', !txt390.includes('P390 过期待办'), txt390)
+  check('P390b 未过期待办照旧保留', txt390.includes('P390 活着待办'), txt390)
+  check('P390c 现状串如实说明有一条过期被略过', txt390.includes('另有 1 条已过期'), txt390)
+  db390.close?.()
+  rmSync(ws, { recursive: true, force: true })
+}
+
 // ── 汇总 ───────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('---')
