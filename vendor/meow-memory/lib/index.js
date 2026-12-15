@@ -11633,7 +11633,8 @@ function containmentUpgrade(existing, asked) {
   const projNext = typeof asked.project === "string" && asked.project.trim() ? asked.project.trim() : null;
   for (const r of existing) {
     const projOld = typeof r.project === "string" && r.project.trim() ? r.project.trim() : null;
-    if (projOld !== projNext) continue;
+    // [local-patch 2026-12-16 P339] 同项目按成员/全局口径判断：Alpha 与 Alpha,Gamma、global 与 全局都算同范围。
+    if (!projectScopesMeet(projOld, projNext)) continue;
     if (versionsDiffer(r.content, asked.content)) continue;
     if (stripWs(r.content).length < CONTAIN_MIN) continue;
     const old = stripWs(r.content);

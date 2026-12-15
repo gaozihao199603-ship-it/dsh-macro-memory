@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P339 · 同题换代把多项目/全局别名当成不同项目（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `containmentUpgrade` 用 `projOld !== projNext` 直接比较项目原始字符串；`Alpha` 与 `Alpha,Gamma`、`global` 与 `全局` 或自定义全局标记语义上同项目，但字符串不等，整段包含时不会就地换代，而是新开一条重复记忆。
+- 改法（[local-patch 2026-12-16 P339]）：`containmentUpgrade` 改用 `projectScopesMeet(projOld, projNext)`；版本沿革、冲突候选的既有口径不变。
+- 判据：`tools/probe-merge.mjs` 67→69，新增 P339a（`P339甲` + `P339甲,P339乙` 整段包含应 merged=true 且同 id）、P339b（`global` + `全局` 同样换代，rules 层）。夹具短版去掉空白后须 ≥60 字（`CONTAIN_MIN`），最初 58/57 字被长度门槛挡住，补长后得到真实红证：撤修复 `.analysis/p339-merge-red.log` 2 FAILURE；带修复 `.analysis/p339-merge-green.log` ALL PASS。相邻 `probe-similar`、`probe-similar-hidden`、`probe-arg-shape` 全过。
+- 读数：`node tools/check-all.mjs --only=probe-merge --update-baselines` 收敛，`probe-merge` 67→69；总 **209 支 / 8,797 条断言**（0.69.0 基线 8,239，+558）。vendor 清单重记：`meow-memory@0.33.0` 47 文件 / 2,604,317 B / `0129b1e1041b0580`。备份、同步与提交在收尾时补记。
+
+
 ## P338 · 现状快照的项目分布把全局标记当成项目（2026-12-16）
 - 病：`lib/macro/ambient.js` 的 `buildAmbient` 在统计 project 层项目分布时，只 `splitProjectNames(row?.project)` + 同项去重，未过滤 `Meow.isGlobalProject(name)`；每轮注入的现状行把 `全局` / `global` / promptLang 自定义全局标记（如「全齐」）放进「项目：…」，并把它算进「共 N 个项目」。混合字段 `Alpha,global` / `Alpha,全齐` 也留下全局标记。
 - 改法（[local-patch 2026-12-16 P338]）：项目分布循环在拆名后过滤 `!Meow.isGlobalProject(one)`；总条数 / 分层 / 最近更新 / 规矩 / 待办 / 截断余量不变。P295d 原先拿「全局」当单项目正对照，现改为真实单项目「甲」，避免旧判据钉住错误口径。

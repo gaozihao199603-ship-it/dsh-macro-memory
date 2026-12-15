@@ -359,6 +359,22 @@ check('P335b 冲突候选：查询 project=全局 能看到 project=global 的�
   p335Hits.some((x) => x.id === 'p335-c1') && !p335Hits.some((x) => x.id === 'p335-c2'),
   JSON.stringify(p335Hits.map((x) => x.id)))
 
+// P339：同题换代判「同项目」时也按项目成员/全局口径比较，不能因为 project 原始字符串不同就另起一条。
+const P339_CORE = 'P339 缓存预热脚本每天 04:20 跑一次：先清掉过期的索引键，再把热点键写回本地缓存，失败只记一笔日志留到第二天看，这一段只写短版。'
+const P339_GROWN = `${P339_CORE}补充：写回前先读 manifest 的 epoch，发现过期就整批重载；写回顺序按 key 排序，同键冲突以较新的 updated_at 为准；连续两次失败就保留旧缓存，并在 incident 台账里记一条待查。`
+const m339a1 = await call('memory_remember', { content: P339_CORE, level: 'fact', keywords: ['P339', '换代'], importance: 2, project: 'P339甲' })
+const m339a2 = await call('memory_remember', { content: P339_GROWN, level: 'fact', keywords: ['P339', '换代'], importance: 2, project: 'P339甲,P339乙' })
+check('P339a 多项目和单项目共享成员时仍走同题换代（不因整串不等重复新增）',
+  m339a2.merged === true && m339a2.id === m339a1.id && row(m339a2.id)?.content === P339_GROWN && String(m339a2.note ?? '').includes('同题换代'),
+  `${String(m339a1.id ?? '').slice(0, 8)} → ${String(m339a2.id ?? '').slice(0, 8)} merged=${m339a2.merged}`)
+const P339_G_CORE = 'P339 全局缓存刷新规则：每个整点检查一次，过期键先标记再删除，写回失败就留到下一轮重试，不在当前请求里反复重试，这一段只写短版。'
+const P339_G_GROWN = `${P339_G_CORE}补充：每轮最多补写二十个键，超过就留给下一个整点；删除前把旧值写进 revision 表，重试两次仍失败就把该键标成 notReady，第二天由值班人核对。`
+const m339b1 = await call('memory_remember', { content: P339_G_CORE, level: 'rules', keywords: ['P339', '全局'], importance: 2, project: 'global' })
+const m339b2 = await call('memory_remember', { content: P339_G_GROWN, level: 'rules', keywords: ['P339', '全局'], importance: 2, project: '全局' })
+check('P339b global 与 全局 是同一个全局范围，整段包含时仍走同题换代',
+  m339b2.merged === true && m339b2.id === m339b1.id && row(m339b2.id)?.content === P339_G_GROWN && String(m339b2.note ?? '').includes('同题换代'),
+  `${String(m339b1.id ?? '').slice(0, 8)} → ${String(m339b2.id ?? '').slice(0, 8)} merged=${m339b2.merged}`)
+
 for (const dir of [home, stubDir]) {
   try {
     rmSync(dir, { recursive: true, force: true })
