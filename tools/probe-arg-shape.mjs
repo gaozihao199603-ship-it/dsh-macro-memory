@@ -1706,6 +1706,34 @@ try {
 }
 ok(p352dPass, 'P352d why 自定义全局标记 全齐 的混合项目也不把全局词当共享项目', p352dDetail)
 
+// [local-patch 2026-12-16 P357] why 回执里的短 id 曾一律切前 8 位；同前缀记忆会印出两个相同标签，
+// 冲突列表让人照抄去 memory_update 更会撞歧义拒绝。改用全库最短唯一前缀。
+const p357Base = 'P357 灯塔值守记录：每晚检查灯器和电池，雾天加测能见度，把故障写进值班簿。'
+const p357A = `0mp357aa-${'1'.repeat(27)}`
+const p357B = `0mp357aa-${'2'.repeat(27)}`
+p284Db.insert({ id: p357A, level: 'fact', content: `${p357Base} 甲值守`, project: 'p357', importance: 2 })
+p284Db.insert({ id: p357B, level: 'fact', content: `${p357Base} 乙值守`, project: 'p357', importance: 2 })
+const p357a = await call('memory_admin', { action: 'why', id: '0mp357aa' })
+ok(
+  p357a.ok && p357a.text.includes('fact 0mp357aa-1') && p357a.text.includes('fact 0mp357aa-2') &&
+    !p357a.text.includes('fact 0mp357aa、'),
+  'P357a why 前缀命中同前缀两条时，歧义列表给出各自唯一前缀而不是两个相同的 8 位标签',
+  p357a.text.slice(0, 360),
+)
+const p357b = await call('memory_admin', { action: 'why', id: p357A, limit: 20 })
+ok(
+  p357b.ok && p357b.text.includes('## 为什么是这条：0mp357aa-1') && p357b.text.includes('- 0mp357aa-2「') &&
+    !p357b.text.includes('- 0mp357aa「'),
+  'P357b why 的标题与同题冲突列表使用唯一短 id，冲突条目不会和标题撞同一个 8 位前缀',
+  `${p357b.text.slice(0, 200)} ... ${p357b.text.slice(-260)}`,
+)
+const p357c = await call('memory_admin', { action: 'why', id: '0mp357aa-1', limit: 20 })
+ok(
+  p357c.ok && p357c.text.includes('## 为什么是这条：0mp357aa-1') && p357c.text.includes('- 0mp357aa-2「'),
+  'P357c why 接受回执里列出的唯一前缀并定位到唯一一条（照抄能执行的闭环）',
+  p357c.text.slice(0, 260),
+)
+
 // [local-patch 2026-12-15 P271] limitOf 曾把纯空白当 Number("   ")=0，回执还说「是你要求不列」。
 const { limitOf } = await import(pathToFileURL(at('lib', 'macro', 'panel.js')).href)
 const p271Blank = limitOf({ defaultLimit: 5 }, { limit: '   ' })

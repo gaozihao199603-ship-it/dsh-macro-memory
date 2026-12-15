@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P357 · 解释回执的短 id 撞车，冲突指引让人照抄到歧义 id（2026-12-16）
+- 病：`lib/macro/why.js` 的 `short(id)` 直接 `String(id).slice(0,8)`，`buildWhy` 的前缀歧义列表、正文抬头和同题冲突列表都用它。同一秒写入的记忆 8 位前缀经常相同（全库曾撞 9 对），歧义列表会把两条印成 `fact 0mp357aa、fact 0mp357aa`；正文抬头与冲突行也只印相同的 8 位，冲突列表还明确给出 `memory_update(id, status:"stale")` 的处理指引，照抄会命中多条而被拒绝。项目文档（P354）与取代建议（P356）先后改用了 `shortid.js` 的唯短 id，`why` 仍漏着。
+- 改法（[local-patch 2026-12-16 P357]）：`lib/macro/why.js` 引入 `shortIdsOf` / `shortenId`，`buildWhy` 建库后只算一次 `shortIndex = shortIdsOf(db)`；歧义列表、正文抬头、同题冲突行都改用 `shortenId(shortIndex, id)`，会话 id 仍保留 8 位展示；歧义提示从「至少 8 位」改为「照上面列出的唯一前缀（可能比 8 位长），或者直接给整条 id 再问」。
+- 判据：`tools/probe-arg-shape.mjs` 在 P352 块后新增 P357a–c，同项目写入两条同 8 位前缀 fact（`0mp357aa-111…` / `0mp357aa-222…`）：P357a 调 `memory_admin(action:"why", id:"0mp357aa")` 必须列出 `fact 0mp357aa-1` 与 `fact 0mp357aa-2`，不得出现两个相同的 `fact 0mp357aa、`；P357b 用完整 id 查，抬头必须是 `0mp357aa-1`、冲突行列另一条为 `0mp357aa-2` 且不出现旧 `- 0mp357aa「`；P357c 用回显的唯一前缀 `0mp357aa-1` 再查能定位到该条且冲突仍显示 `0mp357aa-2`。修前 `.analysis/p357-arg-shape-red.log`：FAILURES: 3（P357a–c，旧列表为 `fact 0mp357aa、fact 0mp357aa`）；修后 `.analysis/p357-arg-shape-green.log`：ALL PASS — 365 passed。相邻 `probe-validity` 14 passed / 0 failed、`probe-share` 50 PASS / 0 FAIL、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛，`probe-arg-shape` 362→365；总 **209 支 / 8,852 条断言**（0.69.0 基线 8,239，+613）。备份、同步与提交在收尾时补记。
+
 ## P356 · 取代建议里的短 id 撞车，回执让用户无法处置（2026-12-16）
 - 病：`lib/macro/supersede.js` 的冲突/重复候选直接把 `memory_search` 返回的完整 id `slice(0, 8)` 当建议短 id，`supersedeSuggestNote` 又把它拼进 `supersedes: ['…']`。同一秒写入的条目 8 位前缀经常相同（全库曾撞 9 对）；两条候选会印成同一个短 id，用户照抄后 `markSuperseded` 的 `memory_read` 命中多条且排除新条目后仍不唯一，只能拒绝并要求完整 id。
 - 改法（[local-patch 2026-12-16 P356]）：`supersede.js` 新增 `rawId8` 与 `shortenerFor(exec, meowDir)`（按工作区与记忆目录读取 `Meow.getDb`，用 `shortIdsOf` + `shortenId` 算最短唯一前缀；无工作区或异常退回 raw 8 位）；`conflictCandidatesOf` / `duplicateCandidatesOf` 接收可选 `shortOf` 并统一用它算 `id8`，skip 同时认完整 id、唯一短 id 与旧 8 位前缀；`supersedeAdvice` 新增 `meowDir` 参数并接入，`lib/macro/defs/remember.js` 调用时传入自己的 `meowDir`。
