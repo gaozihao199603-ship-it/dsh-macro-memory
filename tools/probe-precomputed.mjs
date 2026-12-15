@@ -71,13 +71,13 @@ const flow = {
   },
 }
 
-function toolWith(precomputed, extra = {}) {
+function toolWith(precomputed, extra = {}, states = {}) {
   return createSearch({
     flow,
     config: { precomputed, ...extra },
     meowDir: () => meowDir,
-    rerankState: () => null,
-    denseState: () => null,
+    rerankState: states.rerankState ?? (() => null),
+    denseState: states.denseState ?? (() => null),
   })
 }
 
@@ -316,6 +316,55 @@ async function ask(tool, extra = {}) {
   check('P393g 切到 expiry=true 后不复用旧配置缓存', !gotOn.includes('cached'), gotOn.slice(0, 160))
   check('P393h 切到 expiry=true 后真查并带过期提醒', localCalls === flowBeforeOn + 1 && gotOn.includes('⏳ 过期提醒'), `calls=+${localCalls - flowBeforeOn} body=${gotOn.slice(0, 200)}`)
   E393.clearExpiry({ workspace, dir: meowDir, id: ID1 })
+}
+
+// ── P394 缓存正文不固化按次提示（2026-12-16）──────────────────────────
+{
+  const q394r = 'P394 重排恢复缓存问句'
+  let rr394 = { enabled: true, runtime: 'error', modelReady: true, engineError: 'P394 引擎侧报错' }
+  const tool394r = toolWith('on', {}, { rerankState: () => rr394 })
+  const before394r = localCalls
+  for (let i = 0; i < 3; i += 1) await ask(tool394r, { query: q394r })
+  const cached394r = await ask(tool394r, { query: q394r })
+  check('P394a 重排故障时预热后第四次命中缓存并带降级提示', cached394r.includes('cached') && cached394r.includes('这次没有语义重排'), cached394r.slice(-200))
+  rr394 = { enabled: true, runtime: 'ready', modelReady: true }
+  const recovered394 = await ask(tool394r, { query: q394r })
+  check('P394b 重排恢复后缓存命中不保留旧降级提示', recovered394.includes('cached') && !recovered394.includes('这次没有语义重排'), recovered394.slice(-220))
+  check('P394c 提示变化不触发重新检索', localCalls === before394r + 3, `calls=+${localCalls - before394r}`)
+
+  const q394r2 = 'P394 重排新故障缓存问句'
+  let rr394b = { enabled: true, runtime: 'ready', modelReady: true }
+  const tool394r2 = toolWith('on', {}, { rerankState: () => rr394b })
+  for (let i = 0; i < 3; i += 1) await ask(tool394r2, { query: q394r2 })
+  const cached394r2 = await ask(tool394r2, { query: q394r2 })
+  rr394b = { enabled: true, runtime: 'error', modelReady: true, engineError: 'P394 新报错' }
+  const newlyDegraded394 = await ask(tool394r2, { query: q394r2 })
+  check('P394d 预热后引擎报错，缓存命中补当前降级提示', cached394r2.includes('cached') && newlyDegraded394.includes('cached') && newlyDegraded394.includes('P394 新报错'), newlyDegraded394.slice(-240))
+
+  const q394d = 'P394 稠密恢复缓存问句'
+  let ds394 = { status: { err: 'P394 稠密没就绪' }, last: { query: q394d, arm: 'not-ready' } }
+  const tool394d = toolWith('on', {}, { denseState: () => ds394 })
+  for (let i = 0; i < 3; i += 1) await ask(tool394d, { query: q394d })
+  const cached394d = await ask(tool394d, { query: q394d })
+  ds394 = { status: { err: '' }, last: { query: q394d, arm: 'fuse' } }
+  const recovered394d = await ask(tool394d, { query: q394d })
+  check('P394e 稠密恢复后缓存命中不保留旧兜底提示', cached394d.includes('cached') && recovered394d.includes('cached') && !recovered394d.includes('这次没有语义兜底'), recovered394d.slice(-240))
+
+  const q394d2 = 'P394 稠密新故障缓存问句'
+  let ds394b = { status: { err: '' }, last: { query: q394d2, arm: 'fuse' } }
+  const tool394d2 = toolWith('on', {}, { denseState: () => ds394b })
+  for (let i = 0; i < 3; i += 1) await ask(tool394d2, { query: q394d2 })
+  const cached394d2 = await ask(tool394d2, { query: q394d2 })
+  ds394b = { status: { err: 'P394 稠密错误' }, last: { query: q394d2, arm: 'not-ready' } }
+  const newlyDegraded394d = await ask(tool394d2, { query: q394d2 })
+  check('P394f 预热后稠密没就绪，缓存命中补当前兜底提示', cached394d2.includes('cached') && newlyDegraded394d.includes('cached') && newlyDegraded394d.includes('P394 稠密错误'), newlyDegraded394d.slice(-240))
+
+  const tool394c = toolWith('on')
+  const args394c = { query: 'P394 上下文夹值缓存问句', expand: false, context: 5 }
+  for (let i = 0; i < 3; i += 1) await ask(tool394c, args394c)
+  const cached394c = await ask(tool394c, args394c)
+  const dup394 = (cached394c.match(/最多铺 3 条——这次按 3 条算/g) ?? []).length
+  check('P394g 缓存命中只带一份上下文夹值提示', cached394c.includes('cached') && dup394 === 1, `count=${dup394} body=${cached394c.slice(-260)}`)
 }
 
 // ── F16 缓存不跨 agent 泄露 private（2026-12-13 P16） ─────────────────────

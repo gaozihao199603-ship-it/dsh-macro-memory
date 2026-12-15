@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P394 · 预计算缓存正文固化运行时降级提示，恢复后仍回旧提示（2026-12-16）
+- 病：`lib/macro/defs/search.js` 原先先把 `rerankDegradeNote`/`denseDegradeNote` 拼进 `body` 再交给 `precomputedAfterSearch` 存缓存；命中路径提前返回，既不重算这两类运行时状态提示，又无条件再拼一次 `ctxNote`（缓存正文里已有一份）。状态恢复或新故障后仍显示旧提示（如「修好后自动恢复」却继续显示旧 `engineError`），`context:5` 时夹值提示重复两遍；旧缓存还把这些按次提示固化 30 天。
+- 改法（[local-patch 2026-12-16 P394]）：`search.js` 在命中判断前计算 `ctxNote`、`deg`、`ddeg`；未命中时先 `precomputedAfterSearch(..., body, ...)` 存正文（含 `ctxNote`/模式说明，不含两类降级提示），再把 `deg`/`ddeg` 追回本次结果；命中时只追加当前重算的 `deg`/`ddeg`，不再重复追加 `ctxNote`。`lib/macro/precomputed.js` 的 `FILE_VERSION` 从 1 升到 2，旧版已固化降级提示的缓存正文自动作废。
+- 判据：`tools/probe-precomputed.mjs` 的 `toolWith(precomputed, extra = {}, states = {})` 可注入 `rerankState`/`denseState`；P394a–g 覆盖故障预热后命中仍展示当前降级提示、恢复后命中不保留旧提示且不重新检索、预热后新故障命中补当前提示、稠密兜底恢复/新故障的同类场景，以及 `context:5` 缓存命中夹值提示恰好一份。修前 `.analysis/p394-precomputed-red.log`：43 passed / 5 failed（P394b/d/e/f/g，旧提示残留或新提示缺失、夹值提示 count=2）；修后 `.analysis/p394-precomputed-green.log`：48 passed / 0 failed；相邻 `probe-topic-pages` 49/49、`probe-expiry` ALL PASS、`probe-fusion` ALL PASS、`probe-arg-shape` 367 passed、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-precomputed --update-baselines` 第 1 轮收敛（`.analysis/p394-baseline.log`），`probe-precomputed` 41→48；总 **209 支 / 8,964 条断言**（0.69.0 基线 8,239，+725）。备份、同步与提交在收尾时补记。
+
 ## P393 · 预计算缓存键漏掉检索配置，切配置仍复用旧缓存（2026-12-16）
 - 病：`lib/macro/precomputed.js` 的 `precomputedKey` 只把 `args`、`workspace`、`hiddenSig` 入哈希，漏了影响检索输出的配置：`multiQuery`（`multiQueryMode(config)`）、`expiry`（`runSearchCore` 的 `mqConfig?.expiry !== false`，控制过期排序与 `⏳ 过期提醒` 尾注）、`topicPages`（`topicPagesMode(config)`，控制主题页段）、`evidenceCount`（`evidenceOn(config)`，控制证据计数）。同一问句先用 `expiry:false` 预热三次，再切到 `expiry:true`，仍返回旧的 `（cached…）` 正文，跳过过期尾注，结果与配置不符。
 - 改法（[local-patch 2026-12-16 P393]）：`precomputed.js` 的 `precomputedKey(args, workspace = '', hiddenSig = '', config = {})` 在复制完 args 后追加 `canonical.config = { multiQuery: mq === 'conservative' ? 'conservative' : 'off', expiry: config?.expiry !== false, topicPages: config?.topicPages === 'on' ? 'on' : 'off', evidenceCount: config?.evidenceCount !== false }`；`lib/macro/defs/search.js` 调 `precomputedKey(args, workspaceOfExec(exec), hiddenSignature(exec), config)`。缓存文件格式与旧键兼容，配置变化自然落到新键。
