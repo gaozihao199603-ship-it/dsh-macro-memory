@@ -1658,5 +1658,43 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
 }
 
+// ── [local-patch 2026-12-16 P354] 文档视图短 id 要按全库算唯一，不只看本次展示的行 ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-p354-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-p354-ws-'))
+  process.env.DSH_HOME = home
+  const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 'p354' }
+  const p354db = Meow.getDb(ws, '.dsh-meow')
+  const kw = ['p354', '短id', '文档', '项目', '视图', '探针', '测试', '唯一前缀']
+  for (const [id, at, text] of [
+    ['0mp354aa-aaaaaaaaaaaaaaaaaaaaaaaaaa', 3000, 'P354 展示行一'],
+    ['0mp354bb-bbbbbbbbbbbbbbbbbbbbbbbbbb', 2000, 'P354 展示行二'],
+    ['0mp354aa-cccccccccccccccccccccccccc', 1000, 'P354 未展示行三'],
+  ]) {
+    p354db.insert({
+      id, level: 'fact', content: `${text}：同一篇文档的短 id 碰撞用例。`, importance: 2,
+      keywords: kw, project: 'p354proj', doc_id: 'p354-doc', doc_title: 'P354 短ID碰撞文档',
+      created_at: at, updated_at: at,
+    })
+  }
+  const docs = await eng.call('memory_project', { project: 'p354proj', group: 'docs' }, exec).then((r) => String(r?.text ?? ''))
+  ok(
+    docs.includes('[0mp354aa-a] fact P354 展示行一') && !docs.includes('[0mp354aa] fact P354 展示行一'),
+    'P354a 未展示行的短 id 与展示行撞 8 位前缀时，文档视图要印全库唯一前缀',
+    docs.split('\n').filter((line) => line.includes('0mp354aa')).join(' | '),
+  )
+  ok(
+    docs.includes('[0mp354bb] fact P354 展示行二'),
+    'P354b 没有前缀碰撞的展示行仍用 8 位短 id（正对照）',
+    docs.split('\n').filter((line) => line.includes('0mp354bb')).join(' | '),
+  )
+  eng.close()
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

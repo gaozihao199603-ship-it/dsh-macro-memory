@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P354 · 文档视图的短 id 没有按全库算唯一前缀（2026-12-16）
+- 病：`lib/macro/defs/project.js` 的 `docsOf` 只用本次要展示的文档行（`shownIds`，每篇最多两条）算 `uniquePrefixLen`。若库里另有一条未展示的记忆与某条展示行共用 8 位前缀（例如同一篇文档的第三条），目录会把展示行印成 `[0mp354aa]`，但全库有两条以 `0mp354aa` 开头，抄回 `memory_read` 会得到歧义拒绝；普通项目目录 `rowsOf` 已用全库 `shortIdsOf`，两处口径不一致。
+- 改法（[local-patch 2026-12-16 P354]）：`docsOf` 在打开库后取 `const short = shortIdsOf(db)`，行 id 改用 `shortenId(short, one.row.id)`，删除只算展示行的 `shownIds`。全库七层唯一前缀从 8 位起算，无碰撞仍为 8 位。
+- 判据：`tools/probe-project.mjs` 末尾新增 P354 块，临时引擎 + `db.insert` 在同一篇文档写三条 fact：`0mp354aa-…`（最新）、`0mp354bb-…`（次新）、`0mp354aa-…`（最旧、不展示）；P354a 要求文档视图含 `[0mp354aa-a] fact P354 展示行一` 且不含 `[0mp354aa] fact`；P354b 要求无碰撞的展示行仍为 `[0mp354bb] fact P354 展示行二`。修前 `.analysis/p354-project-red.log` 1 FAIL、P354b PASS；修后 `.analysis/p354-project-green.log` ALL PASS（264 条）。相邻 `probe-project-scope` 13 passed、`probe-project-alias` 17 passed、`probe-core` 113 PASS / 0 FAIL、`probe-arg-shape` 362 passed、`probe-fusion` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛，`probe-project` 262→264；总 **209 支 / 8,842 条断言**（0.69.0 基线 8,239，+603）。备份、同步与提交在收尾时补记。
+
+
 ## P353 · 星图过滤把混合项目里的全局标记当项目成员（2026-12-16）
 - 病：`lib/macro/graphfilter.js` 的 `projectCoversAny(field, names)` 在整串全局早退后把 `raw` 按英文逗号拆成 `own`，没有过滤 `Meow.isGlobalProject`；查 `project:"全局"`（或 `global` / promptLang 自定义标记）时，`alpha,全局` / `alpha,全齐` 这类只属于 alpha 的混合条目也会被星图 / 补邻居项目过滤放行，与 P345 后的 `projectList` 和 P347 后的本地列表口径相反。
 - 改法（[local-patch 2026-12-16 P353]）：`own` 的过滤条件改为 `one !== '' && !isGlobalProject(one)`。整串即全局标记的条目仍早退对所有项目可见；混合字段只按真实项目成员匹配，混合里只有全局标记时 `own` 为空、不命中。
