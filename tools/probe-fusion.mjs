@@ -7071,6 +7071,45 @@ check(
     'RK11 源码：判据写成常量（相似度门槛、点名上限），不是散在逻辑里的魔法数',
     rkSrc.includes('var CONFLICT_SIM = 0.3;') && rkSrc.includes('var CONFLICT_MAX = 3;'),
   )
+  const mpRows = [
+    { id: 'mp0011111111', level: 'fact', project: '多项目甲', content: '0.2.132 交付态 check-all 21/21 合计 2,530 条断言' },
+    { id: 'mp0022222222', level: 'fact', project: '多项目甲,多项目乙', content: '0.2.133 交付态 check-all 21/21 合计 2,540 条断言' },
+    { id: 'mp0033333333', level: 'fact', project: '多项目丙', content: '0.2.134 交付态 check-all 21/21 合计 2,550 条断言' },
+  ]
+  const mpQuery = '0.2.135 交付态 check-all 21/21 合计 2,606 条断言'
+  const mpB = Meow.conflictCandidates(mpRows, mpQuery, '多项目乙')
+  check(
+    'P303a 冲突：单项目条目读多项目条目时按共享项目命中',
+    mpB.some((c) => c.id === 'mp0022222222') && !mpB.some((c) => c.id === 'mp0011111111') && !mpB.some((c) => c.id === 'mp0033333333'),
+    mpB.map((c) => c.id).join(','),
+  )
+  const mpAB = Meow.conflictCandidates(mpRows, mpQuery, '多项目甲,多项目乙')
+  check(
+    'P303b 冲突：新条目自己写多项目时也按共享项目命中',
+    mpAB.some((c) => c.id === 'mp0011111111') && mpAB.some((c) => c.id === 'mp0022222222') && !mpAB.some((c) => c.id === 'mp0033333333'),
+    mpAB.map((c) => c.id).join(','),
+  )
+  const mpNone = Meow.conflictCandidates(mpRows, mpQuery, '多项目丁')
+  check('P303c 阴性对照：没有共享项目的同版本句不报冲突', mpNone.length === 0, String(mpNone.length))
+  const mpOld = await rkRun('memory_remember', {
+    content: '冲突探针多项目甲：0.2.132 交付态，check-all 21/21、合计 2,530 条断言。',
+    project: '探针多项目甲',
+    keywords: [...rkKw, '多项目'],
+    importance: 1,
+    level: 'fact',
+  })
+  const mpNew = await rkRun('memory_remember', {
+    content: '冲突探针多项目甲：0.2.135 交付态，check-all 21/21、合计 2,606 条断言。',
+    project: '探针多项目乙,探针多项目甲',
+    keywords: [...rkKw, '多项目'],
+    importance: 1,
+    level: 'fact',
+  })
+  check(
+    'P303d 写入路径：新条目写多项目归属时仍能提醒另一个项目里的旧版本',
+    rkText(mpOld).length > 0 && rkText(mpNew).includes('另一种说法') && rkText(mpNew).includes('0.2.132') && rkText(mpNew).includes('0.2.135'),
+    rkText(mpNew).slice(0, 160).replace(/\n/g, ' / '),
+  )
   try {
     rmSync(rkWs, { recursive: true, force: true })
   } catch {

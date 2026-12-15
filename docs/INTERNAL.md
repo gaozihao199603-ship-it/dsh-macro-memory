@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P303 · 多项目条目在冲突提醒与版本沿革里被当成不同项目（2026-12-15）
+- 病：`vendor/meow-memory/lib/index.js` 的 `conflictCandidates` 第 11174 行原为 `rowProj !== proj`，`versionSiblings` 第 11154 行原为 `String(r.project ?? "").trim() !== project`，都拿项目归属整串做等值比较；`project="多项目甲,多项目乙"` 与 `project="多项目甲"` / `"多项目乙"` 实际共享项目，却被跳过：写入新版本时看不到「另一种说法」冲突提醒，读一条多项目版本时版本沿革断链。此前 P300/P301 修过导出与 why 的同类整串比较，本次补 vendor 记忆库内的两处。
+- 改法（[local-patch 2026-12-15 P303]）：新增 `projectScopesMeet(a, b)`：空串/非字符串仍按通配，原样相等直接命中，`isGlobalProject` 命中的全局标记只与同一全局标记相等，其余用 `projectList` 按英文逗号拆开求项目名交集；`versionSiblings` 与 `conflictCandidates` 两处都改用该函数。
+- 判据：`tools/probe-fusion.mjs` 新增 P303a–d（840→844）：单项目读多项目、多项目读多项目、无交集阴性对照，以及真 `memory_remember` 写入多项目新版本时回执出现「另一种说法」并带旧版本号；`tools/probe-merge.mjs` 新增 M19/M19b/M19c（62→65）：多项目版本链串起共享任一项目的 9.1.0→9.2.0→9.3.0、单项目读多项目成员只串相邻共享链、另一单项目不拉入无交集项目。修前 `.analysis/p303-fusion-red.log` 3 FAILURE(S)（P303a/b/d 红、c 绿）、`.analysis/p303-merge-red.log` 3 FAILURE(S)（M19/M19b/M19c 红）；修后 `.analysis/p303-fusion-green.log` 与 `.analysis/p303-merge-green.log` 均 ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-fusion --update-baselines` 收敛 `probe-fusion` 840→844，`--only=probe-merge --update-baselines` 收敛 `probe-merge` 62→65，总 **209 支 / 8,662 条断言**。
+
+
 ## P302 · 骨架生成依赖目录顺序，CI 三平台 skeleton --check 失败（2026-12-15）
 - 病：`tools/skeleton.mjs` 的 `walk` 与文件清单直接使用 `readdirSync` 返回顺序；Windows 恰好排好，Linux/macOS 上顺序不同，导致 `docs/SKELETON.md` 生成结果不一致。GitHub Actions #446 三平台在 `node tools/skeleton.mjs --check` 同时红。
 - 改法（[local-patch 2026-12-15 P302]）：新增 `byName` 比较器；`walk` 对目录项按名排序；`libFiles`、`vendorFiles` 按相对路径排序；`docs` 列表按名排序。

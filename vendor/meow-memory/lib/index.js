@@ -503,6 +503,17 @@ function projectCovers(field, name2) {
   if (field === null || isGlobalProject(field)) return true;
   return projectList(field).includes(name2);
 }
+// [local-patch 2026-12-15 P303] 多项目归属（英文逗号分隔）按共享项目名求交集；空项目仍算通配，
+// 全局标记仍只与同一个全局标记相等，不和普通项目混在一起。
+function projectScopesMeet(a, b) {
+  const left = typeof a === "string" ? a.trim() : "";
+  const right = typeof b === "string" ? b.trim() : "";
+  if (left === "" || right === "") return true;
+  if (left === right) return true;
+  if (isGlobalProject(left) || isGlobalProject(right)) return false;
+  const rightNames = new Set(projectList(right));
+  return projectList(left).some((name) => rightNames.has(name));
+}
 function projectLabel(field) {
   if (isGlobalProject(field)) return globalProjectMarker();
   if (field === null || field === "") return lbl("project.unlabeled");
@@ -11151,7 +11162,7 @@ function versionSiblings(db, row, hiddenSet = null) {
     if (r.status === "archived") continue;
     // [local-patch 2026-12-13 P33] 版本沿革也是「读」：别人的 private 版本不列 id、不列标题。
     if (isHidden(hiddenSet, r.id)) continue;
-    if (String(r.project ?? "").trim() !== project) continue;
+    if (!projectScopesMeet(project, r.project)) continue;
     const vs = [...semverTokens(String(r.content ?? "") + " " + String(r.title ?? ""))];
     if (vs.length !== 1) continue;
     const v = parseSemver(vs[0]);
@@ -11171,7 +11182,7 @@ function conflictCandidates(rows, content, project, limit = CONFLICT_MAX) {
   const out = [];
   for (const r of rows) {
     const rowProj = typeof r.project === "string" ? r.project.trim() : "";
-    if (proj.length > 0 && rowProj.length > 0 && rowProj !== proj) continue;
+    if (!projectScopesMeet(proj, rowProj)) continue;
     const sim = similarity(r.content, content);
     if (sim < CONFLICT_SIM) continue;
     const d = tokenDiff(mine, factTokens(r.content));

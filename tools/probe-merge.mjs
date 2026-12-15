@@ -322,6 +322,24 @@ const x1 = await call('memory_remember', { content: CORE, level: 'topic', keywor
 const x2 = await call('memory_remember', { content: GROWN, level: 'topic', keywords: ['哈希'], importance: 2, project: '乙台账' })
 check('M18 阴性对照：跨项目的整段包含不换代（各项目各存一条）', x2.merged === false && x2.id !== x1.id, `${x1.id?.slice(0, 8)} / ${x2.id?.slice(0, 8)}`)
 check('M18b 条目数 +2，两条都在', countOf('topic') === beforeX + 2, `${beforeX} → ${countOf('topic')}`)
+// ── M19：多项目归属的版本沿革（2026-12-15 P303）────────────────────────────
+// 项目列允许多个项目用英文逗号分隔；版本沿革按共享任意一个项目成链，不能被整串相等比较切断。
+const mpA = await call('memory_remember', { content: '多项目沿革 9.1.0：甲项目的做法。', level: 'fact', keywords: ['多项目', '沿革'], importance: 2, project: '多项目甲' })
+const mpB = await call('memory_remember', { content: '多项目沿革 9.2.0：甲乙共有的做法。', level: 'fact', keywords: ['多项目', '沿革'], importance: 2, project: '多项目甲,多项目乙' })
+const mpC = await call('memory_remember', { content: '多项目沿革 9.3.0：乙项目的做法。', level: 'fact', keywords: ['多项目', '沿革'], importance: 2, project: '多项目乙' })
+const mpD = await call('memory_remember', { content: '多项目沿革 9.4.0：别的项目的做法。', level: 'fact', keywords: ['多项目', '沿革'], importance: 2, project: '别的项目甲' })
+const mpReadB = await call('memory_read', { id: mpB.id })
+const mpNoteB = flat(String(mpReadB.note ?? ''))
+check('M19 版本沿革：多项目条目串起共享任意项目的版本（9.1.0 → 9.2.0 → 9.3.0，不含别的项目）',
+  mpReadB.found === true && mpNoteB.includes('9.1.0') && mpNoteB.includes('9.2.0') && mpNoteB.includes('9.3.0') && !mpNoteB.includes('9.4.0'), mpNoteB)
+const mpReadA = await call('memory_read', { id: mpA.id })
+const mpNoteA = flat(String(mpReadA.note ?? ''))
+check('M19b 版本沿革：单项目条目也能看到属于多项目的同版本链（9.1.0 → 9.2.0，看不到别的项目）',
+  mpReadA.found === true && mpNoteA.includes('9.1.0') && mpNoteA.includes('9.2.0') && !mpNoteA.includes('9.3.0') && !mpNoteA.includes('9.4.0'), mpNoteA)
+const mpReadC = await call('memory_read', { id: mpC.id })
+const mpNoteC = flat(String(mpReadC.note ?? ''))
+check('M19c 版本沿革：另一个单项目条目只串共享乙项目的 9.2.0/9.3.0，不把甲项目或别的项目拉进来',
+  mpReadC.found === true && mpNoteC.includes('9.2.0') && mpNoteC.includes('9.3.0') && !mpNoteC.includes('9.1.0') && !mpNoteC.includes('9.4.0'), mpNoteC)
 
 for (const dir of [home, stubDir]) {
   try {
