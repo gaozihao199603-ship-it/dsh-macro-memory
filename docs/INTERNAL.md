@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P311 · 连线失败转述星图原话被静默截断（2026-12-15）
+- 病：`lib/macro/defs/link.js` 自己连自己时 `why.slice(0, 200)`、其它失败时 `why.slice(0, 120)` 直接拼进回执，星图原话更长时没有省略号与总长。
+- 改法（[local-patch 2026-12-15 P311]）：新增 `clipWhy(raw, max)`，超长写 `${full.slice(0, max)}…（共 ${full.length} 字）`，两处改走它；未超长文案不变。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P311a/b（344→346）：分别用超长自连文案与普通失败文案构造假星图，要求回执含 `…（共 N 字）` 且不再出现被截断的后续原文；修前 `.analysis/p311-argshape-red.log` FAILURES: 2，修后 `.analysis/p311-argshape-green.log` 346 passed。
+- 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛 `probe-arg-shape` 344→346，总 **209 支 / 8,687 条断言**。
+
+
 ## P310 · 留底/轮转失败警告截断底层错误原文却不说明（2026-12-15）
 - 病：`lib/macro/defs/update.js` 在 `saved.saved !== true` 时把 `saved.why` 截到 180 字、在 `rotateFailed` 时截到 160 字，直接拼进括号；原文更长时读者看到的是半截错误，没有省略号也没有总长。
 - 改法（[local-patch 2026-12-15 P310]）：新增 `clipWhy(raw, max)`，超长写 `${full.slice(0, max)}…（共 ${full.length} 字）`，两处警告改走它；未超长文案不变。

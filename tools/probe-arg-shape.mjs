@@ -1726,6 +1726,32 @@ ok(
   'P297c 恰好 24 字不加余量说明（正对照）', p297c.text.slice(-360),
 )
 
+// [local-patch 2026-12-15 P311] 连线失败转述星图原话时静默截断（200 / 120 字），没有省略号与总长。
+const p311Dir = mkdtempSync(join(tmpdir(), 'p311-link-'))
+const p311Run = async (rawText) => {
+  const flow = {
+    meowDir: p311Dir,
+    linkCallMs: 1000,
+    resolveIdDetail: async (id) => ({ kind: 'ok', id: String(id) }),
+    flushLinks: async () => {},
+    tryCall: async (name) => ({ entry: { tool: name }, text: rawText }),
+  }
+  const link = createLink({ flow, meowDir: p311Dir })
+  return String(await link.execute({ action: 'link', a: 'aaaa', b: 'bbbb' }, exec))
+}
+const p311SelfWhy = `不能把一条记忆和它自己配成一对：aaaa / aaaa${'自'.repeat(240)}`
+const p311Self = await p311Run(`nebula_link 没做成：${p311SelfWhy}`)
+ok(
+  p311Self.includes(`…（共 ${p311SelfWhy.length} 字）`) && !p311Self.includes('自'.repeat(201)),
+  'P311a 自连失败带长原话要加省略号并报总长', p311Self.slice(0, 280),
+)
+const p311Why = `星图内部错误：${'错'.repeat(180)}`
+const p311Other = await p311Run(`nebula_link 没做成：${p311Why}`)
+ok(
+  p311Other.includes(`…（共 ${p311Why.length} 字）`) && p311Other.includes('连线暂时没落图') && !p311Other.includes('错'.repeat(121)),
+  'P311b 其它连线失败带长原话要加省略号并报总长', p311Other.slice(0, 280),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
