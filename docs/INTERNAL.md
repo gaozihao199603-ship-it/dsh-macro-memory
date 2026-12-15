@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P327 · 库概况统计把全局标记算成了项目（2026-12-16）
+- 病：`bin/macro-memory.mjs` 的 `cmdStats` 把 `libraryCounts` 的 `projects` 显示为「项目」、把 `projectAliases` 显示为项目名大小写合并账；但 `lib/macro/list.js` 的 `libraryCounts` 在 `for (const one of rawProject.split(','))` 里只跳过空串，没有排除全局标记。结果 `stats` 的项目分布会列出 `全局`、`global`、`GLOBAL` 与 promptLang 自定义 `project.global` 标记，`GLOBAL` 与 `global` 还会被报成一条大小写合并别名。引擎 `projectList` 对全局返回空数组，`lib/macro/project-registry.js` 也把全局标记排除在项目注册表与别名表之外（P324）。
+- 改法（[local-patch 2026-12-16 P327]）：`libraryCounts` 拆分 `rawProject` 后，循环内 `if (name === '' || Meow.isGlobalProject(name)) continue`，不再把全局标记塞进 `projects` / `projectAliases`；`total`、`levels`、`status` 仍对所有 active/stale/archived 条数照计。普通项目名与逗号多项目不变。
+- 判据：`tools/probe-stats-cli.mjs` 21→26（新增 P327a–e：CLI 项目分布只留 `p327-case`，不列 `全局` / `global`，合并账只报 `P327-CASE → p327-case`，总条数仍为 6；自定义 labels `project.global: 全齐` 下也不列「全齐」，总条数 2）。修前 `.analysis/p327-stats-red2.log` 22/26（P327a/b/d/e 红，P327c 绿）；修后 `.analysis/p327-stats-green.log` 26/26；相邻 `probe-list` 58 passed、`probe-ambient` 83/83、`probe-project` ALL PASS、`probe-core` 113 PASS 全过。
+- 读数：`node tools/check-all.mjs --only=probe-stats-cli --update-baselines` 收敛基线，总 **209 支 / 8,756 条断言**（0.69.0 基线 8,239，+517）。备份、同步与提交在收尾时补记。
+
+
 ## P326 · list 模式的项目过滤漏掉全局 / 无归属条目（2026-12-16）
 - 病：`lib/macro/list.js` 的 `projectMatches(row, wanted)` 把 `row.project` 按逗号拆词后只做精确比较；`project=alpha` 时 `project=全局` / `global` / 自定义全局标记以及 `NULL` 的条目全被排除。引擎 `filterSearchable` 走 `projectCovers(field, name)`，对 `field === null || isGlobalProject(field)` 返回 true；`lib/macro/graphfilter.js` 也把全局 / 空归属对任意项目放行。于是同一项目在普通检索里能看到的全局规则 / 事实，切到 `mode="list"` 按项目浏览时消失，文档与口径（`docs/INTERNAL.md` 0.51.4 段）也写明全局对所有项目可见。
 - 改法（[local-patch 2026-12-16 P326]）：`projectMatches` 在 `wanted.length === 0` 后先判 `row?.project === null` 与 `typeof raw === 'string' && Meow.isGlobalProject(raw)` 直接返回 true，再按原有的逗号拆词精确匹配。普通项目名、逗号多选、`project="*"` 与未给 project 的路径逐位不变；不改存储、检索排序或 schema。

@@ -15,7 +15,7 @@
  */
 import { root } from './_root.mjs'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -60,13 +60,13 @@ function run(ctx, argv) {
 }
 
 /** 建库 + 信任 + 写一条样本；返回它的 id（从 remember 的回执里取）。 */
-function seed(ctx, content, project) {
+function seed(ctx, content, project, keywords = '统计,面板,库,条数,项目,分层,状态,探针') {
   const t = run(ctx, ['trust', ctx.ws])
   if (!t.text.includes('已信任')) throw new Error(`trust 失败：${t.text}`)
   const r = run(ctx, [
     'remember', content,
     '--project', project,
-    '--keywords', '统计,面板,库,条数,项目,分层,状态,探针',
+    '--keywords', keywords,
     '--json',
   ])
   const m = /id=([0-9a-z]+)/.exec(r.text)
@@ -166,6 +166,55 @@ try {
     const keys = Object.keys(j.library?.projects ?? {})
     ok('S10c --json 的项目键不再有大小写撞键', code === 0 && new Set(keys.map((one) => one.toLowerCase())).size === keys.length, keys.join(','))
     ok('S10d --json 保留合并计数与别名账', keys.length === 1 && keys[0] === 'dsh-case' && j.library.projects['dsh-case'] === 2 && j.library.projectAliases?.[0]?.from === 'DSH-CASE' && j.library.projectAliases?.[0]?.count === 1, JSON.stringify(j.library?.projectAliases))
+  }
+
+  // ── P327 全局标记不是项目名：项目分布与别名账不许把它们算进去 ──────────────
+  {
+    const ctx = sandbox('stats-global')
+    seed(ctx, 'P327NORMAL-A 普通项目样本甲', 'p327-case', 'P327NA,甲,一,二,三,四,五,六')
+    seed(ctx, 'P327NORMAL-B 普通项目样本乙', 'p327-case', 'P327NB,乙,二,三,四,五,六,七')
+    seed(ctx, 'P327GLOBAL-A 全局中文样本', '全局', 'P327GA,丙,三,四,五,六,七,八')
+    seed(ctx, 'P327GLOBAL-B 全局英文样本', 'global', 'P327GB,丁,四,五,六,七,八,九')
+    seed(ctx, 'P327GLOBAL-C 全局大写样本', 'global', 'P327GC,戊,五,六,七,八,九,十')
+    seed(ctx, 'P327NULL 无归属样本', 'p327-temp', 'P327NULL,己,六,七,八,九,十,十一')
+    // 写入层会把真实项目名大小写归一、把全局标记保留原样；这里直接改库模拟老行。
+    const { DatabaseSync } = await import('node:sqlite')
+    const rawDb = new DatabaseSync(join(ctx.ws, '.dsh-meow', 'memory.db'))
+    rawDb.prepare("UPDATE fact SET project = 'P327-CASE' WHERE content LIKE 'P327NORMAL-B%'").run()
+    rawDb.prepare("UPDATE fact SET project = 'GLOBAL' WHERE content LIKE 'P327GLOBAL-C%'").run()
+    rawDb.prepare("UPDATE fact SET project = NULL WHERE content LIKE 'P327NULL%'").run()
+    rawDb.close()
+    const { body: j, code } = jsonOf(ctx, ['stats', '--json', '--no-nebula'])
+    const keys = Object.keys(j.library?.projects ?? {})
+    ok('P327a stats 项目分布不列全局标记（全局 / global / GLOBAL）', code === 0 && keys.length === 1 && keys[0] === 'p327-case' && j.library.projects['p327-case'] === 2, keys.join(','))
+    const aliases = j.library?.projectAliases ?? []
+    ok('P327b stats 项目名合并只报真实项目，不报 GLOBAL → global', aliases.length === 1 && aliases[0].from === 'P327-CASE' && aliases[0].to === 'p327-case', JSON.stringify(aliases))
+    ok('P327c 全局与无归属条目仍计进总条数', j.library?.total === 6 && j.library?.levels?.fact === 6 && j.library?.status?.active === 6, JSON.stringify({ total: j.library?.total, levels: j.library?.levels, status: j.library?.status }))
+    const r = run(ctx, ['stats', '--no-nebula'])
+    const projectLine = r.text.split('\n').find((line) => line.trim().startsWith('项目')) ?? ''
+    ok('P327d 文本项目栏只写真实项目且保留它的计数', r.code === 0 && projectLine.includes('p327-case 2') && !/全局|global/i.test(projectLine), projectLine)
+  }
+  {
+    const ctx = sandbox('stats-global-custom')
+    seed(ctx, 'P327CUSTOM 自定义全局标记样本', '全齐')
+    seed(ctx, 'P327CUSTOM 真实项目样本', 'p327-real')
+    const labelsDir = join(ctx.home, 'prompts', 'p327')
+    mkdirSync(labelsDir, { recursive: true })
+    const zhLabels = readFileSync(join(root, 'vendor', 'meow-memory', 'lib', 'prompts', 'zh', 'labels.md'), 'utf8')
+    const customLabels = zhLabels.replace(/^(\s*-?\s*project\.global:\s*).*$/m, '$1全齐')
+    if (customLabels === zhLabels) throw new Error('P327 夹具：zh labels 里没找到 project.global 行')
+    writeFileSync(join(labelsDir, 'labels.md'), customLabels)
+    const Meow = await import('../vendor/meow-memory/lib/index.js')
+    const { libraryCounts } = await import('../lib/macro/list.js')
+    Meow.setActiveHomeDir(ctx.home)
+    Meow.setPromptLang('p327')
+    try {
+      const lib = libraryCounts(ctx.ws, '.dsh-meow')
+      const keys = Object.keys(lib.projects ?? {})
+      ok('P327e 自定义 project.global 不被 stats 项目分布当项目', Meow.globalProjectMarker() === '全齐' && keys.length === 1 && keys[0] === 'p327-real' && lib.total === 2, `marker=${Meow.globalProjectMarker()} keys=${keys.join(',')}`)
+    } finally {
+      Meow.closeAllDbs()
+    }
   }
 } finally {
   for (const d of made) rmSync(d, { recursive: true, force: true })
