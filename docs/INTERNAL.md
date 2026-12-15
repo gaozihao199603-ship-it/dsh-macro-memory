@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P373 · 增益账读不了真实四段 picks：空层名被全部跳过，面板恒报查不到（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js:17365` 写 `picks=` 只有四段 `id8:chars:mode:rc0`（没有层名），真实 `.dsh-meow/dream-debug.log` 样本一致；`lib/macro/injectledger.js` 第 267 行取 `seg[4]` 作 `level`，四段日志得到空串。`lib/macro/leverage.js` 的 `countsFromDb` 第 105 行 `if (level === '') continue` 把全部条次跳过 → `entries=0` → 面板总报「当前库里都查不到」。同 8 位前缀多条时 `counts.set(prefix,...)` 还会互相覆盖。
+- 改法（[local-patch 2026-12-16 P373]）：空/未知层名归入通配组，跨 `SNAPSHOT_LEVELS` 七层按前缀查询；每个前缀收集全部命中，唯一命中才 `counts.set`，多条进 `ambiguous` 且不写 counts，查询失败进 missing。`readLeveragePanel` 的循环识别 `ambiguous`；entries 为 0 且撞车时明确说「因 8 位短 id 撞车…不出数」，尾注改「归属不明（删了/换库了，或 8 位短 id 撞车）」。
+- 判据：`tools/probe-leverage.mjs` 新增 P373a–b（22→24）：真实四段日志 + 真实库（fact 行 `0mp373aa-…`，read_count=2）算出「真被读到 2 次」；同前缀两行 read_count 1/5 时不任取一条，明说撞车不出数。修前 `.analysis/p373-leverage-red.log` 22 PASS / 2 FAIL；修后 `.analysis/p373-leverage-green.log` 24/24 ALL PASS；相邻 `probe-inject-hidden` 9 passed、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-leverage --update-baselines` 收敛（`.analysis/p373-baseline.log`），`probe-leverage` 22→24；总 **209 支 / 8,903 条断言**（0.69.0 基线 8,239，+664）。备份、同步与提交在收尾时补记。
+
 ## P372 · 邻域注入尾注仍教模型抄「行首那 8 位」，与行首唯短前缀不符（2026-12-16）
 - 病：`lib/macro/neighbor.js:809` 的 `genericTail` 写 `b=行首那 8 位`、`:816` 的 `shortTail` 写 `b=行首 8 位`；同文件 `:773` 行首实际显示 `[${shorten(bare)}]`，生产注入传的是 `shortIdsOf` 算出的唯短前缀（可长于 8 位）。同前缀碰撞时显示 `0mp372aa-1`，尾注却让人抄 `0mp372aa`，会撞歧义。
 - 改法（[local-patch 2026-12-16 P372]）：两处尾注统一改成 `b=行首方括号短 id`，短尾注仍压在 95 字以内；`probe-neighbor.mjs` N4 断言同步新文案，新增 P372a–b（多条 genericTail / 单条 shortTail 都显示唯短前缀并教抄方括号短 id）。

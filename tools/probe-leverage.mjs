@@ -149,6 +149,33 @@ const wsMain = makeWs('main', lines)
   ok('P20 面板纯读：日志字节与 mtime 没动、目录不多文件', before.size === after.size && before.mtime === after.mtime && before.files === after.files, `${before.size}/${after.size} B`)
 }
 
+// ── P373：真实引擎写的是四段 picks（没有层名），增益账必须能读真实库 ─────────
+{
+  const Meow = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
+  const ws373 = makeWs('p373', [hitLine(0, '0mp373aa:100:full:0')])
+  const db373 = Meow.getDb(ws373, dir)
+  const id373 = '0mp373aa-' + '1'.repeat(32)
+  db373.insert({ id: id373, level: 'fact', title: 'P373 真实四段', content: 'P373 真实日志四段 picks。', project: 'p373', keywords: ['p373'], importance: 2, status: 'active', created_at: Date.parse('2026-12-16T04:00:00.000Z') })
+  db373.p('UPDATE fact SET read_count = 2 WHERE id = ?').run(id373)
+  const body373 = LV.readLeveragePanel({ workspace: ws373, dir, config: {} }).body
+  ok('P373a 真实四段日志 + 真实库：增益面板算出读书，不再恒报查不到',
+    body373.includes('1 条次共 100 字') && body373.includes('真被读到 2 次') && !body373.includes('都查不到'),
+    body373.split('\n')[0])
+
+  const ws373b = makeWs('p373b', [hitLine(0, '0mp373bb:100:full:0')])
+  const db373b = Meow.getDb(ws373b, dir)
+  const id373b1 = '0mp373bb-' + '1'.repeat(32)
+  const id373b2 = '0mp373bb-' + '2'.repeat(32)
+  db373b.insert({ id: id373b1, level: 'fact', title: 'P373 撞车甲', content: 'P373 撞车甲。', project: 'p373b', keywords: ['p373b'], importance: 2, status: 'active', created_at: Date.parse('2026-12-16T04:01:00.000Z') })
+  db373b.insert({ id: id373b2, level: 'fact', title: 'P373 撞车乙', content: 'P373 撞车乙。', project: 'p373b', keywords: ['p373b'], importance: 2, status: 'active', created_at: Date.parse('2026-12-16T04:02:00.000Z') })
+  db373b.p('UPDATE fact SET read_count = 1 WHERE id = ?').run(id373b1)
+  db373b.p('UPDATE fact SET read_count = 5 WHERE id = ?').run(id373b2)
+  const body373b = LV.readLeveragePanel({ workspace: ws373b, dir, config: {} }).body
+  ok('P373b 同 8 位前缀两条时不当成任意一条的读数，明说撞车不出数',
+    !body373b.includes('真被读到') && /撞车|归属不明/.test(body373b), body373b.split('\n')[0])
+  Meow.closeAllDbs?.()
+}
+
 console.log('')
 console.log(`ALL PASS：${pass}/${pass + fail}`)
 if (fail > 0) {
