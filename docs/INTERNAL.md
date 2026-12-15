@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P360 · 邻域错边账拿 8 位键精确查完整 raw id，生产路径永远不中（2026-12-16）
+- 病：`lib/macro/neighbor.js` 的 `neighborBlockOf` 用 `suspect.has(bare)` 精确判断节点是否在错边账上。星图 `recall.js` 回执的 `id` 是 `meow:<store>:<level>:<raw>` 完整形式，`uidOf` 剥掉前缀后 `bare` 仍是完整 raw id；而 `createNeighborInjector` 从错边账读出的 `withheld` 是 `ledger.edges` 键里的 `${e.b.slice(0, 8)}` 8 位短键。精确 `Set.has` 永远对不上，已连标三轮的错边在真实路径上仍照常注入。现有 `probe-neighbor` 夹具全用 `0msus001` 等 8 位 id，正好遮住这个错位。
+- 改法（[local-patch 2026-12-16 P360]）：在 `sameId` 后新增 `hasSameId(set, id)`，先试精确 `set.has(id)`，再用 `sameId(String(one).toLowerCase(), id)` 按 ≥8 位前缀认亲；`neighborBlockOf` 的 `if (suspect.has(bare))` 改为 `if (hasSameId(suspect, bare))`。
+- 判据：`tools/probe-neighbor.mjs` 末尾（清理临时目录前）新增 P360：夹具使用完整 id `meow:ws:fact:0m360aa1-111…` 与裸完整 id `0m360bb2-222…`，`suspect` 给 8 位 `0m360aa1`；P360a 要求 `suspect===1`、只留 `0m360bb2-…`、输出不含 `0m360aa1-…`；P360b 用不在账上的 `0m360cc3` 作阴性对照，两条都留下。修前 `.analysis/p360-neighbor-red.log`：`FAILED passed 147 / failed 1`，P360a 得 `suspect=0` 且两条都在；修后 `.analysis/p360-neighbor-green.log`：`ALL PASS probe-neighbor：148/148`。相邻 `probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL、`probe-arg-shape` 365 passed。
+- 读数：`node tools/check-all.mjs --only=probe-neighbor --update-baselines` 收敛（`.analysis/p360-baseline.log`），`probe-neighbor` 146→148；总 **209 支 / 8,857 条断言**（0.69.0 基线 8,239，+618）。备份、同步与提交在收尾时补记。
+
 ## P359 · 项目索引样例 id 撞车，改 project 的提示指向歧义短 id（2026-12-16）
 - 病：`lib/macro/projects.js` 的 `sampleText` 用 `String(sample.id ?? "").slice(0, 8)`，而项目索引近义名行、写入侧 `projectAliasNote`、`projectSuggestionText`、`projectSearchMissText` 都会把样例 id 给用户，并明确提示「用 memory_update 改那条的 project」。同一秒写入的记忆 8 位前缀常相同；实测两条归一化后撞名的 fact `0mp359aa-111…`（Alpha359）与 `0mp359aa-222…`（dsh-alpha359）在索引各显示 `[0mp359aa]`，照抄该 id 调 `memory_update` 会命中两条并遭歧义拒绝。
 - 改法（[local-patch 2026-12-16 P359]）：`projects.js` 引入 `{ shortIdsOf, shortenId } from "./shortid.js"`；`projectIndex` 打开库后一次算 `shortIndex = shortIdsOf(db)`，给每个 sample 加 `shortId: shortenId(shortIndex, one.sample.id)`；`sampleText` 改用 `sample.shortId || String(sample.id ?? "").slice(0, 8)`，旧合成夹具仍兼容。

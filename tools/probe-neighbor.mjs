@@ -1274,6 +1274,32 @@ const recall = [
     JSON.stringify(NB.readSuspectLedger(ws9e).edges))
 }
 
+// ── P360 [2026-12-16] 错边账的短 id 要能管住星图回执里的完整 id ──────────────
+{
+  const fullA = '0m360aa1-11111111111111111111111111111111'
+  const fullB = '0m360bb2-22222222222222222222222222222222'
+  const R360 = [
+    '星图邻域（1 跳，2 条）：',
+    '',
+    '1. [fact] 另一条线     强度 0.82 完全不相干的一条',
+    `  id: meow:ws:fact:${fullA}`,
+    '  为什么：经由「另一条线」(0m360aa1)的cooc关联扩散而来',
+    '  摘要：说的是别的行业的排期口径',
+    '2. [fact] 无关项目     强度 0.70 另一条完全不相干的一条',
+    `  id: ${fullB}`,
+    '  为什么：经由「无关项目」(0m360bb2)的cooc关联扩散而来',
+    '  摘要：另一段排期口径',
+  ].join('\n')
+  const blk = NB.neighborBlockOf(R360, { max: 4, chars: 3000, suspect: new Set(['0m360aa1']), suspectTurns: 3 })
+  ok('P360a 错边账的 8 位短 id 能压住完整 raw id 的那一跳，只留下不在账上的那条',
+    blk !== null && blk.suspect === 1 && blk.ids.length === 1 && blk.ids[0] === fullB && !blk.text.includes(fullA),
+    blk === null ? 'null' : `suspect=${blk.suspect} ids=${blk.ids.join(',')}`)
+  const blkNone = NB.neighborBlockOf(R360, { max: 4, chars: 3000, suspect: new Set(['0m360cc3']), suspectTurns: 3 })
+  ok('P360b 阴性对照：不在错边账上的 8 位前缀不误伤（两条都留下）',
+    blkNone !== null && blkNone.suspect === 0 && blkNone.ids.length === 2,
+    blkNone === null ? 'null' : `suspect=${blkNone.suspect} ids=${blkNone.ids.length}`)
+}
+
 // 那个句柄在 Windows 上会占住临时工作区，不关就删不掉（EPERM）。收尾前统一关掉。
 const MeowMod = await import(pathToFileURL(join(root, 'vendor/meow-memory/lib/index.js')).href)
 MeowMod.closeAllDbs()
