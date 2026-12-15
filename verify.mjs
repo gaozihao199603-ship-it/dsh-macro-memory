@@ -8540,7 +8540,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   check(
     '项目走向: 空项目名不算一个项目、没有项目时整格不写（空对象会被读成「数过，零个项目」）',
     meowSrc111.includes("const name = String(row?.name ?? \"\").trim()") &&
-      meowSrc111.includes('if (name === "" || n <= 0) continue') &&
+      meowSrc111.includes('if (name === "" || n <= 0 || isGlobalProject(name)) continue') &&
       meowSrc111.includes('if (Object.keys(byProject).length > 0) out.byProject = byProject'),
   )
   check(

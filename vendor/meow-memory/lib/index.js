@@ -14328,7 +14328,8 @@ function dreamStoreProjects(db) {
     for (const row of rows) {
       const name = String(row?.name ?? "").trim();
       const n = Number(row?.n) || 0;
-      if (name === "" || n <= 0) continue;
+      // [local-patch 2026-12-16 P328] 全局标记不是项目名：不占 byProject 的键（null / 空串已由 name === "" 排除）。
+      if (name === "" || n <= 0 || isGlobalProject(name)) continue;
       byProject[name] = (byProject[name] || 0) + n;
     }
   }

@@ -1190,6 +1190,63 @@ check(
     !Object.prototype.hasOwnProperty.call(qProjGlobal.byProject ?? {}, 'null'),
   `scale=${JSON.stringify(qProjGlobal)}`,
 )
+// P328：L30 只验了 null/空名；全局标记（全局 / global / 自定义 project.global）同样不是项目名。
+check(
+  'P328a project=全局 的条目不算项目：全全局库省略 byProject，active 仍为 2',
+  qProjGlobal.active === 2 && qProjGlobal.byProject === undefined,
+  `scale=${JSON.stringify(qProjGlobal)}`,
+)
+const p328Fact = qScaleDb.db.prepare("SELECT id FROM fact WHERE status = 'active' LIMIT 1").get()
+const p328Lesson = qScaleDb.db.prepare("SELECT id FROM lesson WHERE status = 'active' LIMIT 1").get()
+qScaleDb.update('fact', String(p328Fact?.id), { project: 'global' })
+const p328b = V.dreamStoreScale(qScaleDb)
+check(
+  'P328b project=global 也不进 byProject（全局中文与英文标记都不算项目）',
+  p328b.active === 2 && p328b.byProject === undefined,
+  `scale=${JSON.stringify(p328b)}`,
+)
+qScaleDb.update('lesson', String(p328Lesson?.id), { project: 'GLOBAL' })
+const p328c = V.dreamStoreScale(qScaleDb)
+check(
+  'P328c 大写 GLOBAL 也不进 byProject',
+  p328c.active === 2 && p328c.byProject === undefined,
+  `scale=${JSON.stringify(p328c)}`,
+)
+const p328PrevHome = V.activeHomeDir()
+const p328PrevLang = V.getPromptLang()
+let p328dOk = false
+let p328eOk = false
+let p328dScale = null
+let p328eScale = null
+let p328Marker = ''
+try {
+  const p328Home = mkdtempSync(join(tmpdir(), 'ruler-p328-home-'))
+  mkdirSync(join(p328Home, 'prompts', 'p328'), { recursive: true })
+  const p328Labels = readFileSync(join(root, 'vendor', 'meow-memory', 'lib', 'prompts', 'zh', 'labels.md'), 'utf8')
+  writeFileSync(join(p328Home, 'prompts', 'p328', 'labels.md'), p328Labels.replace(/^- project\.global:.*$/m, '- project.global: 全齐'), 'utf8')
+  V.setActiveHomeDir(p328Home)
+  V.setPromptLang('p328')
+  p328Marker = V.globalProjectMarker()
+  qScaleDb.update('lesson', String(p328Lesson?.id), { project: '全齐' })
+  p328dScale = V.dreamStoreScale(qScaleDb)
+  p328dOk = p328Marker === '全齐' && p328dScale.active === 2 && p328dScale.byProject === undefined
+  qScaleDb.update('fact', String(p328Fact?.id), { project: 'Alpha' })
+  p328eScale = V.dreamStoreScale(qScaleDb)
+  p328eOk = p328eScale.active === 2 && JSON.stringify(p328eScale.byProject) === '{"Alpha":1}'
+} finally {
+  V.setPromptLang(p328PrevLang)
+  V.setActiveHomeDir(p328PrevHome)
+}
+check(
+  'P328d 自定义 project.global 标记（全齐）也不进 byProject',
+  p328dOk,
+  `marker=${p328Marker} scale=${JSON.stringify(p328dScale)}`,
+)
+check(
+  'P328e 只排全局标记：普通项目 Alpha 仍保留，byProject 只有 Alpha:1',
+  p328eOk,
+  `scale=${JSON.stringify(p328eScale)}`,
+)
 const qProjTopic = qProjDb.db.prepare("SELECT id FROM topic WHERE status = 'active' LIMIT 1").get()
 qProjDb.update('topic', String(qProjTopic?.id), { status: 'archived' })
 const qProj2 = V.dreamStoreScale(qProjDb)

@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P328 · 整理账的项目走向把全局标记算成了项目（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `dreamStoreProjects(db)` 为整理账项目走向统计五层 active 条数时，`const name = String(row?.name ?? "").trim()` 之后只 `if (name === "" || n <= 0) continue`，没有排除 `isGlobalProject(name)`。因此 `project=全局`、`project=global`、`project=GLOBAL` 以及 promptLang 自定义 `project.global` 标记都会在 `dreamStoreScale().byProject` 里占一个键，整理账（`dreamledger.js` 的 `projectTrendLine`）会把「全局」当项目显示、甚至报成涨得最多的项目。注释自己也写着「NULL 与空串不是一个项目（全局条目不占名字）」。
+- 改法（[local-patch 2026-12-16 P328]）：`dreamStoreProjects` 跳过条件改为 `name === "" || n <= 0 || isGlobalProject(name)`；`dreamStoreScale` 的 `active` / `byLevel` 不受影响，普通项目照常按五层相加。
+- 判据：`tools/probe-ruler.mjs` 104→109（新增 P328a–e：`project=全局` 的全全局库省略 `byProject`；`global`、`GLOBAL`、自定义 labels 的「全齐」都不进 `byProject`；普通项目 `Alpha` 仍保留且只有 `Alpha:1`）。修前 `.analysis/p328-ruler-red.log` 5 FAILED（P328a–e 全红）；修后 `.analysis/p328-ruler-green.log` ALL PASS；相邻 `probe-fusion` ALL PASS、`probe-cooc` 28 passed、`probe-arg-shape` 350 passed、`probe-core` 113 PASS 全过。
+- 读数：`node tools/check-all.mjs --only=probe-ruler --update-baselines` 收敛基线，总 **209 支 / 8,761 条断言**（0.69.0 基线 8,239，+522）；`node tools/make-vendor-manifest.mjs` 重记 vendor。备份、同步与提交在收尾时补记。
+
+
 ## P327 · 库概况统计把全局标记算成了项目（2026-12-16）
 - 病：`bin/macro-memory.mjs` 的 `cmdStats` 把 `libraryCounts` 的 `projects` 显示为「项目」、把 `projectAliases` 显示为项目名大小写合并账；但 `lib/macro/list.js` 的 `libraryCounts` 在 `for (const one of rawProject.split(','))` 里只跳过空串，没有排除全局标记。结果 `stats` 的项目分布会列出 `全局`、`global`、`GLOBAL` 与 promptLang 自定义 `project.global` 标记，`GLOBAL` 与 `global` 还会被报成一条大小写合并别名。引擎 `projectList` 对全局返回空数组，`lib/macro/project-registry.js` 也把全局标记排除在项目注册表与别名表之外（P324）。
 - 改法（[local-patch 2026-12-16 P327]）：`libraryCounts` 拆分 `rawProject` 后，循环内 `if (name === '' || Meow.isGlobalProject(name)) continue`，不再把全局标记塞进 `projects` / `projectAliases`；`total`、`levels`、`status` 仍对所有 active/stale/archived 条数照计。普通项目名与逗号多项目不变。
