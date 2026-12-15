@@ -10474,7 +10474,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     'FQ 来源: 来源一行把「改过几次」也算来源（只在真留过底时出现）',
-    provSrc157.includes("import { revisionNote } from './revisions.js'") && provSrc157.includes('revisionNote({ workspace, dir, id })'),
+    provSrc157.includes("import { revisionNote } from './revisions.js'") && provSrc157.includes('revisionNote({ workspace, dir, id: p.row.id })'),
   )
 
   const patched = R.applyPatches('甲这一段乙', [{ find: '这一段', replace: '那一段' }])

@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P399 · memory_read 用短前缀读时来源附注丢失版本留底提示（2026-12-16）
+- 病：`lib/macro/provenance.js:143` 的 `provenanceNote` 调 `revisionNote({ workspace, dir, id })` 时传的是调用方原始 `id`；`lib/macro/revisions.js` 的 `revisionNote` 用 `WHERE memory_id = ?` 精确查留底表。`memory_read` 用最短唯一前缀（回执默认格式）读取某条有修订留底的记忆时，主读取与来源行都成功，但 revision 计数查不到整行，回执少掉「手里留着最近 N 版旧正文能退回去」。
+- 改法（[local-patch 2026-12-16 P399]）：`provenanceOf` 已通过 `Meow.readRowsByIds` 解析出完整 `p.row.id`；`provenanceNote` 改用 `id: p.row.id` 调 `revisionNote`，让版本留底查询与主条解析后的完整 id 同口径。其余辅助信息 helper（slots/expiry 已支持短前缀，chain/tree 已处理）不动。
+- 判据：`tools/probe-share.mjs` 在 P398 后、S7 前新增 P399：`memory_remember` 写 fact→`memory_update` 改一次造 revision→循环 `Meow.readRowsByIds` 找到全库唯一短前缀→`memory_read` 用短前缀断言正文和「手里留着最近 1 版旧正文能退回去」都在；完整 id 读取作阳性对照。红证 `.analysis/p399-share-red.log`：EXIT=1，68 PASS / 1 FAIL（P399a 缺该句，完整 id 对照通过）；绿证 `.analysis/p399-share-green.log`：69 PASS / 0 FAIL（EXIT=0）。
+- 相邻探针全绿：`probe-read-history` 10/10、`probe-revision-rotate` 12、`probe-update-private` 13、`probe-update-guard` 16、`probe-arg-shape` 367、`probe-gold` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-share --update-baselines` 第 1 轮收敛（`.analysis/p399-baseline.log`），`probe-share` 65→69；总 **209 支 / 8,983 条断言**（0.69.0 基线 8,239，+744）。备份、同步与提交在收尾时补记。
+
 ## P398 · memory_read 的蓝图树回执带出别人的 private 父/子节点（2026-12-16）
 - 病：`lib/macro/tree.js` 的 `treeNote` 没有 `hidden` 参数，`treeOf` 返回父/子 id 后，`treeNote` 用只读 `DatabaseSync` 直接 `SELECT content FROM ${level} WHERE id=?` 取标题；`lib/macro/defs/read.js:128` 也没有把 `exec.visibility.hidden` 传给 `treeNote`。因此用公开节点读记忆时，它的私密父/子节点的短 id 与标题会从蓝图树附注漏给其他 agent。
 - 改法（[local-patch 2026-12-16 P398]）：`treeOf`/`treeNote` 新增 `hidden` 参数，父列表、子列表用 `hiddenHit(hidden, id)`（与 `lib/macro/shared.js` 同口径，完整 id 与前缀双向匹配）过滤；层级 BFS 也跳过被隐藏的父节点，使隐藏链路不影响可见层号；`lib/macro/defs/read.js` 调用 `treeNote` 时传入 `exec?.visibility?.hidden ?? null`。父/子全被隐藏时 `treeNote` 照旧返回空串，不打印蓝图树行。

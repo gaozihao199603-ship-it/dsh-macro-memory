@@ -854,6 +854,54 @@ check(
   )
 }
 
+// ── P399：短前缀 memory_read 也要带出来源附注里的版本留底提示 ──────────────
+const p399Wrote = await eng.call(
+  'memory_remember',
+  {
+    content: 'P399 版本留底第一版：短前缀读取也要看见能退旧版。',
+    level: 'fact',
+    project: 'p399',
+    keywords: ['p399revision', '版本留底'],
+    importance: 2,
+  },
+  as('claude'),
+)
+const p399Id =
+  p399Wrote.value?.id ?? /id\s*=\s*([0-9a-z][0-9a-z-]{5,})/.exec(p399Wrote.text)?.[1] ?? ''
+check('P399 夹具写入成功', p399Id !== '', p399Id)
+await eng.call(
+  'memory_update',
+  { id: p399Id, content: 'P399 版本留底第二版：改过之后来源附注应提示留底。' },
+  as('claude'),
+)
+let p399Short = ''
+for (let n = 8; n <= p399Id.length; n += 1) {
+  const prefix = p399Id.slice(0, n)
+  const matched = Meow.readRowsByIds(ws, '.dsh-meow', [prefix])
+  if ((matched.rows?.length ?? 0) === 1) {
+    p399Short = prefix
+    break
+  }
+}
+check('P399 找到全库唯一短前缀', p399Short.length >= 8 && p399Short !== p399Id, p399Short)
+const p399ReadShort =
+  p399Short === '' ? { text: '' } : await eng.call('memory_read', { id: p399Short, neighbors: 0 }, as('claude'))
+const p399ShortText = String(p399ReadShort?.text ?? '')
+check(
+  'P399a 短前缀读取 memory_read 仍显示「手里留着最近 1 版旧正文能退回去」',
+  p399ShortText.includes('P399 版本留底第二版') &&
+    p399ShortText.includes('手里留着最近 1 版旧正文能退回去'),
+  p399ShortText.split('\n').filter((l) => /来源|留底|旧正文|🕘|📜/.test(l)).join(' | ').slice(0, 320) ||
+    p399ShortText.slice(0, 160),
+)
+const p399ReadFull = await eng.call('memory_read', { id: p399Id, neighbors: 0 }, as('claude'))
+const p399FullText = String(p399ReadFull?.text ?? '')
+check(
+  'P399b 阳性对照：完整 id 读取显示同一句版本留底提示',
+  p399FullText.includes('手里留着最近 1 版旧正文能退回去'),
+  p399FullText.split('\n').filter((l) => /来源|留底|旧正文|🕘|📜/.test(l)).join(' | ').slice(0, 320),
+)
+
 // ── S7 归属账坏了也不挡写入 ─────────────────────────────────
 db.db.exec('DROP TABLE mem_owner')
 const stillWrites = await eng.call(
