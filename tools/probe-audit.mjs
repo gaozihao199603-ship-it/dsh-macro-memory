@@ -1069,6 +1069,44 @@ const wsD = join(tmp, 'ws-draft')
   )
 }
 
+// ── 十三b、错边账短 id × 生产完整 hidden：private 对不许漏出（P389） ─────────
+{
+  const ws389 = join(tmp, 'ws-p389')
+  mkdirSync(join(ws389, '.dsh-meow'), { recursive: true })
+  const file389 = Store.neighborSuspectPath(ws389)
+  mkdirSync(join(file389, '..'), { recursive: true })
+  const fullA389 = '0mp389aa-' + '1'.repeat(32)
+  const fullB389 = '0mp389aa-' + '2'.repeat(32)
+  const shortA389 = '0mp389aa-1'
+  const shortB389 = '0mp389aa-2'
+  writeFileSync(
+    file389,
+    JSON.stringify({ v: 1, round: 5, edges: { [`${shortA389}|${shortB389}`]: { n: 4, first: 2, last: 5 } } }),
+    'utf8',
+  )
+  const exec389 = {
+    agent: { session: { header: { cwd: ws389 } } },
+    visibility: { hidden: new Set([fullA389, fullB389]) },
+  }
+  const out389 = String(await cleanState().audit.execute({ scope: 'links' }, exec389))
+  const hit389 = (jsonOf(out389)?.findings ?? []).find((x) => x.code === 'suspect_edges')
+  check('P389a 错边账仍报出 suspect_edges（不能当没问题）', Boolean(hit389), JSON.stringify(codesOf(out389)))
+  const raw389 = JSON.stringify(hit389)
+  check(
+    'P389b 生产完整 hidden × 账里唯一短前缀：private 那对一个字都不许漏',
+    Boolean(hit389) && !raw389.includes(shortA389) && !raw389.includes(shortB389),
+    String(hit389?.evidence ?? raw389).slice(0, 240),
+  )
+  check(
+    'P389c 全被 private 挡住时说明 1 对不可见，不给空 mute 建议',
+    hit389?.suggestedTool === 'memory_audit' &&
+      hit389?.suggestedArgs?.scope === 'links' &&
+      /另有 1 对/.test(String(hit389?.detail)) &&
+      /不列 id/.test(String(hit389?.evidence)),
+    `${hit389?.suggestedTool}｜${hit389?.suggestedArgs?.action ?? hit389?.suggestedArgs?.scope}｜${hit389?.detail}`,
+  )
+}
+
 // ── 十四、没有「未扫」时 limit=1 也不许把唯一一格让给汇总（P274） ─────────────
 // 库不超过扫描上限、命中 3 条、limit=1：没有「未扫」占位，但为「未列命中」让位的 pop
 // 会把唯一那条 high 命中也删掉，最后只列一条「命中 3 条、已列 0 条」的 low 汇总。

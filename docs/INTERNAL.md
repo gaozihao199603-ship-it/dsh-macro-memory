@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P389 · 审计 hiddenHit 单向匹配漏掉 private 错边短 id（2026-12-16）
+- 病：`lib/macro/defs/audit.js` 的局部 `hiddenHit(hidden, id)` 只做 `hidden.has(s)` 与 `s.startsWith(String(one))`。生产 `exec.visibility.hidden` 由 `lib/core/owner.js` 的 `hiddenFor` 返回完整 id，而 P363 后 `neighborSuspectPath` 错边账键存的是全库唯一短前缀（`0mp389aa-1|0mp389aa-2`），单向匹配把短前缀判成未隐藏，`memory_audit(scope="links")` 的 `suspect_edges` 证据与 `suggestedArgs.pairs` 就把别人 private 的 id 原样泄漏。`lib/macro/visibility.js` 的 `hiddenHit` 同类单向缺口也被调用方传入短前缀时触发。
+- 改法（[local-patch 2026-12-16 P389]）：`audit.js` 删除局部 `hiddenHit`，从 `../shared.js` 导入统一的 `hiddenHit`（P142 起已双向匹配）；`visibility.js` 的 `hiddenHit` 补反向判断 `full.startsWith(s) || (full.length >= 8 && s.startsWith(full))` 并加空串保护，与 `shared.js` 同口径（生产完整 hidden 与唯一短前缀两个方向都能隐藏）。
+- 判据：`tools/probe-audit.mjs` 在 P268 后新增 P389：错边账写唯一短前缀键 `0mp389aa-1|0mp389aa-2`（对应完整 id `0mp389aa-111…`、`0mp389aa-222…`），exec 的 `visibility.hidden` 用完整 id 集合；断言仍报 `suspect_edges`（P389a），证据与建议里一个短 id 都不出现（P389b），全被 private 挡住时说明另有 1 对不可见、不给空 mute 建议（P389c）。修前 `.analysis/p389-audit-red.log` 104 pass / 2 fail（P389b 输出 `- 0mp389aa-1 ↔ 0mp389aa-2`，P389c 建议 `memory_link｜mute`）；修后 `.analysis/p389-audit-green.log` 106 pass / 0 fail。相邻 `probe-audit-hidden` 10、`probe-share` 62、`probe-foreign-private` 18、`probe-ambient` 87/87、`probe-arg-shape` 367、`probe-fusion` ALL PASS、`probe-core` 113、`probe-neighbor` 157、`probe-private`、`probe-update-private` 13、`probe-topic-pages` 49、`probe-list` 61 全绿。
+- 读数：`node tools/check-all.mjs --only=probe-audit --update-baselines` 收敛（`.analysis/p389-baseline.log`），`probe-audit` 103→106；总 **209 支 / 8,931 条断言**（0.69.0 基线 8,239，+692）。备份、同步与提交在收尾时补记。
+
 ## P388 · 梦境隐藏过滤把完整 id 截成 8 位误伤公开兄弟（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `dreamHiddenSql` / `dreamRowHidden` 把 `hidden` 集合里的每个 id 做 `String(id).slice(0, 8)` 后拿子串匹配 summary/note/changes；但 `lib/core/owner.js` 的 `hiddenFor` 返回完整 id。P361/P380 后短 id 前缀可以超过 8 位，账本里只引用同 8 位前缀公开兄弟的梦境记录也会被当成引用 private 整行隐藏，`readDreamRecordByRef` 还会把公开账判成 `hidden`。
 - 改法（[local-patch 2026-12-16 P388]）：新增 `dreamHiddenKeys(db, hidden)`，对每个隐藏全 id 用 `uniqueShortId(db, "", full, 8)` 取全库唯一前缀；`dreamHiddenSql(hidden, prefix = "", db = null)` 与新增的 `dreamTextMatch` 对 summary/note/json_tree 文本用 `instr(text, key) > 0`，并保留旧账本裸 8 位引用：仅当后一个字符不是 `[0-9a-z-]` 或到末尾时用 GLOB 边界命中（`dreamGlobEsc` 转义），公开兄弟的 `0mp388aa-1` 不会命中隐藏 `0mp388aa-2…` 的唯短前缀或边界。`dreamRowHidden(row, hidden, db = null)` 用同样规则做 JS 匹配；`recentDreamsPage`、`dreamCountOf`、`dreamProjects`、`dreamRankOf` 传 `this`，`readDreamRecordByRef` 传 `db`。
