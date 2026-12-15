@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P332 · 项目范围导出用整串项目等值比较，漏掉共享该项目的多项目记忆（2026-12-16）
+- 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `exportReport(opts)` 处理 `scope="project:<名字>"` 时，用 `String(n.project || "").toLowerCase() === want` 判断节点是否属于该项目。项目字段允许英文逗号多项目（`Alpha,Gamma`）或夹带全局标记（`Alpha,global`），这些节点属于 Alpha，却会被范围导出漏掉，导出的节点、边与统计都少算。
+- 改法（[local-patch 2026-12-16 P332]）：查询值先 `trim()`，节点归属改为 `splitProjects(n.project, this.isGlobalProject).some((name) => name.toLowerCase() === want)`；项目成员包含查询项目即导出，沿用 P325 注入的 `isGlobalProject`，与星图其它项目口径一致。
+- 判据：`tools/probe-nebula.mjs` 137→141（新增 P332a–d：`project:alpha` 收 pe1/pe2/pe5，`project:gamma` 收 pe1/pe3，`project:beta` 只收 pe4，不存在项目仍报「这个范围里没有记忆」）。修前 `.analysis/p332-nebula-red.log` 139/141（P332a/b 红，P332c/d 绿）；修后 `.analysis/p332-nebula-green.log` 141/141；相邻 `probe-graph` ALL PASS、`probe-graphfilter` 10/10、`probe-breadcrumb` 93/93、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛基线，总 **209 支 / 8,774 条断言**（0.69.0 基线 8,239，+535）；`node tools/make-vendor-manifest.mjs` 重记 vendor（dsh-memory-nebula@1.11.79 67 文件 / 1536996 B / 1a1992aa3ab4fd35；meow-memory 不变）。备份、同步与提交在收尾时补记。
+
+
 ## P331 · 单项目画像用整串项目等值筛选，漏掉共享该项目的多项目记忆（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `projectProfile(name)` 用 `String(n.project || "").trim() === project` 过滤 active 节点。项目字段允许英文逗号多项目（`Alpha,Gamma`）或夹带全局标记（`Alpha,global` / 自定义 `Alpha,全齐`）；这些条目属于 Alpha，却因整串不等于 `Alpha` 被画像漏掉，前端点开项目画像时看到的条目数与正文不完整。
 - 改法（[local-patch 2026-12-16 P331]）：从 `graph.js` 导入 `splitProjects`，画像筛选改成 `splitProjects(n.project, this.isGlobalProject).includes(project)`；与图里的项目归属、星图过滤一样按项目成员判断。`isGlobalProject` 仍用构造函数归一后的判断器，自定义 promptLang 全局标记同样生效。

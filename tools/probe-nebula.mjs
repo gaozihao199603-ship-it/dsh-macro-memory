@@ -824,6 +824,60 @@ check(
   )
 }
 
+// ── 4.9 范围导出按项目成员过滤（P332）──────────────────────────────────────
+{
+  const { Nebula } = await import('../vendor/dsh-memory-nebula/lib/host/nebula.js')
+  const mkExportNode = (id, project) => ({
+    id, uid: id, ws: '/ws/p332', wsTitle: 'P332 范围导出', level: 'fact', status: 'active',
+    title: id, label: id, content: `P332 正文 ${id}`, project, importance: 2, provider: 'probe',
+    createdAt: 1, updatedAt: 1, keywords: [],
+  })
+  const nb = new Nebula()
+  nb.signature = 'p332-export'
+  nb.nodes = [
+    mkExportNode('pe1', 'Alpha,Gamma'),
+    mkExportNode('pe2', 'Alpha'),
+    mkExportNode('pe3', 'Gamma'),
+    mkExportNode('pe4', 'Beta'),
+    mkExportNode('pe5', 'Alpha,global'),
+  ]
+  nb.ledgers = []
+  nb.graph = {
+    nodes: nb.nodes.map((n, i) => ({
+      i, id: n.id, uid: n.uid, ws: n.ws, wsTitle: n.wsTitle, title: n.title, label: n.label,
+      project: n.project, level: n.level, provider: n.provider, importance: n.importance,
+      degree: 1, cluster: '',
+    })),
+    edges: [],
+    clusters: [],
+    stats: { nodes: 5, edges: 0, workspaces: 1, sessions: 0, orphans: 5, avgDegree: 0, byWorkspace: {}, byLevel: {} },
+  }
+  const alpha = nb.exportReport({ format: 'json', scope: 'project:alpha' })
+  check(
+    'P332a 项目范围导出包含共享该项目的多项目条目（含全局别名）',
+    alpha.scope?.nodes === 3 && ['pe1', 'pe2', 'pe5'].every((id) => alpha.nodes.some((n) => n.id === id)),
+    `nodes=${alpha.scope?.nodes} ids=${(alpha.nodes || []).map((n) => n.id).join(',')}`,
+  )
+  const gamma = nb.exportReport({ format: 'json', scope: 'project:gamma' })
+  check(
+    'P332b 另一个共享项目也按成员导出',
+    gamma.scope?.nodes === 2 && ['pe1', 'pe3'].every((id) => gamma.nodes.some((n) => n.id === id)),
+    `nodes=${gamma.scope?.nodes} ids=${(gamma.nodes || []).map((n) => n.id).join(',')}`,
+  )
+  const beta = nb.exportReport({ format: 'json', scope: 'project:beta' })
+  check(
+    'P332c 阴性对照：无关项目不混入多项目条目',
+    beta.scope?.nodes === 1 && beta.nodes.length === 1 && beta.nodes[0].id === 'pe4',
+    `nodes=${beta.scope?.nodes} ids=${(beta.nodes || []).map((n) => n.id).join(',')}`,
+  )
+  const none = nb.exportReport({ format: 'json', scope: 'project:NoSuch' })
+  check(
+    'P332d 不存在的项目范围仍报没有记忆',
+    typeof none.error === 'string' && none.error.includes('这个范围里没有记忆'),
+    `error=${none.error}`,
+  )
+}
+
 // ── 5. 阴性对照：判据不是纸做的 ────────────────────────────────────────────
 // 在内存里把源码改一处，断言那一条判据真的会红；磁盘上的文件一个字节都不动。
 const forceJudge = (s) => {

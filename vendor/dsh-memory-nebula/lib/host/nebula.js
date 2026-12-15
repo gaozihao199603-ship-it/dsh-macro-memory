@@ -1759,12 +1759,12 @@ export class Nebula extends EventEmitter {
     }
     let allowed = null
     if (scopeKind === 'ws' || scopeKind === 'project') {
-      const want = scopeValue.toLowerCase()
+      const want = scopeValue.trim().toLowerCase()
       allowed = new Set()
       for (const n of g.nodes) {
         const hit = scopeKind === 'ws'
           ? (String(n.ws || '').toLowerCase() === want || String(n.wsTitle || '').toLowerCase() === want || String(n.cluster || '').toLowerCase() === want)
-          : String(n.project || '').toLowerCase() === want
+          : splitProjects(n.project, this.isGlobalProject).some((name) => name.toLowerCase() === want)
         if (hit) allowed.add(n.i)
       }
       if (!allowed.size) return { error: `这个范围里没有记忆：${rawScope}` }
