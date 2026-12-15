@@ -1,3 +1,11 @@
+## P402 · 预计算缓存键补上检索开关与重排/稠密能力（2026-12-16）
+
+- 病：`lib/macro/precomputed.js` 的 `precomputedKey` 只看参数与 multiQuery / expiry / topicPages / evidenceCount / abstract；`surfaceConfig` 只把 `injectMaxChars` 从 meow 段并进工具配置。vendor `searchTool` 实际还按 `view?.()` 读取 bandExpose / hitWords / negationBoost / contextExpand / contextWindow / emptyGuard，重排（enabled / modelDir / modelReady / runtime / weight / cjk*）与稠密（state / model / dim / modelDirs）能力也会改变同一问句的结果；只改这些设置时第 4 次仍返回旧 `cached`，重排权重或稠密模型切换后也不重查。
+- 改法（[local-patch 2026-12-16 P402]）：`lib/index.js` 的 `surfaceConfig` 按 vendor resolveConfig 同口径并入六个检索开关（默认 bandExpose/hitWords/negationBoost/contextExpand=true、contextWindow=4、emptyGuard=false）；`precomputedKey(args, workspace, hiddenSig, config, runtime)` 的 `canonical.config` 加入这六项并把 `canonical.runtime` 纳入哈希；新增 `precomputedRuntime(rerankState, denseState)`，只收重排开关/模型目录/就绪状态/运行时/权重/池与稠密状态/模型/维度/模型目录，明确排除 engineError、lastSkip、last.arm、lastError、按次计数等提示字段（P394 的现算语义不变）；`lib/macro/defs/search.js` 在 execute 里传 `precomputedRuntime(rerankState, denseState)`。缓存文件 `FILE_VERSION` 升 3，旧键缓存整体作废。P394 测试夹具同步改为只变 engineError（保持 runtime=ready），避免把能力恢复误当提示波动。
+- 判据：`tools/probe-precomputed.mjs` 新增 P402a–j：六个开关与 contextWindow 各自进键、同配置键稳定；`surfaceConfig` 默认补齐并透传六项；只改 emptyGuard 的端到端切配置不复用旧缓存；`precomputedRuntime` 对 engineError / lastSkip / last.arm 等按次字段保持同一指纹，对重排 enabled/weight/modelDir/runtime/cjkPool 与稠密 state/model/dim/modelDirs 变化更换指纹；端到端改重排权重、改稠密状态后不复用旧缓存并真查一次。红证 `.analysis/p402-precomputed-red.log`（P402b–d 失败、P402e 仍 cached、缺 precomputedRuntime），绿证 `.analysis/p402-precomputed-green.log`：69 passed / 0 failed。
+- 相邻：`probe-inject-budget` 51/0、`probe-arg-shape` 367、`probe-expiry` ALL PASS、`probe-fusion` ALL PASS、`probe-core` 113/0、`probe-topic-pages` 49/0。
+- 读数：`node tools/check-all.mjs --only=probe-precomputed --update-baselines` 第 1 轮收敛（`.analysis/p402-baseline.log`），`probe-precomputed` 59→69；总 **209 支 / 9,004 条断言**（0.69.0 基线 8,239，+765）。备份、同步与提交在收尾时补记。
+
 ## P401 · 待补连线队列按工作区归属，别让 B 工作区的读取摘掉 A 的欠账（2026-12-16）
 
 - 病：`lib/macro/links.js` 的 `pending-links.jsonl` 在 `$DSH_HOME/macro-memory/` 下全局共用一个，条目只有 `{a,b,note,ts,reason}` 没工作区；B 工作区 `memory_read` 触发 `flushPending`（或 `memory_link fixDebt`）拿 B 的库解析 A 的短前缀欠账，解析不到就当死链摘掉；`memory_admin links` 面板也把 A 的 id 印在 B 面板，`memory_audit` 则把外区欠账算进待补。

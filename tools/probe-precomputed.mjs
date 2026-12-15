@@ -330,7 +330,7 @@ async function ask(tool, extra = {}) {
 // ── P394 缓存正文不固化按次提示（2026-12-16）──────────────────────────
 {
   const q394r = 'P394 重排恢复缓存问句'
-  let rr394 = { enabled: true, runtime: 'error', modelReady: true, engineError: 'P394 引擎侧报错' }
+  let rr394 = { enabled: true, runtime: 'ready', modelReady: true, engineError: 'P394 引擎侧报错' }
   const tool394r = toolWith('on', {}, { rerankState: () => rr394 })
   const before394r = localCalls
   for (let i = 0; i < 3; i += 1) await ask(tool394r, { query: q394r })
@@ -346,7 +346,7 @@ async function ask(tool, extra = {}) {
   const tool394r2 = toolWith('on', {}, { rerankState: () => rr394b })
   for (let i = 0; i < 3; i += 1) await ask(tool394r2, { query: q394r2 })
   const cached394r2 = await ask(tool394r2, { query: q394r2 })
-  rr394b = { enabled: true, runtime: 'error', modelReady: true, engineError: 'P394 新报错' }
+  rr394b = { enabled: true, runtime: 'ready', modelReady: true, engineError: 'P394 新报错' }
   const newlyDegraded394 = await ask(tool394r2, { query: q394r2 })
   check('P394d 预热后引擎报错，缓存命中补当前降级提示', cached394r2.includes('cached') && newlyDegraded394.includes('cached') && newlyDegraded394.includes('P394 新报错'), newlyDegraded394.slice(-240))
 
@@ -444,6 +444,153 @@ async function ask(tool, extra = {}) {
     `cached=${cached396local.includes('cached')} local=+${localCalls - before396local} graph=+${graphCalls - before396graph}`,
   )
   graphAnswer = ''
+}
+
+// ── P402 预计算键覆盖检索配置与重排/稠密能力状态（2026-12-16） ─────────
+{
+  const P402 = await import(pathToFileURL(join(root, 'lib', 'macro', 'precomputed.js')).href)
+  const { surfaceConfig } = await import(pathToFileURL(join(root, 'lib', 'index.js')).href)
+  const q402 = { query: 'P402 配置与能力缓存问句', expand: false }
+  const baseCfg = {
+    precomputed: 'on',
+    bandExpose: true,
+    hitWords: true,
+    negationBoost: true,
+    contextExpand: true,
+    contextWindow: 4,
+    emptyGuard: false,
+  }
+  const key402 = (extra = {}, rt = null) => P402.precomputedKey(q402, workspace, '', { ...baseCfg, ...extra }, rt)?.key
+  const baseKey = key402()
+  check('P402a 同检索配置键稳定', typeof baseKey === 'string' && baseKey === key402())
+  const viewVariants = [
+    ['bandExpose', { bandExpose: false }],
+    ['hitWords', { hitWords: false }],
+    ['negationBoost', { negationBoost: false }],
+    ['contextExpand', { contextExpand: false }],
+    ['contextWindow', { contextWindow: 2 }],
+    ['emptyGuard', { emptyGuard: true }],
+  ]
+  const viewDiffs = viewVariants.filter(([, extra]) => key402(extra) !== baseKey).map(([name]) => name)
+  check('P402b 六个检索开关与上下文窗口都进键', viewDiffs.length === viewVariants.length, `diffs=${viewDiffs.join(',')}`)
+
+  const scDef = surfaceConfig({}, {})
+  check(
+    'P402c surfaceConfig 默认补齐六个检索开关',
+    scDef.bandExpose === true &&
+      scDef.hitWords === true &&
+      scDef.negationBoost === true &&
+      scDef.contextExpand === true &&
+      scDef.contextWindow === 4 &&
+      scDef.emptyGuard === false,
+    JSON.stringify(scDef),
+  )
+  const scSet = surfaceConfig({}, {
+    bandExpose: false,
+    hitWords: false,
+    negationBoost: false,
+    contextExpand: false,
+    contextWindow: 2,
+    emptyGuard: true,
+  })
+  check(
+    'P402d surfaceConfig 透传六个检索开关',
+    scSet.bandExpose === false &&
+      scSet.hitWords === false &&
+      scSet.negationBoost === false &&
+      scSet.contextExpand === false &&
+      scSet.contextWindow === 2 &&
+      scSet.emptyGuard === true,
+    JSON.stringify(scSet),
+  )
+
+  const q402v = 'P402 检索开关切换端到端'
+  const tool402v1 = toolWith('on', { emptyGuard: true })
+  for (let i = 0; i < 3; i += 1) await ask(tool402v1, { query: q402v })
+  const cached402v = await ask(tool402v1, { query: q402v })
+  const before402v = localCalls
+  const tool402v2 = toolWith('on', { emptyGuard: false })
+  const got402v = await ask(tool402v2, { query: q402v })
+  check(
+    'P402e 只改检索开关也不复用旧缓存',
+    cached402v.includes('cached') && !got402v.includes('cached') && localCalls === before402v + 1,
+    `cached=${cached402v.includes('cached')} gotCached=${got402v.includes('cached')} calls=+${localCalls - before402v}`,
+  )
+
+  const rr402 = {
+    enabled: true,
+    modelDir: '/models/r',
+    modelReady: true,
+    runtime: 'ready',
+    weight: 0.8,
+    cjkModelDir: '/models/c',
+    cjkModelReady: true,
+    cjkRuntime: 'ready',
+    cjkWeight: 1.3,
+    cjkPool: 40,
+    pool: 40,
+  }
+  const ds402 = {
+    status: { state: 'ready', model: 'm#f32', dim: 384, modelDirs: ['/models/d'] },
+    last: { query: 'x', arm: 'fuse' },
+  }
+  const fp402 = (rr, ds) => P402.precomputedRuntime(() => rr, () => ds)
+  const baseFp = fp402(rr402, ds402)
+  const baseRtKey = key402({}, baseFp)
+  const noteFp = fp402(
+    { ...rr402, engineError: 'boom', lastSkip: 'cjk', lastQuery: 'x', attempted: 9, applied: 2 },
+    { status: { ...ds402.status, err: 'err', cache: 99 }, last: { query: 'x', arm: 'not-ready' } },
+  )
+  check(
+    'P402f 只变提示与按次计数时不更换运行时指纹',
+    JSON.stringify(baseFp) === JSON.stringify(noteFp) && key402({}, noteFp) === baseRtKey,
+    `base=${JSON.stringify(baseFp)} note=${JSON.stringify(noteFp)}`,
+  )
+  const rrChanges = [
+    ['enabled', { ...rr402, enabled: false }],
+    ['weight', { ...rr402, weight: 0.5 }],
+    ['modelDir', { ...rr402, modelDir: '/models/r2' }],
+    ['runtime', { ...rr402, runtime: 'error' }],
+    ['cjkPool', { ...rr402, cjkPool: 20 }],
+  ]
+  const rrDiffs = rrChanges.filter(([, rr]) => JSON.stringify(fp402(rr, ds402)) !== JSON.stringify(baseFp)).map(([name]) => name)
+  check('P402g 重排能力与参数变化更换运行时指纹', rrDiffs.length === rrChanges.length, `diffs=${rrDiffs.join(',')}`)
+  const dsChanges = [
+    ['state', { ...ds402.status, state: 'unloaded' }],
+    ['model', { ...ds402.status, model: 'm2#f32' }],
+    ['dim', { ...ds402.status, dim: 768 }],
+    ['modelDirs', { ...ds402.status, modelDirs: ['/models/d2'] }],
+  ]
+  const dsDiffs = dsChanges.filter(([, st]) => JSON.stringify(fp402(rr402, { status: st, last: ds402.last })) !== JSON.stringify(baseFp)).map(([name]) => name)
+  check('P402h 稠密能力与模型变化更换运行时指纹', dsDiffs.length === dsChanges.length, `diffs=${dsDiffs.join(',')}`)
+
+  const q402r = 'P402 重排能力切换端到端'
+  let rr402e = { ...rr402 }
+  const tool402r = toolWith('on', {}, { rerankState: () => rr402e })
+  for (let i = 0; i < 3; i += 1) await ask(tool402r, { query: q402r })
+  const cached402r = await ask(tool402r, { query: q402r })
+  const before402r = localCalls
+  rr402e = { ...rr402, weight: 0.5 }
+  const got402r = await ask(tool402r, { query: q402r })
+  check(
+    'P402i 重排权重变化后不复用旧缓存',
+    cached402r.includes('cached') && !got402r.includes('cached') && localCalls === before402r + 1,
+    `cached=${cached402r.includes('cached')} gotCached=${got402r.includes('cached')} calls=+${localCalls - before402r}`,
+  )
+
+  const q402d = 'P402 稠密能力切换端到端'
+  let ds402e = { status: { ...ds402.status }, last: ds402.last }
+  const tool402d = toolWith('on', {}, { denseState: () => ds402e })
+  for (let i = 0; i < 3; i += 1) await ask(tool402d, { query: q402d })
+  const cached402d = await ask(tool402d, { query: q402d })
+  const before402d = localCalls
+  ds402e = { status: { ...ds402.status, state: 'unloaded' }, last: ds402.last }
+  const got402d = await ask(tool402d, { query: q402d })
+  check(
+    'P402j 稠密状态变化后不复用旧缓存',
+    cached402d.includes('cached') && !got402d.includes('cached') && localCalls === before402d + 1,
+    `cached=${cached402d.includes('cached')} gotCached=${got402d.includes('cached')} calls=+${localCalls - before402d}`,
+  )
 }
 
 // ── F16 缓存不跨 agent 泄露 private（2026-12-13 P16） ─────────────────────
