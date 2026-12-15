@@ -504,6 +504,17 @@ function projectCovers(field, name2) {
   if (field === null || isGlobalProject(field)) return true;
   return projectList(field).includes(name2);
 }
+function projectViewIncludes(field, project) {
+  // [local-patch 2026-12-16 P350] 项目视图里「全局」是合法范围：只收空归属或纯全局条目，夹带标记的混合项目不算。
+  const target = String(project ?? "").trim();
+  if (target === "") return false;
+  if (isGlobalProject(target)) {
+    if (field === null) return true;
+    const raw = String(field ?? "").trim();
+    return raw === "" || isGlobalProject(raw);
+  }
+  return projectList(field).includes(target);
+}
 // [local-patch 2026-12-15 P303] [local-patch 2026-12-16 P335] 多项目归属（英文逗号分隔）按共享项目名求交集；
 // 空项目仍算通配，全局的各种写法（全局 / global / promptLang 自定义）彼此算同一口径，但不和普通项目混在一起。
 function projectScopesMeet(a, b) {
@@ -9097,7 +9108,7 @@ function buildCompilerSnapshot(db, o) {
   return { body: fitCompilerText(lines.join("\n").trimEnd(), cap, "长期记忆"), injectedIds: injected };
 }
 function buildCompilerProjectSection(db, workspace, project, dir, opts = {}) {
-  const rows = db.list("project").filter((r) => projectList(r.project).includes(project) && !isHidden(opts.hidden, r.id));
+  const rows = db.list("project").filter((r) => projectViewIncludes(r.project, project) && !isHidden(opts.hidden, r.id));
   const ids = [];
   const active2 = rows.filter((r) => r.status === "active");
   const done = sortByUpdatedAt(
@@ -9122,7 +9133,7 @@ function buildCompilerProjectSection(db, workspace, project, dir, opts = {}) {
     sections.push(group.join("\n"));
   };
   const projectRules = sortByUpdatedAt(
-    db.list("rules").filter((r) => projectList(r.project).includes(project) && r.status === "active" && !isHidden(opts.hidden, r.id))
+    db.list("rules").filter((r) => projectViewIncludes(r.project, project) && r.status === "active" && !isHidden(opts.hidden, r.id))
   );
   pushGroup(lbl2("inject.rules"), projectRules);
   for (const sub of PROJECT_SUBCATEGORIES) {
@@ -9385,7 +9396,7 @@ ${r.content}`;
 }
 function buildProjectSection(db, workspace, project, dir, opts = {}) {
   // [macro-memory 0.45.0] 项目全景也是「读」：别人的 private 不能从这里漏出去。
-  const rows = db.list("project").filter((r) => projectList(r.project).includes(project) && !isHidden(opts.hidden, r.id));
+  const rows = db.list("project").filter((r) => projectViewIncludes(r.project, project) && !isHidden(opts.hidden, r.id));
   const ids = [];
   const render = (list, marks) => {
     for (const r of list) ids.push(r.id);
@@ -9404,7 +9415,7 @@ function buildProjectSection(db, workspace, project, dir, opts = {}) {
   }
   const sections = [];
   const projectRules = sortByUpdatedAt(
-    db.list("rules").filter((r) => projectList(r.project).includes(project) && r.status === "active" && !isHidden(opts.hidden, r.id))
+    db.list("rules").filter((r) => projectViewIncludes(r.project, project) && r.status === "active" && !isHidden(opts.hidden, r.id))
   );
   const expiryMarks = projectExpiryMarks(db, [...rows, ...projectRules].map((r) => r.id));
   if (projectRules.length > 0) {
@@ -13451,11 +13462,11 @@ function projectTool(dir) {
           ? allKnown
           : allKnown.filter((name) => LEVELS.some((level) => (db.list(level, {}) ?? []).some((r) => projectList(r.project).includes(name) && !isHidden(hidden, r.id))));
         const lower = project.toLowerCase();
-        const matched = known.some((n) => n === project || n.toLowerCase() === lower);
+        const matched = isGlobalProject(project) || known.some((n) => n === project || n.toLowerCase() === lower);
         const counts = [
-          ['fact', db.list('fact', { status: 'active' }).filter((r) => projectList(r.project).includes(project) && !isHidden(hidden, r.id)).length],
-          ['lesson', db.list('lesson', { status: 'active' }).filter((r) => projectList(r.project).includes(project) && !isHidden(hidden, r.id)).length],
-          ['topic', db.list('topic', { status: 'active' }).filter((r) => projectList(r.project).includes(project) && !isHidden(hidden, r.id)).length]
+          ['fact', db.list('fact', { status: 'active' }).filter((r) => projectViewIncludes(r.project, project) && !isHidden(hidden, r.id)).length],
+          ['lesson', db.list('lesson', { status: 'active' }).filter((r) => projectViewIncludes(r.project, project) && !isHidden(hidden, r.id)).length],
+          ['topic', db.list('topic', { status: 'active' }).filter((r) => projectViewIncludes(r.project, project) && !isHidden(hidden, r.id)).length]
         ];
         const total = counts.reduce((a, [, n]) => a + n, 0);
         if (total > 0) {

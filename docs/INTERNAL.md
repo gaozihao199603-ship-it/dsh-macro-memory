@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P350 · 全局项目视图把合法全局标记误报成查无此名（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `buildProjectSection`、`buildCompilerProjectSection` 和 `projectTool` 空回执统计都用 `projectList(r.project).includes(project)` 找项目行。P345 把 `projectList` 改成逐成员拆名并过滤全局标记后，纯 `全局`/`global`（以及 promptLang 自定义全局标记）返回空数组；`memory_project({project:"全局"})` 在只有 fact/lesson/topic 时于是得到「这个名字在库里一条都对不上、库里现在一个项目名都没有」的假结论；有 project/rules 行时则靠融合层 `rowsOf` 回退才显示，且多出「引擎没找到」提示。
+- 改法（[local-patch 2026-12-16 P350]）：新增 `projectViewIncludes(field, project)`：目标项目是全局标记时只匹配 `field === null`、空串或整串 `isGlobalProject` 的条目；目标普通项目仍走 `projectList(field).includes(target)`，所以 `Alpha,全局` 只属于 Alpha、不进全局视图。`buildProjectSection` / `buildCompilerProjectSection` 的 project、rules 行筛选，`memory_project` 的 matched 判定与 fact/lesson/topic 计数统一改用该函数；`projectList` 的多项目过滤口径不动。
+- 判据：`tools/probe-project.mjs` 在 P348 块后新增 P350a–e：a 只有全局 fact+lesson 时 `project:"全局"` 报「别的层还有 2 条记忆（fact 1 / lesson 1）」；b 英文 `global` 同口径；c 插入 `Alpha,全局` 后全局回执仍只计 2 条；d 普通项目 `Alpha` 仍认该混合归属为 1 条正对照；e 全局 project/rules 行直接列出且无回退提示。修前 `.analysis/p350-project-red.log` 4 FAIL（a/b/c/e，d 绿）；修后 `.analysis/p350-project-green.log` 258 PASS。相邻 `probe-core` 113 PASS / 0 FAIL、`probe-inject-compiler` 19 pass、`probe-inject` 17/17、`probe-arg-shape` 358 passed、`probe-fusion` ALL PASS、`probe-project-scope` 13、`probe-project-alias` 17。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛，`probe-project` 253→258；总 **209 支 / 8,830 条断言**（0.69.0 基线 8,239，+591）。备份、同步与提交在收尾时补记。
+
+
 ## P349 · 空结果荐词漏掉全局条目、又把全局过滤当成没筛（2026-12-16）
 - 病：`lib/macro/vocab.js` 的 `vocabIndex` 用 `projectNamesOf(project)` 决定项目范围，而 `projectNamesOf` 会按 `Meow.isGlobalProject` 滤掉全局标记。查 `project:"全局"`（或自定义全局标记）时 `wantedProjects = []`，`vocabIndex` 把空数组当成「不筛项目」，返回其他普通项目的词，用户照着再查仍是零命中；查普通项目时又只匹配包含该项目的字段，漏掉 `project:null` 与纯全局条目，可检索实际通过引擎 `projectCovers` 把这些条目的词视为对所有项目可见。
 - 改法（[local-patch 2026-12-16 P349]）：先按原始 `project` 拆出查询成员（`*`、空串仍视为不筛），逐行判断可见性：`project == null` 或整串全局的条目对所有项目可见；任何普通项目查询都可看到它们；全局标记查询只匹配这类全局/无主条目，普通项目只匹配其实项目成员（`projectNamesOf` 已拆并过滤全局标记）。词表收集关键词/项目词/短标题与截断不变。

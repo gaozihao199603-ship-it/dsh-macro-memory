@@ -1522,5 +1522,59 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
 }
 
+// ── [local-patch 2026-12-16 P350] 全局项目视图不再把全局标记当“查无此名” ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-p350-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-p350-ws-'))
+  process.env.DSH_HOME = home
+  const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 'p350' }
+  const kw = (tag) => ['p350', tag, '全局', '项目', '视图', '回退', '探针', '测试']
+  await eng.call('memory_remember', { content: 'P350 全局事实：备份要落在 D 盘。', level: 'fact', project: '全局', keywords: kw('a'), importance: 2 }, exec)
+  await eng.call('memory_remember', { content: 'P350 全局教训：先还原再排查。', level: 'lesson', project: 'global', keywords: kw('b'), importance: 2 }, exec)
+  const page = (args) => eng.call('memory_project', args, exec).then((r) => String(r?.text ?? ''))
+  const globalFacts = await page({ project: '全局' })
+  ok(
+    !globalFacts.includes('这个名字在库里一条都对不上') &&
+      globalFacts.includes('在别的层还有 2 条记忆') && globalFacts.includes('fact 1') && globalFacts.includes('lesson 1'),
+    'P350a 只有全局 fact/lesson 时，project=全局 报“别的层还有 2 条”而不是查无此名',
+    globalFacts.split('\n').slice(0, 3).join(' / '),
+  )
+  const globalEn = await page({ project: 'global' })
+  ok(
+    !globalEn.includes('这个名字在库里一条都对不上') &&
+      globalEn.includes('在别的层还有 2 条记忆') && globalEn.includes('fact 1') && globalEn.includes('lesson 1'),
+    'P350b project=global 与 全局 同口径，也报别的层还有 2 条',
+    globalEn.split('\n').slice(0, 3).join(' / '),
+  )
+  await eng.call('memory_remember', { content: 'P350 混合项目事实：只属于 Alpha。', level: 'fact', project: 'Alpha,全局', keywords: kw('c'), importance: 2 }, exec)
+  const globalMixed = await page({ project: '全局' })
+  ok(
+    globalMixed.includes('在别的层还有 2 条记忆') && !globalMixed.includes('fact 2'),
+    'P350c 夹带全局标记的混合项目 Alpha,全局 不计入全局视图',
+    globalMixed.split('\n').slice(0, 3).join(' / '),
+  )
+  const alphaMixed = await page({ project: 'Alpha' })
+  ok(
+    !alphaMixed.includes('这个名字在库里一条都对不上') && alphaMixed.includes('在别的层还有 1 条记忆'),
+    'P350d 普通项目 Alpha 仍认 Alpha,全局 这条混合归属',
+    alphaMixed.split('\n').slice(0, 3).join(' / '),
+  )
+  await eng.call('memory_remember', { content: 'P350 全局项目决策：先备份再动手。', level: 'project', subcategory: 'decisions', project: '全局', keywords: kw('d'), importance: 2 }, exec)
+  await eng.call('memory_remember', { content: 'P350 全局准则：删前先列清单。', level: 'rules', project: '全局', keywords: kw('e'), importance: 3 }, exec)
+  const globalRows = await page({ project: '全局' })
+  ok(
+    globalRows.includes('P350 全局项目决策：先备份再动手。') && globalRows.includes('P350 全局准则：删前先列清单。') &&
+      !globalRows.includes('这个名字在库里一条都对不上') && !globalRows.includes('引擎没找到'),
+    'P350e project=全局 能直接列出 project/rules 行，不再落进未找到回退',
+    globalRows.split('\n').slice(0, 6).join(' / '),
+  )
+  eng.close()
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1
