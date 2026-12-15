@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P313 · 重排引擎报错放进降级说明时被静默截断（2026-12-15）
+- 病：`lib/macro/defs/search.js` 的 `rerankDegradeNote` 在 `engineError` 非空时用 `slice(0, 160)` 截断后直接拼进回执，没有省略号与总长，长报错被切成半截读者看不出来。
+- 改法（[local-patch 2026-12-15 P313]）：超长写成 `${err.slice(0, 160)}…（共 ${err.length} 字）`，未超长原样引用。
+- 判据：`tools/probe-rerank.mjs` 新增 P313a/b（66→68）：超长引擎报错须含前 160 字与 `…（共 N 字）`，短报错正对照原样引用不加省略；修前 `.analysis/p313-rerank-red.log` 67/68（P313a 红、P313b 绿），修后 `.analysis/p313-rerank-green.log` 68/68 ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-rerank --update-baselines` 收敛 `probe-rerank` 66→68，总 **209 支 / 8,691 条断言**。
+
+
 ## P312 · 查读失败原因放进 note 时被静默截断（2026-12-15）
 - 病：`lib/macro/linkflow.js` 的 `resolveIdDetail` 在 `memory_read` 没给出对象回执时，把 `r.text` 去掉「未完成：」前缀后 `slice(0, 120)` 放进 `why`；这段 note 会进入 memory_link 的 unavailable / degraded 回执，超长时没有省略号与总长。
 - 改法（[local-patch 2026-12-15 P312]）：新增 `clipWhy(raw, max)`，超长写 `${full.slice(0, max)}…（共 ${full.length} 字）`，该处改走 `clipWhy(..., 120)`；未超长不变。

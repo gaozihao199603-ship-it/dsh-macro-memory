@@ -661,6 +661,11 @@ Meow.setRerankProvider(null)
   check('R59 引擎侧重排报错会写进降级说明', /引擎侧报错/.test(said) && /opts is not defined/.test(said), said.slice(0, 60))
   check('R59b 引擎没报错、模型就绪时不多嘴', rerankDegradeNote(() => ({ enabled: true, runtime: 'ready', modelReady: true })) === '', '')
   check('R59c 用户自己关掉重排时，引擎错误也不提示', rerankDegradeNote(() => ({ enabled: false, engineError: 'boom' })) === '', '')
+  const p313Err = '引擎错误：' + '错'.repeat(200)
+  const p313Long = rerankDegradeNote(() => ({ enabled: true, engineError: p313Err }))
+  check('P313a 超长引擎报错截到 160 字并交代总长', p313Long.includes(p313Err.slice(0, 160)) && p313Long.includes(`…（共 ${p313Err.length} 字）`), p313Long.slice(0, 100))
+  const p313Short = rerankDegradeNote(() => ({ enabled: true, engineError: '短错' }))
+  check('P313b 短引擎报错原样引用、不加省略说明', p313Short.includes('引擎侧报错（短错）') && !p313Short.includes('字）'), p313Short.slice(0, 100))
 }
 check(
   'R53 裸 search 不碰 provider、也不碰并集：MEOW_RERANK_UNION 改不动它的输出（provider 只在工具路径上）',
