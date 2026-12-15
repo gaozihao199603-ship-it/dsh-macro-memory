@@ -408,6 +408,47 @@ const row = (over = {}) => ({
   check('P295d 单项目「全局」正对照照旧计 1', gotGlobal.projects.length === 1 && gotGlobal.projects[0].name === '全局' && gotGlobal.projects[0].count === 1, JSON.stringify(gotGlobal.projects))
 }
 
+// ── P304 现状串按条数上限截断时，要说清还有多少没列 ───────────────────────
+{
+  const rulesDb = fakeDb({ rules: Array.from({ length: 4 }, (_, i) => row({ title: `规矩${i}`, importance: 4 - i })) })
+  const r = buildAmbient(rulesDb, { now: NOW })
+  const ruleLine = r.text.split('\n').find((l) => l.startsWith('你的规矩')) ?? ''
+  check('P304a 规矩被上限截掉时说明总数与余量', ruleLine.includes('（共 4 条，另 1 条未列）') && !r.text.includes('规矩3'), ruleLine)
+
+  const projDb = fakeDb({ project: [1, 2, 3, 4, 5].map((i) => row({ title: `P${i}项`, project: `P${i}` })) })
+  const p = buildAmbient(projDb, { now: NOW })
+  const projLine = p.text.split('\n').find((l) => l.startsWith('项目：')) ?? ''
+  check('P304b 项目被上限截掉时说明总项目数与余量', projLine.includes('（共 5 个项目，另 2 个未列）') && !projLine.includes('P4 1') && !projLine.includes('P5 1'), projLine)
+
+  const todoDb = fakeDb({
+    project: Array.from({ length: 4 }, (_, i) => row({ title: `待办${i}`, project: 'T', subcategory: 'todo', importance: 4 - i })),
+  })
+  const t = buildAmbient(todoDb, { now: NOW })
+  const todoLine = t.text.split('\n').find((l) => l.startsWith('还没收尾')) ?? ''
+  check('P304c 待办被上限截掉时说明还有几条未列', todoLine.includes('（另有 2 条未列）') && !todoLine.includes('待办2') && !todoLine.includes('待办3'), todoLine)
+
+  const small = fakeDb({ rules: [row({ title: '唯一规矩', importance: 4 })], project: [row({ title: '唯一待办', project: '唯一项目', subcategory: 'todo' })] })
+  const s = buildAmbient(small, { now: NOW })
+  check('P304d 小库正对照不出现未列提示', !s.text.includes('未列') && !s.text.includes('个项目'), s.text)
+
+  const wideDb = fakeDb({
+    rules: Array.from({ length: 8 }, (_, i) => row({ title: `宽规矩${i}`, importance: 4 })),
+    project: [
+      ...Array.from({ length: 6 }, (_, i) => row({ title: `宽项目${i}`, project: `W${i}` })),
+      ...Array.from({ length: 5 }, (_, i) => row({ title: `宽待办${i}`, project: 'W0', subcategory: 'todo', importance: 4 })),
+    ],
+  })
+  const w = buildAmbient(wideDb, { now: NOW, maxChars: 1200 })
+  const wl = w.text.split('\n')
+  check(
+    'P304e 宽预算档同样报余量',
+    (wl.find((l) => l.startsWith('你的规矩')) ?? '').includes('（共 8 条，另 2 条未列）') &&
+      (wl.find((l) => l.startsWith('项目：')) ?? '').includes('（共 6 个项目，另 1 个未列）') &&
+      (wl.find((l) => l.startsWith('还没收尾')) ?? '').includes('（另有 1 条未列）'),
+    w.text,
+  )
+}
+
 // ── 汇总 ───────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('---')

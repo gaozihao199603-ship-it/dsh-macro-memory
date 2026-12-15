@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P304 · 现状串截断规矩/项目/待办后不说明还有多少没列（2026-12-15）
+- 病：`lib/macro/ambient.js` 的 `buildAmbient` 把规矩（默认 3 条、宽预算 6 条）、项目（默认 3 个、宽预算 5 个）和待办（默认 2 条、宽预算 4 条）按 caps 截断后，头部只报各层总数，不说明展示行省了多少条/个项目；注入的现状串会被误当成全部。
+- 改法（[local-patch 2026-12-15 P304]）：先算截断前并过滤空标题的 `ruleAll`/`allProjects`/`todoAll`，再取前 caps 条；`你的规矩` 与 `项目` 行尾在有余量时分别补「（共 N 条，另 M 条未列）」「（共 N 个项目，另 M 个未列）」，待办行把「M 条未列」与「M 条已过期，不再列」合并成「（另有 …）」说明；未截断的小库不误报。
+- 判据：`tools/probe-ambient.mjs` 新增 P304a–e（78→83）：a 4 条规矩截 3 条说明总数与余量，b 5 个项目截 3 个说明总项目数与余量，c 4 条待办截 2 条说明未列条数，d 小库正对照不出现未列提示，e 宽预算档同样报余量。修前 `.analysis/p304-ambient-red.log` 79/83 PASS（P304a/b/c/e 红，d 绿），修后 `.analysis/p304-ambient-green.log` 83/83 PASS。
+- 读数：`node tools/check-all.mjs --only=probe-ambient --update-baselines` 收敛 `probe-ambient` 78→83，总 **209 支 / 8,667 条断言**。
+
+
 ## P303 · 多项目条目在冲突提醒与版本沿革里被当成不同项目（2026-12-15）
 - 病：`vendor/meow-memory/lib/index.js` 的 `conflictCandidates` 第 11174 行原为 `rowProj !== proj`，`versionSiblings` 第 11154 行原为 `String(r.project ?? "").trim() !== project`，都拿项目归属整串做等值比较；`project="多项目甲,多项目乙"` 与 `project="多项目甲"` / `"多项目乙"` 实际共享项目，却被跳过：写入新版本时看不到「另一种说法」冲突提醒，读一条多项目版本时版本沿革断链。此前 P300/P301 修过导出与 why 的同类整串比较，本次补 vendor 记忆库内的两处。
 - 改法（[local-patch 2026-12-15 P303]）：新增 `projectScopesMeet(a, b)`：空串/非字符串仍按通配，原样相等直接命中，`isGlobalProject` 命中的全局标记只与同一全局标记相等，其余用 `projectList` 按英文逗号拆开求项目名交集；`versionSiblings` 与 `conflictCandidates` 两处都改用该函数。
