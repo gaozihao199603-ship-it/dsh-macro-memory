@@ -154,6 +154,14 @@ check('B5 普通日期记录不算到期', expiry.inferExpiry('2026-12-31 的会
 check('B6 今天天气不算到期', expiry.inferExpiry('今天天气很好', base) === null)
 check('B7 以前不算到期', expiry.inferExpiry('以前住在杭州', base) === null)
 
+// [local-patch 2026-12-16 P392] 截止词必须和日期绑在同一截止句式里；
+// 长日志里「到期旁表 / 到期提醒」这类技术词 + 历史发布日期，不算新的截止时间。
+check('P392a 到期旁表等技术词不配历史日期，不误判到期', expiry.inferExpiry('P391（2026-12-16）预计算缓存不随到期旁表与时间失效：旧提醒仍在，没有删除。', base) === null, String(expiry.inferExpiry('P391（2026-12-16）预计算缓存不随到期旁表与时间失效：旧提醒仍在，没有删除。', base)))
+const p392Long = 'dsh-macro-memory 0.70.0 已发（2026-12-15）。\n\n- P391（2026-12-16）预计算缓存不随到期旁表与时间失效：旧排序与过期尾注仍在。'
+check('P392b 长日记同时含历史日期与到期旁表，仍不当成到期', expiry.inferExpiry(p392Long, base) === null, String(expiry.inferExpiry(p392Long, base)))
+check('P392c 真正的「日期 + 到期」正例照常推断', expiry.inferExpiry('验收稿 2026-12-31 到期', base) === dayEnd(2026, 12, 31))
+check('P392h 日期紧挨「到期旁表/到期提醒」技术词也不算到期', expiry.inferExpiry('2026-12-15 到期旁表上线', base) === null && expiry.inferExpiry('2026-12-15 到期提醒仍在', base) === null, `${String(expiry.inferExpiry('2026-12-15 到期旁表上线', base))} / ${String(expiry.inferExpiry('2026-12-15 到期提醒仍在', base))}`)
+
 const past = base - 5 * 86400000
 check('C1 过期状态', expiry.expiryStateOf(past, base).expired === true)
 check('C2 过期天数', expiry.expiryStateOf(past, base).days === 5, String(expiry.expiryStateOf(past, base).days))
@@ -280,6 +288,32 @@ check('E11b 到期仍在', String(r5).includes('2026-12-15'), String(r5).slice(-
 const u3 = await run('memory_update', { id: row1?.id ?? '', expires_hint: 'none' })
 const r6 = await run('memory_read', { id: row1?.id ?? '', neighbors: 0 })
 check('E12 清除到期', String(u3).includes('清除') && !String(r6).includes('到期'), String(r6).slice(-220))
+
+// [local-patch 2026-12-16 P392] 追加/按句改只从本次新写的文本推断：
+// 旧日志里的历史日期不许因为追加了一段含「到期旁表」的文字就变成到期日；
+// 新文本没有截止句时，旧到期（尤其显式 expires_hint）不许被顺手抹掉。
+{
+  const p392Kw = ['P392', 'expiry', '到期旁表', '追加日志', '历史日期', '截止']
+  const p392Content = 'P392 历史主题：dsh-macro-memory 0.70.0 已发（2026-12-15）。'
+  const p392w = await run('memory_remember', { content: p392Content, project: '过期探针-p392', keywords: p392Kw, importance: 2 })
+  const p392row = db.p('SELECT id FROM fact WHERE content = ?').get(p392Content)
+  check('P392d 历史主题写入时不带到期', Boolean(p392row?.id) && !String(p392w).includes('记下到期时间'), String(p392w).slice(0, 200))
+  const p392append = await run('memory_update', { id: p392row?.id ?? '', append: '- P391（2026-12-16）预计算缓存不随到期旁表与时间失效：旧排序与过期尾注仍在。' })
+  const p392exp = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p392row?.id ?? '' })
+  check('P392e 追加含到期旁表的长日志不记成到期', !String(p392append).includes('记下到期时间') && p392exp.expiry === null, `${String(p392append).slice(0, 240)} | ${JSON.stringify(p392exp)}`)
+
+  const p392ExContent = 'P392 显式到期条：原本没有截止句。'
+  const p392Exw = await run('memory_remember', { content: p392ExContent, project: '过期探针-p392', keywords: p392Kw, importance: 2, expires_hint: '2026-12-31' })
+  const p392Exrow = db.p('SELECT id FROM fact WHERE content = ?').get(p392ExContent)
+  const p392ExBefore = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p392Exrow?.id ?? '' })
+  const p392Exappend = await run('memory_update', { id: p392Exrow?.id ?? '', append: '- P392 追加日志（2026-12-16）：例行记录，没有新的截止安排。' })
+  const p392ExAfter = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p392Exrow?.id ?? '' })
+  check('P392f 追加无截止句日志不抹已有显式到期', String(p392Exw).includes('记下到期时间') && !/到期提醒|顺手清掉/.test(String(p392Exappend)) && p392ExBefore.expiry?.at === dayEnd(2026, 12, 31) && p392ExAfter.expiry?.at === dayEnd(2026, 12, 31), `${String(p392Exappend).slice(0, 200)} | ${JSON.stringify(p392ExAfter)}`)
+
+  const p392Due = await run('memory_update', { id: p392row?.id ?? '', append: 'P392 截止 2026-12-31 前完成验收。' })
+  const p392DueExp = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p392row?.id ?? '' })
+  check('P392g 追加真正截止句仍记下到期', String(p392Due).includes('记下到期时间') && p392DueExp.expiry?.at === dayEnd(2026, 12, 31), `${String(p392Due).slice(0, 200)} | ${JSON.stringify(p392DueExp)}`)
+}
 
 // ── F. 融合排序：过期压后但不消失 ────────────────────────────────────────────
 const hits = [
