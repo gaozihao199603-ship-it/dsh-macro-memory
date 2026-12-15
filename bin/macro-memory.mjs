@@ -1263,6 +1263,16 @@ async function cmdExport(args) {
   const P = await import('../lib/macro/portability.js')
   const cwd = cwdOf(args)
   const dir = typeof args['project-dir'] === 'string' && args['project-dir'].trim() !== '' ? args['project-dir'] : '.dsh-meow'
+  // [local-patch 2026-12-15 P318] 缺值会被 parseArgv 记成 true：别让过滤/输出参数静默退回「全部 / 屏幕」。
+  const textArg = (key, what) => {
+    const raw = args[key]
+    if (raw === undefined) return undefined
+    if (typeof raw !== 'string' || raw.trim() === '') {
+      out(`--${key} 缺值：后面要跟${what}——这次一条都没导出。`)
+      process.exit(1)
+    }
+    return raw
+  }
   const format = String(args.format ?? 'jsonl').trim().toLowerCase()
   if (format !== 'jsonl' && format !== 'md') {
     out(`--format 只认 jsonl / md，收到 ${format}`)
@@ -1275,13 +1285,14 @@ async function cmdExport(args) {
   }
   // [local-patch 2026-12-13 P132] 层名打错不再静默导出一份 0 条：旧行为把不认识的层直接丢掉，
   // 回执只写「条目：0 条 / 空」，看起来像库是空的。
-  const split = typeof args.level === 'string' ? P.splitLevelsArg(args.level) : { levels: undefined, unknown: [] }
+  const levelArg = textArg('level', '层名（逗号分隔，如 fact,lesson）')
+  const split = levelArg === undefined ? { levels: undefined, unknown: [] } : P.splitLevelsArg(levelArg)
   if (split.unknown.length > 0) {
     out(`--level 只认 ${P.LEVELS.join(' / ')}，收到 ${split.unknown.join('、')}——这次一条都没导出。`)
     process.exit(1)
   }
   const levels = split.levels
-  const project = typeof args.project === 'string' ? args.project : ''
+  const project = textArg('project', '一个非空项目名（多项目用英文逗号分隔）') ?? ''
   const r = P.exportMemories({
     workspace: cwd,
     dir,
@@ -1295,7 +1306,8 @@ async function cmdExport(args) {
     out(`这个工作区还没有记忆库：${r.dbPath}\n（先 remember 一条，或确认 --cwd 指对了）`)
     process.exit(1)
   }
-  const to = typeof args.to === 'string' ? args.to : (typeof args._[0] === 'string' ? args._[0] : '')
+  const toArg = textArg('to', '导出文件路径')
+  const to = toArg !== undefined ? toArg : (typeof args._[0] === 'string' ? args._[0] : '')
   const saved = to === '' ? null : P.writeExportFile(to, r.text)
   const layers = Object.entries(r.byLevel).map(([k, v]) => `${k} ${v}`).join(' / ') || '空'
   const summary = [

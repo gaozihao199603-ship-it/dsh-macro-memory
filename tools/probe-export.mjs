@@ -288,6 +288,32 @@ check('P300c 导出过滤给多个项目名取并集', p300c.length === 4, JSON.
 const p300d = P.collectEntries({ workspace: wsH, project: '丙' }).entries
 check('P300d 正对照：不存在的项目仍导出 0 条', p300d.length === 0, JSON.stringify(p300d.length))
 
+// ---------- E16 导出过滤参数缺值不许静默变成「不过滤」（P318）----------
+const wsI = join(home, 'ws-i')
+const storeI = Meow.getDb(wsI, '.dsh-meow')
+storeI.insert({ level: 'fact', content: 'P318-ALPHA 甲项目', project: 'P318甲', importance: 2, keywords: ['P318', '导出', '缺值', '过滤', '项目', '样本', '一', '甲'] })
+storeI.insert({ level: 'lesson', content: 'P318-BETA 乙项目', project: 'P318乙', importance: 2, keywords: ['P318', '导出', '缺值', '过滤', '层名', '样本', '二', '乙'] })
+const runExport = (...tail) => {
+  const r = spawnSync(process.execPath, [join(root, 'bin', 'macro-memory.mjs'), 'export', '--cwd', wsI, ...tail], { encoding: 'utf8' })
+  return { code: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}`, stdout: r.stdout ?? '' }
+}
+const p318a = runExport('--project')
+check('P318a export --project 缺值要报错，不许导出全部', p318a.code === 1 && /--project/.test(p318a.out) && /缺值/.test(p318a.out) && !p318a.out.includes('P318-ALPHA'), `${p318a.code} · ${p318a.out.slice(0, 160)}`)
+const p318b = runExport('--project', '--level', 'fact')
+check('P318b --project 后紧跟别的开关也算缺值', p318b.code === 1 && /--project/.test(p318b.out) && /缺值/.test(p318b.out) && !p318b.out.includes('P318-ALPHA'), `${p318b.code} · ${p318b.out.slice(0, 160)}`)
+const p318c = runExport('--project=')
+check('P318c export --project= 空值也要报错', p318c.code === 1 && /--project/.test(p318c.out) && /缺值/.test(p318c.out) && !p318c.out.includes('P318-ALPHA'), `${p318c.code} · ${p318c.out.slice(0, 160)}`)
+const p318d = runExport('--level')
+check('P318d export --level 缺值要报错，不许导 0 条', p318d.code === 1 && /--level/.test(p318d.out) && /缺值/.test(p318d.out) && !p318d.out.includes('P318-ALPHA'), `${p318d.code} · ${p318d.out.slice(0, 160)}`)
+const p318e = runExport('--level=')
+check('P318e export --level= 空值也要报错', p318e.code === 1 && /--level/.test(p318e.out) && /缺值/.test(p318e.out) && !p318e.out.includes('P318-ALPHA'), `${p318e.code} · ${p318e.out.slice(0, 160)}`)
+const p318f = runExport('--project', 'P318甲')
+check('P318f 正对照：合法 --project 仍只导甲项目', p318f.code === 0 && p318f.stdout.includes('P318-ALPHA') && !p318f.stdout.includes('P318-BETA'), `${p318f.code} · ${p318f.out.slice(0, 160)}`)
+const p318g = runExport('--level', 'fact')
+check('P318g 正对照：合法 --level 仍只导 fact 层', p318g.code === 0 && p318g.stdout.includes('P318-ALPHA') && !p318g.stdout.includes('P318-BETA'), `${p318g.code} · ${p318g.out.slice(0, 160)}`)
+const p318h = runExport('--to')
+check('P318h export --to 缺值要报错，不许改打屏幕', p318h.code === 1 && /--to/.test(p318h.out) && /缺值/.test(p318h.out) && !p318h.out.includes('P318-ALPHA'), `${p318h.code} · ${p318h.out.slice(0, 160)}`)
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}

@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P318 · export 的过滤/输出参数缺值时静默退回全部或屏幕（2026-12-15）
+- 病：`parseArgv`（`bin/macro-memory.mjs:367-380`）遇到缺值的长参数（后面没 token 或下一个是开关）会把值记成 `true`；`cmdExport` 却用 `typeof args.project === "string"`、`typeof args.level === "string"`、`typeof args.to === "string"` 判断是否出现。于是 `export --project`、`export --project --level fact`、`export --project=` 都把项目过滤静默丢掉，导出整个库；`export --level` 缺值丢层过滤导出全部，`export --level=` 导出 0 条却退 0；`export --to` 缺值保持默认把正文打到屏幕。
+- 改法（[local-patch 2026-12-15 P318]）：`cmdExport` 新增 `textArg(key, what)`，只要参数出现就必须是非空字符串，否则写 `--key 缺值：后面要跟…——这次一条都没导出。` 并退 1；`--project`、`--level`、`--to` 都走该校验，合法字符串原样交给后续逻辑。
+- 判据：`tools/probe-export.mjs` 53→61（新增 E16/P318a–h）：a `--project` 结尾缺值、b `--project` 后跟 `--level fact`、c `--project=`、d `--level` 缺值、e `--level=`、h `--to` 缺值全部要求退 1、点名参数与缺点值、且不输出任何条目；f/g 为合法 `--project P318甲` 与 `--level fact` 正对照，确认只导对应条目。修前 `.analysis/p318-export-red.log` 6/60 不成立（a/b/c/d/e/h 红，f/g 绿），修后 `.analysis/p318-export-green.log` 全绿。
+- 读数：`node tools/check-all.mjs --only=probe-export --update-baselines` 收敛 `probe-export` 53→61，总 **209 支 / 8,713 条断言**（0.69.0 基线 8,239，+474）。备份、同步与提交在收尾时补记。
+
+
 ## P317 · 布尔开关的 --no-* 否定写法不在参数白名单（2026-12-15）
 - 病：`bin/macro-memory.mjs` 的 `cliBool`（:736-745）承诺 `--name / --name=false / --no-name` 三种写法，但 `BOOLEAN`（:305-310）与据此生成的 `KNOWN`（:314-324）只登记了 `no-expand`、`no-dedupe`、`no-rrf`、`no-band-keep`、`no-profile`，漏了 `no-pack`、`no-explain`、`no-rewrite`、`no-allow-shrink`、`no-stale`。`parseArgv` 对未登记的长参数直接退 2 报「不认识的参数」，而 `CHANGELOG.md:674` 明确宣传过 `--no-pack`，连报错提示都会反过来建议用没登记的 `--no-name`。
 - 改法（[local-patch 2026-12-15 P317]）：把五个否定名补进 `BOOLEAN`（`KNOWN` 自动包含），并在 HELP 的 `--pack`、`--explain`、`--stale`、`--allow-shrink`、`--rewrite` 行补「（`--no-*` 关）」文案，`probe-cli-surface` S4 要求 KNOWN 每键都在帮助里出现。
