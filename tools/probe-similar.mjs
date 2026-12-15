@@ -167,6 +167,22 @@ check(
   sim3.hits.map((h) => h.similarity).join(' ≥ '),
 )
 
+// ── P386：相似检索回执的短 id 必须全库唯一 ───────────────────────────────────
+const db386 = V.getDb(workspace, '.dsh-meow')
+const p386Base = '0mp386base-' + '0'.repeat(32)
+const p386A = '0mp386shared1-' + '1'.repeat(32)
+const p386B = '0mp386shared1-' + '2'.repeat(32)
+db386.insert({ id: p386Base, level: 'fact', content: 'P386 相似基准：海岸灯塔的维护窗口。', keywords: ['灯塔', '维护'], importance: 1 })
+db386.insert({ id: p386A, level: 'fact', content: 'P386 相似候选甲：海岸灯塔维护窗口安排。', keywords: ['灯塔', '维护'], importance: 1 })
+db386.insert({ id: p386B, level: 'fact', content: 'P386 相似候选乙：海岸灯塔维护窗口安排。', keywords: ['灯塔', '维护'], importance: 1 })
+const sim386 = await call('memory_find_similar', { id: p386Base, k: 5 }, execOf('sess-sim-p386'))
+const render386 = T.get('memory_find_similar').output.render({}, sim386).map((x) => x.text).join('\n')
+check(
+  'P386 相似检索回执用全库唯一前缀（同 12 位前缀的两条能区分）',
+  render386.includes('0mp386shared1-1') && render386.includes('0mp386shared1-2') && !render386.includes('[fact 0mp386shared]'),
+  flat(render386).slice(0, 140),
+)
+
 // ── M10：三语文案 ───────────────────────────────────────────────────────────
 const zh = readFileSync(join(root, 'vendor', 'meow-memory', 'lib', 'prompts', 'zh', 'tools.md'), 'utf8')
 const en = readFileSync(join(root, 'vendor', 'meow-memory', 'lib', 'prompts', 'en', 'tools.md'), 'utf8')

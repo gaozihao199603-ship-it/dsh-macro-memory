@@ -1,13 +1,15 @@
 # 内部日志（INTERNAL）
 
 
-## P385 · 注入账本隐藏 id 转义串被旧补丁污染（2026-12-16）
-- 病：`lib/macro/injectledger.js:330` 的 `maskedHiddenIds` 用 `key.replace(/[.*+?^${}()|[\]\\]/g, replacement)` 转义正则元字符，但 replacement 实际是 `"\\export function readInjectPanel({ workspace, dir, limit = 12, config = {} } = {}) {"` 而不是预期的 `"\\
-## P384 ·"`——疑似旧补丁脚本在外层替换模板里把 `
-## P384 ·` 展开成了外层匹配文本。隐藏 id 含 `.` 等元字符时，转义结果变成一个不匹配原 id 的长正则，遮罩失效，注入账本把该隐藏 id 原样印出来。
-- 改法（[local-patch 2026-12-16 P385]）：`lib/macro/injectledger.js:330` 的替换参数改成函数 replacer `(ch) => "\\" + ch`，对每个正则元字符只补一个反斜杠，彻底避开替换串里的 `# 内部日志（INTERNAL）
+## P386 · 相似检索回执的短 id 仍按 12 位截断（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `memory_find_similar` 输出 render（约 12988 行）把每条命中的 id 固定截成前 12 位（`String(h.id ?? "").slice(0, 12)`），同 12 位前缀的条目会印成同一个标签；用户照抄去 `memory_read`/`memory_update` 时命中多条。`memory_search(mode="similar")` 通过 `lib/macro/defs/search.js:994` 的 `flow.tryCall("memory_find_similar", ...)` 暴露该回执。
+- 改法（[local-patch 2026-12-16 P386]）：`findSimilarTool` 的输出 schema `hits` 增加 `short: { type: "string" }`；execute 返回的每条命中补 `short: uniqueShortId(db, h.level, h.id)`；render 改为 `String(h.short ?? String(h.id ?? "").slice(0, 12))`，旧值缺省时仍回退 12 位。
+- 判据：`tools/probe-similar.mjs` 在 M9 后新增 P386：同一临时库插入 `p386Base` 与两条同 12 位前缀的 fact `0mp386shared1-1…` / `0mp386shared1-2…`，调 `memory_find_similar` 后用输出 render 断言标签分别是 `0mp386shared1-1` 与 `0mp386shared1-2`，且不含 `[fact 0mp386shared]`。修前 `.analysis/p386-similar-red.log` EXIT=1（实得两条都印 `[fact 0mp386shared]`）；修后 `.analysis/p386-similar-green.log` ALL PASS；相邻 `probe-share` 59 PASS / 0 FAIL、`probe-merge` ALL PASS、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL、`probe-similar-hidden` 7/7 ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-similar --update-baselines` 收敛（`.analysis/p386-baseline.log`），`probe-similar` 17→18；总 **209 支 / 8,923 条断言**（0.69.0 基线 8,239，+684）。另修复 P385 文档脚本用 `String.replace` 替换串含 `$&`/`$`` 导致 `docs/INTERNAL.md` P385 段被展开污染的问题（改为直接拼接重建该段）。备份、同步与提交在收尾时补记。
 
- 特殊语法。
+## P385 · 注入账本隐藏 id 转义串被旧补丁污染（2026-12-16）
+- 病：`lib/macro/injectledger.js:330` 的 `maskedHiddenIds` 用 `key.replace(/[.*+?^${}()|[\]\\]/g, replacement)` 转义正则元字符，但 replacement 实际是 `"\\export function readInjectPanel({ workspace, dir, limit = 12, config = {} } = {}) {"` 而不是预期的 `"\\$&"`——疑似旧补丁脚本在外层替换模板里把 `$&` 展开成了外层匹配文本。隐藏 id 含 `.` 等元字符时，转义结果变成一个不匹配原 id 的长正则，遮罩失效，注入账本把该隐藏 id 原样印出来。
+- 改法（[local-patch 2026-12-16 P385]）：`lib/macro/injectledger.js:330` 的替换参数改成函数 replacer `(ch) => "\\" + ch`，对每个正则元字符只补一个反斜杠，彻底避开替换串里的 `$` 特殊语法。
 - 判据：`tools/probe-inject-hidden.mjs` 在 P355d 后新增 P385：向 `dream-debug.log` 追加含 `picks=ghost.id:10:full:0:fact` 的合法 hit-chain 行，以 `adminExec(new Set(["ghost.id"]))` 调 `memory_admin(action: "inject")`，要求面板含 `不在你的可见范围` 且不含 `ghost.id`。修前 `.analysis/p385-inject-red.log` EXIT=1（9 passed, 1 failed，带点隐藏 id 漏出）；修后 `.analysis/p385-inject-green.log` 10 passed, 0 failed；相邻 `probe-leverage` 24/24 ALL PASS、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
 - 读数：`node tools/check-all.mjs --only=probe-inject-hidden --update-baselines` 收敛（`.analysis/p385-baseline.log`），`probe-inject-hidden` 9→10；总 **209 支 / 8,922 条断言**（0.69.0 基线 8,239，+683）。备份、同步与提交在收尾时补记。
 

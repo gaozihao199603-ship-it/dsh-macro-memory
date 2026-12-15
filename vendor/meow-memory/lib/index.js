@@ -12962,6 +12962,7 @@ function findSimilarTool(dir) {
               required: ["id", "level", "similarity"],
               properties: {
                 id: { type: "string" },
+                short: { type: "string" },
                 level: { type: "string" },
                 title: { type: "string" },
                 content: { type: "string" },
@@ -12985,7 +12986,7 @@ function findSimilarTool(dir) {
         }
         return hits.map((h) => ({
           type: "text",
-          text: `[${String(h.level ?? "")} ${String(h.id ?? "").slice(0, 12)}] \u76F8\u4F3C\u5EA6 ${Number(h.similarity ?? 0).toFixed(3)}\uFF08\u9010\u5B57 ${Number(h.repeat ?? 0).toFixed(2)}\uFF09 ${String(h.title ?? "")} ${String(h.content ?? "").slice(0, 80)}`
+          text: `[${String(h.level ?? "")} ${String(h.short ?? String(h.id ?? "").slice(0, 12))}] \u76F8\u4F3C\u5EA6 ${Number(h.similarity ?? 0).toFixed(3)}\uFF08\u9010\u5B57 ${Number(h.repeat ?? 0).toFixed(2)}\uFF09 ${String(h.title ?? "")} ${String(h.content ?? "").slice(0, 80)}`
         }));
       }
     },
@@ -13082,6 +13083,7 @@ function findSimilarTool(dir) {
       return {
         hits: hits.map((h) => ({
           id: h.id,
+          short: uniqueShortId(db, h.level, h.id),
           level: h.level,
           title: h.title ?? "",
           content: contentMax > 0 ? safeCut(h.content, contentMax) : h.content,
