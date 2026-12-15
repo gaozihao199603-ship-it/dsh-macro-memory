@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P359 · 项目索引样例 id 撞车，改 project 的提示指向歧义短 id（2026-12-16）
+- 病：`lib/macro/projects.js` 的 `sampleText` 用 `String(sample.id ?? "").slice(0, 8)`，而项目索引近义名行、写入侧 `projectAliasNote`、`projectSuggestionText`、`projectSearchMissText` 都会把样例 id 给用户，并明确提示「用 memory_update 改那条的 project」。同一秒写入的记忆 8 位前缀常相同；实测两条归一化后撞名的 fact `0mp359aa-111…`（Alpha359）与 `0mp359aa-222…`（dsh-alpha359）在索引各显示 `[0mp359aa]`，照抄该 id 调 `memory_update` 会命中两条并遭歧义拒绝。
+- 改法（[local-patch 2026-12-16 P359]）：`projects.js` 引入 `{ shortIdsOf, shortenId } from "./shortid.js"`；`projectIndex` 打开库后一次算 `shortIndex = shortIdsOf(db)`，给每个 sample 加 `shortId: shortenId(shortIndex, one.sample.id)`；`sampleText` 改用 `sample.shortId || String(sample.id ?? "").slice(0, 8)`，旧合成夹具仍兼容。
+- 判据：`tools/probe-project.mjs` 末尾新增 P359 独立临时工作区：插两条归一化撞名的 fact `Alpha359` / `dsh-alpha359`，id 同 8 位前缀 `0mp359aa-111…` 与 `0mp359aa-222…`；P359a 断言 `projectIndexText` 含 `近义名`、`[0mp359aa-1]`、`[0mp359aa-2]` 且不含裸 `[0mp359aa]`；P359b 断言 `projectAliasNote("alpha359", idx)` 同样显示 `[0mp359aa-1]`。修前 `.analysis/p359-project-red.log` 退出 1、2 FAILURES，实际索引与提示均只印 `[0mp359aa]`；修后 `.analysis/p359-project-green.log` 退出 0、ALL PASS（266 条）。相邻 `probe-core` 113 PASS / 0 FAIL、`probe-project-scope` 13 passed、`probe-project-alias` 17 passed、`probe-arg-shape` 365 passed、`probe-fusion` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛，`probe-project` 264→266；总 **209 支 / 8,855 条断言**（0.69.0 基线 8,239，+616）。备份、同步与提交在收尾时补记。
+
 ## P358 · 蓝图树回执的父/子短 id 撞车，照指示抄会无法 update（2026-12-16）
 - 病：`lib/macro/tree.js` 的 `short(id)` 直接取 `String(id ?? "").slice(0, 8)`，`treeNote` 用它在「父 …；子 N 条：…」里标父/子节点，末尾还写着「改正文照常用 memory_update」。蓝图发布同一批节点的 id 共享同一时间前缀，8 位极易撞车；实测两条 fact `0mp358aa-111…` 与 `0mp358aa-222…` 挂成父子时，父/子标签都只写 `0mp358aa`，用户照抄该短 id 调 `memory_update` 会命中多条并被拒。项目文档（P354）、取代建议（P356）、解释回执（P357）都已接入 `shortid.js`，`treeNote` 是第四个漏点。
 - 改法（[local-patch 2026-12-16 P358]）：`lib/macro/tree.js` 引入 `{ shortIdsOf, shortenId } from "./shortid.js"`，删掉本地 `short()`；`treeNote` 声明 `let shortIndex = null`，在原本就会打开的只读 `DatabaseSync` 连接上执行 `shortIndex = shortIdsOf({ p: (sql) => db.prepare(sql) })`，`label` 改为 `${shortenId(shortIndex, one)}…`，数据库连接与 finally 关闭逻辑不变（注释明确不借 `Meow.getDb` 缓存，Windows 临时库才删得掉）。

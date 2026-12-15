@@ -1696,5 +1696,33 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
 }
 
+// ── [local-patch 2026-12-16 P359] 项目索引样例 id 也要算全库唯一前缀 ──
+{
+  const ws359 = mkdtempSync(join(tmpdir(), 'probe-project-p359-'))
+  mkdirSync(join(ws359, DIR), { recursive: true })
+  const d359 = Meow.getDb(ws359, DIR)
+  const put359 = (id, project, content) => d359
+    .p('INSERT INTO fact (id, title, content, importance, keywords, status, hit_count, read_count, created_at, updated_at, project) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    .run(id, '', content, 2, '["p359"]', 'active', 0, 0, NOW, NOW, project)
+  put359('0mp359aa-11111111111111111111111111', 'Alpha359', 'P359 甲项目正文。')
+  put359('0mp359aa-22222222222222222222222222', 'dsh-alpha359', 'P359 乙项目正文。')
+  const idx359 = Projects.projectIndex({ workspace: ws359, dir: DIR })
+  const txt359 = Projects.projectIndexText(idx359, { anchor: '' })
+  const lines359 = txt359.split('\n').filter((line) => line.includes('0mp359aa'))
+  ok(
+    txt359.includes('近义名') && txt359.includes('[0mp359aa-1]') && txt359.includes('[0mp359aa-2]') &&
+      !/\[0mp359aa\]/.test(txt359),
+    'P359a 近义项目名索引的样例 id 也要用全库唯一前缀，不能让人照抄 8 位撞车 id',
+    lines359.join(' | '),
+  )
+  const alias359 = Projects.projectAliasNote('alpha359', idx359, { anchor: '' })
+  ok(
+    alias359.includes('[0mp359aa-1]') && !/\[0mp359aa\]/.test(alias359),
+    'P359b 写入侧近名提示的样例 id 同样用唯一前缀',
+    alias359.split('\n').slice(-2).join(' | '),
+  )
+  try { rmSync(ws359, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1
