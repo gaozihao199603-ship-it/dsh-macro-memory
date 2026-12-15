@@ -68,6 +68,31 @@ const said2 = String(upd2.text ?? '')
 ok(said2.includes('没留成底') && said2.includes('退不回上一版'), 'B3i 真失败时回执照旧警告', said2.slice(0, 220))
 
 raw.prepare('DROP TRIGGER revrot_block_ins').run()
+
+// ── [local-patch 2026-12-15 P310] 留底/轮转失败的长错误原文被静默切开 ──
+const longIns = `insert-blocked-${'x'.repeat(220)}`
+const insWhy = `save-failed: ${longIns}`
+raw.prepare(`CREATE TRIGGER revrot_long_ins BEFORE INSERT ON memory_revisions BEGIN SELECT RAISE(ABORT, '${longIns}'); END`).run()
+const updLongIns = await call('memory_update', { id, content: 'B3 再换一版，这次底层错误很长' })
+const saidLongIns = String(updLongIns.text ?? '')
+ok(
+  saidLongIns.includes('没留成底') && saidLongIns.includes(`…（共 ${insWhy.length} 字）`),
+  'P310a 留底失败的长错误要带省略号与总长',
+  saidLongIns.slice(-260),
+)
+raw.prepare('DROP TRIGGER revrot_long_ins').run()
+
+const longDel = `rotate-blocked-${'y'.repeat(220)}`
+raw.prepare(`CREATE TRIGGER revrot_long_del BEFORE DELETE ON memory_revisions BEGIN SELECT RAISE(ABORT, '${longDel}'); END`).run()
+const updLongDel = await call('memory_update', { id, content: 'B3 再换一版，这次轮转错误很长' })
+const saidLongDel = String(updLongDel.text ?? '')
+ok(
+  saidLongDel.includes('清理旧版没做成') && saidLongDel.includes(`…（共 ${longDel.length} 字）`),
+  'P310b 轮转失败的长错误要带省略号与总长',
+  saidLongDel.slice(-260),
+)
+raw.prepare('DROP TRIGGER revrot_long_del').run()
+
 try {
   rmSync(box, { recursive: true, force: true })
 } catch {}

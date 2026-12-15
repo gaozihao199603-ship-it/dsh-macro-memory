@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P310 · 留底/轮转失败警告截断底层错误原文却不说明（2026-12-15）
+- 病：`lib/macro/defs/update.js` 在 `saved.saved !== true` 时把 `saved.why` 截到 180 字、在 `rotateFailed` 时截到 160 字，直接拼进括号；原文更长时读者看到的是半截错误，没有省略号也没有总长。
+- 改法（[local-patch 2026-12-15 P310]）：新增 `clipWhy(raw, max)`，超长写 `${full.slice(0, max)}…（共 ${full.length} 字）`，两处警告改走它；未超长文案不变。
+- 判据：`tools/probe-revision-rotate.mjs` 新增 P310a/b（10→12）：用超长 SQLite 触发器错误分别触发留底失败与轮转清理失败，要求回执含 `…（共 N 字）`；修前 `.analysis/p310-rotate-red.log` 10 passed / 2 failed，修后 `.analysis/p310-rotate-green.log` 12 passed。
+- 读数：`node tools/check-all.mjs --only=probe-revision-rotate --update-baselines` 收敛 `probe-revision-rotate` 10→12，总 **209 支 / 8,685 条断言**。
+
+
 ## P309 · patch 失败回执引用超长 find 被静默截到 40 字（2026-12-15）
 - 病：`lib/macro/revisions.js` 的 `applyPatches` 在「这一版正文里找不到」与「出现了 N 次」两条错误里都写 `「${find.slice(0, 40)}」`；超过 40 字的 find 被切掉却没有省略号/总长，用户看到的引文像完整 find。
 - 改法（[local-patch 2026-12-15 P309]）：新增 `findLabel(find)`，超过 40 字写成 `${full.slice(0, 40)}…（共 ${full.length} 字）`，否则原样；两条错误引用都改走它。
