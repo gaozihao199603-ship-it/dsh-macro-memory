@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P291 · 项目画像把截断的已实现/版本线/待办列表当全量（2026-12-15）
+- 病：`lib/macro/projectprofile.js` 的 `buildProjectProfile` 用 `shippedLimit`（默认 3 / 紧凑 2）、`versionLimit`（4 / 2）、`todoLimit`（3 / 2）对已实现、版本线、待办直接 `slice`，列表后面没有任何余量说明；`体检` 的 active 总数和各组计数却按完整 groups 统计，读者会把「已实现 3 条 / 版本线 4 个 / 待办 3 条」误当全部。
+- 改法（[local-patch 2026-12-15 P291]）：`buildProjectProfile` 先保存完整 `shippedAll`、`versionAll`；截断时在已实现列表尾追加 `- …还有 ${shippedAll.length - shipped.length} 条没列（共 ${shippedAll.length} 条）`，在版本线尾追加 `- …还有 ${versionAll.length - versionLine.length} 个版本没列（共 ${versionAll.length} 个）`，待办行在 picks 后追加 `；另有 ${todos.length - picks.length} 条 active 待办没列（共 ${todos.length} 条）`；未截断时不加说明。
+- 判据：`tools/probe-project.mjs` 新增 P291a–e（231→236）：a 已实现只列 3 条时余量 15 / 共 18 条；b 版本线只列 4 个时余量 3 / 共 7 个；c 待办只列 3 条时余量 2 / 共 5 条；d 紧凑档（maxChars 800）待办余量 3、版本余量 5；e 正对照无截断时不出现「没列」。修前 231 PASS / 4 FAIL，修后 236 PASS / 0 FAIL；撤掉修复 4 FAIL。总 **209 支 / 8,616 条断言**。
+
+
 ## P290 · 主题页导航拿印出来的 12 条冒充全量成员（2026-12-15）
 - 病：`lib/macro/topicpages.js` 的 `pageOf` 把全部成员存进 `page.all`，只把前 12 条放进 `page.members`（注释写明「全量成员留着（导航命中统计要用完整的）」）；但 `topicNavOf` 过滤 `p.members`，标题还用 `p.members.length`。命中只落在后 18 条时直接返回空串，命中前 12 条时把 30 条页面写成「12 条」。
 - 改法（[local-patch 2026-12-15 P290]）：`topicNavOf` 新增 `allMembersOf(p)`（优先 `p.all`，否则回退 `p.members`），命中数按全量成员统计，标题总数用 `page.total`（无 finite total 才回退成员数）。膨胀比、打印条数与其它导航行为不变。

@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { root } from './_root.mjs'
 
+const PP = await import(pathToFileURL(join(root, 'lib/macro/projectprofile.js')).href)
 const P = await import(pathToFileURL(join(root, 'lib/macro/defs/project.js')).href)
 const Projects = await import(pathToFileURL(join(root, 'lib/macro/projects.js')).href)
 const S = await import(pathToFileURL(join(root, 'lib/macro/shortid.js')).href)
@@ -1245,6 +1246,61 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   eng.close()
   try { rmSync(home, { recursive: true, force: true }) } catch {}
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
+// ── [local-patch 2026-12-15 P291] 项目画像的已实现/版本线/待办截断要报余量 ──
+{
+  const now = Date.UTC(2026, 11, 15)
+  const mk = (i, subcategory, content) => ({
+    level: 'project',
+    row: { id: `p291-${subcategory}-${i}`, content, subcategory, status: 'active', updated_at: now + i },
+  })
+  const groups = new Map()
+  groups.set('overview', [mk(1, 'overview', 'P291 项目画像截断复现。')])
+  groups.set('structure', [1, 2, 3, 4, 5, 6].map((i) => mk(i, 'structure', `结构说明第 ${i} 条。`)))
+  const decisions = [1, 2, 3, 4, 5].map((i) => mk(i, 'decisions', `决策说明第 ${i} 条。`))
+  for (let i = 0; i < 7; i++) {
+    decisions.push({
+      level: 'project',
+      row: { id: `p291-ver-${i}`, content: `0.6${i}.0 发布了这一项改动。`, subcategory: 'decisions', status: 'active', updated_at: now - 100 + i },
+    })
+  }
+  groups.set('decisions', decisions)
+  groups.set('ops', [1, 2, 3, 4, 5, 6].map((i) => mk(i, 'ops', `运维记录第 ${i} 条。`)))
+  groups.set('todo', [1, 2, 3, 4, 5].map((i) => mk(i, 'todo', `待办事项第 ${i} 条。`)))
+  const profile = PP.buildProjectProfile({ project: 'P291 项目', groups, maxChars: 1200 })
+  ok(
+    profile.includes('…还有 15 条没列（共 18 条）'),
+    'P291a 已实现只列 3 条时，报还有 15 条没列（共 18 条）',
+    profile.split('\n').filter((l) => l.includes('已实现') || l.includes('没列')).join(' | ').slice(0, 200),
+  )
+  ok(
+    profile.includes('…还有 3 个版本没列（共 7 个）'),
+    'P291b 版本线只列 4 个时，报还有 3 个版本没列（共 7 个）',
+    profile.split('\n').filter((l) => l.includes('版本线') || l.includes('个版本')).join(' | ').slice(0, 200),
+  )
+  ok(
+    profile.includes('另有 2 条 active 待办没列（共 5 条）'),
+    'P291c 待办只列 3 条时，报另有 2 条 active 待办没列（共 5 条）',
+    profile.split('\n').find((l) => l.startsWith('待办：')) ?? '',
+  )
+  const compact = PP.buildProjectProfile({ project: 'P291 紧凑', groups, maxChars: 800 })
+  ok(
+    compact.includes('另有 3 条 active 待办没列（共 5 条）') && compact.includes('…还有 5 个版本没列（共 7 个）'),
+    'P291d 紧凑档（2 条待办/2 个版本）也报各自余量',
+    compact.split('\n').filter((l) => l.includes('待办：') || l.includes('个版本')).join(' | ').slice(0, 220),
+  )
+  const small = new Map()
+  small.set('overview', [mk(1, 'overview', '小项目。')])
+  small.set('structure', [1, 2].map((i) => mk(i, 'structure', `结构第 ${i} 条。`)))
+  small.set('decisions', [mk(1, 'decisions', '0.50.0 发布记录。')])
+  small.set('todo', [mk(1, 'todo', '唯一待办。')])
+  const plain = PP.buildProjectProfile({ project: 'P291 小', groups: small, maxChars: 1200 })
+  ok(
+    !plain.includes('条没列') && !plain.includes('个版本没列') && !plain.includes('待办没列'),
+    'P291e 正对照：没被截断时不出现「没列」',
+    plain.split('\n').filter((l) => l.includes('没列')).join(' | '),
+  )
 }
 
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
