@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P340 · 卡片项目列表把多项目串/全局标记当成项目名（2026-12-16）
+- 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `cards()` 组装 `projects` 时用 `list.map((n) => n.project).filter((p) => p && !this.isGlobalProject(p))`，没有按逗号拆成员。节点 `project:"Alpha,Gamma"` 在健康卡片里显示成一个项目名；`Alpha,全齐` / `Beta,global` 仍把全局标记留在项目列表里。P331 项目画像、P336 快照切片已按成员拆，卡片口径不一致。
+- 改法（[local-patch 2026-12-16 P340]）：`cards()` 改为 `list.flatMap((n) => splitProjects(n.project, this.isGlobalProject))`，再 `new Set` 去重、过滤 `!this.isGlobalProject(p)`，保留原有前 4 条限制。
+- 判据：`tools/probe-nebula.mjs` 150→151，新增 P340a：自定义 promptLang 标记 `全齐` 下夹具 `Alpha,Gamma`、`Alpha`、`Alpha,全齐`、`Beta,global`、`全齐`、`Gamma`，要求卡片项目恰为 `["Alpha","Gamma","Beta"]`。修前 `.analysis/p340-nebula-red.log` 150/151（实得 `["Alpha,Gamma","Alpha","Alpha,全齐","Beta,global"]`）；修后 `.analysis/p340-nebula-green2.log` 151/151（夹具谓词 `customGlobal` 最初只认 `全齐` 导致 `global` 漏滤，补齐三种写法后转绿）。相邻 `probe-graph` ALL PASS、`probe-graphfilter` 10/0、`probe-share` 50/0、`probe-breadcrumb` 93/93、`probe-core` 113/0、`probe-arg-shape` 350 passed。
+- 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛，`probe-nebula` 150→151；总 **209 支 / 8,798 条断言**（0.69.0 基线 8,239，+559）。vendor 清单重记：`dsh-memory-nebula@1.11.79` 67 文件 / 1,539,505 B / `9ec10afe82abbef7`；`meow-memory@0.33.0` 47 文件 / 2,604,317 B / `0129b1e1041b0580`。备份、同步与提交在收尾时补记。
+
+
 ## P339 · 同题换代把多项目/全局别名当成不同项目（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `containmentUpgrade` 用 `projOld !== projNext` 直接比较项目原始字符串；`Alpha` 与 `Alpha,Gamma`、`global` 与 `全局` 或自定义全局标记语义上同项目，但字符串不等，整段包含时不会就地换代，而是新开一条重复记忆。
 - 改法（[local-patch 2026-12-16 P339]）：`containmentUpgrade` 改用 `projectScopesMeet(projOld, projNext)`；版本沿革、冲突候选的既有口径不变。

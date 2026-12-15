@@ -2413,7 +2413,9 @@ export class Nebula extends EventEmitter {
       const levels = {}
       for (const n of list) levels[n.level] = (levels[n.level] || 0) + 1
       const sessions = new Set(list.map((n) => n.sessionId).filter(Boolean)).size
-      const projects = [...new Set(list.map((n) => n.project).filter((p) => p && !this.isGlobalProject(p)))].slice(0, 4)
+      const projects = [...new Set(list.flatMap((n) => splitProjects(n.project, this.isGlobalProject)))]
+        .filter((p) => !this.isGlobalProject(p))
+        .slice(0, 4)
       const recent = list
         .slice()
         .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))

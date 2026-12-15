@@ -993,6 +993,39 @@ check(
   )
 }
 
+// ── 4.12 项目卡片的项目列表按成员拆分、剔除全局标记（P340）────────────────
+{
+  const { Nebula } = await import('../vendor/dsh-memory-nebula/lib/host/nebula.js')
+  const customGlobal = (v) => {
+    const s = typeof v === 'string' ? v.trim() : ''
+    return s === '全局' || s.toLowerCase() === 'global' || s.toLowerCase() === '全齐'
+  }
+  const mkCardNode = (id, project) => ({
+    id, uid: id, ws: '/ws/p340', wsTitle: 'P340 卡片区', level: 'fact', status: 'active',
+    title: id, label: id, content: `P340 正文 ${id}`, project, importance: 2,
+    createdAt: 1, updatedAt: 1, keywords: [], subcategory: null,
+  })
+  const nb = new Nebula({ isGlobalProject: customGlobal })
+  nb.signature = 'p340-cards'
+  nb.nodes = [
+    mkCardNode('c1', 'Alpha,Gamma'),
+    mkCardNode('c2', 'Alpha'),
+    mkCardNode('c3', 'Alpha,全齐'),
+    mkCardNode('c4', 'Beta,global'),
+    mkCardNode('c5', '全齐'),
+    mkCardNode('c6', 'Gamma'),
+  ]
+  nb.graph = { nodes: nb.nodes.map((n) => ({ id: n.id, degree: 0 })), edges: [] }
+  nb._hygiene = { sig: nb.signature, value: { total: 0, counts: {}, items: {} } }
+  nb._cards = null
+  const card = nb.cards().cards[0]
+  check(
+    'P340a 卡片项目列表按逗号成员展开、去重并剔除全局标记',
+    JSON.stringify(card?.projects) === JSON.stringify(['Alpha', 'Gamma', 'Beta']),
+    `projects=${JSON.stringify(card?.projects)}`,
+  )
+}
+
 // ── 5. 阴性对照：判据不是纸做的 ────────────────────────────────────────────
 // 在内存里把源码改一处，断言那一条判据真的会红；磁盘上的文件一个字节都不动。
 const forceJudge = (s) => {
