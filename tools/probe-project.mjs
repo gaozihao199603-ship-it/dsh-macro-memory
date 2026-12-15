@@ -1303,5 +1303,42 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   )
 }
 
+// ── [local-patch 2026-12-15 P306] 项目名提示最多列 2 个，剩余近名不能静默丢掉 ──
+{
+  const aliasIdx = [
+    { name: 'macro-memory', count: 3, active: 3, stale: 0, other: 0, levels: ['fact'], lastAt: NOW, sample: null },
+    { name: 'dsh-macro-memory', count: 2, active: 2, stale: 0, other: 0, levels: ['fact'], lastAt: NOW, sample: null },
+    { name: 'macro_memory', count: 1, active: 1, stale: 0, other: 0, levels: ['fact'], lastAt: NOW, sample: null },
+  ]
+  const manyAlias = Projects.projectAliasNote('MACRO-MEMORY, DSH-MACRO-MEMORY, MACRO_MEMORY', aliasIdx)
+  ok(
+    manyAlias.includes('项目名提示：「MACRO-MEMORY」') &&
+      manyAlias.includes('项目名提示：「DSH-MACRO-MEMORY」') &&
+      manyAlias.includes('还有 1 个项目名没提示') &&
+      manyAlias.includes('MACRO_MEMORY') &&
+      !manyAlias.includes('项目名提示：「MACRO_MEMORY」'),
+    'P306a 三个近名只提示前两个时，要报还有 1 个项目名没提示并点名',
+    manyAlias.split('\n').join(' / ').slice(0, 260),
+  )
+  const twoAlias = Projects.projectAliasNote('MACRO-MEMORY, DSH-MACRO-MEMORY', aliasIdx)
+  ok(
+    twoAlias.includes('项目名提示：「MACRO-MEMORY」') &&
+      twoAlias.includes('项目名提示：「DSH-MACRO-MEMORY」') &&
+      !twoAlias.includes('没提示'),
+    'P306b 正对照：两个近名全列出时不出现「没提示」',
+    twoAlias.split('\n').join(' / ').slice(0, 200),
+  )
+  const oneAlias = Projects.projectAliasNote('MACRO-MEMORY, DSH-MACRO-MEMORY, MACRO_MEMORY', aliasIdx, { limit: 1 })
+  ok(
+    oneAlias.includes('项目名提示：「MACRO-MEMORY」') &&
+      oneAlias.includes('还有 2 个项目名没提示') &&
+      oneAlias.includes('DSH-MACRO-MEMORY') &&
+      oneAlias.includes('MACRO_MEMORY') &&
+      !oneAlias.includes('项目名提示：「DSH-MACRO-MEMORY」'),
+    'P306c limit=1 时余下两个近名都点名报出，不再只报一个',
+    oneAlias.split('\n').join(' / ').slice(0, 260),
+  )
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P306 · 项目名提示最多列 2 个，其余近名被静默吞掉（2026-12-15）
+- 病：`lib/macro/projects.js` 的 `projectAliasNote` 在 `lines.length >= cap` 时直接 `break`；写入 `project` 用英文逗号挂了 3 个以上近名时，默认 `limit=2` 只提示前 2 个，第 3 个起既不列也不说明，用户会以为其余名称没有近名可归并。
+- 改法（[local-patch 2026-12-15 P306]）：循环不再 `break`，对已满上限但仍命中 strong/loose 的名称收进 `skipped`；循环后若有剩余，追加一行 `（还有 N 个项目名没提示：…；这次最多先提示 K 个项目名，要逐个看可拆开 project 分别写。）`；未截断时输出保持原样。
+- 判据：`tools/probe-project.mjs` 新增 P306a–c（236→239）：a 3 个近名默认只出前 2 条并报还有 1 个没提示、点名第 3 个且不出现它的正式提示行；b 2 个近名正对照不出现「没提示」；c limit=1 时余下 2 个名称都点名，并注明上限 1。修前 `.analysis/p306-project-red.log` 2 FAILED（a/c 红、b 绿）；修后 `.analysis/p306-project-green.log` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛 `probe-project` 236→239，总 **209 支 / 8,674 条断言**。
+
+
 ## P305 · 自动取代只列/只处理前 3 条候选却不说明还有多少（2026-12-15）
 - 病：`lib/macro/supersede.js` 的 `conflictCandidatesOf` 与 `duplicateCandidatesOf` 默认 `max = SUPERSEDE_MAX`（3），`supersedeAdvice` 只拿到截断后的列表，不回传候选总数；`supersedeSuggestNote`/`supersedeApplyLead` 于是让「5 条冲突只列 3 条」「apply 只自动取代 3 条」看起来像全部，剩余候选没被列也没被提示。
 - 改法（[local-patch 2026-12-15 P305]）：`supersedeAdvice` 先用 `max: Math.max(hits.length, 1)` 取全量 `allConflicts`/`allDups`，展示与自动处理仍各取前 `SUPERSEDE_MAX` 条；用 `new Set([...allConflicts ids, ...allDups ids]).size - shown.length` 算出去重余量，并在返回数组上挂不可枚举 `candMeta = { hidden, conflictTotal, duplicateTotal }`。`supersedeSuggestNote` 与 `supersedeApplyLead` 在 `hidden > 0` 时补「- …还有 N 条同类候选没列（冲突候选共 C 条、重复候选共 D 条，这次只列了前 K 条）。」；suggest 另说其余没列条目这次没动，apply 另说它们没被自动取代。未截断时文案保持原样。
