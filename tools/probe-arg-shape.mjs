@@ -1772,6 +1772,32 @@ ok(
   'P312b 完整 id 降级回执里的长原因也要带省略号并报总长', String(p312Full.note).slice(0, 260),
 )
 
+// [local-patch 2026-12-15 P314] mute 批量失败清单把单跳星图原话静默截到 70 字。
+const p314Dir = mkdtempSync(join(tmpdir(), 'p314-link-'))
+const p314Why = `星图失败：${'错'.repeat(180)}`
+const p314Line = `nebula_link 没做成：${p314Why}`
+const p314Flow = {
+  meowDir: p314Dir,
+  linkCallMs: 1000,
+  resolveIdDetail: async (id) => ({ kind: 'ok', id: String(id) }),
+  flushLinks: async () => {},
+  tryCall: async (name) => ({ entry: { tool: name }, text: p314Line }),
+}
+const p314Link = createLink({ flow: p314Flow, meowDir: p314Dir })
+const p314Long = String(await p314Link.execute({ action: 'mute', pairs: [['aaaa', 'bbbb'], ['cccc', 'dddd']] }, exec))
+ok(
+  p314Long.includes(`${p314Line.slice(0, 70)}…（共 ${p314Line.length} 字）`) && !p314Long.includes('错'.repeat(111)),
+  'P314a mute 批量失败清单的超长原话要带省略号并报总长', p314Long.slice(0, 300),
+)
+const p314ShortLine = 'nebula_link 没做成：短错'
+const p314ShortFlow = { ...p314Flow, tryCall: async (name) => ({ entry: { tool: name }, text: p314ShortLine }) }
+const p314ShortLink = createLink({ flow: p314ShortFlow, meowDir: mkdtempSync(join(tmpdir(), 'p314-link-')) })
+const p314Short = String(await p314ShortLink.execute({ action: 'mute', pairs: [['aaaa', 'bbbb'], ['cccc', 'dddd']] }, exec))
+ok(
+  p314Short.includes(p314ShortLine) && !p314Short.includes('字）'),
+  'P314b mute 批量失败的短原话原样引用、不加省略说明', p314Short.slice(0, 260),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

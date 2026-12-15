@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P314 · mute 批量失败清单里单跳原话被静默截断（2026-12-15）
+- 病：`lib/macro/defs/link.js` 的 `muteVerdict` 在识别星图失败后返回 `why: t.split('\n')[0].slice(0, 70)`，超长原话没有省略号与总长；批量 `runMuteBatch` 把该 why 直接列进失败清单。
+- 改法（[local-patch 2026-12-15 P314]）：复用 P311 的 `clipWhy`，改成 `clipWhy(t.split('\n')[0], 70)`，超长写 `前 70 字…（共 N 字）`，短原话不变。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P314a/b（348→350）：用两对 pairs 触发批量，假星图返回超长 `nebula_link 没做成：…`，要求回执含前 70 字与 `…（共 N 字）`；短原话正对照原样引用且不加说明。修前 `.analysis/p314-argshape-red.log` FAILURES: 1（P314a 红、P314b 绿），修后 `.analysis/p314-argshape-green.log` 350 passed。
+- 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛 `probe-arg-shape` 348→350，总 **209 支 / 8,693 条断言**。
+
+
 ## P313 · 重排引擎报错放进降级说明时被静默截断（2026-12-15）
 - 病：`lib/macro/defs/search.js` 的 `rerankDegradeNote` 在 `engineError` 非空时用 `slice(0, 160)` 截断后直接拼进回执，没有省略号与总长，长报错被切成半截读者看不出来。
 - 改法（[local-patch 2026-12-15 P313]）：超长写成 `${err.slice(0, 160)}…（共 ${err.length} 字）`，未超长原样引用。
