@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P363 · 邻域错边账和修过账把唯一前缀砍回 8 位（2026-12-16）
+- 病：`lib/macro/neighbor.js` 的注入器已经按全库最短唯一前缀（`shortIdsOf`）把 `e.a`/`e.b` 传给 `neighborBlockOf`，但写错边账时仍把两者 `slice(0, 8)` 当键；`recordNeighborFix` 的键与 `a`/`b` 也固定 8 位，`dropNeighborFix` 按 8 位键查，`clearSuspectEdge` 用双向 8 位 `startsWith` 匹配，`hasSameId` 也按前 8 位认亲。同 8 位前缀的条目会撞键合并、互相压住，`mute` 销账时连坐清掉另一条，修过账面板、unmute 命令与 `neighbor-fix` 日志都印出无法唯一定位的短 id。
+- 改法（[local-patch 2026-12-16 P363]）：`lib/macro/neighbor.js` 新增 `idStemHit(stored, given)`（旧 8 位键按前 8 位等值，长键只认完整前缀）与 `edgeKeyHit(key, a, b)`；`clearSuspectEdge`、`dropNeighborFix` 改用它精确销账；`recordNeighborFix` 接受 `shortOf`（缺省仍 8 位）并原样存唯一前缀；`hasSameId` 对长前缀只做完整前缀匹配，旧 8 位键仍走 `sameId`；注入器写错边账改存 `e.a|e.b`。`lib/macro/defs/link.js` 引入 `shortenerFor`，`noteSuspectCleared` 的 mute 分支计算 `shortOf = shortenerFor(exec, meowDir)`，传给 `recordNeighborFix` 并把 `neighbor-fix` 日志改成唯一前缀。
+- 判据：`tools/probe-neighbor.mjs` 末尾新增 P363a–g（真实临时库，四条同 8 位前缀 id `0m363aaa11/22`、`0m363bbb11/22` 的唯一前缀为 9 位）：注入器正确写错边账且只压住同前缀对应邻居；`clearSuspectEdge`、真 `createLink` mute、修过账、面板、日志与 unmute 都只清/记/印对应一条。修前 `.analysis/p363-neighbor-red.log` 148 passed / 7 failed，修后 `.analysis/p363-neighbor-green.log` 155/155；相邻 `probe-fusion` ALL PASS、`probe-arg-shape` 365 passed、`probe-core` 113 PASS / 0 FAIL、`probe-link-pending` ALL PASS、`probe-link-visibility` 10 passed、`probe-relink-pass` 21 passed / 0 failed、`probe-import-links` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-neighbor --update-baselines` 收敛（`.analysis/p363-baseline.log`），`probe-neighbor` 148→155；总 **209 支 / 8,869 条断言**（0.69.0 基线 8,239，+630）。备份、同步与提交在收尾时补记。
+
 ## P362 · 整理账里唯一短 id 超过 8 位时把活条目误报成查不到（2026-12-16）
 - 病：`lib/macro/dreamledger.js` 的 `conflictSettledOf` 把 `readRowsByIds` 读回的条目按 `String(r.id).slice(0,8)` 建 `byShort` 桶，而整理账 `changes.plan.conflictPairs` 里的 `a`/`b` 来自 `uniqueShortIdsAmong`（`vendor/meow-memory/lib/index.js`），同前缀条目会得到超过 8 位的唯一前缀；`rowFateOf(id, byShort, prevAt)` 用这个长前缀去查 8 位桶永远落空，把上一轮报过、这一轮不再报但仍在库且没动过的条目误报成「查不到了（归档或删除）」。
 - 改法（[local-patch 2026-12-16 P362]）：`lib/macro/dreamledger.js` 的 `rowFateOf(id, rows, prevAt)` 改为从 `rows` 里筛 `String(r?.id ?? '').startsWith(asked)` 并按完整 id 去重；0 条才说 `${id} 查不到了（归档或删除）`，多于 1 条说短 id 撞了判断不了；`conflictSettledOf` 删除 `byShort` 8 位桶，直接把 `read.rows` 传给两次 `rowFateOf`。

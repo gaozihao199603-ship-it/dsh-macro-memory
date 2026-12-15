@@ -1300,6 +1300,144 @@ const recall = [
     blkNone === null ? 'null' : `suspect=${blkNone.suspect} ids=${blkNone.ids.length}`)
 }
 
+// ── P363 [2026-12-16] 错边账 / 修过账必须保住唯一前缀，不能一律砍回 8 位 ─────────
+{
+  const Meow363 = await import(pathToFileURL(join(root, 'vendor/meow-memory/lib/index.js')).href)
+  const SID363 = await import(pathToFileURL(join(root, 'lib', 'macro', 'shortid.js')).href)
+  const STORE363 = await import(pathToFileURL(join(root, 'lib', 'macro', 'store.js')).href)
+  const LINK363 = await import(pathToFileURL(join(root, 'lib', 'macro', 'defs', 'link.js')).href)
+  const A1 = '0m363aaa11'
+  const A2 = '0m363aaa22'
+  const B1 = '0m363bbb11'
+  const B2 = '0m363bbb22'
+  const mkDb363 = (name, dir) => {
+    const ws = join(tmpHome, name)
+    mkdirSync(join(ws, dir), { recursive: true })
+    const db = Meow363.getDb(ws, dir)
+    const ins = db.p('INSERT INTO fact (id, title, content, importance, keywords, status, hit_count, read_count, created_at, updated_at, project) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    for (const id of [A1, A2, B1, B2]) ins.run(id, '', 'P363 夹具正文。', 2, '["p363"]', 'active', 0, 0, 1000, 1000, 'p363')
+    db.__mutRev = (db.__mutRev ?? 0) + 1
+    return { ws, idx: SID363.shortIdsOf(db) }
+  }
+  const short363 = (idx) => (id) => SID363.shortenId(idx, id)
+  const writeLedger363 = (ws, edges) => {
+    const file = STORE363.neighborSuspectPath(ws)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, JSON.stringify({ v: 1, at: new Date().toISOString(), round: 5, edges }), 'utf8')
+  }
+
+  // ① 真正跑一轮注入器：被标未沾词的边写进错边账时，键上的 a/b 不能丢掉唯一前缀
+  const caseA = mkDb363('ws-p363-a', '.dsh-meow-p363a')
+  const shortA = short363(caseA.idx)
+  const ua1 = shortA(A1)
+  const ua2 = shortA(A2)
+  const ub1 = shortA(B1)
+  const ub2 = shortA(B2)
+  const R363A = [
+    '星图邻域（1 跳，1 条）：',
+    '',
+    '1. [fact] 另一条线     强度 0.42 完全不相干的一条',
+    `  id: meow:ws:fact:${B1}`,
+    `  为什么：经由「另一条线」(${ua1})的cooc关联扩散而来`,
+    '  摘要：说的是别的行业的排期口径',
+  ].join('\n')
+  const inj363 = NB.createNeighborInjector({
+    ctx: { on: () => () => {} },
+    bridge: { tryCall: async () => ({ text: R363A }) },
+    config: { neighborSuspectTurns: 1 },
+    meowDir: () => '.dsh-meow-p363a',
+    logger: () => {},
+    loadLlm: async () => ({ createUserMessage: (o) => o }),
+  })
+  await inj363.decide(
+    { agent: { session: { id: 'p363-a', header: { cwd: caseA.ws } } } },
+    { kind: 'enter', messages: [{ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '今天这个天气真好啊' }] }] },
+  )
+  const led363 = NB.readSuspectLedger(caseA.ws)
+  ok('P363a 注入器写错边账时保住唯一前缀，不把 9 位前缀砍成 8 位撞键',
+    led363.edges[`${ua1}|${ub1}`]?.n === 1 && led363.edges['0m363aaa|0m363bbb'] === undefined,
+    `keys=${Object.keys(led363.edges).join(',')} 应=${ua1}|${ub1}`)
+
+  // ② 账上的长前缀只压真正那条：同 8 位前缀的另一条不能被连坐
+  const R363B = [
+    '星图邻域（1 跳，2 条）：',
+    '',
+    '1. [fact] 第一条     强度 0.82 排期口径',
+    `  id: meow:ws:fact:${B1}`,
+    `  为什么：经由「来源」(${ua1})的cooc关联扩散而来`,
+    '2. [fact] 第二条     强度 0.82 另一段排期口径',
+    `  id: ${B2}`,
+    `  为什么：经由「来源」(${ua1})的cooc关联扩散而来`,
+  ].join('\n')
+  const blk363b = NB.neighborBlockOf(R363B, {
+    max: 4,
+    chars: 3000,
+    suspect: new Set([ub1]),
+    suspectTurns: 3,
+    shorten: shortA,
+  })
+  ok('P363b 9 位唯一前缀只压住对应的那条，不误伤同 8 位前缀的邻居',
+    blk363b !== null && blk363b.suspect === 1 && blk363b.ids.length === 1 && blk363b.ids[0] === B2 &&
+      blk363b.text.includes(`[${ub2}]`) && !blk363b.text.includes(`[${ub1}]`),
+    blk363b === null ? 'null' : `suspect=${blk363b.suspect} ids=${blk363b.ids.join(',')} text=${blk363b.text.replace(/\n/g, ' / ')}`)
+
+  // ③ 销账只清精确对应的那条：同 8 位前缀的另一条账要留下
+  const caseC = mkDb363('ws-p363-c', '.dsh-meow-p363c')
+  const shortC = short363(caseC.idx)
+  const ca1 = shortC(A1), ca2 = shortC(A2), cb1 = shortC(B1), cb2 = shortC(B2)
+  writeLedger363(caseC.ws, {
+    [`${ca1}|${cb1}`]: { n: 2, first: 1, last: 5 },
+    [`${ca2}|${cb2}`]: { n: 2, first: 1, last: 5 },
+  })
+  const cleared363 = NB.clearSuspectEdge(caseC.ws, A1, B1)
+  const left363 = NB.readSuspectLedger(caseC.ws).edges
+  ok('P363c 用完整 id 销账时只清对应那条，同 8 位前缀的另一条不被连坐',
+    cleared363 === 1 && left363[`${ca1}|${cb1}`] === undefined && left363[`${ca2}|${cb2}`]?.n === 2,
+    `cleared=${cleared363} left=${Object.keys(left363).join(',')}`)
+
+  // ④⑤⑥⑦ 真走 memory_link(mute/unmute)：修过账、面板命令、日志与撤账都认唯一前缀
+  const caseD = mkDb363('ws-p363-d', '.dsh-meow-p363d')
+  const shortD = short363(caseD.idx)
+  const da1 = shortD(A1), da2 = shortD(A2), db1 = shortD(B1), db2 = shortD(B2)
+  writeLedger363(caseD.ws, {
+    [`${da1}|${db1}`]: { n: 2, first: 1, last: 5 },
+    [`${da2}|${db2}`]: { n: 2, first: 1, last: 5 },
+  })
+  const link363 = LINK363.createLink({
+    flow: {
+      resolveIdDetail: async (id) => ({ kind: 'ok', id }),
+      tryCall: async () => ({ entry: true, text: '已屏蔽这一跳（重建也不会再连）' }),
+      flushLinks: async () => {},
+    },
+    meowDir: () => '.dsh-meow-p363d',
+  })
+  const execD = { agent: { session: { header: { cwd: caseD.ws } } } }
+  await link363.execute({ action: 'mute', a: A1, b: B1, note: 'P363 甲' }, execD)
+  await link363.execute({ action: 'mute', a: A2, b: B2, note: 'P363 乙' }, execD)
+  const fixesD = NB.readNeighborFixes(caseD.ws, 8)
+  const pairsD = fixesD.map((f) => `${f.a}|${f.b}`).sort().join(',')
+  ok('P363d 真 mute 后修过账存的是唯一前缀，且同前缀两条各记一笔不合并',
+    fixesD.length === 2 && pairsD === [`${da1}|${db1}`, `${da2}|${db2}`].sort().join(','),
+    `len=${fixesD.length} pairs=${pairsD}`)
+  const panelD = NB.readSuspectPanel({ workspace: caseD.ws })
+  ok('P363e 面板列出的修过条目与反悔命令都用唯一前缀，不再印撞车的 8 位',
+    panelD.body.includes(`- ${da1} ↔ ${db1}（`) && panelD.body.includes(`- ${da2} ↔ ${db2}（`) &&
+      /memory_link\(action="unmute", a="0m363aaa[12]", b="0m363bbb[12]"\)/.test(panelD.body) &&
+      !panelD.body.includes('- 0m363aaa ↔ 0m363bbb'),
+    panelD.body.replace(/\n/g, ' / '))
+  const logD = join(caseD.ws, '.dsh-meow-p363d', 'dream-debug.log')
+  const logDText = existsSync(logD) ? readFileSync(logD, 'utf8') : ''
+  ok('P363f neighbor-fix 日志也带唯一前缀（注入账的「断开一跳」不会只印 8 位）',
+    logDText.includes(`a=${da1} b=${db1} via=mute`) && logDText.includes(`a=${da2} b=${db2} via=mute`) &&
+      !logDText.includes('a=0m363aaa b=0m363bbb'),
+    logDText.split('\n').filter((l) => l.includes('neighbor-fix')).join(' | '))
+  await link363.execute({ action: 'unmute', a: A1, b: B1 }, execD)
+  const leftFixesD = NB.readNeighborFixes(caseD.ws, 8)
+  ok('P363g unmute 只撤对应那条修过账，同前缀的另一条留下',
+    leftFixesD.length === 1 && leftFixesD[0].a === da2 && leftFixesD[0].b === db2,
+    JSON.stringify(leftFixesD.map((f) => `${f.a}|${f.b}`)))
+}
+
 // 那个句柄在 Windows 上会占住临时工作区，不关就删不掉（EPERM）。收尾前统一关掉。
 const MeowMod = await import(pathToFileURL(join(root, 'vendor/meow-memory/lib/index.js')).href)
 MeowMod.closeAllDbs()
