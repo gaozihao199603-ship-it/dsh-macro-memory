@@ -181,6 +181,34 @@ check(
   flat(String(last9.note ?? last9.text ?? '')).slice(-90),
 )
 
+// ── P378：检索尾注里给用户照抄的折叠/提班/历史 id 也要唯短前缀 ───────────────
+const p378A = `0mp378aa-${'1'.repeat(32)}`
+const p378B = `0mp378aa-${'2'.repeat(32)}`
+const p378Text = 'P378 折叠尾注同前缀测试正文：海岸灯塔与潮汐观测记录一致，用来触发检索侧去重折叠。'
+db.insert({
+  id: p378A, level: 'fact', title: 'P378 折叠甲', content: p378Text,
+  project: 'p378', keywords: ['p378dedupe', '海岸灯塔'], importance: 2,
+  status: 'active', created_at: 1700000000000, updated_at: 1700000000000,
+})
+db.insert({
+  id: p378B, level: 'fact', title: 'P378 折叠乙', content: p378Text,
+  project: 'p378', keywords: ['p378dedupe', '海岸灯塔'], importance: 2,
+  status: 'active', created_at: 1700000000000, updated_at: 1700000000001,
+})
+const p378S = await call('memory_search', { query: 'P378 折叠尾注同前缀测试正文 海岸灯塔 潮汐观测记录', project: 'p378', k: 5, min_rel: 0 })
+const p378Note = String(p378S.note ?? '')
+check(
+  'P378 折叠尾注点名保留与被折条目都用唯短前缀',
+  p378Note.includes('留下的是 0mp378aa-2') && p378Note.includes('被折掉的是 0mp378aa-1') && !p378Note.includes('留下的是 0mp378aa（'),
+  flat(p378Note).slice(-260),
+)
+const p378Src = readFileSync(join(root, 'vendor', 'meow-memory', 'lib', 'index.js'), 'utf8')
+check(
+  'P378b 历史翻出与提班尾注也用唯短前缀（同一条口径）',
+  p378Src.includes('histIds.push(uniqueShortId(db, r.level, r.id))') &&
+    p378Src.includes('const liftIds = lifted.map((h) => uniqueShortOfRow(h.id))'),
+)
+
 for (const dir of [home, stubDir]) {
   try {
     rmSync(dir, { recursive: true, force: true })

@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P378 · search 尾注里的折叠/提班/历史 id 仍截 8 位（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `memory_search` 在折叠去重尾注用 `String(d.keep).slice(0,8)`/`String(d.id).slice(0,8)`，提班尾注用 `lifted.map((h) => String(h.id).slice(0,8))`，历史翻出用 `histIds.push(String(r.id).slice(0,8))`；同 8 位前缀多条时，尾注给用户照抄的 id 会撞成同一个。
+- 改法（[local-patch 2026-12-16 P378]）：历史翻出用 `uniqueShortId(db, r.level, r.id)`；折叠/提班统一用按行所属层查表的 `uniqueShortOfRow(id)`（`uniqueShortId(db, rr.level, rr.id)`）。
+- 判据：`tools/probe-dup.mjs` 新增 P378a–b（24→26）：插入同前缀 fact `0mp378aa-1…`/`0mp378aa-2…` 并以相同正文检索，折叠尾注须写「留下的是 0mp378aa-2」「被折掉的是 0mp378aa-1」；静态核历史翻出与提班尾注也用唯短前缀。修前 `.analysis/p378-dup-red.log` 1 FAILURE(S)；修后 `.analysis/p378-dup-green.log` ALL PASS；相邻 `probe-fusion` ALL PASS、`probe-merge` ALL PASS、`probe-share` 56 PASS / 0 FAIL、`probe-arg-shape` 367 passed、`probe-core` 113 PASS / 0 FAIL；重跑 `tools/make-vendor-manifest.mjs` 更新 `vendor/VENDOR.json`。
+- 读数：`node tools/check-all.mjs --only=probe-dup --update-baselines` 收敛（`.analysis/p378-baseline.log`），`probe-dup` 24→26；总 **209 支 / 8,913 条断言**（0.69.0 基线 8,239，+674）。备份、同步与提交在收尾时补记。
+
 ## P377 · vendor 取代句解析仍按 8 位，唯短前缀在 dream/提班里失效（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `chainMarkOf` 正则只认 `[0-9a-z]{4,}` 再 `slice(0,8)`，P361/P369 写入的 `0mp377aa-1` 类连字符唯短前缀被截成 `0mp377aa` 且开头解析为空；`dreamChainIssues` 按 8 位建桶，`liftSuccessors` 只比 `String(c.id).slice(0,8) === mark.id8`。同前缀兄弟存在时，dream 误报 ambiguous，search 的接手者提不上来。
 - 改法（[local-patch 2026-12-16 P377]）：`chainMarkOf` 的 id/head 正则改为 `[0-9a-z][0-9a-z-]{2,}[0-9a-z]` 并保留完整前缀；`dreamChainIssues` 改为对全库行按完整 `startsWith(one.mark.id8)` 过滤；`liftSuccessors` 按 `mark.id8` 前缀 `startsWith` 匹配候选。

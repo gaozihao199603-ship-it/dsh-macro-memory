@@ -12400,7 +12400,8 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
             if (!r) continue;
             rows.push(r);
             histAdded += 1;
-            histIds.push(String(r.id).slice(0, 8));
+            // [local-patch 2026-12-16 P378] 尾注里的 id 是给用户照抄的，必须唯短前缀。
+            histIds.push(uniqueShortId(db, r.level, r.id));
           }
         }
       }
@@ -12434,6 +12435,11 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
       }
       const searchQuery = query || docResolvedTitle || docResolvedId || docScopeAsked;
       const byId = new Map(scopedRows.map((r) => [r.id, r]));
+      // [local-patch 2026-12-16 P378] search 尾注（折叠/提班/翻历史）统一走唯短前缀。
+      const uniqueShortOfRow = (id) => {
+        const rr = byId.get(String(id));
+        return rr ? uniqueShortId(db, rr.level, rr.id) : String(id ?? "").slice(0, 8);
+      };
       // [macro-fusion 0.6.36] 一趟做完「行 → 文档对象 → 就地换格 → 盖签名版本章」（`stableDocsOf`）：
       // 不再有 `filtered.map(docFor)` 那只中间数组，也不再让 `indexSignature` 回头逐条比字段。
       const docs = stableDocsOf(scopedRows);
@@ -12577,8 +12583,8 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
       const foldedRes = dedupeOn ? foldNearDupes(floorKept, byId) : { kept: floorKept, folded: 0, dropped: [] };
       const unique = foldedRes.kept;
       // [macro-fusion 0.2.141] 折了谁、留下的是谁，都要点名——否则「另一条更该信」这件事永远看不见。
-      const foldKept = [...new Set((foldedRes.dropped ?? []).map((d) => String(d.keep).slice(0, 8)))].join("、");
-      const foldDropped = (foldedRes.dropped ?? []).map((d) => String(d.id).slice(0, 8)).join("、");
+      const foldKept = [...new Set((foldedRes.dropped ?? []).map((d) => uniqueShortOfRow(d.keep)))].join("、");
+      const foldDropped = (foldedRes.dropped ?? []).map((d) => uniqueShortOfRow(d.id)).join("、");
       const dedupeNote = foldedRes.folded > 0
         ? safeKeyed("search.dedupeKept", "另有 {n} 条内容几乎一样（重复度 ≥{th}%）没重复列：留下的是 {kept}（按「在用 → 较新 → 分高」挑的），被折掉的是 {dropped}。要看全量传 dedupe: false。", {
           n: String(foldedRes.folded),
@@ -12588,7 +12594,7 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
         })
         : "";
       // [macro-fusion 0.2.143] 提上来的要说出来：读者得知道「上面那条已退位，接它班的是这条」。
-      const liftIds = lifted.map((h) => String(h.id).slice(0, 8)).join("\u3001");
+      const liftIds = lifted.map((h) => uniqueShortOfRow(h.id)).join("\u3001");
       const liftNote = lifted.length === 0
         ? ""
         : safeKeyed("search.floorLift", "\u53e6\u6709 {n} \u6761\u76f8\u5173\u5ea6\u4f4e\u4e8e\u9996\u699c\u7684 {pct}%\uff0c\u4f46\u5b83\u4eec\u6b63\u662f\u699c\u4e0a\u67d0\u6761\u7684\u63a5\u624b\u6761\u76ee\uff08{ids}\uff09\uff0c\u8fd9\u6b21\u4e00\u5e76\u5c55\u5f00\u2014\u2014\u4e0a\u9762\u5199\u7740\u300c\u5df2\u88ab\u53d6\u4ee3\u300d\u7684\u90a3\u6761\u522b\u518d\u5f53\u7ed3\u8bba\u7528\u3002", {
