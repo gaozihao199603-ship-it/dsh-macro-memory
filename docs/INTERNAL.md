@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P323 · 自定义全局项目标记在星图过滤里被当成普通项目（2026-12-15）
+- 病：`lib/macro/graphfilter.js` 用 `GLOBAL_NAMES = new Set(['全局', 'global'])` 判断全局项目；vendor `isGlobalProject` 还接受 promptLang 自定义 labels 里 `project.global` 的标记（实例覆盖可放 homedir/.dsh-meow/prompts/<lang>/labels.md）。用户自定义全局标记后，引擎 `projectCovers` 认为它全局可见，星图过滤却把它当普通项目，带 project 过滤时节点被丢入「属别的项目」。
+- 改法（[local-patch 2026-12-15 P323]）：删掉静态 `GLOBAL_NAMES`，导入 vendor 导出的 `isGlobalProject`，`projectCoversAny` 改为 `raw === '' || isGlobalProject(raw)` 即视为全局可见；多项目与空归属口径不变。
+- 判据：`tools/probe-graphfilter.mjs` 9→10（新增 P323，临时语言包把 `project.global` 改成「全齐」，验证纯函数和带 project 的星图检索都保留自定义全局节点）。修前 `.analysis/p323-graphfilter-red.log` 9 PASS / 1 FAIL（P323 红：`covers=false`、保留 1/2），修后 `.analysis/p323-graphfilter-green.log` 10 PASS / 0 FAIL；相邻 `probe-arg-shape`（350 passed）、`probe-fusion`、`probe-private` 全过。
+- 读数：`node tools/check-all.mjs --only=probe-graphfilter --update-baselines` 收敛 `probe-graphfilter` 9→10，总 **209 支 / 8,734 条断言**（0.69.0 基线 8,239，+495）。备份、同步与提交在收尾时补记。
+
+
 ## P322 · 导入重复 id 明细超过 5 条静默截断（2026-12-15）
 - 病：`bin/macro-memory.mjs` 的 `importRewriteNote` 对 `r.duplicates` 只循环 `dup.slice(0, 5)` 打印 `第 N 行：id`，第 6 条起直接丢掉，没有「另有 N 条没逐条列出」；抬头只说总重复条数，用户照明细排查时会漏掉后面的行。
 - 改法（[local-patch 2026-12-15 P322]）：超过 5 条时追加 `另有 ${dup.length - 5} 条没逐条列出`，5 条及以下保持原文不变。

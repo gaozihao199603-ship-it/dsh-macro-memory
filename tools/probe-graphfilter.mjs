@@ -16,7 +16,7 @@
  * 全部在临时目录里做，不碰真实库。
  * 用法：node tools/probe-graphfilter.mjs
  */
-import { mkdirSync, mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -263,6 +263,36 @@ async function run(opts, args) {
     'G9 纯函数：全局/无归属对项目可见、多值项目命中任一即可、零保留不说成「星图里没有」',
     ok && zero.includes('不是「星图里没有相关记忆」') && zero.includes('本地库查不到 1 条'),
     `covers=${ok}`,
+  )
+}
+
+// P323：自定义 promptLang 的 project.global 也要被星图过滤当成全局
+{
+  const meowHome = join(tmp, 'meow-home')
+  mkdirSync(join(meowHome, 'prompts', 'p323'), { recursive: true })
+  const labels = readFileSync(join(root, 'vendor/meow-memory/lib/prompts/zh/labels.md'), 'utf8')
+  writeFileSync(
+    join(meowHome, 'prompts', 'p323', 'labels.md'),
+    labels.replace(/^- project\.global:.*$/m, '- project.global: 全齐'),
+    'utf8',
+  )
+  Meow.setActiveHomeDir(meowHome)
+  Meow.setPromptLang('p323')
+  const marker = Meow.globalProjectMarker()
+  put('g2', 'fact', marker, 'active', '自定义全局标记条目')
+  const graph = [
+    { id: 'a1', level: 'fact', project: 'alpha', title: '甲', preview: '甲项目条目' },
+    { id: 'g2', level: 'fact', project: marker, title: '全局', preview: '自定义全局标记条目' },
+  ]
+  const text = await run({ graph, hits: [] }, { query: '项目过滤', project: 'alpha' })
+  check(
+    'P323 自定义 promptLang 的 project.global：星图过滤也当全局放行',
+    marker === '全齐' &&
+      Meow.isGlobalProject(marker) &&
+      projectCoversAny(marker, ['alpha']) &&
+      text.includes('自定义全局标记条目') &&
+      text.includes('保留 2 / 2'),
+    `marker=${marker}, label=${Meow.isGlobalProject(marker)}, covers=${projectCoversAny(marker, ['alpha'])} | ${text.split('\n').slice(0, 2).join(' | ')}`,
   )
 }
 
