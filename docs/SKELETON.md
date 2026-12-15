@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 178.3 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1197.1 KB |
+| `lib/macro` | 60 | 1197.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -102,7 +102,7 @@
 | `lib/macro/supersede.js` | 19.5 | `SUPERSEDE_ROWS:15` `SUPERSEDE_MAX:16` `SUPERSEDE_SIM:17` `SUPERSEDE_REPEAT:18` `tokensOf:40` `conflictOf:186` `supersedeMode:230` `conflictCandidatesOf:240` `supersedeSuggestNote:287` `supersedeApplyLead:300` `DUP_HEAD:319` `DUP_TITLE:322` `duplicateCandidatesOf:332` `supersedeAdvice:370` |
 | `lib/macro/tokencost.js` | 5.4 | `COST_SHOW_MIN:24` `COST_HINT_MIN:27` `BUDGET_MIN:30` `estTokens:33` `fmtTokens:41` `budgetOf:56` `costSentence:93` `readCostTail:102` |
 | `lib/macro/tools.js` | 5.3 | `createUnifiedTools:87` `createAliasTools:107` |
-| `lib/macro/topicpages.js` | 13.8 | `TOPIC_MIN_SHARED_KEYWORDS:30` `TOPIC_MIN_MEMBERS:31` `TOPIC_MIN_GRAPH_LINKS:32` `TOPIC_PAGE_MEMBER_MAX:41` `TOPIC_TITLE_MAX:43` `TOPIC_SUMMARY_MAX:45` `topicPagesMode:48` `keywordsOf:63` `topicRowsOf:112` `sharedKeywords:137` `buildTopicPages:160` `pageBytesOf:269` `coveredBytesOf:279` `inflateRatioOf:292` `topicNavOf:302` |
+| `lib/macro/topicpages.js` | 14.0 | `TOPIC_MIN_SHARED_KEYWORDS:30` `TOPIC_MIN_MEMBERS:31` `TOPIC_MIN_GRAPH_LINKS:32` `TOPIC_PAGE_MEMBER_MAX:41` `TOPIC_TITLE_MAX:43` `TOPIC_SUMMARY_MAX:45` `topicPagesMode:48` `keywordsOf:65` `topicRowsOf:114` `sharedKeywords:139` `buildTopicPages:162` `pageBytesOf:271` `coveredBytesOf:281` `inflateRatioOf:294` `topicNavOf:304` |
 | `lib/macro/tree.js` | 6.7 | `treeOf:49` `treeNote:128` |
 | `lib/macro/visibility.js` | 6.0 | `ownerStoreFor:59` `recordOwnerFor:76` `touchOwnerFor:95` `visibilityFor:111` `withVisibility:142` `hiddenHit:158` |
 | `lib/macro/vocab.js` | 10.8 | `VOCAB_LEVELS:20` `VOCAB_INDEX_LIMIT:23` `MIN_SUGGEST_SCORE:30` `keywordsOf:41` `cleanTerm:59` `termScore:128` `vocabIndex:162` `suggestTerms:240` `termMissText:266` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 875.6 |
+| `docs/CHANGELOG.md` | 876.3 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 284.9 |
+| `docs/EVAL-CLAIMS.md` | 285.7 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2352.6 |
+| `docs/INTERNAL.md` | 2354.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

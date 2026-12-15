@@ -11,7 +11,7 @@
  * 为什么这几条值得单独钉：Anthropic 那边的反例是 wiki 长到原文 1.77 倍——写了页，
  * 却比不写还费，等于零抽象。所以「页比原文短」不是风格问题，是功能成立与否的分界。
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -229,6 +229,50 @@ check('P7g Config schema 有 topicPages 且默认取 DEFAULTS', /topicPages: z\.
       /* 库句柄没释放时 Windows 会 EPERM，留给系统临时目录 */
     }
   }
+}
+
+// [local-patch 2026-12-16 P346] 全局标记不是主题页的项目边界：纯全局条目不聚成「全局」页，
+// 多项目字段夹带全局标记时只按真实项目分桶，不能把条目同时塞进全局桶跨项目成页。
+{
+  const meow = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
+  const kw = ['注入层', '预算', '索引']
+  const mk = (id, project) => row(id, { project, keywords: kw, content: `P346 ${id} 的正文，用来验证主题页项目边界。` })
+  const r346a = T.buildTopicPages([
+    mk('p346a1', '全局'), mk('p346a2', '全局'), mk('p346a3', '全局'),
+    mk('p346a4', 'Alpha,全局'), mk('p346a5', 'Alpha,global'), mk('p346a6', 'Alpha'), mk('p346a7', 'Beta,global'),
+  ])
+  check(
+    'P346a 纯全局与夹带全局标记的多项目只在真实项目内成页，不生成伪全局页',
+    r346a.pages.length === 1 && r346a.pages[0].project === 'Alpha' && r346a.pages[0].total === 3 && r346a.orphans === 4,
+    `pages=${JSON.stringify(r346a.pages.map((p) => [p.project, p.total]))} orphans=${r346a.orphans}`,
+  )
+  const oldLang = typeof meow.getPromptLang === 'function' ? meow.getPromptLang() : null
+  const oldHome = typeof meow.activeHomeDir === 'function' ? meow.activeHomeDir() : null
+  mkdirSync(join(sandboxHome, 'prompts', 'p346'), { recursive: true })
+  writeFileSync(
+    join(sandboxHome, 'prompts', 'p346', 'labels.md'),
+    readFileSync(join(root, 'vendor', 'meow-memory', 'lib', 'prompts', 'zh', 'labels.md'), 'utf8').replace('- project.global: 全局', '- project.global: 全齐'),
+  )
+  meow.setActiveHomeDir(sandboxHome)
+  meow.setPromptLang('p346')
+  const r346b = T.buildTopicPages([
+    mk('p346b1', 'Alpha,全齐'), mk('p346b2', 'Alpha,全齐'), mk('p346b3', 'Alpha,全齐'), mk('p346b4', '全齐'), mk('p346b5', 'Beta,全齐'), mk('p346b6', 'Alpha'),
+  ])
+  check(
+    'P346b 自定义全局标记 全齐 同样不是主题页项目边界',
+    r346b.pages.length === 1 && r346b.pages[0].project === 'Alpha' && r346b.pages[0].total === 4 && r346b.orphans === 2,
+    `pages=${JSON.stringify(r346b.pages.map((p) => [p.project, p.total]))} orphans=${r346b.orphans}`,
+  )
+  if (oldLang !== null) meow.setPromptLang(oldLang)
+  if (oldHome !== null) meow.setActiveHomeDir(oldHome)
+  const r346c = T.buildTopicPages([
+    mk('p346c1', 'Beta,Gamma'), mk('p346c2', 'Beta,Gamma'), mk('p346c3', 'Beta,Gamma'),
+  ])
+  check(
+    'P346c 正对照：两个真实项目仍各成一页',
+    r346c.pages.length === 2 && r346c.pages.map((p) => p.project).sort().join(',') === 'Beta,Gamma' && r346c.pages.every((p) => p.total === 3),
+    JSON.stringify(r346c.pages.map((p) => [p.project, p.total])),
+  )
 }
 
 rmSync(sandboxHome, { recursive: true, force: true })

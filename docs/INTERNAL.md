@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P346 · 主题页把全局标记当成项目边界（2026-12-16）
+- 病：`lib/macro/topicpages.js` 的局部 `projectList(raw)` 只把 project 按逗号拆开、trim 并去空，没有过滤 `Meow.isGlobalProject`。`buildTopicPages` 的项目粗分桶因此把纯全局条目（`全局` / `global` / promptLang 自定义 `project.global`，如「全齐」）聚成伪全局页；`Alpha,全局` / `Alpha,global` / `Alpha,全齐` 这类多项目字段还会同时进入 Alpha 桶和全局桶，把不同项目的记忆串进全局页并改变 orphans 计数。修前夹具实测：内置标记场景页为 `全局:4` + `Alpha:3`、孤儿 1；自定义 `全齐` 场景为 `Alpha:4` + `全齐:5`、孤儿 0。
+- 改法（[local-patch 2026-12-16 P346]）：局部 `projectList` 的过滤条件改为 `one !== '' && !Meow.isGlobalProject(one)`。纯全局条目不产生项目桶（与空 project 一样跳过），夹带全局标记的多项目字段只按真实项目分桶，真实多项目的每个项目仍各自成桶；`buildTopicPages` 的分组与去重主体未动。
+- 判据：`tools/probe-topic-pages.mjs` 46→49（新增 P346a–c：P346a 混合内置 全局/global 与纯全局只生成 Alpha:3、孤儿 4；P346b 临时 labels 把 `project.global` 设为 `全齐` 并切 active home 后验证只生成 Alpha:4、孤儿 2；P346c 正对照 Beta,Gamma 仍各成一页）。修前 `.analysis/p346-topic-pages-red.log` 47 PASS / 2 FAIL（P346a/b）；修后 `.analysis/p346-topic-pages-green.log` 49/49。相邻 `probe-fusion` ALL PASS、`probe-inject` 17/17、`probe-arg-shape` 358 passed、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-topic-pages --update-baselines` 收敛，`probe-topic-pages` 46→49；总 **209 支 / 8,815 条断言**（0.69.0 基线 8,239，+576）。备份、同步与提交在收尾时补记。
+
+
 ## P345 · projectList 把混合字段里的全局标记当项目名（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `projectList(field)` 只用 `isGlobalProject(field)` 判断整串，`project="Alpha,全局"`、`"Gamma,global"`、promptLang 自定义全局标记混入多项目字段时仍会原样拆出全局成员。`db.listProjectNames()` 的注释写明「全局标记不是项目，projectList 已排除」，但混合行仍把 `全局`、`global`、`全齐` 列进项目目录；`projectLabel` 印出 `Alpha/全局`、`projectCovers` 把「全局」当可筛项目、`visibleProjectNames`/`groupByProject`/dream project-summary 等项目清单消费方也随之带入全局标记。
 - 改法（[local-patch 2026-12-16 P345]）：`projectList` 保留空值与纯全局返回 `[]`，逗号拆分后逐项 trim 并过滤 `isGlobalProject(s)`，只返回真实项目名；其余调用方沿用统一的 `projectList` 口径。`projectLabel` 对纯全局仍返回全局标记，对混合字段只印真实项目。
