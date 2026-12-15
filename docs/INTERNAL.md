@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P398 · memory_read 的蓝图树回执带出别人的 private 父/子节点（2026-12-16）
+- 病：`lib/macro/tree.js` 的 `treeNote` 没有 `hidden` 参数，`treeOf` 返回父/子 id 后，`treeNote` 用只读 `DatabaseSync` 直接 `SELECT content FROM ${level} WHERE id=?` 取标题；`lib/macro/defs/read.js:128` 也没有把 `exec.visibility.hidden` 传给 `treeNote`。因此用公开节点读记忆时，它的私密父/子节点的短 id 与标题会从蓝图树附注漏给其他 agent。
+- 改法（[local-patch 2026-12-16 P398]）：`treeOf`/`treeNote` 新增 `hidden` 参数，父列表、子列表用 `hiddenHit(hidden, id)`（与 `lib/macro/shared.js` 同口径，完整 id 与前缀双向匹配）过滤；层级 BFS 也跳过被隐藏的父节点，使隐藏链路不影响可见层号；`lib/macro/defs/read.js` 调用 `treeNote` 时传入 `exec?.visibility?.hidden ?? null`。父/子全被隐藏时 `treeNote` 照旧返回空串，不打印蓝图树行。
+- 判据：`tools/probe-share.mjs` 在 P388 后、S7 删 `mem_owner` 前新增 P398：插入同 8 位前缀的 public/private 父子节点与公开另一父/公开子节点，建 `memory_tree` 边；claude 用 `memory_read` 读公开节点必须保留可见父/子但不含 private 标题与 `0mp398aa-1`，读仅有 private 父的节点不得出现 `蓝图树：`；阳性对照 codex（private owner）仍能看到该父节点。修前 `.analysis/p398-share-red.log` EXIT=1（63 PASS / 2 FAIL，实得父列表印出 `0mp398aa-1「P398 私密父节点正文…」`）；修后 `.analysis/p398-share-green.log` 65 PASS / 0 FAIL（EXIT=0）。
+- 相邻探针全绿：`probe-blueprint` 60、`probe-blueprint-validity` 9/9、`probe-blueprint-ui` 30、`probe-slots` 31/31、`probe-read-history` 10/10、`probe-chain-hidden` 11/0、`probe-arg-shape` 367、`probe-fusion` ALL PASS、`probe-core` 113/0。
+- 读数：`node tools/check-all.mjs --only=probe-share --update-baselines` 第 1 轮收敛（`.analysis/p398-baseline.log`），`probe-share` 62→65；总 **209 支 / 8,979 条断言**（0.69.0 基线 8,239，+740）。备份、同步与提交在收尾时补记。
+
 ## P397 · 蓝图树按精确 id 查树边，`memory_read` 用短前缀读时树位置丢失（2026-12-16）
 - 病：`lib/macro/tree.js` 的 `treeOf` 直接执行 `WHERE child_id = ?` / `WHERE parent_id = ?`，只接受完整节点 id；但 `memory_read`、`memory_search` 的回执默认给最短唯一前缀（如 `0mp397aa-2`），`lib/macro/defs/read.js:128` 把用户传的短前缀原样交给 `treeNote`。于是用短前缀能读到正文，`treeOf` 却返回空 `parents/children`，`treeNote` 不出树位置；同前缀多条时也不该猜错节点。
 - 改法（[local-patch 2026-12-16 P397]）：`lib/macro/tree.js` 的 `treeOf` 先从未空的 `memory_tree.child_id`/`parent_id` 并集中按 `substr(node_id,1,length(?))=?` 找前缀匹配；完整 id 在匹配中时优先用它，否则只在唯一匹配时接受，多个匹配返回 `out.missing="ambiguous"` 且不继续，零匹配返回 `"not-found"`。后续查父/子与 BFS 的 `seen` 全部改用解析后的 `nodeId`，不回退到原始 `want`。

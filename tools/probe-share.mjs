@@ -794,6 +794,66 @@ check(
   )
 }
 
+// ── P398：蓝图树附带信息不能把别人的 private 父/子标题、id 带进回执 ──────────
+{
+  const p398PrivParent = `0mp398aa-${'1'.repeat(32)}`
+  const p398Pub = `0mp398aa-${'2'.repeat(32)}`
+  const p398PubParent = `0mp398cc-${'3'.repeat(32)}`
+  const p398PubChild = `0mp398dd-${'4'.repeat(32)}`
+  const p398PrivOnly = `0mp398aa-${'5'.repeat(32)}`
+  for (const [id, title, content] of [
+    [p398PrivParent, 'P398 私密父节点', 'P398 私密父节点正文：只给 codex 看，别从树回执漏给 claude。'],
+    [p398Pub, 'P398 公开节点', 'P398 公开节点正文：claude 可读。'],
+    [p398PubParent, 'P398 公开另一父', 'P398 公开另一父正文。'],
+    [p398PubChild, 'P398 公开子节点', 'P398 公开子节点正文。'],
+    [p398PrivOnly, 'P398 只有私密父的节点', 'P398 只有私密父的节点正文：claude 可读。'],
+  ]) {
+    db.insert({
+      id,
+      level: 'fact',
+      title,
+      content,
+      project: 'p398',
+      keywords: ['p398tree'],
+      importance: 2,
+      status: 'active',
+      created_at: Date.parse('2026-12-16T07:15:00.000Z') + id.charCodeAt(id.length - 1),
+    })
+  }
+  store.record(p398PrivParent, { owner: 'codex', scope: 'private', visibility: 'private', level: 'fact' })
+  db.p('CREATE TABLE IF NOT EXISTS memory_tree (child_id TEXT NOT NULL, parent_id TEXT NOT NULL, blueprint_id TEXT, created_at INTEGER NOT NULL)').run()
+  const edge = db.p('INSERT INTO memory_tree (child_id, parent_id, blueprint_id, created_at) VALUES (?, ?, ?, ?)')
+  edge.run(p398Pub, p398PrivParent, 'p398-bp', 1)
+  edge.run(p398Pub, p398PubParent, 'p398-bp', 2)
+  edge.run(p398PubChild, p398Pub, 'p398-bp', 3)
+  edge.run(p398PrivOnly, p398PrivParent, 'p398-bp', 4)
+  const p398ReadPub = await eng.call('memory_read', { id: p398Pub, neighbors: 0 }, as('claude'))
+  const p398Text = String(p398ReadPub?.text ?? '')
+  check(
+    'P398a memory_read 的蓝图树段落不显示别人的 private 父节点标题和 id，可见父/子仍保留',
+    p398Text.includes('蓝图树：') &&
+      p398Text.includes('P398 公开另一父') &&
+      p398Text.includes('P398 公开子节点') &&
+      !p398Text.includes('P398 私密父节点正文') &&
+      !p398Text.includes('0mp398aa-1'),
+    p398Text.split('\n').find((l) => l.includes('蓝图树'))?.slice(0, 200) ?? p398Text.slice(0, 200),
+  )
+  const p398ReadOnly = await eng.call('memory_read', { id: p398PrivOnly, neighbors: 0 }, as('claude'))
+  const p398OnlyText = String(p398ReadOnly?.text ?? '')
+  check(
+    'P398b 节点的父/子全被 hidden 过滤后，不打印蓝图树层号也不提 private 节点',
+    !p398OnlyText.includes('蓝图树：') && !p398OnlyText.includes('0mp398aa-1'),
+    p398OnlyText.split('\n').find((l) => l.includes('蓝图树'))?.slice(0, 200) ?? p398OnlyText.slice(-160),
+  )
+  const p398ReadOwn = await eng.call('memory_read', { id: p398Pub, neighbors: 0 }, as('codex'))
+  const p398OwnText = String(p398ReadOwn?.text ?? '')
+  check(
+    'P398 阳性对照：codex 作为 private 条目主人仍能在树回执里看到它',
+    p398OwnText.includes('P398 私密父节点正文') && p398OwnText.includes('0mp398aa-1'),
+    p398OwnText.split('\n').find((l) => l.includes('蓝图树'))?.slice(0, 200) ?? p398OwnText.slice(0, 200),
+  )
+}
+
 // ── S7 归属账坏了也不挡写入 ─────────────────────────────────
 db.db.exec('DROP TABLE mem_owner')
 const stillWrites = await eng.call(
