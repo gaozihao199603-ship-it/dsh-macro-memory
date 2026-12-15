@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P355 · 增益账没按可见范围遮掉别人的 private 条目（2026-12-16）
+- 病：`lib/macro/defs/admin.js` 的 `inject` 在 `config.injectLeverage === true` 时调用 `readLeveragePanel({ workspace, dir: dirName, config })`，只把 `exec.visibility.hidden` 传给了 `readInjectPanel`，没传给增益账。`lib/macro/leverage.js` 读工作区共享的 `dream-debug.log.old` / `dream-debug.log`，其中的 `picks` 行带 id8、层名、字数，再按 `read_count` 把条次汇成 `最划算` / `白花` 榜单（id8 直接印在正文）；同工作区另一个 agent 运行 `memory_admin(action:"inject")` 时会看到 private 条目的 id8、层名与字数，专用注入账的遮罩因此被旁路。
+- 改法（[local-patch 2026-12-16 P355]）：`readLeveragePanel` 新增 `hidden = null`，在 `leverageRows` 之后用 `hiddenIn(hidden, id)` 无条件过滤条次（全 id、8 位短 id、短到长前缀都认，避免日志只存短 id 时漏遮）；被滤条次不进 `rounds`/条次/字数/读数分母，正文追加「另有 N 条次不在你的可见范围，已略去（不进分母）」，全部不可见时单独说明这一节不出数；`admin.inject` 调用补传 `hidden: exec?.visibility?.hidden ?? null`。`spend` 的既有过滤口径不动。
+- 判据：`tools/probe-inject-hidden.mjs` 新增 P355a–d：共享日志写两条 hit-chain（`picks` 同时含 private secret 与自己的 open，两次才进白花），B 的 `exec.visibility.hidden` 含 secret；P355a B 增益账不含 secret id8；P355b B 仍含 open id8；P355c A（无 hidden）两者都含；P355d B 增益账说明「不在你的可见范围」且「略去」。修前 `.analysis/p355-inject-hidden-red.log` 7 passed / 2 failed（P355a、d）；修后 `.analysis/p355-inject-hidden-green.log` 9 passed / 0 failed。相邻 `probe-leverage` 22/22、`probe-injectlog` 86/86、`probe-spend` 30/30。
+- 读数：`node tools/check-all.mjs --only=probe-inject-hidden --update-baselines` 收敛，`probe-inject-hidden` 5→9；总 **209 支 / 8,846 条断言**（0.69.0 基线 8,239，+607）。备份、同步与提交在收尾时补记。
+
 ## P354 · 文档视图的短 id 没有按全库算唯一前缀（2026-12-16）
 - 病：`lib/macro/defs/project.js` 的 `docsOf` 只用本次要展示的文档行（`shownIds`，每篇最多两条）算 `uniquePrefixLen`。若库里另有一条未展示的记忆与某条展示行共用 8 位前缀（例如同一篇文档的第三条），目录会把展示行印成 `[0mp354aa]`，但全库有两条以 `0mp354aa` 开头，抄回 `memory_read` 会得到歧义拒绝；普通项目目录 `rowsOf` 已用全库 `shortIdsOf`，两处口径不一致。
 - 改法（[local-patch 2026-12-16 P354]）：`docsOf` 在打开库后取 `const short = shortIdsOf(db)`，行 id 改用 `shortenId(short, one.row.id)`，删除只算展示行的 `shownIds`。全库七层唯一前缀从 8 位起算，无碰撞仍为 8 位。

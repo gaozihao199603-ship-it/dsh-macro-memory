@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { at } from './_root.mjs'
 
 const { createMacroEngine } = await import(pathToFileURL(at('lib', 'core', 'engine.js')).href)
+const { createAdmin } = await import(pathToFileURL(at('lib', 'macro', 'defs', 'admin.js')).href)
 const ws = mkdtempSync(join(tmpdir(), 'probe-inject-hidden-'))
 const eng = await createMacroEngine({ dataDir: ws, homeDir: ws, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
 eng.trust(ws)
@@ -33,8 +34,10 @@ try {
   mkdirSync(join(ws, '.dsh-meow'), { recursive: true })
   const line =
     `[2026-12-13T09:40:00.000Z] hit-chain sid=sess-A textLen=400 hit=yes floor=0.2 gated=0 ` +
-    `picks=${secret.slice(0, 8)}:120:full:rc0:fact,${open.slice(0, 8)}:80:full:rc0:fact ` +
-    `drops=${secret.slice(0, 8)}:0.30:floor,${open.slice(0, 8)}:0.20:floor\n`
+    `picks=${secret.slice(0, 8)}:120:full:0:fact,${open.slice(0, 8)}:80:full:0:fact ` +
+    `drops=${secret.slice(0, 8)}:0.30:floor,${open.slice(0, 8)}:0.20:floor\n` +
+    `[2026-12-13T09:40:01.000Z] hit-chain sid=sess-A textLen=400 hit=yes floor=0.2 gated=0 ` +
+    `picks=${secret.slice(0, 8)}:120:full:0:fact,${open.slice(0, 8)}:80:full:0:fact drops=-\n`
   writeFileSync(join(ws, '.dsh-meow', 'dream-debug.log'), line, 'utf8')
 
   const aPanel = text(await eng.call('memory_admin', { action: 'inject' }, as('A')))
@@ -57,6 +60,36 @@ try {
   check('I5 遮掉的是 id，不是把这一轮说成没注入', () => {
     assert.match(bPanel, /注入 \d+ 字/)
     assert.doesNotMatch(bPanel, /没注入（/)
+  })
+
+  const adminOf = () =>
+    createAdmin({
+      flow: { flushNow: async () => ({}) },
+      bridge: { call: async () => ({ text: '' }), tryCall: async () => ({ text: '' }), promptDeclarations: () => [] },
+      config: { injectLeverage: true, injectLeverageWindow: 200 },
+      meowDir: () => '.dsh-meow',
+    })
+  const adminExec = (hidden = null) => ({
+    agent: { session: { header: { cwd: ws } } },
+    visibility: { hidden },
+  })
+  const aGain = String(await adminOf().execute({ action: 'inject' }, adminExec()))
+  const bGain = String(await adminOf().execute({ action: 'inject' }, adminExec(new Set([secret]))))
+
+  check('P355a 增益账同样不许露出别人 private 的 id8', () => {
+    assert.ok(!bGain.includes(secret.slice(0, 8)), 'B 的增益账漏出 secret id8：' + bGain.slice(-500))
+  })
+  check('P355b 增益账里自己看得见的条目照旧列出（不整段清空）', () => {
+    assert.ok(bGain.includes(open.slice(0, 8)), 'B 的增益账应当保留 open id8：' + bGain.slice(-500))
+  })
+  check('P355c 正对照：主人自己仍能在增益账看到自己的条目', () => {
+    assert.ok(aGain.includes(secret.slice(0, 8)), 'A 的增益账应当列出自己的 id8：' + aGain.slice(-500))
+    assert.ok(aGain.includes(open.slice(0, 8)), 'A 的增益账应当列出 open id8：' + aGain.slice(-500))
+  })
+  check('P355d 增益账略去隐藏条次时要说清是可见范围之外', () => {
+    const gainPart = bGain.includes('增益：') ? bGain.slice(bGain.indexOf('增益：')) : ''
+    assert.match(gainPart, /不在你的可见范围/)
+    assert.match(gainPart, /略去/)
   })
 } finally {
   try { rmSync(ws, { recursive: true, force: true }) } catch {}

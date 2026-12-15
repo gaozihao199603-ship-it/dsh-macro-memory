@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 178.3 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1199.1 KB |
+| `lib/macro` | 60 | 1200.2 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -74,7 +74,7 @@
 | `lib/macro/injectbudget.js` | 11.3 | `readInjectionBudgetPanel:78` `setInjectionBudget:131` `injectBudgetDreamReport:215` |
 | `lib/macro/injectledger.js` | 49.8 | `parseInjectLog:181` `readInjectPanel:339` |
 | `lib/macro/ledgerroute.js` | 5.3 | `installLedgerRoute:73` |
-| `lib/macro/leverage.js` | 10.8 | `LEVERAGE_WINDOW_DEF:27` `leverageRows:46` `readLeveragePanel:120` |
+| `lib/macro/leverage.js` | 11.9 | `LEVERAGE_WINDOW_DEF:27` `leverageRows:60` `readLeveragePanel:134` |
 | `lib/macro/linkflow.js` | 31.1 | `LINK_NOTE:18` `LINKS_SCHEMA:21` `linkArgs:47` `normalizeLinks:83` `linkDropNote:93` `saysMissing:125` `LINK_AMBIGUOUS_LINE:138` `LINK_UNAVAILABLE_LINE:140` `LINK_MISSING_LINE:142` `LINK_HIDDEN_LINE:146` `FLUSH_LINKS_BUDGET_MS:156` `FLUSH_LINKS_LIMIT:157` `FLUSH_NOW_BUDGET_MS:158` `FLUSH_NOW_LIMIT:159` `POLL_STEP_MS:162` `createLinkFlow:169` |
 | `lib/macro/links.js` | 28.5 | `PENDING_REASONS:29` `REASON_ORDER:43` `reasonCounts:52` `PENDING_MAX:67` `PENDING_TTL_MS:69` `MISSING_GRACE_MS:84` `hiddenPendingCount:100` `readPending:105` `queuePending:185` `dropPending:199` `pendingCount:210` `MIN_STEP_MS:229` `LINK_CALL_MS:240` `LINKS_PER_WRITE:250` `LINK_BATCH_MS:258` `isTimedOut:264` `describeMs:272` `withBudget:281` `flushPending:308` `pendingReport:412` `isLinkedText:472` `isSelfPairText:483` `saysMissingNodes:493` `isNotReady:507` `planFixDebts:544` `retargetPending:570` `dropDeadPending:584` |
 | `lib/macro/list.js` | 20.4 | `LIST_LEVELS:24` `LIST_SORTS:25` `LIST_STATUSES:26` `LIST_DEFAULT_LIMIT:28` `LIST_MAX_LIMIT:29` `LIST_MAX_OFFSET:30` `LIST_PREVIEW_DEFAULT:31` `LIST_PREVIEW_MAX:32` `listPage:144` `libraryCounts:243` `renderListPage:330` `runList:359` `listModeNotes:364` |
@@ -120,7 +120,7 @@
 
 | 工具 | 位置 |
 | --- | --- |
-| `memory_admin` | `lib/macro/defs/admin.js:745` |
+| `memory_admin` | `lib/macro/defs/admin.js:747` |
 | `memory_audit` | `lib/macro/defs/audit.js:935` |
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
 | `memory_link` | `lib/macro/defs/link.js:294` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 882.2 |
+| `docs/CHANGELOG.md` | 882.8 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 293.0 |
+| `docs/EVAL-CLAIMS.md` | 293.6 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2369.8 |
+| `docs/INTERNAL.md` | 2371.9 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |
