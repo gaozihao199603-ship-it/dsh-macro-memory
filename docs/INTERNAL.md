@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P320 · 空值路径参数静默退回默认（2026-12-15）
+- 病：P319 的 `checkValueFlags` 只拦截解析成 `true` 的缺值长参数；显式 `--cwd=` / `--project-dir=` / `--data-dir=` / `--home-dir=` / `--file=` 得到空串，`cwdOf` 会 `path.resolve('')` 退回 `process.cwd()`，`engineOptions` / `cmdStats` / `writeAgentsFiles` 等又用 `trim() !== ''` 或 `length > 0` 把空值当没给：`--project-dir=` 退回 `.dsh-meow`，`--data-dir=`/`--home-dir=` 退回配置或默认目录，`--file=` 退回默认 `AGENTS.md`——用户以为指了别处，实际读写的是默认位置。
+- 改法（[local-patch 2026-12-15 P320]）：`bin/macro-memory.mjs` 新增 `NON_EMPTY_ARGS = new Set(['cwd', 'data-dir', 'project-dir', 'home-dir', 'file'])`；`checkValueFlags` 在缺值检查后再遍历这些键，值为空串/纯空白（数组则全部为空）时输出 `--${key} 缺值：后面要跟一个非空值，这次什么都没做。` 并退 1；合法路径保持原行为。
+- 判据：`tools/probe-cli-flags.mjs` 在 P319 块后新增第 13 块 P320a–g：`stats --no-nebula --cwd=`、`--project-dir=`、`--data-dir=`、`--home-dir=` 与 `uninstall --no-nebula --file=` 都要求退 1 且输出含参数名与「缺值」；`stats --no-nebula --cwd=   ` 纯空白同样退 1；正对照 `stats --no-nebula --cwd=<真实工作区>` 退 0 且含「宏记忆 · 库概况」。修前 `.analysis/p320-cli-flags-red.log` 37/43（a–f 红为 code=0，g 绿）；修后 `.analysis/p320-cli-flags-green.log` 43/43；相邻 8 支 CLI/导出/快照探针全绿。
+- 读数：`node tools/check-all.mjs --only=probe-cli-flags --update-baselines` 收敛 `probe-cli-flags` 36→43，总 **209 支 / 8,725 条断言**（0.69.0 基线 8,239，+486）。备份、同步与提交在收尾时补记。
+
+
 ## P319 · 缺值参数静默退回默认（2026-12-15）
 - 病：`bin/macro-memory.mjs` 的 `parseArgv`（:336-396）把缺值长参数记成 `true`；`cwdOf`（:423-432）只在 `typeof args.cwd === "string"` 时采用它，否则退回 `MACRO_MEMORY_WORKSPACE`/`process.cwd()`；`engineOptions`（:398-421）对 `--data-dir`/`--project-dir`/`--home-dir`/`--agent` 同样只认字符串，缺值退回配置或默认值（agent 默认 `cli`）；`cmdRemember` 的 `--level` 缺值默认 `fact`；`cmdUpdate` 的 `--content`/`--append`/`--status`/`--goal`/`--keywords`/`--project`/`--expires` 缺值被忽略，配合其它合法字段时会静默漏改。
 - 改法（[local-patch 2026-12-15 P319]）：`KNOWN` 后新增 `BARE_OK`（布尔开关与本来就可裸写的命令位：`agents`/`profile`/`force`/`dry-run`/`apply`/`open`/`install-agent`/`uninstall-agent`）与 `NUMERIC_ARGS`（数字参数缺值留给 `cliNumber` 回「需要数字」；`to` 在 export 走 `textArg`、在 migrate 走 `cliNumber`）；`checkValueFlags(args)` 遇到任何值为 `true` 且不在两表里的参数，就输出 `--${key} 缺值：后面要跟一个值，这次什么都没做。` 并退 1；`main()` 在未知命令检查后、`switch (cmd)` 前调用它。

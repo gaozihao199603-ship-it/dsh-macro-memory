@@ -195,6 +195,25 @@ try {
     const okr = runAt(c, ['stats', '--no-nebula'])
     ok('P319e 正对照：没有缺值参数照常跑', okr.code === 0 && okr.text.includes('宏记忆 · 库概况'), `code=${okr.code}`)
   }
+
+  // 13) 路径类参数给空值不许静默退回默认（P320）
+  {
+    const c = sandbox('p320')
+    const p = (flag, argv = ['stats', '--no-nebula', flag], c2 = c) => {
+      const r = runAt(c2, argv)
+      ok(`P320${p.n} --${flag.slice(2, -1) || flag} 空值不退默认`, r.code === 1 && r.text.includes(flag.slice(2, flag.indexOf('='))) && r.text.includes('缺值'), `code=${r.code}`)
+    }
+    p.n = 'a'; p('--cwd=')
+    p.n = 'b'; p('--project-dir=')
+    p.n = 'c'; p('--data-dir=')
+    p.n = 'd'; p('--home-dir=')
+    const file = runAt(c, ['uninstall', '--no-nebula', '--file='])
+    ok('P320e --file= 空值不退默认 AGENTS.md', file.code === 1 && file.text.includes('--file') && file.text.includes('缺值'), `code=${file.code}`)
+    const blank = runAt(c, ['stats', '--no-nebula', '--cwd=   '])
+    ok('P320f --cwd 纯空白也退 1', blank.code === 1 && blank.text.includes('--cwd') && blank.text.includes('缺值'), `code=${blank.code}`)
+    const good = runAt(c, ['stats', '--no-nebula', `--cwd=${c.ws}`])
+    ok('P320g 正对照：合法 --cwd 照常运行', good.code === 0 && good.text.includes('宏记忆 · 库概况'), `code=${good.code}`)
+  }
 } finally {
   for (const d of made) {
     try { rmSync(d, { recursive: true, force: true }) } catch {}

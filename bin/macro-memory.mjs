@@ -332,6 +332,9 @@ const NUMERIC_ARGS = new Set([
   'importance', 'budget', 'k', 'limit', 'hops', 'context', 'content-max', 'days',
   'min-rel', 'private-boost', 'offset', 'neighbors', 'restore', 'chars', 'port', 'to',
 ])
+// [local-patch 2026-12-15 P320] 这些路径/文件参数显式给空值时，旧逻辑会静默退回进程目录、
+// 默认库目录或默认 AGENTS.md——用户以为指了别处，实际写到/读到另一个位置。空串/纯空白一律当缺值。
+const NON_EMPTY_ARGS = new Set(['cwd', 'data-dir', 'project-dir', 'home-dir', 'file'])
 function checkValueFlags(args) {
   for (const [key, value] of Object.entries(args)) {
     if (key === '_' || key === '__unknown') continue
@@ -339,6 +342,14 @@ function checkValueFlags(args) {
     if (BARE_OK.has(key) || NUMERIC_ARGS.has(key)) continue
     out(`--${key} 缺值：后面要跟一个值，这次什么都没做。`)
     process.exit(1)
+  }
+  for (const [key, value] of Object.entries(args)) {
+    if (key === '_' || key === '__unknown' || !NON_EMPTY_ARGS.has(key)) continue
+    const vals = Array.isArray(value) ? value : [value]
+    if (vals.length === 0 || vals.every((v) => String(v ?? '').trim() === '')) {
+      out(`--${key} 缺值：后面要跟一个非空值，这次什么都没做。`)
+      process.exit(1)
+    }
   }
 }
 // 拼错一个字母时给最近的那个；差太远就不猜。
