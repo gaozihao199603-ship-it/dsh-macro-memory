@@ -56,6 +56,8 @@ const exec = {
 
 let localCalls = 0
 let abstractEcho = false
+let graphAnswer = ''
+let graphCalls = 0
 const flow = {
   async flushLinks() {},
   async call(tool, args) {
@@ -68,7 +70,12 @@ const flow = {
     }
   },
   async tryCall(tool) {
-    if (tool === 'nebula_recall' || tool === 'nebula_bridge') return { entry: null, text: '' }
+    if (tool === 'nebula_recall') {
+      graphCalls += 1
+      if (graphAnswer !== '') return { entry: true, text: graphAnswer }
+      return { entry: null, text: '' }
+    }
+    if (tool === 'nebula_bridge') return { entry: null, text: '' }
     throw new Error(`unexpected tryCall: ${tool}`)
   },
 }
@@ -397,6 +404,48 @@ async function ask(tool, extra = {}) {
   abstractEcho = false
 }
 
+// ── P396 预计算只缓存显式本地检索，不固化星图扩散（2026-12-16） ──────────
+{
+  const P396 = await import(pathToFileURL(join(root, 'lib', 'macro', 'precomputed.js')).href)
+  const q396 = { query: 'P396 星图扩散问句', expand: false }
+  const k396 = (extra) => P396.precomputedKey({ ...q396, ...extra }, workspace, '', { precomputed: 'on' })
+  check('P396a 没给 expand（默认会扩散）不进预计算键', P396.precomputedKey({ query: 'P396 星图扩散问句' }, workspace, '', { precomputed: 'on' }) === null)
+  check('P396b expand=true 不进预计算键', k396({ expand: true }) === null)
+  check('P396c expand=false 仍生成预计算键', typeof k396({})?.key === 'string' && k396({}).key.length === 64)
+
+  const tool396 = toolWith('on')
+  const q396e2e = 'P396 默认扩散端到端问句'
+  graphAnswer = 'P396 星图答案 A：旧邻居'
+  graphCalls = 0
+  const before396 = localCalls
+  for (let i = 0; i < 3; i += 1) await tool396.execute({ query: q396e2e }, exec)
+  graphAnswer = 'P396 星图答案 B：新邻居'
+  const fourth396 = await tool396.execute({ query: q396e2e }, exec)
+  check(
+    'P396d 默认扩散问句第四次仍实时查并拿到新星图答案',
+    !fourth396.includes('cached') && fourth396.includes('P396 星图答案 B') && !fourth396.includes('P396 星图答案 A'),
+    fourth396.slice(-220),
+  )
+  check(
+    'P396e 默认扩散问句每次都重查本地与星图',
+    localCalls === before396 + 4 && graphCalls === 4,
+    `local=+${localCalls - before396} graph=${graphCalls}`,
+  )
+
+  const tool396local = toolWith('on')
+  const q396local = 'P396 显式本地缓存问句'
+  const before396local = localCalls
+  const before396graph = graphCalls
+  for (let i = 0; i < 3; i += 1) await ask(tool396local, { query: q396local })
+  const cached396local = await ask(tool396local, { query: q396local })
+  check(
+    'P396f 显式 expand=false 仍按三次预热命中缓存',
+    cached396local.includes('cached') && localCalls === before396local + 3 && graphCalls === before396graph,
+    `cached=${cached396local.includes('cached')} local=+${localCalls - before396local} graph=+${graphCalls - before396graph}`,
+  )
+  graphAnswer = ''
+}
+
 // ── F16 缓存不跨 agent 泄露 private（2026-12-13 P16） ─────────────────────
 {
   const P = await import(pathToFileURL(join(root, 'lib', 'macro', 'precomputed.js')).href)
@@ -426,14 +475,14 @@ async function ask(tool, extra = {}) {
   }
   check(
     'F16 可见集不同 → 同一问句的缓存键不同（隐藏集进键，不共用一份回执）',
-    P.precomputedKey({ query: '缓存 预计算' }, workspace, P.hiddenSignature(execOpen)).key !==
-      P.precomputedKey({ query: '缓存 预计算' }, workspace, P.hiddenSignature(execBlind)).key,
+    P.precomputedKey({ query: '缓存 预计算', expand: false }, workspace, P.hiddenSignature(execOpen)).key !==
+      P.precomputedKey({ query: '缓存 预计算', expand: false }, workspace, P.hiddenSignature(execBlind)).key,
     `open=${P.hiddenSignature(execOpen) || '空'} blind=${P.hiddenSignature(execBlind) || '空'}`
   )
   check(
     'F16 同可见集 → 键稳定（缓存还能复用）',
-    P.precomputedKey({ query: '缓存 预计算' }, workspace, P.hiddenSignature(execOpen)).key ===
-      P.precomputedKey({ query: '缓存 预计算' }, workspace, P.hiddenSignature(execOpen)).key
+    P.precomputedKey({ query: '缓存 预计算', expand: false }, workspace, P.hiddenSignature(execOpen)).key ===
+      P.precomputedKey({ query: '缓存 预计算', expand: false }, workspace, P.hiddenSignature(execOpen)).key
   )
   check(
     'F16 纵深：命中的 id 在隐藏集里（短 id 前缀也算）时整条缓存判失效',

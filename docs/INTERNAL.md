@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P396 · 预计算缓存会固化星图扩散答案，星图变化后 30 天仍回旧回执（2026-12-16）
+- 病：`lib/macro/precomputed.js` 的 `precomputedKey` 只拒绝非 local 模式、docScope、as_of、days、非 active status，却允许默认开启扩散的检索（`lib/macro/defs/search.js:1103` 的 `expand` 默认 true）进入缓存。命中路径 `precomputedHit` 直接返回缓存的整段正文并早退，完全跳过 `runSearch` 里的 `nebula_recall`（会走 `ensureFresh`）与实时扩散；星图重建、link/mute 或来源变化后，旧星图答案仍会按 30 天缓存返回，和文档「只缓存本地检索」的承诺相违背。
+- 改法（[local-patch 2026-12-16 P396]）：`lib/macro/precomputed.js` 的 `precomputedKey` 在查询串检查后加入 `if (args.expand !== false) return null`（execute 已先经 `normalizeBoolArgs` 把明确词串归一成布尔）；只有显式 `expand:false` 的本地检索才计数、落盘和命中，默认或 `expand:true` 都直接实时检索。测试夹具 `F16` 里两次直接构造的 `precomputedKey` 补上 `expand:false`。
+- 判据：`tools/probe-precomputed.mjs` 的 flow 桩让 `nebula_recall` 返回可切换的 `graphAnswer` 并统计 `graphCalls`；P396a/b 默认和 `expand:true` 的键为 null，P396c `expand:false` 仍有 64 位键；P396d/e 默认扩散问句三次预热后切换星图答案，第四次必须不 cached、正文含新答案 B 且不含旧答案 A，本地与星图各多一次调用；P396f 显式 `expand:false` 仍三次预热后命中缓存且不调用星图。修前 `.analysis/p396-precomputed-red.log`：55 passed / 4 failed（P396a/b/d/e，第四次仍印旧答案 A 且 local=+3 graph=3）；修后 `.analysis/p396-precomputed-green.log`：59 passed / 0 failed；相邻 `probe-topic-pages` 49/49、`probe-expiry` ALL PASS、`probe-fusion` ALL PASS、`probe-arg-shape` 367、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-precomputed --update-baselines` 第 1 轮收敛（`.analysis/p396-baseline.log`），`probe-precomputed` 53→59；总 **209 支 / 8,975 条断言**（0.69.0 基线 8,239，+736）。备份、同步与提交在收尾时补记。
+
 ## P395 · 预计算缓存键漏掉 abstract 配置，切摘要开关仍复用旧正文（2026-12-16）
 - 病：`lib/macro/precomputed.js` 的 `precomputedKey` 里 `canonical.config` 只写了 `multiQuery`、`expiry`、`topicPages`、`evidenceCount`；`lib/macro/defs/search.js:909` 在调用方未传 `args.abstract` 时按 `config?.abstract !== false` 推出 `abstractOn`，再把它作为 `abstract` 传给本地检索。键里看到的仍是原始 `args`（没有 `abstract`），所以 `abstract:false` 预热后切到 `abstract:true`，键完全相同、直接返回旧缓存正文；`abstract` 控制的摘要化/截断输出因此停留在旧配置 30 天。
 - 改法（[local-patch 2026-12-16 P395]）：`lib/macro/precomputed.js` 的 `precomputedKey` 在 `canonical.config` 增加 `abstract: config?.abstract !== false`。这样即使调用方没显式给 `args.abstract`，默认摘要配置变化也会生成新键，不再复用旧模式正文。
