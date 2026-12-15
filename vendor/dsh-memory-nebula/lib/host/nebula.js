@@ -2629,7 +2629,9 @@ export class Nebula extends EventEmitter {
     for (const n of this.nodes) {
       if (n.level === 'source') continue
       if (!RE.test(n.content || '')) continue
-      const key = n.project && !this.isGlobalProject(n.project) ? n.project : n.wsTitle || n.ws
+      const primary = typeof n.projectPrimary === 'string' && !this.isGlobalProject(n.projectPrimary) ? n.projectPrimary.trim() : ''
+      const project = primary || splitProjects(n.project, this.isGlobalProject).find((name) => !this.isGlobalProject(name)) || ''
+      const key = project || n.wsTitle || n.ws
       let arr = byProject.get(key)
       if (!arr) byProject.set(key, (arr = []))
       arr.push({ id: n.id, label: clip(n.title || n.label, 56), ws: n.wsTitle, level: n.level, importance: n.importance })

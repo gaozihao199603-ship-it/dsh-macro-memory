@@ -1026,6 +1026,39 @@ check(
   )
 }
 
+// ── 4.13 单一真源按主项目分组，不拿整串当项目名（P342）────────────────────
+{
+  const { Nebula } = await import('../vendor/dsh-memory-nebula/lib/host/nebula.js')
+  const customGlobal = (v) => {
+    const s = typeof v === 'string' ? v.trim() : ''
+    return s === '全局' || s.toLowerCase() === 'global' || s.toLowerCase() === '全齐'
+  }
+  const mkTruthNode = (id, project, content) => ({
+    id, uid: id, ws: '/ws/p342', wsTitle: '甲区', level: 'fact', status: 'active',
+    title: id, label: id, content, project, importance: 2,
+    createdAt: 1, updatedAt: 1, keywords: [], subcategory: null,
+  })
+  const nb = new Nebula({ isGlobalProject: customGlobal })
+  nb.signature = 'p342-truth'
+  nb.nodes = [
+    mkTruthNode('t1', 'Alpha,Gamma', 'P342 口供：以这条为准。'),
+    mkTruthNode('t2', 'Alpha,全齐', '另一份口径，以这条为准。'),
+    mkTruthNode('t3', 'Beta', 'Beta 的单一真源说明。'),
+    mkTruthNode('t4', '全齐', '全局权威版本说明。'),
+  ]
+  nb._truth = null
+  const truth = nb.truthSources()
+  const alpha = truth.groups.find((g) => g.project === 'Alpha')
+  check(
+    'P342a 单一真源按主项目分组，复合项目和全局标记不成组名',
+    truth.total === 4 &&
+      JSON.stringify(truth.groups.map((g) => g.project)) === JSON.stringify(['Alpha', 'Beta', '甲区']) &&
+      alpha?.items.length === 2 &&
+      !truth.groups.some((g) => g.project.includes(',') || g.project === '全齐'),
+    `groups=${JSON.stringify(truth.groups.map((g) => g.project))} alpha=${alpha?.items.length}`,
+  )
+}
+
 // ── 5. 阴性对照：判据不是纸做的 ────────────────────────────────────────────
 // 在内存里把源码改一处，断言那一条判据真的会红；磁盘上的文件一个字节都不动。
 const forceJudge = (s) => {

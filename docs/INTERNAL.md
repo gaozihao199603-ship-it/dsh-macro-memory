@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P342 · 单一真源看板拿整串项目名当组名（2026-12-16）
+- 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `truthSources()` 用 `n.project && !this.isGlobalProject(n.project) ? n.project : n.wsTitle || n.ws` 分组，多项目记忆 `Alpha,Gamma` 被看板显示成一个叫 `Alpha,Gamma` 的项目，`Alpha,全齐` 留下全局标记，单一真源的“项目组数”也随之虚高。
+- 改法（[local-patch 2026-12-16 P342]）：优先用节点已归一化的 `projectPrimary`（非空且非全局），否则从 `splitProjects(n.project, this.isGlobalProject)` 取第一个非全局成员；只有纯全局/无项目才回落到工作区名。
+- 判据：`tools/probe-nebula.mjs` 151→152（新增 P342a，节点 `Alpha,Gamma`、`Alpha,全齐`、`Beta`、纯全局 `全齐` 应分成 `Alpha` 2 条、`Beta` 1 条、工作区 `甲区` 1 条）。修前 `.analysis/p342-nebula-red.log` 151/152（P342a 红，组名含整串）；修后 `.analysis/p342-nebula-green.log` 152/152。相邻 `probe-graph` ALL PASS、`probe-graphfilter` 10/0、`probe-core` 113/0、`probe-arg-shape` 350 passed。
+- 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛，`probe-nebula` 151→152；总 **209 支 / 8,802 条断言**（0.69.0 基线 8,239，+563）。vendor 清单重记：`dsh-memory-nebula@1.11.79` 67 文件 / 1,540,087 B / `0304a55ba2a7e083`；`meow-memory@0.33.0` 47 文件 / 2,604,317 B / `0129b1e1041b0580`。备份、同步与提交在收尾时补记。
+
+
 ## P341 · 项目实体把多项目串和全局标记当实体名（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/entities.js` 的 `entitiesOfNode` 直接 `put("project", node.project)`，`Alpha,Gamma` 变成单个实体 `project|alpha,gamma`；单项目 `Gamma` 的实体组收不到这些多项目记忆，`Alpha,AllGlobal` 还会生成全局标记实体。
 - 改法（[local-patch 2026-12-16 P341]）：`entitiesOfNode(node, opts)` 按英文逗号拆项目名，逐段跳过空名与 `opts.isGlobalProject`（缺省仍认 `全局` / `global`）；`collectEntities` 把 `opts` 传给 `entitiesOfNode`；`graph.js` 的实体层调用传入当前 `isGlobalProject`。
