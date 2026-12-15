@@ -1415,7 +1415,7 @@ export function* buildGraphSteps(input) {
   const entityLayer = input.entityLayer === false
     ? null
     : (() => {
-        const layer = collectEntities(nodes, { minMembers: input.entityMinMembers })
+        const layer = collectEntities(nodes, { minMembers: input.entityMinMembers, isGlobalProject })
         return layer.list.length ? { list: layer.list, stats: layer.stats } : null
       })()
 

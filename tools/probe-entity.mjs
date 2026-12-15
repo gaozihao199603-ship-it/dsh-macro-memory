@@ -171,6 +171,48 @@ const g = buildGraph({ nodes: pool, ledgers, manual: [{ a: 'm:2', b: 'm:4', note
   ok('E30 关掉整层后不报实体', r.entities.length === 0)
 }
 
+// ---------- 多项目字段拆成项目实体、跳过全局标记（P341） ----------
+{
+  const layer = collectEntities([
+    { i: 0, project: 'Alpha,Gamma', blob: '' },
+    { i: 1, project: 'Alpha,Gamma', blob: '' },
+    { i: 2, project: 'Gamma', blob: '' },
+  ])
+  const alpha = layer.list.find((e) => e.key === 'project|alpha')
+  const gamma = layer.list.find((e) => e.key === 'project|gamma')
+  ok(
+    'P341a 多项目字段按成员拆成项目实体',
+    Boolean(alpha && gamma && alpha.members.length === 2 && alpha.members.includes(0) && alpha.members.includes(1) && gamma.members.length === 3 && gamma.members.includes(2)) && !layer.list.some((e) => e.label === 'alpha,gamma'),
+    layer.list.map((e) => `${e.key}:${e.members.length}`).join(' | '),
+  )
+}
+{
+  const custom = (v) => typeof v === 'string' && v.trim().toLowerCase() === 'allglobal'
+  const gl = collectEntities([
+    { i: 0, project: 'Alpha,AllGlobal', blob: '' },
+    { i: 1, project: 'Alpha,AllGlobal', blob: '' },
+  ], { isGlobalProject: custom })
+  const alpha = gl.list.find((e) => e.key === 'project|alpha')
+  ok(
+    'P341b 自定义全局标记不进项目实体',
+    Boolean(alpha && alpha.members.length === 2) && !gl.list.some((e) => e.key === 'project|allglobal' || e.key === 'project|alpha,allglobal'),
+    gl.list.map((e) => `${e.key}:${e.members.length}`).join(' | '),
+  )
+  const g = buildGraph({
+    isGlobalProject: custom,
+    nodes: [
+      mk('g:1', '甲', '', 'Alpha,AllGlobal', []),
+      mk('g:2', '乙', '', 'Alpha,AllGlobal', []),
+    ],
+  })
+  const list = g.entityLayer?.list || []
+  ok(
+    'P341c 建图把全局判断器传给实体层',
+    list.some((e) => e.key === 'project|alpha' && e.members.length === 2) && !list.some((e) => e.key === 'project|allglobal' || e.key === 'project|alpha,allglobal'),
+    list.map((e) => `${e.key}:${e.members.length}`).join(' | '),
+  )
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) {
   for (const b of bad) console.log('  FAIL ' + b)

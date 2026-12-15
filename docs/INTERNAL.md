@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P341 · 项目实体把多项目串和全局标记当实体名（2026-12-16）
+- 病：`vendor/dsh-memory-nebula/lib/host/entities.js` 的 `entitiesOfNode` 直接 `put("project", node.project)`，`Alpha,Gamma` 变成单个实体 `project|alpha,gamma`；单项目 `Gamma` 的实体组收不到这些多项目记忆，`Alpha,AllGlobal` 还会生成全局标记实体。
+- 改法（[local-patch 2026-12-16 P341]）：`entitiesOfNode(node, opts)` 按英文逗号拆项目名，逐段跳过空名与 `opts.isGlobalProject`（缺省仍认 `全局` / `global`）；`collectEntities` 把 `opts` 传给 `entitiesOfNode`；`graph.js` 的实体层调用传入当前 `isGlobalProject`。
+- 判据：`tools/probe-entity.mjs` 31→34，新增 P341a（`Alpha,Gamma`×2 + `Gamma`×1，Alpha 2 人、Gamma 3 人，不得出现 `alpha,gamma`）、P341b（自定义全局 `AllGlobal` 与 `Alpha` 混合，不得出现 `allglobal` 或整串实体）、P341c（经 `buildGraph({isGlobalProject})` 验证传参接线）。修前 `.analysis/p341-entity-red.log` 31 passed / 3 failed；修后 `.analysis/p341-entity-green.log` 34 passed / 0 failed。相邻 `probe-nebula` 151/151、`probe-graph` ALL PASS、`probe-graphfilter` 10/0、`probe-core` 113/0、`probe-arg-shape` 350 passed。
+- 读数：`node tools/check-all.mjs --only=probe-entity --update-baselines` 收敛，`probe-entity` 31→34；总 **209 支 / 8,801 条断言**（0.69.0 基线 8,239，+562）。vendor 清单重记：`dsh-memory-nebula@1.11.79` 67 文件 / 1,539,873 B / `a7e7cac38cc78d40`；`meow-memory@0.33.0` 47 文件 / 2,604,317 B / `0129b1e1041b0580`。备份、同步与提交在收尾时补记。
+
+
 ## P340 · 卡片项目列表把多项目串/全局标记当成项目名（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `cards()` 组装 `projects` 时用 `list.map((n) => n.project).filter((p) => p && !this.isGlobalProject(p))`，没有按逗号拆成员。节点 `project:"Alpha,Gamma"` 在健康卡片里显示成一个项目名；`Alpha,全齐` / `Beta,global` 仍把全局标记留在项目列表里。P331 项目画像、P336 快照切片已按成员拆，卡片口径不一致。
 - 改法（[local-patch 2026-12-16 P340]）：`cards()` 改为 `list.flatMap((n) => splitProjects(n.project, this.isGlobalProject))`，再 `new Set` 去重、过滤 `!this.isGlobalProject(p)`，保留原有前 4 条限制。

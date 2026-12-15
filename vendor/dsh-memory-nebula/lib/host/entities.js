@@ -62,7 +62,7 @@ function trimTail(s) {
  * @param {object} node buildGraph 产出的节点（有 `blob` 小写全文与 `project` 字段）
  * @returns {Map<string,string>} `type|value` -> type
  */
-export function entitiesOfNode(node) {
+export function entitiesOfNode(node, opts = {}) {
   const out = new Map()
   const put = (type, raw) => {
     const v = trimTail(String(raw || '').trim().toLowerCase())
@@ -70,8 +70,18 @@ export function entitiesOfNode(node) {
     if (type === 'version' && !/^\d+\.\d+\.\d+/.test(v.replace(/^v/, ''))) return
     out.set(type + '|' + v, type)
   }
-  const project = typeof node?.project === 'string' ? node.project.trim() : ''
-  if (project) put('project', project)
+  const isGlobalProject = typeof opts.isGlobalProject === 'function'
+    ? opts.isGlobalProject
+    : (value) => {
+        const s = String(value || '').trim().toLowerCase()
+        return s === '全局' || s === 'global'
+      }
+  const project = typeof node?.project === 'string' ? node.project : ''
+  for (const part of project.split(',')) {
+    const name = part.trim()
+    if (!name || isGlobalProject(name)) continue
+    put('project', name)
+  }
   const blob = typeof node?.blob === 'string' ? node.blob : ''
   if (blob) {
     for (const m of blob.matchAll(PATH_RE)) put('path', m[0])
@@ -98,7 +108,7 @@ export function collectEntities(nodes, opts = {}) {
 
   for (const node of nodes || []) {
     if (!node || typeof node.i !== 'number') continue
-    const ents = entitiesOfNode(node)
+    const ents = entitiesOfNode(node, opts)
     const mine = []
     for (const [key, type] of ents) {
       const cut = key.indexOf('|')
