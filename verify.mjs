@@ -10038,7 +10038,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
       searchSrc133.includes('filterGraphNodes(rawNodes, { filters, rows: loaded.rows })') &&
       !searchSrc133.includes('args.expand === true || (args.expand !== false && hits === 0)') &&
       searchSrc133.includes("boolArg('memory_search', 'expand', args.expand, true)") &&
-      /words\.get\(raw\.toLowerCase\(\)\)/.test(searchSrc133),
+      /words\.get\((?:full|raw)\.toLowerCase\(\)\)/.test(searchSrc133),
   )
 
   check('EY 反思·闸门: 不再因为「最后一步是 memory_* 」整轮免反思', !meowSrc133.includes('if (lastToolName !== void 0 && lastToolName.startsWith("memory_")) return;') && meowSrc133.includes('if (!sawNonMemory && INC.level === 0) return;'))

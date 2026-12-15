@@ -1662,6 +1662,27 @@ ok(
   'P279e context:0 不许多嘴（正对照）', p279e.text.slice(-560),
 )
 
+// [local-patch 2026-12-15 P297] normalizeBoolArgs 把坏值静默 slice 到 24 字再引用，
+// 长串看起来像原样给的值、也不说总长。
+const p297Long = 'x'.repeat(60)
+const p297a = await call('memory_search', { query: 'p241bool', expand: p297Long })
+ok(
+  p297a.ok &&
+    p297a.text.includes(`expand 给的是「${'x'.repeat(24)}…（共 60 字）」`) &&
+    p297a.text.includes('按默认处理'),
+  'P297a 超长坏布尔值要保留前 24 字、加省略号并报总字数', p297a.text.slice(-360),
+)
+const p297b = await call('memory_search', { query: 'p241bool', rrf: `false${' '.repeat(40)}` })
+ok(
+  p297b.ok && p297b.text.includes('rrf 给的是「false」，按 false 处理了') && !p297b.text.includes('共 45 字'),
+  'P297b 尾部空格 trim 后仍是明确词（正对照）', p297b.text.slice(-300),
+)
+const p297c = await call('memory_search', { query: 'p241bool', abstract: 'x'.repeat(24) })
+ok(
+  p297c.ok && p297c.text.includes(`abstract 给的是「${'x'.repeat(24)}」，不是 true/false`) && !p297c.text.includes('…（共'),
+  'P297c 恰好 24 字不加余量说明（正对照）', p297c.text.slice(-360),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

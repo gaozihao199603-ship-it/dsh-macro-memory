@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P297 · 布尔参数回执把超长坏值静默截到 24 字（2026-12-15）
+- 病：`lib/macro/defs/search.js` 的 `normalizeBoolArgs` 用 `const raw = next[key].trim().slice(0, 24)` 同时做匹配与回执引用；超过 24 字的无效字符串在尾注里被截断且没有省略号与总字数，读起来像调用方只给了前 24 字。
+- 改法（[local-patch 2026-12-15 P297]）：改用 `full = next[key].trim()` 做 `words.get(full.toLowerCase())`；回执值 `raw = full.length > 24 ? `${full.slice(0, 24)}…（共 ${full.length} 字）` : full`，24 字及以内保持原样。
+- 判据：`tools/probe-arg-shape.mjs` 在 P279e 后新增 P297a–c（337→340）：a 60 个 x 的 `expand` 尾注含前 24 字、`…（共 60 字）` 与默认处理说明；b `rrf:"false"+40 空格` trim 后仍按 false；c 恰好 24 字坏值不加余量说明。修前 1 FAILURE（a 红、b/c 绿），修后 ALL PASS 340；撤 `search.js` 修复红证 `.analysis/p297-argshape-red.log` 1 红。总 **209 支 / 8,644 条断言**。
+
+
 ## P298 · 坏 expires_hint 保留旧到期行却不说（2026-12-15）
 - 病：`lib/macro/expiry.js` 的 `expiryAfterWrite` 在显式 `expires_hint` 认不出日期时直接返回「这条照常写入了，但没有记到期时间」，没有读取旁表里可能已有的旧到期行；旧行原样保留，读侧继续按旧日期提醒，回执却让人以为没有到期时间。
 - 改法（[local-patch 2026-12-15 P298]）：`got === null` 分支先 `readExpiry`；`hint !== ''` 且旧行存在时追加「旧到期提醒（YYYY-MM-DD）仍在、仍会生效；要清掉就传 expires_hint:"none"」；无旧行与非显式清旧行路径保持原文。
