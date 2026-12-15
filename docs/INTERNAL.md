@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P391 · 预计算缓存不随到期旁表与时间推移失效，过期排序和尾注被长期复用（2026-12-16）
+- 病：`lib/macro/precomputed.js` 的 `precomputedValid` 只校验命中行 `status`/`updated_at`、`dream_at`、七层库写水位（`libraryStamp` 的条数 + 最大 `updated_at`）与 30 天窗口。到期时间在 `memory_expiry` 旁表里，`saveExpiry`/`clearExpiry` 不碰七层行；时间自然跨过 `expires_at` 时 `expiryStateOf(at, now).expired` 从 false 变 true，行和库水位都不变。因此缓存可把过期前的命中排序、过期尾注和「还有 N 天」旧正文一直返回到 30 天窗口结束，过期条目不会被压后、也不会出现提醒。
+- 改法（[local-patch 2026-12-16 P391]）：`precomputed.js` 引入 `readExpiries` 与 `expiryStateOf`；`precomputedStore` 在写入缓存时按命中 id 读旁表（`now` 只取一次，同时作为 `record.at`），每个 hit 记下 `expiry_at`（无到期为 0）与 `expiry_expired`（当时是否已过期）；`precomputedValid` 重新读这些命中 id 的到期行，用当前 `Date.now()` 重算 `expiryAt`/`expiryExpired`，`expiry_at` 或过期状态任一不一致即整条作废。旧记录缺这两个字段按无到期处理：一旦当前出现到期行或跨到已过期，自然判失效，无需升 `FILE_VERSION`。
+- 判据：`tools/probe-precomputed.mjs` 在 F16 前新增 P391 段：先预热 `qA` 三次、第四次命中缓存（P391a）；用 `saveExpiry` 只改 `ID1` 的旁表为过去时间并确认行 `updated_at` 前后相同，下一次问必须不再 `cached` 且真检索一次（P391b/c）；读缓存文件断言重建的 hit 记下 `expiry_at` 与 `expiry_expired:true`（P391d）；再把到期时间设为未来、预热 `qB` 并确认命中缓存（P391e）；临时把 `Date.now` 拨到到期日之后（旁表不动），下一次问必须失效并重查（P391f/g）；段末 `clearExpiry` 清理夹具。修前 `.analysis/p391-precomputed-red.log` EXIT=1、28 passed / 5 failed：P391b/c/d 实得仍 `cached`、`calls=+0`、hit 只有 `{id,updated_at}`，P391f/g 同样仍 `cached`、`calls=+0`，且 `updated_at` 前后完全不变（1797373214381/1797373214381）；修后 `.analysis/p391-precomputed-green2.log` EXIT=0、33 passed / 0 failed。相邻 `probe-expiry` ALL PASS、`probe-fusion` ALL PASS、`probe-arg-shape` 367 passed、`probe-core` 113 PASS / 0 FAIL、`probe-list` 61 passed / 0 failed。
+- 读数：`node tools/check-all.mjs --only=probe-precomputed --update-baselines` 第 1 轮收敛（`.analysis/p391-baseline.log`），`probe-precomputed` 26→33；总 **209 支 / 8,941 条断言**（0.69.0 基线 8,239，+702）。备份、同步与提交在收尾时补记。
+
 ## P390 · 注入现状快照漏传 workspace/dir，过期待办在生产路径照旧出现（2026-12-16）
 - 病：`lib/macro/ambient.js` 的 `createAmbient.text()` 调 `buildAmbient(meow.getDb(workspace, dir), { maxChars, now, hidden: hiddenIds })` 漏传 `workspace`/`dir`；`buildAmbient` 只在 `opts.workspace` 非空时调 `readExpiries({ workspace, dir, ids })`，所以生产注入路径永远得到空 Map，过期待办每轮照旧出现在「还没收尾」。现有 P81a–c 直接调 `buildAmbient(db2, { workspace: ws, dir })`，掩盖了 `createAmbient` 的接线缺口。
 - 改法（[local-patch 2026-12-16 P390]）：`createAmbient.text()` 改为 `buildAmbient(meow.getDb(workspace, dir), { maxChars, now, hidden: hiddenIds, workspace, dir })`，让 `buildAmbient` 能按真实 workspace/dir 读取到期表；`buildAmbient` 直调路径与缓存逻辑不变。

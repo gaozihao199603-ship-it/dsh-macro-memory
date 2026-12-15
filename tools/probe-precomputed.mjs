@@ -235,6 +235,59 @@ async function ask(tool, extra = {}) {
   )
 }
 
+// ── P391 缓存必须随到期状态失效（2026-12-16） ─────────────────────
+// 到期记在 memory_expiry 旁表，不碰七层行的 updated_at；时间自然跨过到期日也不会改库。
+// 只校验行 updated_at 与库写水位，会把过期前/过期的旧排序和旧尾注一直返回到 30 天窗口结束。
+{
+  const E = await import(pathToFileURL(join(root, 'lib', 'macro', 'expiry.js')).href)
+  const tool = toolWith('on')
+  const qA = 'P391 过期状态变化问句'
+  const qB = 'P391 时间跨过到期日问句'
+  const DAY = 24 * 60 * 60 * 1000
+
+  const beforeWarmA = localCalls
+  for (let i = 0; i < 3; i += 1) await ask(tool, { query: qA })
+  const warmA = await ask(tool, { query: qA })
+  check('P391a 预热后第四次命中缓存', warmA.includes('cached') && localCalls === beforeWarmA + 3, `calls=+${localCalls - beforeWarmA}`)
+
+  const updatedBefore = Number(db.findById(ID1)?.row?.updated_at ?? 0)
+  const past = Date.now() - DAY
+  E.saveExpiry({ workspace, dir: meowDir, id: ID1, at: past, hint: 'P391 过期', source: 'explicit' })
+  const updatedAfter = Number(db.findById(ID1)?.row?.updated_at ?? 0)
+  const beforeChange = localCalls
+  const afterChange = await ask(tool, { query: qA })
+  check('P391b 只改到期旁表也会让缓存失效', !afterChange.includes('cached'), afterChange.slice(0, 140))
+  check('P391c 失效后确实重查了一次', localCalls === beforeChange + 1 && updatedBefore === updatedAfter, `calls=+${localCalls - beforeChange} updated=${updatedBefore}/${updatedAfter}`)
+
+  const rawAfter = existsSync(cacheFile) ? readFileSync(cacheFile, 'utf8') : ''
+  let freshA = null
+  try {
+    freshA = Object.values(JSON.parse(rawAfter)?.entries ?? {}).find((one) => one?.q === qA) ?? null
+  } catch {}
+  const hitA = Array.isArray(freshA?.hits) ? freshA.hits.find((one) => one?.id === ID1) ?? null : null
+  check('P391d 重建缓存记下该命中的到期时间与当时状态', Number(hitA?.expiry_at ?? 0) === past && hitA?.expiry_expired === true, JSON.stringify(hitA))
+
+  const future = Date.now() + 2 * DAY
+  E.saveExpiry({ workspace, dir: meowDir, id: ID1, at: future, hint: 'P391 未来', source: 'explicit' })
+  const beforeWarmB = localCalls
+  for (let i = 0; i < 3; i += 1) await ask(tool, { query: qB })
+  const warmB = await ask(tool, { query: qB })
+  check('P391e 未过期状态下预热后命中缓存', warmB.includes('cached') && localCalls === beforeWarmB + 3, `calls=+${localCalls - beforeWarmB}`)
+
+  const realNow = Date.now
+  const beforeCross = localCalls
+  let afterCross = ''
+  try {
+    Date.now = () => future + DAY
+    afterCross = await ask(tool, { query: qB })
+  } finally {
+    Date.now = realNow
+  }
+  check('P391f 时间跨过到期日（旁表没动）缓存也失效', !afterCross.includes('cached'), afterCross.slice(0, 140))
+  check('P391g 跨日失效后确实重查了一次', localCalls === beforeCross + 1, `calls=+${localCalls - beforeCross}`)
+  E.clearExpiry({ workspace, dir: meowDir, id: ID1 })
+}
+
 // ── F16 缓存不跨 agent 泄露 private（2026-12-13 P16） ─────────────────────
 {
   const P = await import(pathToFileURL(join(root, 'lib', 'macro', 'precomputed.js')).href)
