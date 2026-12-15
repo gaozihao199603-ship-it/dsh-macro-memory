@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P317 · 布尔开关的 --no-* 否定写法不在参数白名单（2026-12-15）
+- 病：`bin/macro-memory.mjs` 的 `cliBool`（:736-745）承诺 `--name / --name=false / --no-name` 三种写法，但 `BOOLEAN`（:305-310）与据此生成的 `KNOWN`（:314-324）只登记了 `no-expand`、`no-dedupe`、`no-rrf`、`no-band-keep`、`no-profile`，漏了 `no-pack`、`no-explain`、`no-rewrite`、`no-allow-shrink`、`no-stale`。`parseArgv` 对未登记的长参数直接退 2 报「不认识的参数」，而 `CHANGELOG.md:674` 明确宣传过 `--no-pack`，连报错提示都会反过来建议用没登记的 `--no-name`。
+- 改法（[local-patch 2026-12-15 P317]）：把五个否定名补进 `BOOLEAN`（`KNOWN` 自动包含），并在 HELP 的 `--pack`、`--explain`、`--stale`、`--allow-shrink`、`--rewrite` 行补「（`--no-*` 关）」文案，`probe-cli-surface` S4 要求 KNOWN 每键都在帮助里出现。
+- 判据：`tools/probe-cli-flags.mjs` 25→31（P317a–f）：a/b `search --no-pack/--no-explain` 必须退 0 且不报未知参数；c/d `update --no-rewrite/--no-allow-shrink` 与 e `forget --no-stale` 只要不被判未知即可；f 正对照 `--pack=false` 仍退 0。修前 `.analysis/p317-cli-flags-red.log` 26/31（P317a–e FAIL 全为 code=2、P317f PASS），修后 `.analysis/p317-cli-flags-green.log` 31/31，`probe-cli-surface` 5/5（73 个已知参数、72 个帮助宣传全部对齐）。
+- 读数：`node tools/check-all.mjs --only=probe-cli-flags --update-baselines` 收敛 `probe-cli-flags` 25→31，总 **209 支 / 8,705 条断言**（0.69.0 基线 8,239，+466）。备份、同步与提交在收尾时补记。
+
+
 ## P316 · memory_search 的 project 多项目数组被拒绝（2026-12-15）
 - 病：`lib/macro/defs/search.js` 的 `normalizeFilterArgs` 把 `project: ["圆","方"]` 当成错误直接抛「project 只认一个项目名……要跨项目看就分别查」，但同一段代码对单元素数组按字符串归一，工具 schema 写明「逗号多选」，vendor 的 `projectList`/`projectCovers` 也支持逗号串；调用方按 schema 用数组表达多选反而得到与能力相反的假提示。
 - 改法（[local-patch 2026-12-15 P316]）：在 P117 的多项目分支把数组名字用 `,` 连接成 `next.project`，并写入 `project 给的是数组：按逗号串「…」处理了。`；单元素数组仍保留原文案，非字符串项与空数组守卫不变；类型错误提示里的「只含一个名字的数组」改成「项目名数组」。

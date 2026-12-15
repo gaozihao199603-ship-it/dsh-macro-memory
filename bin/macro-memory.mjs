@@ -109,7 +109,7 @@ search 选项：
   --limit <条数>      graph / bridge 模式的条数
   --hops <跳数>       星图扩散跳数（默认 2）
   --context <0-3>     每条命中带同层前后 N 条（默认 0）
-  --pack              合并同一段对话里相邻的命中
+  --pack              合并同一段对话里相邻的命中（--no-pack 关）
   --as-of <时间>      回溯某一刻（YYYY-MM-DD 或 ISO 时间）
   --min-rel <0-1>     相关度下限（默认 0.30）
   --content-max <字>  每条正文最多多少字；0 = 全文
@@ -121,7 +121,7 @@ search 选项：
   --band-keep         只保留与榜首同档的命中（--no-band-keep 关）
   --dedupe            折叠逐字重复（--no-dedupe 关）
   --rrf               三段召回融合（--no-rrf 关）
-  --explain           附带分项得分
+  --explain           附带分项得分（--no-explain 关）
 
 project 选项：
   --group <组>        只看一组（rules/overview/structure/decisions/quotes/ops/todo）
@@ -143,14 +143,14 @@ update / forget 选项：
   --append <正文>     在末尾补一段（空行分隔）
   --restore <1-3>     退回改之前的某一版（退之前会把现在这版也留底）
   --status <状态>     active / stale / archived
-  --stale             forget 的变体：标「完结」而不是「作废」
+  --stale             forget 的变体：标「完结」而不是「作废」（--no-stale 关）
   --importance <1-4>  改重要性
   --keywords <词,词>  重设关键词（整组覆盖，不是追加）
   --project <项目>    改归属；给空串即清空
   --goal <一句话>     topic 层换目标句
   --expires <提示>    换到期提示；none 清除
-  --allow-shrink      允许改完比原文短三成以上（默认拦，防「改一句」变成「整段删」）
-  --rewrite           改 lesson 时允许整段替换（>120 字默认拦，防把判据一起冲掉）
+  --allow-shrink      允许改完比原文短三成以上（默认拦，防「改一句」变成「整段删」；--no-allow-shrink 关）
+  --rewrite           改 lesson 时允许整段替换（>120 字默认拦，防把判据一起冲掉；--no-rewrite 关）
 
 其他选项：
   --file <路径>       改哪个文件（默认 AGENTS.md；可给多次或逗号分隔）
@@ -304,9 +304,9 @@ function editDistance(a, b) {
 // 于是「命令为空」→ 打帮助退 1，看起来像命令不存在。
 const BOOLEAN = new Set([
   'json', 'no-nebula', 'verbose', 'help', 'version',
-  'allow-shrink', 'rewrite', 'stale',
-  'expand', 'no-expand', 'pack', 'dedupe', 'no-dedupe', 'rrf', 'no-rrf', 'explain',
-  'band-keep', 'no-band-keep', 'no-profile', 'no-links', 'overwrite',
+  'allow-shrink', 'no-allow-shrink', 'rewrite', 'no-rewrite', 'stale', 'no-stale',
+  'expand', 'no-expand', 'pack', 'no-pack', 'dedupe', 'no-dedupe', 'rrf', 'no-rrf',
+  'explain', 'no-explain', 'band-keep', 'no-band-keep', 'no-profile', 'no-links', 'overwrite',
 ])
 // 全部认识的参数（命令共用一张表，不做逐命令白名单：合法参数用错命令只当没用到，
 // 这里只拦「根本不存在」的写法）。没有这张表时 `--stauts stale` 会被静默当成

@@ -146,6 +146,23 @@ try {
     ok('F10 --version 退 0', r.code === 0, `code=${r.code}`)
     ok('F10b 是版本号', /^\d+\.\d+\.\d+/.test(r.text.trim()))
   }
+
+  // 11) cliBool 的否定写法要在 KNOWN 里登记（P317）
+  {
+    const c = sandbox('p317')
+    const r1 = run(c, ['search', '--no-nebula', '--no-pack', 'hello'])
+    ok('P317a --no-pack 不再被判未知参数', r1.code === 0 && !r1.text.includes('不认识的参数'), `code=${r1.code}`)
+    const r2 = run(c, ['search', '--no-nebula', '--no-explain', 'hello'])
+    ok('P317b --no-explain 不再被判未知参数', r2.code === 0 && !r2.text.includes('不认识的参数'), `code=${r2.code}`)
+    const r3 = run(c, ['update', 'p317-no-such', '--no-rewrite', '--append', 'x'])
+    ok('P317c update 认 --no-rewrite（不是未知参数）', !r3.text.includes('不认识的参数'), `code=${r3.code}`)
+    const r4 = run(c, ['update', 'p317-no-such', '--no-allow-shrink', '--append', 'x'])
+    ok('P317d update 认 --no-allow-shrink（不是未知参数）', !r4.text.includes('不认识的参数'), `code=${r4.code}`)
+    const r5 = run(c, ['forget', 'p317-no-such', '--no-stale'])
+    ok('P317e forget 认 --no-stale（不是未知参数）', !r5.text.includes('不认识的参数'), `code=${r5.code}`)
+    const r6 = run(c, ['search', '--no-nebula', '--pack=false', 'hello'])
+    ok('P317f 正对照 --pack=false 仍可用', r6.code === 0 && !r6.text.includes('不认识的参数'), `code=${r6.code}`)
+  }
 } finally {
   for (const d of made) {
     try { rmSync(d, { recursive: true, force: true }) } catch {}
