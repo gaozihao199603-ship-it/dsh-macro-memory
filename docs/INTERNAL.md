@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P384 · 检索过期尾注仍按 12 位截断 id（2026-12-16）
+- 病：`lib/macro/defs/search.js:751-763` 的 `withExpiryFooter` 把 `flags.expiredHits` 里的记忆 id 固定 `.slice(0, 12)` 后再拼进「⏳ 过期提醒」；同 12 位前缀的两条会印成同一个 id，使用者照抄去查会撞歧义。`flags.expiredHits` 在 `:1060-1077` 由 `readExpiries` 的完整 id 生成，检索层 `execute` 里已有 `shorten = shortenerOf(exec, meowDir)`。
+- 改法（[local-patch 2026-12-16 P384]）：构造 `expiredHits` 时为每条算 `short = typeof shorten === 'function' ? shorten(one.id) : String(one.id).slice(0, 8)`，`withExpiryFooter` 改读 `h.short`，缺省回退 8 位而非 12 位。
+- 判据：`tools/probe-expiry.mjs` 在 H 段后新增 P384a/b（84→86）：插入两条同 12 位前缀 fact `0mp384aa-111…` 与 `0mp384aa-111…2` 并设过期，`memory_search`（`dedupe:false`）尾注须含 `0mp384aa-1111` 与 `0mp384aa-1112`、不含 `0mp384aa-111（`；再插入单条 `0mp384cc-…` 过期 fact，尾注须含 `0mp384cc（` 且不含 `0mp384cc-333`。修前 `.analysis/p384-expiry-red2.log` EXIT=1：P384a 实得两条都印成 `0mp384aa-111`，P384b 实得 `0mp384cc-333`；修后 `.analysis/p384-expiry-green.log` ALL PASS（86/86）；相邻 `probe-topic-pages` 49/49、`probe-fusion` ALL PASS、`probe-arg-shape` 367 passed、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-expiry --update-baselines` 收敛（`.analysis/p384-baseline.log`），`probe-expiry` 84→86；总 **209 支 / 8,921 条断言**（0.69.0 基线 8,239，+682）。备份、同步与提交在收尾时补记。
+
 ## P383 · why 拒看 private 的提示仍印 8 位 id（2026-12-16）
 - 病：`lib/macro/why.js` 的 `buildWhy` 在 `visible.length === 0 && found.length > 0` 分支里，拒看提示用 `short(want)`（`String(id).slice(0, 8)`）。用户传完整私密 id 或唯短前缀时，同 8 位前缀若还有公开兄弟条，提示会印成歧义 8 位，照抄去查又撞歧义；与 P381 修的 `memory_read` 同类。
 - 改法（[local-patch 2026-12-16 P383]）：用已建好的 `shortIndex` 对命中行算 `shortenId(shortIndex, one.row.id)`；单条保持原话「这条（<唯短前缀>）是另一个 agent 的 private 记忆…」，多条改说「这个前缀命中 N 条 private 记忆（a、b…），都不给你看」。

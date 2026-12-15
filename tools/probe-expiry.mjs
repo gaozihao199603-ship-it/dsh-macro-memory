@@ -360,6 +360,42 @@ check('F3 过期条仍在榜上', demoted.rows.length === 2 && demoted.rows[1]?.
   engine.close?.()
 }
 
+// ── P384. 检索结果的过期尾注也要用唯短前缀，别截 12 位 ─────────────────────
+{
+  const { createMacroEngine } = await import(pathToFileURL(at('lib', 'core', 'engine.js')).href)
+  const engine384 = await createMacroEngine({ dataDir: join(home, 'p384-data'), homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await engine384.trust(workspace)
+  const exec384 = { cwd: workspace, agentId: 'p384', sessionId: 'sess-p384' }
+  const edb384 = Meow.getDb(workspace, '.dsh-meow')
+  const p384A = `0mp384aa-111${'1'.repeat(29)}`
+  const p384B = `0mp384aa-111${'2'.repeat(29)}`
+  const p384Past = new Date(2026, 10, 1, 23, 59, 59).getTime()
+  edb384.insert({ id: p384A, level: 'fact', content: 'P384 检索过期尾注同前缀测试甲：潮汐测量记录。', project: 'p384', keywords: ['p384expiry', '潮汐测量'], importance: 2, status: 'active' })
+  edb384.insert({ id: p384B, level: 'fact', content: 'P384 检索过期尾注同前缀测试乙：潮汐测量记录。', project: 'p384', keywords: ['p384expiry', '潮汐测量'], importance: 2, status: 'active' })
+  expiry.saveExpiry({ workspace, dir: '.dsh-meow', id: p384A, at: p384Past, source: 'explicit' })
+  expiry.saveExpiry({ workspace, dir: '.dsh-meow', id: p384B, at: p384Past, source: 'explicit' })
+  const res384 = await engine384.call('memory_search', { query: 'p384expiry 潮汐测量记录', project: 'p384', k: 10, expand: false, dedupe: false }, exec384)
+  const text384 = String(res384?.text ?? '')
+  const tail384 = text384.slice(Math.max(0, text384.lastIndexOf('⏳')))
+  check(
+    'P384a 过期尾注列唯短前缀，不把同 12 位前缀的两条印成同一个 id',
+    tail384.includes('0mp384aa-1111') && tail384.includes('0mp384aa-1112') && !tail384.includes('0mp384aa-111（'),
+    tail384.slice(0, 240),
+  )
+  const p384C = `0mp384cc-${'3'.repeat(32)}`
+  edb384.insert({ id: p384C, level: 'fact', content: 'P384 单条过期尾注测试：潮汐测量记录。', project: 'p384', keywords: ['p384expiry', '潮汐测量'], importance: 2, status: 'active' })
+  expiry.saveExpiry({ workspace, dir: '.dsh-meow', id: p384C, at: p384Past, source: 'explicit' })
+  const res384b = await engine384.call('memory_search', { query: 'p384expiry 潮汐测量记录 单条', project: 'p384', k: 10, expand: false, dedupe: false }, exec384)
+  const text384b = String(res384b?.text ?? '')
+  const tail384b = text384b.slice(Math.max(0, text384b.lastIndexOf('⏳')))
+  check(
+    'P384b 单条过期项用最短唯一前缀（8 位），不是固定截 12 位',
+    tail384b.includes('0mp384cc（') && !tail384b.includes('0mp384cc-333'),
+    tail384b.slice(0, 240),
+  )
+  engine384.close?.()
+}
+
 console.log('---')
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILURE(S)`)
 console.log(`临时 DSH_HOME：${home}`)
