@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P333 · 跨工作区同项目桥用整串项目等值比较，漏掉多项目共享的边（2026-12-16）
+- 病：`vendor/dsh-memory-nebula/lib/host/graph.js` 的 `scorePair` 在跨工作区时用 `A.project && A.project === B.project && !isGlobalProject(A.project)` 判定同项目桥。`project="Alpha,Gamma"` 与 `"Alpha"`（或夹带全局标记的 `"Alpha,global"`）实际共享 Alpha，却因整串不相等不连桥，图的边和项目证据都少了；只共享全局标记的（`Alpha,global` 对 `Beta,global`）本来就不该连。
+- 改法（[local-patch 2026-12-16 P333]）：新增 `sharedProjectNames(a, b, isGlobalProject)`，按 `splitProjects` 拆成员、过滤全局标记、按小写比较求共享的真实项目；`scorePair` 在 `A.ws !== B.ws` 时调用它，有共享项目才给 `projW = 0.52`，并把共享项目名（多个用「、」连接）放进 `跨工作区同项目：…` 的理由，不再打印整串 `A.project`。
+- 判据：`tools/probe-nebula.mjs` 141→145（新增 P333a–d：`Alpha,Gamma` 对 `Alpha` 连桥；`Alpha,global` 对 `Alpha` 连桥；`Alpha,global` 对 `Beta,global` 不连；自定义全局 `全齐` 下 `Alpha,全齐` 对 `Alpha` 连桥且纯 `全齐` 不连）。修前 `.analysis/p333-nebula-red.log` 142/145（P333a/b/d 红，P333c 绿）；修后 `.analysis/p333-nebula-green.log` 145/145；相邻 `probe-graph` ALL PASS、`probe-graphfilter` 10/10、`probe-breadcrumb` 93/93、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛基线，总 **209 支 / 8,778 条断言**（0.69.0 基线 8,239，+539）；`node tools/make-vendor-manifest.mjs` 重记 vendor（dsh-memory-nebula@1.11.79 67 文件 / 1537471 B / ff498aa2a1d26c8b；meow-memory 不变）。备份、同步与提交在收尾时补记。
+
+
 ## P332 · 项目范围导出用整串项目等值比较，漏掉共享该项目的多项目记忆（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `exportReport(opts)` 处理 `scope="project:<名字>"` 时，用 `String(n.project || "").toLowerCase() === want` 判断节点是否属于该项目。项目字段允许英文逗号多项目（`Alpha,Gamma`）或夹带全局标记（`Alpha,global`），这些节点属于 Alpha，却会被范围导出漏掉，导出的节点、边与统计都少算。
 - 改法（[local-patch 2026-12-16 P332]）：查询值先 `trim()`，节点归属改为 `splitProjects(n.project, this.isGlobalProject).some((name) => name.toLowerCase() === want)`；项目成员包含查询项目即导出，沿用 P325 注入的 `isGlobalProject`，与星图其它项目口径一致。

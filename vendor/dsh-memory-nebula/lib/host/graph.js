@@ -120,6 +120,17 @@ export function splitProjects(project, isGlobalProject = defaultIsGlobalProject)
   return out
 }
 
+const sharedProjectNames = (a, b, isGlobalProject = defaultIsGlobalProject) => {
+  const right = new Set(
+    splitProjects(b, isGlobalProject)
+      .filter((name) => !isGlobalProject(name))
+      .map((name) => name.toLowerCase()),
+  )
+  return splitProjects(a, isGlobalProject).filter(
+    (name) => !isGlobalProject(name) && right.has(name.toLowerCase()),
+  )
+}
+
 /**
  * cluster 的显示标签：有项目取主项目，没项目用「工作区 · 名称」。
  * 圆圈本身仍是连通分量，不可能因为改标签就把成员拆开；这里只保证不再把
@@ -795,6 +806,7 @@ export function* buildGraphSteps(input) {
     let kwW = 0
     let entW = 0
     let projW = 0
+    let projName = ''
     let semW = 0
     let hebW = 0
     let semInter = 0
@@ -833,8 +845,12 @@ export function* buildGraphSteps(input) {
     }
 
     // 3) 同项目（只在跨工作区时当桥用；同库同项目不连，否则一团糊）
-    if (A.project && A.project === B.project && !isGlobalProject(A.project) && A.ws !== B.ws) {
-      projW = 0.52
+    if (A.ws !== B.ws) {
+      const shared = sharedProjectNames(A.project, B.project, isGlobalProject)
+      if (shared.length > 0) {
+        projW = 0.52
+        projName = shared.join('、')
+      }
     }
 
     // 4) 语义相似：稀有词签名的「重叠系数」（交集权重 / 较小一侧权重）
@@ -917,7 +933,7 @@ export function* buildGraphSteps(input) {
     }
     if (projW > 0) {
       parts.project = projW
-      why.push('跨工作区同项目：' + A.project)
+      why.push('跨工作区同项目：' + projName)
     }
     if (semW > 0) {
       parts.semantic = semW

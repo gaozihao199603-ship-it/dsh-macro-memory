@@ -878,6 +878,57 @@ check(
   )
 }
 
+// ── 4.10 跨工作区同项目桥按项目成员判断（P333）─────────────────────────────
+{
+  const { buildGraph } = await import('../vendor/dsh-memory-nebula/lib/host/graph.js')
+  const node = (id, project, ws, wsTitle, keywords) => ({
+    id, uid: id, ws, wsTitle, level: 'fact', title: id, label: id,
+    content: `P333 独立正文 ${id}`, project, importance: 2, createdAt: 1, updatedAt: 1, keywords,
+  })
+  const projectWhys = (g) => g.edges.flatMap((e) => e.why || []).filter((w) => w.includes('跨工作区同项目'))
+  const pair = (a, b, extra = {}) => buildGraph({
+    now: 1, ...extra,
+    nodes: [
+      node('x1', a.project, '/ws/p333a', 'A 区', ['p333shared']),
+      node('x2', b.project, '/ws/p333b', 'B 区', ['p333shared']),
+    ],
+  })
+  const mixed = pair({ project: 'Alpha,Gamma' }, { project: 'Alpha' })
+  check(
+    'P333a 多项目字段共享任一真实项目即连项目桥，理由写共享项目名',
+    projectWhys(mixed).includes('跨工作区同项目：Alpha'),
+    `why=${JSON.stringify(projectWhys(mixed))}`,
+  )
+  const mixedGlobal = pair({ project: 'Alpha,global' }, { project: 'Alpha' })
+  check(
+    'P333b 夹带全局标记的多项目条目仍按真实项目连桥',
+    projectWhys(mixedGlobal).includes('跨工作区同项目：Alpha'),
+    `why=${JSON.stringify(projectWhys(mixedGlobal))}`,
+  )
+  const globalOnly = pair({ project: 'Alpha,global' }, { project: 'Beta,global' })
+  check(
+    'P333c 阴性对照：只共享全局标记不连项目桥',
+    projectWhys(globalOnly).length === 0,
+    `why=${JSON.stringify(projectWhys(globalOnly))}`,
+  )
+  const customGlobal = (v) => typeof v === 'string' && v.trim() === '全齐'
+  const custom = buildGraph({
+    now: 1, isGlobalProject: customGlobal,
+    nodes: [
+      node('c1', 'Alpha,全齐', '/ws/p333a', 'A 区', ['p333shared']),
+      node('c2', 'Alpha', '/ws/p333b', 'B 区', ['p333shared']),
+      node('c3', '全齐', '/ws/p333c', 'C 区', ['p333shared']),
+      node('c4', '全齐', '/ws/p333d', 'D 区', ['p333shared']),
+    ],
+  })
+  const customWhys = projectWhys(custom)
+  check(
+    'P333d 自定义全局标记下真实项目仍连桥，纯全局不连桥',
+    customWhys.includes('跨工作区同项目：Alpha') && !customWhys.some((w) => w.includes('全齐')),
+    `why=${JSON.stringify(customWhys)}`,
+  )
+}
+
 // ── 5. 阴性对照：判据不是纸做的 ────────────────────────────────────────────
 // 在内存里把源码改一处，断言那一条判据真的会红；磁盘上的文件一个字节都不动。
 const forceJudge = (s) => {
