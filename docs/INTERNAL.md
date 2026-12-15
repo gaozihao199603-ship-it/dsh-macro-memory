@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P298 · 坏 expires_hint 保留旧到期行却不说（2026-12-15）
+- 病：`lib/macro/expiry.js` 的 `expiryAfterWrite` 在显式 `expires_hint` 认不出日期时直接返回「这条照常写入了，但没有记到期时间」，没有读取旁表里可能已有的旧到期行；旧行原样保留，读侧继续按旧日期提醒，回执却让人以为没有到期时间。
+- 改法（[local-patch 2026-12-15 P298]）：`got === null` 分支先 `readExpiry`；`hint !== ''` 且旧行存在时追加「旧到期提醒（YYYY-MM-DD）仍在、仍会生效；要清掉就传 expires_hint:"none"」；无旧行与非显式清旧行路径保持原文。
+- 判据：`tools/probe-expiry.mjs` 在 D7c 后新增 P298a–d（75→79）：a 坏 hint + 旧行回执含「旧到期提醒（2026-12-31）」「仍会生效」「expires_hint:"none"」；b 旧行 at 不被篡改；c 无旧行时不多嘴；d `expires_hint:"none"` 正对照仍能清除。修前 1 FAILURE（a 红、b–d 绿），修后 79/79；撤 `expiry.js` 修复红证 `.analysis/p298-expiry-red.log` 1 红。总 **209 支 / 8,641 条断言**。
+
+
 ## P296 · 巩固功能的关键词被静默截短或拼成一个词（2026-12-15）
 - 病：`lib/macro/defs/remember.js` 的 `consolidateNote` 用 `[...kwOf(keywords)].slice(0, 6).join('、')` 生成建议调用的 `keywords: ['a、b、c']`，把多个关键词拼成一个字符串且从第 7 个起直接消失；`consolidateSummary` 首行也只取前 6 个 join、不说还有多少；`consolidateAfterWrite` 自动落摘要时传 `[...kwOf(keywords)].slice(0, 8)`，vendor 明明允许 24 个且会在 `value.dropped` 报告丢参，融合层却把 >8 个的关键词和 dropped 都静默吞掉。
 - 改法（[local-patch 2026-12-15 P296]）：新增 `keywordPreviewOf(words, limit = 6)`（超过时拼 `前 6 个 等 N 个`）与 `keywordCallList(words)`（逐词转义并加单引号，`,` 连接）；`consolidateSummary` 首行用预览助手；`consolidateNote` 的建议调用改为 `keywords: ['kw1', 'kw2', ...]` 全部列出；`consolidateAfterWrite` 传全部 `[...kwOf(keywords)]`，读取 `wrote.value.dropped` 并在回执末尾加「摘要落库时这些参数没完全生效：…」。

@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.4 KB |
 | `lib/core` | 18 | 178.3 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1189.7 KB |
+| `lib/macro` | 60 | 1189.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -66,7 +66,7 @@
 | `lib/macro/cost.js` | 10.1 | `recordCall:54` `costScope:103` `readCost:135` `costReport:230` `withCost:235` |
 | `lib/macro/dreamledger.js` | 83.2 | `workspaceOfExec:20` `supersedeCommandOf:742` `readDreamPanel:1225` |
 | `lib/macro/evidence.js` | 4.3 | `evidenceOn:17` `degreesOf:25` `degreeFor:48` `fetchDegrees:71` |
-| `lib/macro/expiry.js` | 16.3 | `expiryOn:23` `parseExpiryHint:140` `inferExpiry:201` `expiryOf:220` `expiryClockOf:233` `expiryStateOf:250` `expiryDateOf:264` `expiryNote:275` `saveExpiry:302` `clearExpiry:320` `readExpiry:335` `readExpiries:382` `expiryNoteFor:406` `expiryAfterWrite:414` |
+| `lib/macro/expiry.js` | 16.5 | `expiryOn:23` `parseExpiryHint:140` `inferExpiry:201` `expiryOf:220` `expiryClockOf:233` `expiryStateOf:250` `expiryDateOf:264` `expiryNote:275` `saveExpiry:302` `clearExpiry:320` `readExpiry:335` `readExpiries:382` `expiryNoteFor:406` `expiryAfterWrite:414` |
 | `lib/macro/facade.js` | 4.2 | `createFacade:15` `wrapPlugin:127` |
 | `lib/macro/fakesites.js` | 4.9 | `EMPTY_DB_WAL_BYTES:15` `judgeEmptyDb:22` `judgeVersionDrift:45` `judgeConfigStale:65` `judgeMcpWorkspace:85` |
 | `lib/macro/fusion.js` | 10.1 | `RRF_K:10` `graphNodesOf:29` `uidOf:65` `fuseRanked:85` `routeOf:156` `fusedText:173` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 851.6 |
+| `docs/CHANGELOG.md` | 852.0 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 261.5 |
+| `docs/EVAL-CLAIMS.md` | 262.0 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2278.1 |
+| `docs/INTERNAL.md` | 2279.2 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

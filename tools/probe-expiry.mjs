@@ -187,6 +187,22 @@ check('D7b 本来没有到期行时不多嘴', keepNote === '', JSON.stringify(k
 const badHint = expiry.expiryAfterWrite({ workspace: ws, dir, id: 'exp-none', content: '随便写点什么', explicit: '不是日期', at: base })
 check('D7c 显式提示认不出时照旧明说', badHint.includes('没认出日期'), badHint)
 
+// [local-patch 2026-12-15 P298] 显式 expires_hint 认不出时旧到期行还在，
+// 回执以前只说「没有记到期时间」，读起来像旧提醒也没了。
+expiry.saveExpiry({ workspace: ws, dir, id: 'exp-old-keep', at: dayEnd(2026, 12, 31), hint: '2026-12-31', source: 'explicit' })
+const p298aNote = expiry.expiryAfterWrite({ workspace: ws, dir, id: 'exp-old-keep', content: '没有日期的新正文', explicit: '不是日期', at: base })
+const p298aGot = expiry.readExpiry({ workspace: ws, dir, id: 'exp-old-keep' })
+check('P298a 坏 expires_hint 要说明旧到期提醒还在并标出日期',
+  p298aNote.includes('没认出日期') && p298aNote.includes('旧到期提醒（2026-12-31）') &&
+    p298aNote.includes('仍会生效') && p298aNote.includes('expires_hint:"none"'),
+  p298aNote)
+check('P298b 坏 expires_hint 不篡改旧到期行', p298aGot.expiry?.at === dayEnd(2026, 12, 31), JSON.stringify(p298aGot))
+check('P298c 本来没有旧行时不许多嘴', !badHint.includes('旧到期提醒'), badHint)
+const p298dNote = expiry.expiryAfterWrite({ workspace: ws, dir, id: 'exp-old-keep', content: '没有日期的新正文', explicit: 'none', at: base })
+check('P298d expires_hint:"none" 仍能清掉旧行（正对照）',
+  p298dNote.includes('已清除') && expiry.readExpiry({ workspace: ws, dir, id: 'exp-old-keep' }).missing === 'not-found',
+  p298dNote)
+
 // ── E. 端到端写入/读侧 ────────────────────────────────────────────────────────
 const exec = { agent: { session: { header: { cwd: workspace, id: 'sess-expiry' } } } }
 const run = (name, args) => tools.get(name).execute(args, exec)
