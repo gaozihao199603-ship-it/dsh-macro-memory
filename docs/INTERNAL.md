@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P290 · 主题页导航拿印出来的 12 条冒充全量成员（2026-12-15）
+- 病：`lib/macro/topicpages.js` 的 `pageOf` 把全部成员存进 `page.all`，只把前 12 条放进 `page.members`（注释写明「全量成员留着（导航命中统计要用完整的）」）；但 `topicNavOf` 过滤 `p.members`，标题还用 `p.members.length`。命中只落在后 18 条时直接返回空串，命中前 12 条时把 30 条页面写成「12 条」。
+- 改法（[local-patch 2026-12-15 P290]）：`topicNavOf` 新增 `allMembersOf(p)`（优先 `p.all`，否则回退 `p.members`），命中数按全量成员统计，标题总数用 `page.total`（无 finite total 才回退成员数）。膨胀比、打印条数与其它导航行为不变。
+- 判据：`tools/probe-topic-pages.mjs` 在 P6f 后新增 P290a–d（40→44）：a 命中第 30 条（未印出来）导航仍有该页；b 标题报「（30 条，本次命中 1 条）」且不报 12 条；c 用唯一 9 位短前缀同样识别；d 同时命中第 1 与第 30 条计数为 2。修后 44/44；撤掉修复 40/44（P290a–d 全红）。总 **209 支 / 8,611 条断言**。
+
+
 ## P289 · 会话账面板把前 5 组/前 3 条失败明细冒充全部（2026-12-15）
 - 病：`lib/macro/reclaim.js` 的 `reclaimText(plan,{applied})` 将 `plan.groups` 排序后只列前 5 组，不报总组数；`applied.errors` 只列前 3 条，不说明还有几条。`memory_admin({action:"snapshot"})` 会走到这段文本，7 个前缀分组或 5 条失败时就少看了。
 - 改法（[local-patch 2026-12-15 P289]）：`reclaimText` 先算 `groupEntries`，超过 5 组追加「…还有 N 组没列（共 M 组）」；`applied.errors` 超过 3 条追加「…还有 N 个没列（共 M 个）」。不超过 5 组 / 3 条时正文逐字不变。

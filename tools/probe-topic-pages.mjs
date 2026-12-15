@@ -123,6 +123,22 @@ check('P6d 短前缀也认（回执里印的就是短 id）', T.topicNavOf(built
 check('P6e 太短的串不认（认错比不认更糟）', T.topicNavOf(built.pages, [page.members[0].id.slice(0, 4)]) === '')
 check('P6f 导航段不改页本身（纯函数）', T.topicNavOf(built.pages, hitIds) === nav && built.pages.length === 1)
 
+// ── [local-patch 2026-12-15 P290] 命中统计按全量成员，标题报真实总数 ─────
+// page.members 只印前 12 条；第 13–30 条只在 page.all 里。检索命中它们时，
+// 导航不能丢，而且「（N 条）」必须是 30 而不是印出来的 12。
+const lateId = page.all[page.all.length - 1].id
+const navLate = T.topicNavOf(built.pages, [lateId])
+check('P290a 命中没印出来的第 30 条，主题页导航仍出现', navLate !== '' && navLate.includes(page.title), navLate.split('\n')[0])
+check(
+  'P290b 主题页总数用真实 30 条，不是印出来的 12 条',
+  navLate.includes('（30 条，本次命中 1 条）') && !navLate.includes('（12 条'),
+  navLate.split('\n')[1] ?? '',
+)
+const navLateShort = T.topicNavOf(built.pages, [lateId.slice(0, 9)])
+check('P290c 用短前缀命中第 30 条也认得', navLateShort.includes('（30 条，本次命中 1 条）'), navLateShort.split('\n')[1] ?? '')
+const navBoth = T.topicNavOf(built.pages, [page.members[0].id, lateId])
+check('P290d 同时命中第 1 条与第 30 条，计数为 2', navBoth.includes('（30 条，本次命中 2 条）'), navBoth.split('\n')[1] ?? '')
+
 // ── P7 接线：search.js 真的调了它、开关真的注册了 ─────────────────────
 const searchSrc = readFileSync(join(root, 'lib', 'macro', 'defs', 'search.js'), 'utf8')
 check('P7a search.js 引入了 topicpages', /from '\.\.\/topicpages\.js'/.test(searchSrc))
