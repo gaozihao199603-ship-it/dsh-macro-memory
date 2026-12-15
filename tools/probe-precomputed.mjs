@@ -71,10 +71,10 @@ const flow = {
   },
 }
 
-function toolWith(precomputed) {
+function toolWith(precomputed, extra = {}) {
   return createSearch({
     flow,
-    config: { precomputed },
+    config: { precomputed, ...extra },
     meowDir: () => meowDir,
     rerankState: () => null,
     denseState: () => null,
@@ -286,6 +286,36 @@ async function ask(tool, extra = {}) {
   check('P391f 时间跨过到期日（旁表没动）缓存也失效', !afterCross.includes('cached'), afterCross.slice(0, 140))
   check('P391g 跨日失效后确实重查了一次', localCalls === beforeCross + 1, `calls=+${localCalls - beforeCross}`)
   E.clearExpiry({ workspace, dir: meowDir, id: ID1 })
+}
+
+// ── P393 预计算缓存键必须随检索配置分开（2026-12-16） ──────────────
+// 同一问句在不同配置（multiQuery / expiry / topicPages / evidenceCount）下
+// 回执正文本来不同；键里没有配置，就会把旧配置的正文与过期尾注当成新配置的答案。
+{
+  const P393 = await import(pathToFileURL(join(root, 'lib', 'macro', 'precomputed.js')).href)
+  const E393 = await import(pathToFileURL(join(root, 'lib', 'macro', 'expiry.js')).href)
+  const q393 = { query: 'P393 配置切换问句', expand: false }
+  const cfg = (extra) => ({ precomputed: 'on', ...extra })
+  const k393 = (extra) => P393.precomputedKey(q393, workspace, '', cfg(extra)).key
+  check('P393a 键区分 multiQuery 配置', k393({ multiQuery: 'conservative' }) !== k393({ multiQuery: 'off' }))
+  check('P393b 键区分 expiry 配置', k393({ expiry: true }) !== k393({ expiry: false }))
+  check('P393c 键区分 topicPages 配置', k393({ topicPages: 'on' }) !== k393({ topicPages: 'off' }))
+  check('P393d 键区分 evidenceCount 配置', k393({ evidenceCount: true }) !== k393({ evidenceCount: false }))
+  check('P393e 同配置键稳定', k393({ expiry: true, multiQuery: 'conservative' }) === k393({ expiry: true, multiQuery: 'conservative' }))
+
+  E393.saveExpiry({ workspace, dir: meowDir, id: ID1, at: Date.now() - 86400000, hint: 'P393 过期', source: 'explicit' })
+  const tool393Off = toolWith('on', { expiry: false })
+  const flowBefore = localCalls
+  for (let i = 0; i < 3; i += 1) await ask(tool393Off, { query: 'P393 配置切换端到端' })
+  const cachedOff = await ask(tool393Off, { query: 'P393 配置切换端到端' })
+  check('P393f expiry=false 预热三次后命中缓存', cachedOff.includes('cached') && localCalls === flowBefore + 3, `calls=+${localCalls - flowBefore}`)
+
+  const tool393On = toolWith('on', { expiry: true })
+  const flowBeforeOn = localCalls
+  const gotOn = await ask(tool393On, { query: 'P393 配置切换端到端' })
+  check('P393g 切到 expiry=true 后不复用旧配置缓存', !gotOn.includes('cached'), gotOn.slice(0, 160))
+  check('P393h 切到 expiry=true 后真查并带过期提醒', localCalls === flowBeforeOn + 1 && gotOn.includes('⏳ 过期提醒'), `calls=+${localCalls - flowBeforeOn} body=${gotOn.slice(0, 200)}`)
+  E393.clearExpiry({ workspace, dir: meowDir, id: ID1 })
 }
 
 // ── F16 缓存不跨 agent 泄露 private（2026-12-13 P16） ─────────────────────
