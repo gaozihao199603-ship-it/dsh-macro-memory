@@ -92,8 +92,9 @@ function pruneEngineDirs(current) {
 }
 
 export class LiveEngine {
-  constructor({ onLog } = {}) {
+  constructor({ onLog, isGlobalProject } = {}) {
     this.onLog = onLog || (() => {})
+    this.isGlobalProject = typeof isGlobalProject === 'function' ? isGlobalProject : null
     this.instance = null
     this.stamp = 0
     this.loading = null
@@ -149,7 +150,7 @@ export class LiveEngine {
     }
     pruneEngineDirs(String(stamp))
     const mod = await import(pathToFileURL(join(dir, 'nebula.js')).href)
-    const next = new mod.Nebula()
+    const next = new mod.Nebula({ isGlobalProject: this.isGlobalProject })
     await next.refresh()
     const prev = this.instance
     this.instance = next

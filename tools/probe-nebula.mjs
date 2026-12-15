@@ -679,6 +679,102 @@ check(
   )
 }
 
+// ── 4.7 全局项目识别：自定义 promptLang 标签与 global 都要生效（P325）──────
+{
+  const graphMod = await import('../vendor/dsh-memory-nebula/lib/host/graph.js')
+  const { buildGraph } = graphMod
+  const customGlobal = (v) => typeof v === 'string' && v.trim().toLowerCase() === '全齐'
+  const node = (id, project, ws = '/ws/p325', wsTitle = 'P325 探针区', keywords = []) => ({
+    id, uid: id, ws, wsTitle, level: 'fact', title: id, label: id,
+    content: `P325 独立正文 ${id}`, project, importance: 2, createdAt: 1, updatedAt: 1, keywords,
+  })
+
+  const primary = buildGraph({
+    now: 1,
+    isGlobalProject: customGlobal,
+    nodes: [
+      node('g1', '全齐,alpha'),
+      node('g2', '全齐'),
+      node('g3', '全齐'),
+      node('g4', '全齐'),
+    ],
+  })
+  const primaryById = new Map(primary.nodes.map((n) => [n.id, n]))
+  check(
+    'P325a 自定义全局标签不压具体项目，单项目全局仍保留',
+    primaryById.get('g1')?.projectPrimary === 'alpha' && primaryById.get('g4')?.projectPrimary === '全齐',
+    `g1=${primaryById.get('g1')?.projectPrimary} g4=${primaryById.get('g4')?.projectPrimary}`,
+  )
+
+  const globalBridge = buildGraph({
+    now: 1,
+    isGlobalProject: customGlobal,
+    nodes: [
+      node('cg1', '全齐', '/ws/p325a', 'A 区', ['p325global']),
+      node('cg2', '全齐', '/ws/p325b', 'B 区', ['p325global']),
+    ],
+  })
+  const hasProjectWhy = (g) => g.edges.some((e) => (e.why || []).some((w) => w.includes('跨工作区同项目')))
+  const controlBridge = buildGraph({
+    now: 1,
+    nodes: [
+      node('cb1', 'beta', '/ws/p325a', 'A 区', ['p325control']),
+      node('cb2', 'beta', '/ws/p325b', 'B 区', ['p325control']),
+    ],
+  })
+  check(
+    'P325b 自定义全局跨工作区不当项目桥，普通项目仍当桥',
+    !hasProjectWhy(globalBridge) && hasProjectWhy(controlBridge),
+    `global=${globalBridge.edges.length} control=${controlBridge.edges.length}`,
+  )
+
+  const defaultGlobal = buildGraph({
+    now: 1,
+    nodes: [
+      node('dg1', 'global', '/ws/p325a', 'A 区', ['p325global2']),
+      node('dg2', 'global', '/ws/p325b', 'B 区', ['p325global2']),
+      node('lg1', 'global,Gamma'),
+      node('lg2', 'global'),
+      node('lg3', 'global'),
+    ],
+  })
+  const defaultById = new Map(defaultGlobal.nodes.map((n) => [n.id, n]))
+  check(
+    'P325c 默认 global 全局别名同样不连项目桥、不压具体项目',
+    !hasProjectWhy(defaultGlobal) && defaultById.get('lg1')?.projectPrimary === 'Gamma',
+    `bridge=${hasProjectWhy(defaultGlobal)} lg1=${defaultById.get('lg1')?.projectPrimary}`,
+  )
+
+  const { Nebula } = await import('../vendor/dsh-memory-nebula/lib/host/nebula.js')
+  const nb = new Nebula({ isGlobalProject: customGlobal })
+  const sig = 'p325-probe'
+  nb.signature = sig
+  nb.nodes = [
+    { ...node('n1', '全齐', '/ws/p325', '甲区'), content: 'P325 口供：以这条为准。', status: 'active', subcategory: null },
+    { ...node('n2', '全齐', '/ws/p325', '甲区'), content: 'P325 另一条。', status: 'active', subcategory: null },
+  ]
+  nb.graph = { nodes: nb.nodes.map((n) => ({ id: n.id, degree: 0 })), edges: [] }
+  nb._hygiene = { sig, value: { total: 0, counts: {}, items: {} } }
+  nb._cards = null
+  nb._truth = null
+  const card = nb.cards().cards[0]
+  const truth = nb.truthSources()
+  check(
+    'P325d 卡片项目不含自定义全局标签，单一真源归到工作区名',
+    card && card.projects.length === 0 && truth.groups.some((g) => g.project === '甲区') && !truth.groups.some((g) => g.project === '全齐'),
+    `projects=${JSON.stringify(card?.projects)} truth=${JSON.stringify(truth.groups.map((g) => g.project))}`,
+  )
+
+  const nebulaIndexSrc = norm(readFileSync(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'index.js'), 'utf8'))
+  const nebulaLiveSrc = norm(readFileSync(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'host', 'live.js'), 'utf8'))
+  const wired =
+    /import\s*\{[^}]*isGlobalProject[^}]*\}\s*from\s*['"]\.\.\/\.\.\/meow-memory\/lib\/index\.js['"]/.test(nebulaIndexSrc) &&
+    /new LiveEngine\(\{[^}]*isGlobalProject/s.test(nebulaIndexSrc) &&
+    /constructor\(\{[^}]*isGlobalProject/s.test(nebulaLiveSrc) &&
+    /new mod\.Nebula\(\{\s*isGlobalProject/s.test(nebulaLiveSrc)
+  check('P325e isGlobalProject 从非热入口注入并传进热载 Nebula', wired, '')
+}
+
 // ── 5. 阴性对照：判据不是纸做的 ────────────────────────────────────────────
 // 在内存里把源码改一处，断言那一条判据真的会红；磁盘上的文件一个字节都不动。
 const forceJudge = (s) => {

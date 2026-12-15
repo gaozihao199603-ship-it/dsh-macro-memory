@@ -68,9 +68,25 @@ const PROJECT_ORDER = [
   'dsh-workflow-canvas',
 ]
 const PROJECT_RANK = new Map(PROJECT_ORDER.map((name, i) => [name.toLowerCase(), i]))
-const projectRank = (name) => {
+/** 默认全局项目口径：与 meow 的 `isGlobalProject` 保持一致（`全局` / `global`）。 */
+export function defaultIsGlobalProject(value) {
+  if (typeof value !== 'string') return false
+  const low = value.trim().toLowerCase()
+  return low === '全局' || low === 'global'
+}
+const globalProjectTester = (custom) => {
+  if (typeof custom !== 'function') return defaultIsGlobalProject
+  return (value) => {
+    try {
+      return Boolean(custom(value))
+    } catch {
+      return defaultIsGlobalProject(value)
+    }
+  }
+}
+const projectRank = (name, isGlobalProject = defaultIsGlobalProject) => {
   const low = String(name || '').toLowerCase()
-  if (low === '全局') return 1000
+  if (isGlobalProject(String(name || ''))) return 1000
   return PROJECT_RANK.has(low) ? PROJECT_RANK.get(low) : 500
 }
 
@@ -85,7 +101,7 @@ export function canonicalProjectName(name) {
 }
 
 /** 拆 project 串 → 去重 → 固定顺序；用于显示，不写回记忆库。 */
-export function splitProjects(project) {
+export function splitProjects(project, isGlobalProject = defaultIsGlobalProject) {
   const raw = String(project || '')
     .split(',')
     .map((part) => part.trim())
@@ -100,7 +116,7 @@ export function splitProjects(project) {
       out.push(name)
     }
   }
-  out.sort((a, b) => projectRank(a) - projectRank(b) || a.localeCompare(b))
+  out.sort((a, b) => projectRank(a, isGlobalProject) - projectRank(b, isGlobalProject) || a.localeCompare(b))
   return out
 }
 
@@ -109,8 +125,8 @@ export function splitProjects(project) {
  * 圆圈本身仍是连通分量，不可能因为改标签就把成员拆开；这里只保证不再把
  * 旧项目名 / 复合 project 串当成一个项目名画在圆圈上。
  */
-export function clusterProjectLabel(project, wsTitle) {
-  const projects = splitProjects(project)
+export function clusterProjectLabel(project, wsTitle, isGlobalProject = defaultIsGlobalProject) {
+  const projects = splitProjects(project, isGlobalProject)
   if (projects.length) return projects[0]
   const ws = String(wsTitle || '').trim()
   return ws ? `工作区 · ${ws}` : '未归属'
@@ -282,6 +298,8 @@ export function topRareTokens(tokens, weightOf, top = 26) {
 }
 
 export function* buildGraphSteps(input) {
+  // 全局项目标签由宿主传入：meow 的自定义 promptLang 可以把 project.global 换成别的词。
+  const isGlobalProject = globalProjectTester(input.isGlobalProject)
   // 时间会影响热度（heat）与取样顺序，于是同一份库连跑两次边数可能差几条。
   // 允许调用方冻结它：测试与等价性比对需要「同一把尺子」，默认仍是当下。
   const now = Number.isFinite(input.now) ? input.now : Date.now()
@@ -815,7 +833,7 @@ export function* buildGraphSteps(input) {
     }
 
     // 3) 同项目（只在跨工作区时当桥用；同库同项目不连，否则一团糊）
-    if (A.project && A.project === B.project && A.project !== '全局' && A.ws !== B.ws) {
+    if (A.project && A.project === B.project && !isGlobalProject(A.project) && A.ws !== B.ws) {
       projW = 0.52
     }
 
@@ -1202,7 +1220,7 @@ export function* buildGraphSteps(input) {
     for (const node of nodes) {
       if (node.kind === 'source' || node.level === 'source') continue
       const wsKey = String(node.ws || '')
-      for (const name of splitProjects(node.project)) {
+      for (const name of splitProjects(node.project, isGlobalProject)) {
         const key = wsKey + '\u0000' + name.toLowerCase()
         projectCounts.set(key, (projectCounts.get(key) || 0) + 1)
       }
@@ -1212,7 +1230,7 @@ export function* buildGraphSteps(input) {
         primaryByNode.set(node.i, '')
         continue
       }
-      const names = splitProjects(node.project)
+      const names = splitProjects(node.project, isGlobalProject)
       if (!names.length) {
         primaryByNode.set(node.i, '')
         continue
@@ -1221,7 +1239,7 @@ export function* buildGraphSteps(input) {
       let best = names[0]
       let bestCount = -1
       for (const name of names) {
-        if (name === '全局' && names.length > 1) continue
+        if (isGlobalProject(name) && names.length > 1) continue
         const count = projectCounts.get(wsKey + '\u0000' + name.toLowerCase()) || 0
         if (count > bestCount) {
           best = name
@@ -1245,7 +1263,7 @@ export function* buildGraphSteps(input) {
     const projectCount = new Map()
     for (const i of members) {
       // 圆圈只显示主项目；复合 project 串的其余成员仍在节点字段里保留。
-      const p = primaryByNode.get(i) || clusterProjectLabel(nodes[i].project, nodes[i].wsTitle)
+      const p = primaryByNode.get(i) || clusterProjectLabel(nodes[i].project, nodes[i].wsTitle, isGlobalProject)
       projectCount.set(p, (projectCount.get(p) || 0) + 1)
       if (budgetSpent(1023)) {
         sliceAt = Date.now()

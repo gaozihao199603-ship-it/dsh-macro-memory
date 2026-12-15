@@ -16,7 +16,7 @@ import { crumb, crumbSpan } from './crumb.js'
 import { cacheDir, cacheEnabled, implFingerprint, loadGraphCache, loadNewestGraphCache, saveGraphCache, sourceSetKey } from './graphcache.js'
 import { discoverSources, scanAllAsync, probeAll, adapterCatalog } from './adapters/index.js'
 import { appendIngest, describeSkips } from './adapters/ingest.js'
-import { buildGraphAsync, findNode, auditHygiene, auditHygieneAsync, contentKeyOf, heatOf } from './graph.js'
+import { buildGraphAsync, findNode, auditHygiene, auditHygieneAsync, contentKeyOf, heatOf, defaultIsGlobalProject } from './graph.js'
 import { readSessionLedgers as meowSessionLedgers } from './adapters/meow.js'
 import { recall, recallAsync, resolveIds, ensureTokenCacheAsync } from './recall.js'
 import { bridge as bridgeFn } from './bridge.js'
@@ -262,6 +262,15 @@ export function coreSegmentDiff(now, seen) {
 export class Nebula extends EventEmitter {
   constructor(options = {}) {
     super()
+    const customGlobal = options.isGlobalProject
+    this.isGlobalProject = (value) => {
+      if (typeof customGlobal !== 'function') return defaultIsGlobalProject(value)
+      try {
+        return Boolean(customGlobal(value))
+      } catch {
+        return defaultIsGlobalProject(value)
+      }
+    }
     // 两个调用方各用一套名字：宿主用 logger，独立引擎 CLI 用 log；roots 同理。
     // 以前只认 logger/extraRoots，`node lib/standalone.mjs --root D:/x` 的根目录被静默忽略。
     this.logger = options.logger || (typeof options.log === 'function' ? { info: options.log } : null)
@@ -894,6 +903,7 @@ export class Nebula extends EventEmitter {
         mutes,
         tree,
         inventory: this.inventory,
+        isGlobalProject: this.isGlobalProject,
         // [0.32.4] 上一轮的「已分词节点」交给这一轮复用；没动过的记忆不再重新分词。
         // 它不进任何结构判断，只是省一次纯 CPU 的解析。
         prev: this._prepared || null,
@@ -2396,7 +2406,7 @@ export class Nebula extends EventEmitter {
       const levels = {}
       for (const n of list) levels[n.level] = (levels[n.level] || 0) + 1
       const sessions = new Set(list.map((n) => n.sessionId).filter(Boolean)).size
-      const projects = [...new Set(list.map((n) => n.project).filter((p) => p && p !== '全局'))].slice(0, 4)
+      const projects = [...new Set(list.map((n) => n.project).filter((p) => p && !this.isGlobalProject(p)))].slice(0, 4)
       const recent = list
         .slice()
         .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
@@ -2609,7 +2619,7 @@ export class Nebula extends EventEmitter {
     for (const n of this.nodes) {
       if (n.level === 'source') continue
       if (!RE.test(n.content || '')) continue
-      const key = n.project && n.project !== '全局' ? n.project : n.wsTitle || n.ws
+      const key = n.project && !this.isGlobalProject(n.project) ? n.project : n.wsTitle || n.ws
       let arr = byProject.get(key)
       if (!arr) byProject.set(key, (arr = []))
       arr.push({ id: n.id, label: clip(n.title || n.label, 56), ws: n.wsTitle, level: n.level, importance: n.importance })

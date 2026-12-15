@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P325 · 星图宿主只认字面「全局」，不认 global 与自定义全局标签（2026-12-15）
+- 病：`vendor/dsh-memory-nebula/lib/host/graph.js` 的 `projectRank`、`primaryByNode` 与跨工作区项目桥只判断 `name === '全局'`，`nebula.js` 的卡片项目列表与单一真源分组也写死 `!== '全局'`；`graph.js` 的默认口径不认 meow 的 `global` 别名，也没有入口接收 promptLang 自定义 `project.global` 标签。把标记设为「全齐」或直接用 `global` 时，全局项目会被当具体项目：压过复合项目里的真实项目、跨工作区生成项目桥，卡片与单一真源也按全局标签分组。
+- 改法（[local-patch 2026-12-15 P325]）：`graph.js` 新增 `defaultIsGlobalProject`（认「全局」/`global`）与可选判断器参数，`projectRank`、`splitProjects`、`clusterProjectLabel`、`buildGraphSteps` 全部透传；`buildGraphSteps` 顶部归一 `input.isGlobalProject` 并在项目桥、项目计数、主项目与簇标签使用。`nebula.js` 构造函数保存归一后的 `this.isGlobalProject`（异常回退默认），传给 `buildGraphAsync`，卡片项目过滤与 `truthSources` 分组同步改用。热载副本禁止跨包 import，所以由非热入口 `vendor/dsh-memory-nebula/lib/index.js` 从 `../../meow-memory/lib/index.js` 引入 `isGlobalProject`，注入 `LiveEngine`，`live.js` 再传给 `new mod.Nebula({ isGlobalProject })`。
+- 判据：`tools/probe-nebula.mjs` 128→133（新增 P325a–e：自定义标签不压具体项目且单项目全局保留；全局跨工作区不当项目桥而普通项目仍当桥；默认 `global` 同样生效；卡片与真源分组排除自定义标签；非热入口接线断言）。修前 `.analysis/p325-nebula-red.log` 128/133 PASS（P325a–e 全红）；修后 `.analysis/p325-nebula-green.log` 133/133 PASS；相邻 `probe-graph`、`probe-graphfilter`（10 PASS）、`probe-breadcrumb`（93/93）、`probe-core`（113 PASS / 0 FAIL）、`probe-inject`（17/17）全过。
+- 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛基线，总 **209 支 / 8,744 条断言**（0.69.0 基线 8,239，+505）。备份、同步与提交在收尾时补记。
+
+
 ## P324 · 自定义全局项目标记在项目注册表 / 近名提示 / 词表里仍被当普通项目（2026-12-15）
 - 病：引擎 `isGlobalProject` 认 promptLang 自定义 labels 的 `project.global`，但 `lib/macro/project-registry.js` 的 `isGlobalProjectName`、`lib/macro/projects.js` 的 `projectAliasNote` / `projectSearchMissText`、`lib/macro/vocab.js` 的 `projectNamesOf` 都只写死「全局」/「global」。自定义语言包把标记设为「全齐」后：别名注册表接受「全齐」并让项目修复/写入归一改到普通项目；检索零命中时报「全齐」近名项目；`vocabIndex({project:"全齐"})` 只筛该标记行而不是等同不筛，且把标记本身收进词表。
 - 改法（[local-patch 2026-12-15 P324]）：`isGlobalProjectName` 非空时直接返回 `Meow.isGlobalProject(trimmed)`；`projectAliasNote` 与 `projectSearchMissText` 用 `Meow.isGlobalProject(name)` 跳过全局标记；`vocab.js` 的 `projectNamesOf` 过滤 `!Meow.isGlobalProject(one)`，与引擎全局语义对齐。

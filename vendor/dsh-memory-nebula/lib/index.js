@@ -11,6 +11,7 @@
  */
 import { registerRoutes, PREFIX, VERSION } from './host/http.js'
 import { LiveEngine, liveFacade } from './host/live.js'
+import { isGlobalProject as meowIsGlobalProject } from '../../meow-memory/lib/index.js'
 import { HUB_CAP } from './host/nebula.js'
 import { nebulaHome } from './host/sources.js'
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs'
@@ -199,7 +200,10 @@ export function hubTail(printed, pool, cap) {
 }
 
 export function apply(ctx) {
-  const live = new LiveEngine({ onLog: appendLog })
+  const live = new LiveEngine({
+    onLog: appendLog,
+    isGlobalProject: (value) => typeof value === 'string' && meowIsGlobalProject(value),
+  })
   const nebula = liveFacade(live)
   const log = appendLog
 
