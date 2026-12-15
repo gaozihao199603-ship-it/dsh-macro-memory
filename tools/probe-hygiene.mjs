@@ -59,8 +59,8 @@ function node(id, level, keywords, content, { hits = 0, reads, ageDays = 1, stat
   return one
 }
 
-function audit(nodes, edges = []) {
-  const it = hy.auditHygieneSteps({ nodes, edges })
+function audit(nodes, edges = [], isGlobalProject = undefined) {
+  const it = hy.auditHygieneSteps({ nodes, edges, isGlobalProject })
   let r = it.next()
   while (!r.done) r = it.next()
   return r.value
@@ -309,6 +309,44 @@ check(
   'H27 计数用全量、列表只留前 40 条：counts.contain 与 items 条数是两本账，不能混',
   typeof containR.counts.contain === 'number' && containR.counts.contain >= containR.items.contain.length,
   `${String(containR.counts.contain)} vs ${String(containR.items.contain.length)}`,
+)
+
+// P334：同题旧账的「同项目」也按项目成员判断，不能整串比较；全局标记要与多项目成员同口径。
+function p334Pair(tag, projectShort, projectLong, isGlobalProject) {
+  const r = audit(
+    [
+      { ...node(`p334-${tag}-s`, 'fact', ['旧账'], CORE), project: projectShort },
+      { ...node(`p334-${tag}-l`, 'fact', ['旧账'], longBody), project: projectLong },
+    ],
+    [],
+    isGlobalProject,
+  )
+  return (r.items.contain || []).find((x) => x.id === `p334-${tag}-s` && x.other === `p334-${tag}-l`)
+}
+const p334a = p334Pair('a', 'Alpha,Gamma', 'Gamma')
+const p334b = p334Pair('b', 'global', '全局')
+const p334c = p334Pair('c', 'Alpha', 'Beta')
+const p334Custom = (v) => typeof v === 'string' && ['全局', 'global', '全齐'].includes(v.trim())
+const p334d = p334Pair('d', '全齐', 'global', p334Custom)
+check(
+  'P334a 多项目字段共享成员（Alpha,Gamma 对 Gamma）仍算同项目，why=mergeable',
+  p334a !== undefined && p334a.why === 'mergeable',
+  JSON.stringify(p334a ?? null),
+)
+check(
+  'P334b 全局别名（global 对 全局）同属全局，why=mergeable',
+  p334b !== undefined && p334b.why === 'mergeable',
+  JSON.stringify(p334b ?? null),
+)
+check(
+  'P334c 真跨项目（Alpha 对 Beta）仍标 why=project',
+  p334c !== undefined && p334c.why === 'project',
+  JSON.stringify(p334c ?? null),
+)
+check(
+  'P334d 自定义全局标记（全齐 对 global）经 isGlobalProject 传入体检，why=mergeable',
+  p334d !== undefined && p334d.why === 'mergeable',
+  JSON.stringify(p334d ?? null),
 )
 
 // ── 3. 死路台账（0.58.0 · P0-3）：四要素缺哪个报哪个 ────────────────────────────

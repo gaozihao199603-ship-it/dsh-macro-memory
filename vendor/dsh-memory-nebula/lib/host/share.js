@@ -239,8 +239,9 @@ function focusSet(full, id, hops) {
  * 体检的入参：把切片节点还原成原始记忆（要正文与关键词），边换成下标。
  * 只备料不算账——算账那一步必须留在两个壳里，不然同步体检会把事件循环按住 3 秒。
  */
-function hygieneArgsFor(nodes, edges, rawById) {
+function hygieneArgsFor(nodes, edges, rawById, isGlobalProject = undefined) {
   return {
+    isGlobalProject,
     nodes: nodes.map(
       (n) =>
         rawById.get(n.id) || {
@@ -290,7 +291,7 @@ function buildShareSlice(nebula, scope = null, opts = {}) {
         scope: { kind: 'all', value: '', label: '整张星图', hops: 0, hidden: 0, hide: [], trimmed: null },
       },
       // 整库视图不重算：直接按整库节点算一遍体检（异步壳上照样分片）
-      hygieneArgs: hygieneArgsFor(nodes, full.edges || [], rawById),
+      hygieneArgs: hygieneArgsFor(nodes, full.edges || [], rawById, nebula.isGlobalProject),
     }
   }
 
@@ -418,7 +419,7 @@ function buildShareSlice(nebula, scope = null, opts = {}) {
   // 体检按切片重算：传原始节点（带正文）与切片后的下标边，不能拿整库的结果冒充。
   // 只准备入参，算留给调用方：2 万条的重复检测要 3 秒，同步算完就把事件循环按住了，
   // 所以同步壳用 auditHygiene、异步壳（HTTP / 快照导出）用 auditHygieneAsync。
-  const hygieneArgs = hygieneArgsFor(nodes, edges, rawById)
+  const hygieneArgs = hygieneArgsFor(nodes, edges, rawById, nebula.isGlobalProject)
 
   const baseOverview = nebula.overview({ hygiene: false })
   shareTick('overview base')

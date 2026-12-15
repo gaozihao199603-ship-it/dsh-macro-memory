@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P334 · 同题旧账的同项目判定整串比较，多项目/全局别名被误标「跨项目」（2026-12-16）
+- 病：`vendor/dsh-memory-nebula/lib/host/graph.js` 的 `auditHygieneSteps` 在 contain 结果上写 `p.same = String(p.s.project || '') === String(p.l.project || '')`。`Alpha,Gamma` 的短条与 `Gamma` 的长条实际共享项目，`global` 与 `全局` 同属全局，却都因整串不同被判 `why=project`（面板提示「跨项目，当初刻意分开」）；自定义 promptLang 全局标记也未传进体检。
+- 改法（[local-patch 2026-12-16 P334]）：`graph.js` 新增 `projectScopesSame(a, b, isGlobalProject)`：双方无项目算同属未标项目；任一方是纯全局时仅双方都纯全局算同口径；否则按 `sharedProjectNames` 是否共享真实项目成员判断。`auditHygieneSteps` 参数增加 `isGlobalProject: customIsGlobal = null`，用 `globalProjectTester` 归一；`p.same` 改用它。`nebula.js` 的 `hygiene()` 与 `hygieneAsync()` 传 `isGlobalProject: this.isGlobalProject`；`share.js` 的 `hygieneArgsFor` 增加判断器参数，整库与切片两处调用都传 `nebula.isGlobalProject`。
+- 判据：`tools/probe-hygiene.mjs` 的 `audit()` 支持第三参数 `isGlobalProject`，新增 P334a–d：`Alpha,Gamma` 对 `Gamma` 应 mergeable、`global` 对 `全局` 应 mergeable、`Alpha` 对 `Beta` 仍 project、自定义全局（全齐 对 global）应 mergeable。修前 `.analysis/p334-hygiene-red.log` 3 FAILED / 33 passed（a/b/d 红，c 绿）；修后 `.analysis/p334-hygiene-green.log` 36/36。相邻 `probe-nebula` 145/145、`probe-breadcrumb` 93/93、`probe-graph` ALL PASS、`probe-share` 50 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-hygiene --update-baselines` 收敛基线，总 **209 支 / 8,782 条断言**（0.69.0 基线 8,239，+543）；`node tools/make-vendor-manifest.mjs` 重记 vendor（dsh-memory-nebula@1.11.79 67 文件 / 1538566 B / d0fffa8e82a05dbf；meow-memory 不变）。备份、同步与提交在收尾时补记。
+
+
 ## P333 · 跨工作区同项目桥用整串项目等值比较，漏掉多项目共享的边（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/graph.js` 的 `scorePair` 在跨工作区时用 `A.project && A.project === B.project && !isGlobalProject(A.project)` 判定同项目桥。`project="Alpha,Gamma"` 与 `"Alpha"`（或夹带全局标记的 `"Alpha,global"`）实际共享 Alpha，却因整串不相等不连桥，图的边和项目证据都少了；只共享全局标记的（`Alpha,global` 对 `Beta,global`）本来就不该连。
 - 改法（[local-patch 2026-12-16 P333]）：新增 `sharedProjectNames(a, b, isGlobalProject)`，按 `splitProjects` 拆成员、过滤全局标记、按小写比较求共享的真实项目；`scorePair` 在 `A.ws !== B.ws` 时调用它，有共享项目才给 `projW = 0.52`，并把共享项目名（多个用「、」连接）放进 `跨工作区同项目：…` 的理由，不再打印整串 `A.project`。

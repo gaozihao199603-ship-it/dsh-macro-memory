@@ -2309,7 +2309,13 @@ export class Nebula extends EventEmitter {
       // 建图时每条记忆已经分过一次词（graph.nodes[i].tokens）；体检再分一遍
       // 在 1 万条库上要多花一秒多。这里把 token 直接传过去复用。
       const tokensById = new Map(this.graph.nodes.map((n) => [n.id, n.tokens]))
-      value = auditHygiene({ nodes: this.nodes, edges: this.graph.edges, nodeIds: this.graph.nodes.map((n) => n.id), tokensById })
+      value = auditHygiene({
+        nodes: this.nodes,
+        edges: this.graph.edges,
+        nodeIds: this.graph.nodes.map((n) => n.id),
+        tokensById,
+        isGlobalProject: this.isGlobalProject,
+      })
     } catch (err) {
       value = { total: 0, counts: {}, items: {}, error: String(err && err.message) }
     }
@@ -2332,6 +2338,7 @@ export class Nebula extends EventEmitter {
       edges: this.graph.edges,
       nodeIds: this.graph.nodes.map((n) => n.id),
       tokensById,
+      isGlobalProject: this.isGlobalProject,
     })
       .then((value) => {
         if (this.signature === sig) this._hygiene = { sig, value }

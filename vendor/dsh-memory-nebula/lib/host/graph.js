@@ -131,6 +131,18 @@ const sharedProjectNames = (a, b, isGlobalProject = defaultIsGlobalProject) => {
   )
 }
 
+// 同题旧账的「同项目」：空归属算同属未标项目；两边都是全局（无论写法）算全局同口径；
+// 否则看是否共享至少一个真实项目成员（多项目字段、别名/顺序不同都算）。
+const projectScopesSame = (a, b, isGlobalProject = defaultIsGlobalProject) => {
+  const left = splitProjects(a, isGlobalProject)
+  const right = splitProjects(b, isGlobalProject)
+  if (left.length === 0 || right.length === 0) return left.length === right.length
+  const leftGlobal = left.every((name) => isGlobalProject(name))
+  const rightGlobal = right.every((name) => isGlobalProject(name))
+  if (leftGlobal || rightGlobal) return leftGlobal && rightGlobal
+  return sharedProjectNames(a, b, isGlobalProject).length > 0
+}
+
 /**
  * cluster 的显示标签：有项目取主项目，没项目用「工作区 · 名称」。
  * 圆圈本身仍是连通分量，不可能因为改标签就把成员拆开；这里只保证不再把
@@ -1600,7 +1612,8 @@ export async function auditHygieneAsync(args) {
   }
 }
 
-export function* auditHygieneSteps({ nodes, edges, nodeIds = null, tokensById = null }) {
+export function* auditHygieneSteps({ nodes, edges, nodeIds = null, tokensById = null, isGlobalProject: customIsGlobal = null }) {
+  const isGlobalProject = globalProjectTester(customIsGlobal)
   const profile = process.env.NEBULA_HY_PROFILE === '1'
   const t0 = performance.now()
   const laps = []
@@ -1854,7 +1867,7 @@ export function* auditHygieneSteps({ nodes, edges, nodeIds = null, tokensById = 
     return false
   }
   for (const p of containPairs) {
-    p.same = String(p.s.project || '') === String(p.l.project || '')
+    p.same = projectScopesSame(p.s.project, p.l.project, isGlobalProject)
     p.clash = versionClash(p.s.content, p.l.content)
   }
   containPairs.sort((a, b) => b.short - a.short)
