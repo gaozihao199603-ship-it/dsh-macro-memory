@@ -25,10 +25,12 @@ const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..')
 const OUT = join(ROOT, 'docs', 'SKELETON.md')
 const rel = (p) => relative(ROOT, p).split(sep).join('/')
 const kb = (n) => (n / 1024).toFixed(1)
+const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out
-  for (const ent of readdirSync(dir, { withFileTypes: true })) {
+  // [local-patch 2026-12-15 P302] 目录遍历顺序由文件系统决定；不排序会让模块清单在 Linux/macOS 与 Windows 上不同。
+  for (const ent of readdirSync(dir, { withFileTypes: true }).sort((a, b) => byName(a.name, b.name))) {
     const p = join(dir, ent.name)
     if (ent.isDirectory()) {
       if (ent.name === 'node_modules' || ent.name === '.git') continue
@@ -124,14 +126,14 @@ function routeSection() {
 function main() {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 
-  const libFiles = walk(join(ROOT, 'lib'))
-  const vendorFiles = walk(join(ROOT, 'vendor'))
+  const libFiles = walk(join(ROOT, 'lib')).sort((a, b) => byName(rel(a), rel(b)))
+  const vendorFiles = walk(join(ROOT, 'vendor')).sort((a, b) => byName(rel(a), rel(b)))
   const docDir = join(ROOT, 'docs')
   const docs = existsSync(docDir)
     ? readdirSync(docDir, { withFileTypes: true })
         .filter((e) => e.isFile() && e.name.endsWith('.md') && e.name !== 'SKELETON.md')
         .map((e) => ({ name: e.name, size: size(join(docDir, e.name)) }))
-        .sort((a, b) => a.name.localeCompare(b.name))
+        .sort((a, b) => byName(a.name, b.name))
     : []
   const probes = existsSync(join(ROOT, 'tools'))
     ? readdirSync(join(ROOT, 'tools')).filter((n) => /^probe-.*\.mjs$/.test(n))

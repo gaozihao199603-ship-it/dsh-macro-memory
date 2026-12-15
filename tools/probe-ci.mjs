@@ -38,8 +38,9 @@
  *
  * 用法：node tools/probe-ci.mjs
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { root } from './_root.mjs'
 import { NATIVE_CRASH_CODES, isNativeCrash } from './native-crash.mjs'
@@ -557,6 +558,60 @@ check(
   missingSafe,
   missingSafe ? 'ENOENT 单独措辞并带 _missing' : 'deep-status 仍把缺文件写成「全量判据红了」',
 )
+
+// [local-patch 2026-12-15 P302] skeleton.mjs 的模块清单依赖 readdir 顺序，Linux/macOS 上排序与 Windows 不同。
+// 造两棵顺序相反的临时树，比对 --stdout 是否逐字一致；逆序实现把 readdirSync 的返回倒过来。
+{
+  const c29 = mkdtempSync(join(tmpdir(), 'skeleton-order-'))
+  try {
+    mkdirSync(join(c29, 'lib', 'macro'), { recursive: true })
+    mkdirSync(join(c29, 'vendor', 'v'), { recursive: true })
+    mkdirSync(join(c29, 'docs'), { recursive: true })
+    mkdirSync(join(c29, 'tools'), { recursive: true })
+    writeFileSync(join(c29, 'package.json'), JSON.stringify({ name: 'x', version: '1.0.0', main: 'lib/index.js' }))
+    writeFileSync(join(c29, 'lib', 'b.js'), 'export function b() {}\n')
+    writeFileSync(join(c29, 'lib', 'a.js'), 'export const a = 1\n')
+    writeFileSync(join(c29, 'lib', 'macro', 'z.js'), 'export function z() {}\n')
+    writeFileSync(join(c29, 'lib', 'macro', 'a.js'), 'export function a() {}\n')
+    writeFileSync(join(c29, 'vendor', 'v', 'z.js'), 'export function z() {}\n')
+    writeFileSync(join(c29, 'vendor', 'v', 'a.js'), 'export function a() {}\n')
+    writeFileSync(join(c29, 'docs', 'B.md'), 'B')
+    writeFileSync(join(c29, 'docs', 'A.md'), 'A')
+    const skelSrc = readFileSync(join(root, 'tools', 'skeleton.mjs'), 'utf8')
+    writeFileSync(join(c29, 'tools', 'skeleton-normal.mjs'), skelSrc)
+    writeFileSync(
+      join(c29, 'tools', 'fs-wrap.mjs'),
+      [
+        "import fs from 'node:fs'",
+        'export const readFileSync = fs.readFileSync',
+        'export const writeFileSync = fs.writeFileSync',
+        'export const existsSync = fs.existsSync',
+        'export const statSync = fs.statSync',
+        'export function readdirSync(...args) { const out = fs.readdirSync(...args); return Array.isArray(out) ? out.slice().reverse() : out }',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      join(c29, 'tools', 'skeleton-reverse.mjs'),
+      skelSrc.replace("from 'node:fs'", "from '" + './' + "fs-wrap.mjs'"),
+    )
+    const runSkel = (name) => spawnSync(process.execPath, [`tools/${name}`, '--stdout'], { cwd: c29, encoding: 'utf8' })
+    const normal = runSkel('skeleton-normal.mjs')
+    const reverse = runSkel('skeleton-reverse.mjs')
+    const same = normal.status === 0 && reverse.status === 0 && normal.stdout === reverse.stdout
+    check(
+      'C29 骨架生成与 readdir 顺序无关（逆序目录输出逐字相同）',
+      same,
+      same ? `两份均 ${normal.stdout.length} B，模块按路径排序` : `normal ${normal.status}/${normal.stdout.length} B · reverse ${reverse.status}/${reverse.stdout.length} B`,
+    )
+  } finally {
+    try {
+      rmSync(c29, { recursive: true, force: true })
+    } catch {
+      /* ignore */
+    }
+  }
+}
 
 console.log('')
 if (fail === 0) {

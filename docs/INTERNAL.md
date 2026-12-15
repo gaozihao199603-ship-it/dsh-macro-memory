@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P302 · 骨架生成依赖目录顺序，CI 三平台 skeleton --check 失败（2026-12-15）
+- 病：`tools/skeleton.mjs` 的 `walk` 与文件清单直接使用 `readdirSync` 返回顺序；Windows 恰好排好，Linux/macOS 上顺序不同，导致 `docs/SKELETON.md` 生成结果不一致。GitHub Actions #446 三平台在 `node tools/skeleton.mjs --check` 同时红。
+- 改法（[local-patch 2026-12-15 P302]）：新增 `byName` 比较器；`walk` 对目录项按名排序；`libFiles`、`vendorFiles` 按相对路径排序；`docs` 列表按名排序。
+- 判据：`tools/probe-ci.mjs` 新增 C29：临时树里用反向 `readdirSync` 包装跑 `skeleton --stdout`，要求与正常输出逐字相同。修前 `.analysis/p302-ci-red.log` 38 PASS / 1 FAIL（C29 红），修后 `.analysis/p302-ci-green.log` 39 PASS；撤 `skeleton.mjs` 修复红证同样 1 FAIL；C19 的源码 import 扫描一度把测试里的 `from './fs-wrap.mjs'` 字面量当真实 import，已改为拼接字符串。
+- 读数：`node tools/check-all.mjs --only=probe-ci --update-baselines` 收敛 `probe-ci` 38→39，总 **209 支 / 8,655 条断言**。
+
+
 ## P301 · why 同题冲突漏掉多项目条目（2026-12-15）
 - 病：`lib/macro/why.js` 的 `conflictRows` 用 `projectKey(other.project) !== mineProject` 做整串等值比较；`project="a,b"` 与 `project="a"`、`" b , c "` 这类多项目写法共享项目却不算同项目，同题冲突提醒会漏掉。
 - 改法（[local-patch 2026-12-15 P301]）：引入 `splitProjectNames`，新增 `sameProject(a,b)`：两边拆成项目名数组，任意一边为空时只在两边都为空才算同项目；否则要求存在同名项目。`conflictRows` 过滤改用 `sameProject(other.project, row.project)`。
