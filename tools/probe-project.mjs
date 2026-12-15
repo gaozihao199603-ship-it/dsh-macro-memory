@@ -1340,5 +1340,33 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   )
 }
 
+// ── [local-patch 2026-12-15 P307] 多个写错项目名时，候选列表超 limit 被截断却不报余量 ──
+{
+  const missIdx = []
+  for (let i = 1; i <= 5; i++) missIdx.push({ name: `projAlpha${i}`, count: 10 - i, active: 10 - i, stale: 0, other: 0, levels: ['fact'], lastAt: NOW, sample: null })
+  for (let i = 1; i <= 3; i++) missIdx.push({ name: `projBeta${i}`, count: 5 - i, active: 5 - i, stale: 0, other: 0, levels: ['fact'], lastAt: NOW, sample: null })
+  const miss5 = Projects.projectSearchMissText('projAlph,projBeta', missIdx, 5)
+  ok(
+    miss5.includes('还有 3 个近似项目名没列；limit=5') &&
+      miss5.includes('「projAlpha1」') && miss5.includes('「projAlpha5」') &&
+      !miss5.includes('「projBeta1」'),
+    'P307a 8 个近似名只列前 5 个时，要报还有 3 个没列',
+    miss5.slice(0, 300),
+  )
+  const miss8 = Projects.projectSearchMissText('projAlph,projBeta', missIdx, 8)
+  ok(
+    miss8.includes('「projBeta1」') && miss8.includes('「projBeta3」') && !miss8.includes('近似项目名没列'),
+    'P307b 正对照：limit=8 装下全部 8 个候选时不报余量',
+    miss8.slice(0, 300),
+  )
+  const miss3 = Projects.projectSearchMissText('projAlph,projBeta', missIdx, 3)
+  ok(
+    miss3.includes('还有 5 个近似项目名没列；limit=3') &&
+      !miss3.includes('「projAlpha4」') && !miss3.includes('「projAlpha5」'),
+    'P307c limit=3 时按全部 8 个候选报余 5 个，不按每名各自 limit 预截断误报',
+    miss3.slice(0, 300),
+  )
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P307 · 多个写错项目名的近似候选被截断且不报余量（2026-12-15）
+- 病：`lib/macro/projects.js` 的 `projectSearchMissText` 对每个缺失项目名调用 `suggestProjects(name, index, limit)` 先各自截候选，再合并排序后 `slice(0, cap)`；超过上限没余量说明，前一个名字的高分候选还能把后一个名字的候选全挤掉。
+- 改法（[local-patch 2026-12-15 P307]）：每个 miss 名按 `Math.max(index.length, 1)` 取全量候选，合并去重排序后统一截到 `cap`；有隐藏候选时在列表尾部补 `；还有 N 个近似项目名没列；limit=${cap}`，未截断时输出不变。
+- 判据：`tools/probe-project.mjs` 新增 P307a–c（239→242）：a 8 个近似名 limit=5 要报还有 3 个没列且不列 `projBeta1`；b 正对照 limit=8 列全 8 个且不报余量；c limit=3 要报还有 5 个没列（按全量 8 个而非每名预截后的 6 个），前 3 条只列 `projAlpha1..3`。修前 `.analysis/p307-project-red.log` 2 FAILED（a/c 红、b 绿），修后 `.analysis/p307-project-green.log` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛 `probe-project` 239→242，总 **209 支 / 8,677 条断言**。
+
+
 ## P306 · 项目名提示最多列 2 个，其余近名被静默吞掉（2026-12-15）
 - 病：`lib/macro/projects.js` 的 `projectAliasNote` 在 `lines.length >= cap` 时直接 `break`；写入 `project` 用英文逗号挂了 3 个以上近名时，默认 `limit=2` 只提示前 2 个，第 3 个起既不列也不说明，用户会以为其余名称没有近名可归并。
 - 改法（[local-patch 2026-12-15 P306]）：循环不再 `break`，对已满上限但仍命中 strong/loose 的名称收进 `skipped`；循环后若有剩余，追加一行 `（还有 N 个项目名没提示：…；这次最多先提示 K 个项目名，要逐个看可拆开 project 分别写。）`；未截断时输出保持原样。
