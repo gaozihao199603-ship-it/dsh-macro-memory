@@ -90,6 +90,37 @@ ok('F7d 明说账本没有「模型自称写了几条」这一格', cover.includ
 const zero = String(panel({ id: '#1' }).body ?? '')
 ok('F7e 全零的一轮明说「无变化跳过」', zero.includes('无变化跳过') && zero.includes('程序收集 0 条'), zero.split('\n').find((l) => l.startsWith('整理覆盖')) ?? '')
 
+const ws362 = mkdtempSync(join(tmpdir(), 'probe-dream-panel-p362-'))
+const db362 = Meow.getDb(ws362, '.dsh-meow')
+const row362 = (id, content) => ({
+  id, level: 'fact', content, keywords: ['p362', '唯一短id'], status: 'active',
+  updated_at: 1600000000000, created_at: 1600000000000, importance: 2, project: null, title: null,
+})
+db362.insert(row362('0mp362aa-11111111111111111111111111', 'P362 甲条目正文。'))
+db362.insert(row362('0mp362aa-22222222222222222222222222', 'P362 乙条目正文。'))
+const plan362 = (list) => ({
+  rounds: 1, groups: 1, rows: 2, dup: 0, cover: 0, missing: 0, projects: 0,
+  conflicts: list.length, conflictPairs: list,
+})
+db362.logDream('window dream done: sess-p362-prev stamped=true', {
+  stamped: true, groups: 1,
+  plan: plan362([{
+    kind: 'conflict', a: '0mp362aa-1', b: '0mp362aa-2', levelA: 'fact', levelB: 'fact',
+    shared: ['p362'], sharedTotal: 1, onlyA: ['0.1'], onlyB: ['0.2'], onlyACount: 1, onlyBCount: 1,
+    newer: 'a', newerAt: 1600000000000,
+  }]),
+}, 'P362 上一轮')
+db362.logDream('window dream done: sess-p362-now stamped=true', { stamped: true, groups: 1, plan: plan362([]) }, 'P362 这一轮')
+const p362Body = String(readDreamPanel({ workspace: ws362, dir: '.dsh-meow', id: '#1' }).body ?? '')
+ok(
+  'P362 账里唯一短 id 超过 8 位时，上一轮条目还在且没动过应说「没动过」而不是「查不到了」',
+  p362Body.includes('上一轮（第 2 轮）报了 1 对，这一轮不再报的有 1 对：') &&
+    p362Body.includes('0mp362aa-1 没动过') && p362Body.includes('0mp362aa-2 没动过') &&
+    p362Body.includes('两条都还在、也都没动过') && !p362Body.includes('查不到了'),
+  p362Body.split('\n').filter((l) => l.includes('上一轮') || l.includes('⇄') || l.includes('两条都还在')).join(' | '),
+)
+
 console.log(fail === 0 ? 'ALL PASS' : `FAILURES: ${fail}`)
 try { rmSync(ws, { recursive: true, force: true }) } catch {}
+try { rmSync(ws362, { recursive: true, force: true }) } catch {}
 process.exit(fail === 0 ? 0 : 1)

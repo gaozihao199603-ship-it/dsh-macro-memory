@@ -9045,7 +9045,8 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     '冲突去向: 一条的现状分五种说法（查不到 / 短 id 撞了 / 已归档 / 已标 stale / 正文改过 / 没动过），不合并成「动过」',
-    ledgerSrc116.includes('function rowFateOf(id, byShort, prevAt) {') &&
+    ledgerSrc116.includes('function rowFateOf(id, rows, prevAt) {') &&
+      ledgerSrc116.includes('full.startsWith(asked)') &&
       ledgerSrc116.includes('`${id} 查不到了（归档或删除）`') &&
       ledgerSrc116.includes('`${id} 命中 ${list.length} 条（短 id 前几位撞了，判断不了）`') &&
       ledgerSrc116.includes("if (r.status === 'archived') return `${id} 已归档`") &&
@@ -9066,7 +9067,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     '冲突去向: 只摊「这一轮不再报」的键（用 conflictKeyOf 归一，a/b 顺序无关），还在报的不进这一块',
     ledgerSrc116.includes('const gone = prevPairs.filter((p) => {') &&
       ledgerSrc116.includes('if (gone.length === 0) return out') &&
-      ledgerSrc116.includes('return { key: conflictKeyOf(p), text: `${rowFateOf(a, byShort, prevAt)}；${rowFateOf(b, byShort, prevAt)}` }'),
+      ledgerSrc116.includes('return { key: conflictKeyOf(p), text: `${rowFateOf(a, rowsNow, prevAt)}；${rowFateOf(b, rowsNow, prevAt)}` }'),
   )
   check(
     '冲突去向: 现状读不出来就说读不出来（blind），不外推成「没动过」',

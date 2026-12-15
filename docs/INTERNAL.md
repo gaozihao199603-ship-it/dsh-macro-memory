@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P362 · 整理账里唯一短 id 超过 8 位时把活条目误报成查不到（2026-12-16）
+- 病：`lib/macro/dreamledger.js` 的 `conflictSettledOf` 把 `readRowsByIds` 读回的条目按 `String(r.id).slice(0,8)` 建 `byShort` 桶，而整理账 `changes.plan.conflictPairs` 里的 `a`/`b` 来自 `uniqueShortIdsAmong`（`vendor/meow-memory/lib/index.js`），同前缀条目会得到超过 8 位的唯一前缀；`rowFateOf(id, byShort, prevAt)` 用这个长前缀去查 8 位桶永远落空，把上一轮报过、这一轮不再报但仍在库且没动过的条目误报成「查不到了（归档或删除）」。
+- 改法（[local-patch 2026-12-16 P362]）：`lib/macro/dreamledger.js` 的 `rowFateOf(id, rows, prevAt)` 改为从 `rows` 里筛 `String(r?.id ?? '').startsWith(asked)` 并按完整 id 去重；0 条才说 `${id} 查不到了（归档或删除）`，多于 1 条说短 id 撞了判断不了；`conflictSettledOf` 删除 `byShort` 8 位桶，直接把 `read.rows` 传给两次 `rowFateOf`。
+- 判据：`tools/probe-dream-panel.mjs` 末尾新增 P362（独立临时库 `ws362`，两条同前缀 fact `0mp362aa-111…`/`0mp362aa-222…`，`logDream` 写上一轮一对冲突、这一轮不再报）：回执必须说两条 `没动过`，且不能说 `查不到了`。修前 `.analysis/p362-dream-panel-red.log` 16 PASS / 1 FAIL（实得两条都查不到了），修后 `.analysis/p362-dream-panel-green.log` 17 条全 PASS；相邻 `probe-fusion` ALL PASS、`probe-arg-shape` 365 passed、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-dream-panel --update-baselines` 收敛（`.analysis/p362-baseline.log`），`probe-dream-panel` 16→17；总 **209 支 / 8,862 条断言**（0.69.0 基线 8,239，+623）。备份、同步与提交在收尾时补记。
+
 ## P361 · 自动取代/巩固回执把 8 位短 id 当账号（2026-12-16）
 - 病：`memory_remember` 的 `markSuperseded` 与 `consolidateAfterWrite` 回执都用固定 8 位 `shortId` 展示旧条目、新条目和巩固摘要，并用它拼可照抄的 `supersedes` 清单、写进旧条目的「已被取代 / 已巩固进」句；同秒写入的条目前缀撞车时，这些 id 无法唯一定位，照抄做 `memory_read/update` 会命中多条。
 - 改法（[local-patch 2026-12-16 P361]）：`lib/macro/supersede.js` 导出已有的 `shortenerFor(exec, meowDir)`；`lib/macro/defs/remember.js` 在 `memory_remember` 拿到 `newId` 后算一次全库最短唯一前缀 `shortOf`，传给 `markSuperseded` 与 `consolidateAfterWrite`；`supersedeLineOf`/`consolidateLineOf`/`consolidateSignals`/`markSuperseded` 支持 `shortOf` 并在无上下文时回退 8 位 `shortId`；巩固摘要落库后用新库重算 `afterShort`，回执头部、旧条巩固句与建议清单都用唯一前缀。
