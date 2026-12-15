@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P374 · meow 合并回执仍把合并目标 id 截成 8 位（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js:11623` 的 `applyMerge` 返回句写 `${merged.id.slice(0, 8)}`，但紧邻注释（`:11625` 起）明确说明回执必须印完整 id、防止同 36 ms 窗口的 8 位前缀撞车；`memory_remember` 返回值虽带完整 `id: merged.id`，回执正文却让用户照抄一个可能歧义的前缀。
+- 改法（[local-patch 2026-12-16 P374]）：`applyMerge` 回执改为完整 `${merged.id}`；重新生成 `vendor/VENDOR.json` 记账。
+- 判据：`tools/probe-share.mjs` 在 S7 前新增 P374：同 8 位前缀两条 fact（`0mp374aa-111…` / `0mp374aa-222…`），以重复正文调 `memory_remember`，回执「这条并进了已有条目」必须接完整 id、不含 `这条并进了已有条目 0mp374aa（`。修前 `.analysis/p374-share-red.log` 53 PASS / 1 FAIL（实得 `0mp374aa（`）；修后 `.analysis/p374-share-green.log` 54 PASS / 0 FAIL；相邻 `probe-merge` ALL PASS、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-share --update-baselines` 收敛（`.analysis/p374-baseline.log`），`probe-share` 53→54；总 **209 支 / 8,904 条断言**（0.69.0 基线 8,239，+665）。备份、同步与提交在收尾时补记。
+
 ## P373 · 增益账读不了真实四段 picks：空层名被全部跳过，面板恒报查不到（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js:17365` 写 `picks=` 只有四段 `id8:chars:mode:rc0`（没有层名），真实 `.dsh-meow/dream-debug.log` 样本一致；`lib/macro/injectledger.js` 第 267 行取 `seg[4]` 作 `level`，四段日志得到空串。`lib/macro/leverage.js` 的 `countsFromDb` 第 105 行 `if (level === '') continue` 把全部条次跳过 → `entries=0` → 面板总报「当前库里都查不到」。同 8 位前缀多条时 `counts.set(prefix,...)` 还会互相覆盖。
 - 改法（[local-patch 2026-12-16 P373]）：空/未知层名归入通配组，跨 `SNAPSHOT_LEVELS` 七层按前缀查询；每个前缀收集全部命中，唯一命中才 `counts.set`，多条进 `ambiguous` 且不写 counts，查询失败进 missing。`readLeveragePanel` 的循环识别 `ambiguous`；entries 为 0 且撞车时明确说「因 8 位短 id 撞车…不出数」，尾注改「归属不明（删了/换库了，或 8 位短 id 撞车）」。

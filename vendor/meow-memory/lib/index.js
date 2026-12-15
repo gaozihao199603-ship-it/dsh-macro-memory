@@ -11620,7 +11620,7 @@ function applyMerge(db, level, merged, asked) {
   if (projKept) {
     parts.push(`归属没改：这条原属「${projOld}」，这次给的是「${asked.project}」——合并不会搬走归属，要换归属请先归档再重写`);
   }
-  return `这条并进了已有条目 ${merged.id.slice(0, 8)}（内容重复度 ≥${Math.round(DEDUP_THRESHOLD * 100)}%）：${parts.join("；")}。这是「合并」，不是「新写一条」。`;
+  return `这条并进了已有条目 ${merged.id}（内容重复度 ≥${Math.round(DEDUP_THRESHOLD * 100)}%）：${parts.join("；")}。这是「合并」，不是「新写一条」。`;
 }
 // [macro-fusion 0.9.0] 回执原来只印 `id.slice(0, 8)`。那 8 位是 base36 时间戳前缀，
 //   精度 36 ms——两条记忆在同一窗口里写入，前 8 位一模一样（同一个坑在

@@ -562,6 +562,45 @@ check(
   p365WhyText.split('\n').find((l) => l.includes('private') || l.includes('不在库里')) ?? p365WhyText.slice(-240),
 )
 
+// ── P374：合并回执里的 id 要完整，不能印成可能撞车的 8 位前缀 ──────────────
+{
+  const p374A = `0mp374aa-${'1'.repeat(32)}`
+  const p374B = `0mp374aa-${'2'.repeat(32)}`
+  for (const [id, n] of [[p374A, 1], [p374B, 2]]) {
+    db.insert({
+      id,
+      level: 'fact',
+      title: `P374 撞车条 ${n}`,
+      content: `P374 合并回执撞车测试正文 ${n}：这条内容支持合并。`,
+      project: 'p374',
+      keywords: ['p374merge'],
+      importance: 2,
+      status: 'active',
+      created_at: Date.parse(`2026-12-16T04:01:0${n}.000Z`),
+    })
+  }
+  const p374Res = await eng.call(
+    'memory_remember',
+    {
+      content: 'P374 合并回执撞车测试正文 1：这条内容支持合并。',
+      level: 'fact',
+      project: 'p374',
+      keywords: ['p374merge'],
+      importance: 2,
+    },
+    as('claude'),
+  )
+  const p374Text = String(p374Res?.text ?? '')
+  const p374MergedId = /这条并进了已有条目 ([0-9a-z][0-9a-z-]*?)（/.exec(p374Text)?.[1] ?? ''
+  check(
+    'P374 合并回执印完整 id，不再把同 8 位前缀的两条写成同一个「这条并进了已有条目 0mp374aa」',
+    (p374MergedId === p374A || p374MergedId === p374B) &&
+      p374Text.includes(`这条并进了已有条目 ${p374MergedId}（`) &&
+      !p374Text.includes('这条并进了已有条目 0mp374aa（'),
+    p374Text.split('\n').find((l) => l.includes('这条并进了已有条目'))?.slice(0, 180) ?? p374Text.slice(0, 160),
+  )
+}
+
 // ── S7 归属账坏了也不挡写入 ─────────────────────────────────
 db.db.exec('DROP TABLE mem_owner')
 const stillWrites = await eng.call(
