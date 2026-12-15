@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P395 · 预计算缓存键漏掉 abstract 配置，切摘要开关仍复用旧正文（2026-12-16）
+- 病：`lib/macro/precomputed.js` 的 `precomputedKey` 里 `canonical.config` 只写了 `multiQuery`、`expiry`、`topicPages`、`evidenceCount`；`lib/macro/defs/search.js:909` 在调用方未传 `args.abstract` 时按 `config?.abstract !== false` 推出 `abstractOn`，再把它作为 `abstract` 传给本地检索。键里看到的仍是原始 `args`（没有 `abstract`），所以 `abstract:false` 预热后切到 `abstract:true`，键完全相同、直接返回旧缓存正文；`abstract` 控制的摘要化/截断输出因此停留在旧配置 30 天。
+- 改法（[local-patch 2026-12-16 P395]）：`lib/macro/precomputed.js` 的 `precomputedKey` 在 `canonical.config` 增加 `abstract: config?.abstract !== false`。这样即使调用方没显式给 `args.abstract`，默认摘要配置变化也会生成新键，不再复用旧模式正文。
+- 判据：`tools/probe-precomputed.mjs` 的 flow 桩新增 `abstractEcho` 开关，按底层收到的 `args.abstract` 给正文打「【未摘要】」/「【已摘要】」标签；P395a 键区分 `abstract`，P395b 同配置键稳定；P395c 预热 `abstract:false` 三次后第四次命中缓存；P395d/e 切到 `abstract:true` 后必须不复用旧缓存、正文为「【已摘要】」且真查一次。修前 `.analysis/p395-precomputed-red.log`：50 passed / 3 failed（P395a/d/e）；修后 `.analysis/p395-precomputed-green.log`：53 passed / 0 failed；相邻 `probe-topic-pages` 49/49、`probe-expiry` ALL PASS、`probe-fusion` ALL PASS、`probe-arg-shape` 367 passed、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-precomputed --update-baselines` 第 1 轮收敛（`.analysis/p395-baseline.log`），`probe-precomputed` 48→53；总 **209 支 / 8,969 条断言**（0.69.0 基线 8,239，+730）。备份、同步与提交在收尾时补记。
+
 ## P394 · 预计算缓存正文固化运行时降级提示，恢复后仍回旧提示（2026-12-16）
 - 病：`lib/macro/defs/search.js` 原先先把 `rerankDegradeNote`/`denseDegradeNote` 拼进 `body` 再交给 `precomputedAfterSearch` 存缓存；命中路径提前返回，既不重算这两类运行时状态提示，又无条件再拼一次 `ctxNote`（缓存正文里已有一份）。状态恢复或新故障后仍显示旧提示（如「修好后自动恢复」却继续显示旧 `engineError`），`context:5` 时夹值提示重复两遍；旧缓存还把这些按次提示固化 30 天。
 - 改法（[local-patch 2026-12-16 P394]）：`search.js` 在命中判断前计算 `ctxNote`、`deg`、`ddeg`；未命中时先 `precomputedAfterSearch(..., body, ...)` 存正文（含 `ctxNote`/模式说明，不含两类降级提示），再把 `deg`/`ddeg` 追回本次结果；命中时只追加当前重算的 `deg`/`ddeg`，不再重复追加 `ctxNote`。`lib/macro/precomputed.js` 的 `FILE_VERSION` 从 1 升到 2，旧版已固化降级提示的缓存正文自动作废。

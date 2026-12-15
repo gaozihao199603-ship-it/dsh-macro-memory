@@ -55,13 +55,15 @@ const exec = {
 }
 
 let localCalls = 0
+let abstractEcho = false
 const flow = {
   async flushLinks() {},
   async call(tool, args) {
     if (tool !== 'memory_search') throw new Error(`unexpected call: ${tool}`)
     localCalls += 1
+    const tag = abstractEcho ? (args.abstract === false ? '【未摘要】' : '【已摘要】') : ''
     return {
-      text: `命中两条：\n- ${ID1.slice(0, 8)} ${BODY1}\n- ${ID2.slice(0, 8)} ${BODY2}`,
+      text: `命中两条${tag}：\n- ${ID1.slice(0, 8)} ${BODY1}\n- ${ID2.slice(0, 8)} ${BODY2}`,
       value: { hits: [{ id: ID1, level: 'fact' }, { id: ID2, level: 'fact' }] },
     }
   },
@@ -365,6 +367,34 @@ async function ask(tool, extra = {}) {
   const cached394c = await ask(tool394c, args394c)
   const dup394 = (cached394c.match(/最多铺 3 条——这次按 3 条算/g) ?? []).length
   check('P394g 缓存命中只带一份上下文夹值提示', cached394c.includes('cached') && dup394 === 1, `count=${dup394} body=${cached394c.slice(-260)}`)
+}
+
+// ── P395 预计算缓存键必须区分默认摘要配置（2026-12-16） ──────────────
+{
+  const P395 = await import(pathToFileURL(join(root, 'lib', 'macro', 'precomputed.js')).href)
+  const q395 = { query: 'P395 摘要配置切换问句', expand: false }
+  const k395 = (extra) => P395.precomputedKey(q395, workspace, '', { precomputed: 'on', ...extra }).key
+  check('P395a 键区分 abstract 配置', k395({ abstract: true }) !== k395({ abstract: false }))
+  check('P395b 同 abstract 配置键稳定', k395({ abstract: true }) === k395({ abstract: true }))
+
+  const q = 'P395 摘要配置切换端到端'
+  abstractEcho = true
+  const tool395Off = toolWith('on', { abstract: false })
+  const before395 = localCalls
+  for (let i = 0; i < 3; i += 1) await ask(tool395Off, { query: q })
+  const cached395Off = await ask(tool395Off, { query: q })
+  check(
+    'P395c abstract=false 预热三次后命中缓存',
+    cached395Off.includes('cached') && cached395Off.includes('【未摘要】') && localCalls === before395 + 3,
+    `calls=+${localCalls - before395} body=${cached395Off.slice(0, 140)}`,
+  )
+
+  const tool395On = toolWith('on', { abstract: true })
+  const before395On = localCalls
+  const got395On = await ask(tool395On, { query: q })
+  check('P395d 切到 abstract=true 后不复用旧配置缓存', !got395On.includes('cached') && got395On.includes('【已摘要】'), got395On.slice(0, 160))
+  check('P395e 切到 abstract=true 后真查一次', localCalls === before395On + 1, `calls=+${localCalls - before395On}`)
+  abstractEcho = false
 }
 
 // ── F16 缓存不跨 agent 泄露 private（2026-12-13 P16） ─────────────────────
