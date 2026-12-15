@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P319 · 缺值参数静默退回默认（2026-12-15）
+- 病：`bin/macro-memory.mjs` 的 `parseArgv`（:336-396）把缺值长参数记成 `true`；`cwdOf`（:423-432）只在 `typeof args.cwd === "string"` 时采用它，否则退回 `MACRO_MEMORY_WORKSPACE`/`process.cwd()`；`engineOptions`（:398-421）对 `--data-dir`/`--project-dir`/`--home-dir`/`--agent` 同样只认字符串，缺值退回配置或默认值（agent 默认 `cli`）；`cmdRemember` 的 `--level` 缺值默认 `fact`；`cmdUpdate` 的 `--content`/`--append`/`--status`/`--goal`/`--keywords`/`--project`/`--expires` 缺值被忽略，配合其它合法字段时会静默漏改。
+- 改法（[local-patch 2026-12-15 P319]）：`KNOWN` 后新增 `BARE_OK`（布尔开关与本来就可裸写的命令位：`agents`/`profile`/`force`/`dry-run`/`apply`/`open`/`install-agent`/`uninstall-agent`）与 `NUMERIC_ARGS`（数字参数缺值留给 `cliNumber` 回「需要数字」；`to` 在 export 走 `textArg`、在 migrate 走 `cliNumber`）；`checkValueFlags(args)` 遇到任何值为 `true` 且不在两表里的参数，就输出 `--${key} 缺值：后面要跟一个值，这次什么都没做。` 并退 1；`main()` 在未知命令检查后、`switch (cmd)` 前调用它。
+- 判据：`tools/probe-cli-flags.mjs` 顶部新增 `runAt(ctx, argv)`（不注入 `--cwd`，在临时工作区里真跑，只带临时 `DSH_HOME`），P317 块后新增第 12 块 P319a–e：`stats --no-nebula --cwd`、`--project-dir`、`--agent`、`--level` 都要求退 1 且输出含参数名与「缺值」；正对照 `stats --no-nebula` 要求退 0 且含「宏记忆 · 库概况」。修前 `.analysis/p319-cli-flags-red.log` 32/36（a–d 红 code=0，e 绿），修后 `.analysis/p319-cli-flags-green.log` 36/36；相邻 8 支 CLI 探针（numbers/exit/help/surface/export/update-cli/snapshot-cli/stats-cli）全绿。
+- 读数：`node tools/check-all.mjs --only=probe-cli-flags --update-baselines` 收敛 `probe-cli-flags` 31→36，总 **209 支 / 8,718 条断言**（0.69.0 基线 8,239，+479）。备份、同步与提交在收尾时补记。
+
+
 ## P318 · export 的过滤/输出参数缺值时静默退回全部或屏幕（2026-12-15）
 - 病：`parseArgv`（`bin/macro-memory.mjs:367-380`）遇到缺值的长参数（后面没 token 或下一个是开关）会把值记成 `true`；`cmdExport` 却用 `typeof args.project === "string"`、`typeof args.level === "string"`、`typeof args.to === "string"` 判断是否出现。于是 `export --project`、`export --project --level fact`、`export --project=` 都把项目过滤静默丢掉，导出整个库；`export --level` 缺值丢层过滤导出全部，`export --level=` 导出 0 条却退 0；`export --to` 缺值保持默认把正文打到屏幕。
 - 改法（[local-patch 2026-12-15 P318]）：`cmdExport` 新增 `textArg(key, what)`，只要参数出现就必须是非空字符串，否则写 `--key 缺值：后面要跟…——这次一条都没导出。` 并退 1；`--project`、`--level`、`--to` 都走该校验，合法字符串原样交给后续逻辑。

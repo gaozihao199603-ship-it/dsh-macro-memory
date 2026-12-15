@@ -60,6 +60,23 @@ function run(ctx, argv) {
   }
 }
 
+/** 不注入 --cwd 的真跑：专门验缺值的全局参数会不会静默退回进程 cwd。 */
+function runAt(ctx, argv) {
+  const env = { ...process.env, DSH_HOME: ctx.home }
+  try {
+    const text = execFileSync(process.execPath, [bin, ...argv], {
+      cwd: ctx.ws,
+      encoding: 'utf8',
+      env,
+      timeout: 120000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    return { code: 0, text }
+  } catch (e) {
+    return { code: e.status ?? -1, text: `${e.stdout ?? ''}${e.stderr ?? ''}` }
+  }
+}
+
 try {
   // 1) 长参数拼错：退 2、点名、给建议，且没有真的跑 stats
   {
@@ -162,6 +179,21 @@ try {
     ok('P317e forget 认 --no-stale（不是未知参数）', !r5.text.includes('不认识的参数'), `code=${r5.code}`)
     const r6 = run(c, ['search', '--no-nebula', '--pack=false', 'hello'])
     ok('P317f 正对照 --pack=false 仍可用', r6.code === 0 && !r6.text.includes('不认识的参数'), `code=${r6.code}`)
+  }
+
+  // 12) 非布尔/非数字参数缺值不许静默退回默认（P319）
+  {
+    const c = sandbox('p319')
+    const cwd = runAt(c, ['stats', '--no-nebula', '--cwd'])
+    ok('P319a --cwd 缺值退 1，不能悄悄退回进程目录', cwd.code === 1 && cwd.text.includes('--cwd') && cwd.text.includes('缺值'), `code=${cwd.code}`)
+    const pdir = runAt(c, ['stats', '--no-nebula', '--project-dir'])
+    ok('P319b --project-dir 缺值退 1，不能悄悄用默认目录', pdir.code === 1 && pdir.text.includes('--project-dir') && pdir.text.includes('缺值'), `code=${pdir.code}`)
+    const agent = runAt(c, ['stats', '--no-nebula', '--agent'])
+    ok('P319c --agent 缺值退 1，不能悄悄退回默认身份', agent.code === 1 && agent.text.includes('--agent') && agent.text.includes('缺值'), `code=${agent.code}`)
+    const level = runAt(c, ['stats', '--no-nebula', '--level'])
+    ok('P319d --level 缺值退 1，不能当没给', level.code === 1 && level.text.includes('--level') && level.text.includes('缺值'), `code=${level.code}`)
+    const okr = runAt(c, ['stats', '--no-nebula'])
+    ok('P319e 正对照：没有缺值参数照常跑', okr.code === 0 && okr.text.includes('宏记忆 · 库概况'), `code=${okr.code}`)
   }
 } finally {
   for (const d of made) {

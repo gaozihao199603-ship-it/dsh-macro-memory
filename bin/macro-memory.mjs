@@ -322,6 +322,25 @@ const KNOWN = new Set([
   'group', 'profile', 'chars', 'force', 'apply', 'format', 'from',
   'port', 'uninstall-agent', 'install-agent', 'open', 'sort', 'id', 'as-of',
 ])
+// [local-patch 2026-12-15 P319] 非布尔/非数字参数缺值时，各命令常把 true 当「没给」退回默认
+// （--cwd 退回进程目录、--project-dir 退回 .dsh-meow、--agent 退回配置/默认身份）。集中拦下。
+const BARE_OK = new Set([
+  ...BOOLEAN, 'agents', 'profile', 'force', 'dry-run', 'apply', 'open', 'install-agent', 'uninstall-agent',
+])
+// 数字参数缺值由 cliNumber 给专门回声；--to 在 export 走 textArg、在 migrate 走 cliNumber。
+const NUMERIC_ARGS = new Set([
+  'importance', 'budget', 'k', 'limit', 'hops', 'context', 'content-max', 'days',
+  'min-rel', 'private-boost', 'offset', 'neighbors', 'restore', 'chars', 'port', 'to',
+])
+function checkValueFlags(args) {
+  for (const [key, value] of Object.entries(args)) {
+    if (key === '_' || key === '__unknown') continue
+    if (value !== true) continue
+    if (BARE_OK.has(key) || NUMERIC_ARGS.has(key)) continue
+    out(`--${key} 缺值：后面要跟一个值，这次什么都没做。`)
+    process.exit(1)
+  }
+}
 // 拼错一个字母时给最近的那个；差太远就不猜。
 const nearestFlag = (word) => {
   let best = ''
@@ -1903,6 +1922,7 @@ async function main() {
     process.exit(0)
   }
   if (!COMMAND_NAMES.includes(cmd)) reportUnknownCommand(cmd)
+  checkValueFlags(args)
   switch (cmd) {
     case 'mcp':
       return cmdMcp(args)
