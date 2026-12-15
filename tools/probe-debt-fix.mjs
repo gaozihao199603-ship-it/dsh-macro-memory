@@ -60,7 +60,7 @@ ok(
 )
 ok(
   'F0c 改指用的是 queuePending 的去重语义，不是裸写文件',
-  /export function retargetPending\(retarget, shortOf = null\) \{[\s\S]{0,900}queuePending\(from\.a, to, note, PENDING_REASONS\.deferred\)/.test(linksSrc),
+  /export function retargetPending\(retarget, shortOf = null\) \{[\s\S]{0,900}queuePending\(from\.a, to, note, PENDING_REASONS\.deferred(?:, ws)?\)/.test(linksSrc),
 )
 
 // ── F1 规矩：四种归属都要分得出来 ────────────────────────────────────────────

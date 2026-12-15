@@ -1,3 +1,11 @@
+## P401 · 待补连线队列按工作区归属，别让 B 工作区的读取摘掉 A 的欠账（2026-12-16）
+
+- 病：`lib/macro/links.js` 的 `pending-links.jsonl` 在 `$DSH_HOME/macro-memory/` 下全局共用一个，条目只有 `{a,b,note,ts,reason}` 没工作区；B 工作区 `memory_read` 触发 `flushPending`（或 `memory_link fixDebt`）拿 B 的库解析 A 的短前缀欠账，解析不到就当死链摘掉；`memory_admin links` 面板也把 A 的 id 印在 B 面板，`memory_audit` 则把外区欠账算进待补。
+- 改法（[local-patch 2026-12-16 P401]）：`links.js` 增加 `normWorkspace`/`belongsToWorkspace`（`workspace` 为空全通；否则无 `ws` 的旧条目或 `ws` 相同才算本区）；`queuePending` 第 5 参收 workspace，`readPending`/`dropPending`/`retargetPending`/`dropDeadPending`/`flushPending`/`hiddenPendingCount`/`pendingReport` 只处理对应归属（不传 workspace 的 `dropPending` 保持旧全删语义）；`linkflow.js`、`defs/link.js` 写队列都传 `workspaceOfExec(exec)`，`defs/admin.js`/`defs/audit.js`/`defs/dream.js` 按工作区过滤；`tools/probe-debt-fix.mjs` 的 F0c 静态正则同步允许 `retargetPending` 第 5 参。
+- 判据：`tools/probe-link-pending.mjs` 新增 P401a–i：A 工作区建 a/b 并手工预置短前缀欠账，B 工作区读 c/d 触发 flush、看 links 面板、直接 `flushPending`（tried=0）、A 区 stub flush 只补自己的；`memory_link` 新排队带 `ws`、B 区队列带 `ws`，A 区 `fixDebt` 与体检不碰/不点名 B 的 c/d。红证 `.analysis/p401-link-pending-red2.log`（7 FAIL），绿证 `.analysis/p401-link-pending-green.log` / `green2.log`（ALL PASS）。
+- 相邻：`probe-link-visibility` 10、`probe-debt-fix` 35、`probe-relink-pass` 21、`probe-graph` ALL PASS、`probe-audit` 106/0、`probe-offline-queue` 13、`probe-fusion` ALL PASS、`probe-core` 113/0、`probe-arg-owners` 7、`probe-audit-hidden` 10。
+- 读数：`node tools/check-all.mjs --only=probe-link-pending --update-baselines` 第 1 轮收敛（`.analysis/p401-baseline.log`），`probe-link-pending` 5→14；总 **209 支 / 8,994 条断言**（0.69.0 基线 8,239，+755）。备份、同步与提交在收尾时补记。
+
 # 内部日志（INTERNAL）
 
 
