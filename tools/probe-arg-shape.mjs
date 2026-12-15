@@ -1752,6 +1752,26 @@ ok(
   'P311b 其它连线失败带长原话要加省略号并报总长', p311Other.slice(0, 280),
 )
 
+// [local-patch 2026-12-15 P312] resolveIdDetail 把 memory_read 的失败原因静默截到 120 字。
+const { createLinkFlow } = await import(pathToFileURL(at('lib', 'macro', 'linkflow.js')).href)
+const p312Why = `memory_read 失败得很长：${'故'.repeat(200)}`
+const p312Flow = createLinkFlow({
+  bridge: {
+    call: async () => ({ entry: {}, value: undefined, text: '' }),
+    tryCall: async () => ({ entry: { tool: 'memory_read' }, value: undefined, text: `未完成：${p312Why}` }),
+  },
+})
+const p312Short = await p312Flow.resolveIdDetail('0mabc', exec)
+ok(
+  p312Short.kind === 'unavailable' && p312Short.note.includes(`…（共 ${p312Why.length} 字）`),
+  'P312a 短 id 查读失败的长原因要带省略号并报总长', p312Short.note.slice(0, 260),
+)
+const p312Full = await p312Flow.resolveIdDetail('f'.repeat(40), exec, { fresh: true })
+ok(
+  p312Full.kind === 'ok' && p312Full.degraded === true && p312Full.note.includes(`…（共 ${p312Why.length} 字）`),
+  'P312b 完整 id 降级回执里的长原因也要带省略号并报总长', String(p312Full.note).slice(0, 260),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

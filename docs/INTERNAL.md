@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P312 · 查读失败原因放进 note 时被静默截断（2026-12-15）
+- 病：`lib/macro/linkflow.js` 的 `resolveIdDetail` 在 `memory_read` 没给出对象回执时，把 `r.text` 去掉「未完成：」前缀后 `slice(0, 120)` 放进 `why`；这段 note 会进入 memory_link 的 unavailable / degraded 回执，超长时没有省略号与总长。
+- 改法（[local-patch 2026-12-15 P312]）：新增 `clipWhy(raw, max)`，超长写 `${full.slice(0, max)}…（共 ${full.length} 字）`，该处改走 `clipWhy(..., 120)`；未超长不变。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P312a/b（346→348）：直调 `createLinkFlow` 的 `resolveIdDetail`，用超长 `memory_read` 失败文案分别覆盖短 id（`unavailable`）与完整 id 的 fresh 查询（`degraded`），要求 `note` 含 `…（共 N 字）`；修前 `.analysis/p312-argshape-red.log` FAILURES: 2，修后 `.analysis/p312-argshape-green.log` 348 passed。
+- 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛 `probe-arg-shape` 346→348，总 **209 支 / 8,689 条断言**。
+
+
 ## P311 · 连线失败转述星图原话被静默截断（2026-12-15）
 - 病：`lib/macro/defs/link.js` 自己连自己时 `why.slice(0, 200)`、其它失败时 `why.slice(0, 120)` 直接拼进回执，星图原话更长时没有省略号与总长。
 - 改法（[local-patch 2026-12-15 P311]）：新增 `clipWhy(raw, max)`，超长写 `${full.slice(0, max)}…（共 ${full.length} 字）`，两处改走它；未超长文案不变。
