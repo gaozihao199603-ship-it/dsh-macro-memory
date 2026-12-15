@@ -198,6 +198,43 @@ function seed(dir, name, { size = 40, ago = 0 } = {}) {
   )
 }
 
+// ── [local-patch 2026-12-15 P289] 会话账截断也要报余量 ─────────────────────
+{
+  const { dir } = wsWithSessions()
+  for (const [i, p] of ['aa', 'bb', 'cc', 'dd', 'ee', 'ff', 'gg'].entries()) {
+    for (let n = 0; n < 7 - i; n++) seed(dir, `${p}-${n}.json`, { size: 8 })
+  }
+  const plan = R.planSessionPrune({ root: dir })
+  const text = R.reclaimText(plan)
+  ok(
+    'P289a 7 个前缀分组只列前 5 组时，文本报「还有 2 组没列（共 7 组）」',
+    text.includes('分组：aa- 7 / bb- 6 / cc- 5 / dd- 4 / ee- 3…还有 2 组没列（共 7 组）') && !text.includes('ff- 2'),
+    text.split('\n').find((l) => l.includes('分组：')),
+  )
+  const few = wsWithSessions()
+  seed(few.dir, 'aa-1.json')
+  seed(few.dir, 'bb-1.json')
+  const fewText = R.reclaimText(R.planSessionPrune({ root: few.dir }))
+  ok(
+    'P289b 正对照：不超过 5 组时不出现「没列」',
+    fewText.includes('分组：aa- 1 / bb- 1') && !fewText.includes('组没列'),
+    fewText.split('\n').find((l) => l.includes('分组：')),
+  )
+  const applied = { moved: 1, bytes: 10, archive: 'archive', skipped: 0, errors: ['a: x', 'b: y', 'c: z', 'd: w', 'e: v'] }
+  const errText = R.reclaimText(plan, { applied })
+  ok(
+    'P289c 5 条没挪成只列前 3 条时，文本报「还有 2 个没列（共 5 个）」',
+    errText.includes('5 个没挪成：a: x；b: y；c: z…还有 2 个没列（共 5 个）') && !errText.includes('d: w'),
+    errText.split('\n').find((l) => l.includes('没挪成')),
+  )
+  const threeErrors = R.reclaimText(plan, { applied: { ...applied, errors: ['a: x', 'b: y', 'c: z'] } })
+  ok(
+    'P289d 正对照：不超过 3 条错误时不出现「没列」',
+    threeErrors.includes('3 个没挪成：a: x；b: y；c: z') && !threeErrors.includes('个没列'),
+    threeErrors.split('\n').find((l) => l.includes('没挪成')),
+  )
+}
+
 // ── S16–S17 参数与口径 ───────────────────────────────────────────────────
 {
   const { dir } = wsWithSessions()

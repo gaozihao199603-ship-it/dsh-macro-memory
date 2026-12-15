@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P289 · 会话账面板把前 5 组/前 3 条失败明细冒充全部（2026-12-15）
+- 病：`lib/macro/reclaim.js` 的 `reclaimText(plan,{applied})` 将 `plan.groups` 排序后只列前 5 组，不报总组数；`applied.errors` 只列前 3 条，不说明还有几条。`memory_admin({action:"snapshot"})` 会走到这段文本，7 个前缀分组或 5 条失败时就少看了。
+- 改法（[local-patch 2026-12-15 P289]）：`reclaimText` 先算 `groupEntries`，超过 5 组追加「…还有 N 组没列（共 M 组）」；`applied.errors` 超过 3 条追加「…还有 N 个没列（共 M 个）」。不超过 5 组 / 3 条时正文逐字不变。
+- 判据：`tools/probe-sessions.mjs` 在 S16 前新增 P289a–d（18→22）：a 7 个前缀组 aa..gg 报余量且不列第 6、7 组；b ≤5 组正对照；c 5 条失败报余量且不列第 4、5 条；d ≤3 条正对照。撤修复后 20 pass / 2 fail（a/c 红，b/d 绿），修后 22 pass / 0 fail。总 **209 支 / 8,607 条断言**。
+
+
 ## P288 · 自动巩固摘要把前 3 条冒充成全部（2026-12-15）
 - 病：`lib/macro/defs/remember.js` 的 `consolidateSummary` 取 `rows.slice(0, CONSOLIDATE_MAX)`（3 条）却不说还有几条；整串再 `.slice(0, CONSOLIDATE_CHARS)`（300 字）静默截断，首行超长时连 3 条明细和余量说明都被切掉。
 - 改法（[local-patch 2026-12-15 P288]）：摘要超过 3 条时追加「- …还有 N 条没列（共 M 条）」；新增 `fitSummaryHead`，首行超长时先保留明细与余量行，只截首行并注明「…（首行太长，截掉 N 字没写）」；极端兜底用 `clipSummaryText` 注明「摘要上限 300 字，后面 N 字没写」。正常 3 条摘要逐字不变。
