@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P387 · 稠密闸门最近条目的短 id 仍按 8 位印（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `denseGate` 在烧掉时把 `info.why` 写成 `与全库最近的一条（${String(near.id).slice(0, 8)}）…`，搜索结果 `gateNote`（约 :12765）又把 `gate.nearest` 截成前 8 位；`searchTool` 调 `denseGate` 时没传 `db`，所以闸门拿不到层级，无法算唯一短前缀。同 8 位前缀的兄弟条目时，回执把最近条目印成歧义 8 位，模型照抄去 `memory_read` 会命中多条。
+- 改法（[local-patch 2026-12-16 P387]）：`denseGate` 新增 `nearestShort`：从 `docs` 找到 `near.id` 对应的 `level`，在 `opts.db` 存在时调 `uniqueShortId(opts.db, level, near.id)`，失败或没有 db 时回退 8 位；`info.why` 与 `gateNote` 都改用 `nearestShort`；`searchTool` 调 `denseGate(searchQuery, docs, { k: docs.length, explain, db })`，并把 `docScopeOn` 短路项也补 `nearestShort: null`。
+- 判据：`tools/probe-gold.mjs` 在 G6 前新增 P387：临时库插入两条同 8 位前缀 fact `0mp387aa-1…` / `0mp387aa-2…`，用临时假稠密模型（查询 [0,1]、文档 [1,0]，余弦 0，阈值 0.5）让闸门烧掉，断言 `gate.nearestShort === '0mp387aa-1'`、`gate.why` 含 `（0mp387aa-1）` 且不含 `（0mp387aa）`；静态断言搜索把 `db` 交给 `denseGate` 且 `gateNote` 使用 `gate.nearestShort ?? …slice(0, 8)`。修前 `.analysis/p387-gold-red.log` EXIT=1、2 FAILURE(S)；修后 `.analysis/p387-gold-green.log` ALL PASS；相邻 `probe-dense` 53/0、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-gold --update-baselines` 收敛（`.analysis/p387-baseline.log`），`probe-gold` 36→38；总 **209 支 / 8,925 条断言**（0.69.0 基线 8,239，+686）；已重跑 `tools/make-vendor-manifest.mjs` 更新 `vendor/VENDOR.json`。备份、同步与提交在收尾时补记。
+
 ## P386 · 相似检索回执的短 id 仍按 12 位截断（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `memory_find_similar` 输出 render（约 12988 行）把每条命中的 id 固定截成前 12 位（`String(h.id ?? "").slice(0, 12)`），同 12 位前缀的条目会印成同一个标签；用户照抄去 `memory_read`/`memory_update` 时命中多条。`memory_search(mode="similar")` 通过 `lib/macro/defs/search.js:994` 的 `flow.tryCall("memory_find_similar", ...)` 暴露该回执。
 - 改法（[local-patch 2026-12-16 P386]）：`findSimilarTool` 的输出 schema `hits` 增加 `short: { type: "string" }`；execute 返回的每条命中补 `short: uniqueShortId(db, h.level, h.id)`；render 改为 `String(h.short ?? String(h.id ?? "").slice(0, 12))`，旧值缺省时仍回退 12 位。

@@ -23,7 +23,7 @@
  * 用法：node tools/probe-gold.mjs
  */
 import { root } from './_root.mjs'
-import { readFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
@@ -1429,6 +1429,75 @@ if (denseUsable) {
       ? `缘由句 首位=${on1[0]} 折价比=${fold1.toFixed(3)}；现状句 折价比=${fold2.toFixed(3)} 免折比=${(sc(on2f, '0s28a0001') / sc(off2f, '0s28a0001')).toFixed(2)}；普通句 首位=${on3[0]} 折价比=1.000`
       : wrong.join(' / '),
   )
+}
+
+// ── P387（2026-12-16）闸门最近条目短 id：同 8 位前缀别印成同一个 ─────────────
+{
+  const tmp387 = mkdtempSync(join(tmpdir(), 'probe-gold-p387-'))
+  const modelDir = join(tmp387, 'model')
+  mkdirSync(modelDir, { recursive: true })
+  writeFileSync(join(modelDir, 'config.json'), '{"hidden_size":2}')
+  const fakeMod = join(tmp387, 'fake-dense.mjs')
+  writeFileSync(fakeMod, [
+    'export const env = {};',
+    'export async function pipeline() {',
+    '  const extractor = async (texts) => {',
+    '    const dim = 2;',
+    '    const data = new Float32Array(texts.length * dim);',
+    '    for (let i = 0; i < texts.length; i++) {',
+    "      const t = String(texts[i] ?? '');",
+    "      if (t.includes('P387_QUERY_LOW_COS')) { data[i * 2] = 0; data[i * 2 + 1] = 1; }",
+    '      else { data[i * 2] = 1; data[i * 2 + 1] = 0; }',
+    '    }',
+    '    return { dims: [texts.length, dim], data };',
+    '  };',
+    '  extractor.model = { config: { hidden_size: 2 } };',
+    '  return extractor;',
+    '}',
+  ].join('\n'))
+  const p387A = '0mp387aa-' + '1'.repeat(32)
+  const p387B = '0mp387aa-' + '2'.repeat(32)
+  const db387 = V.getDb(tmp387, '.dsh-meow')
+  try {
+    for (const [id, text] of [[p387A, 'P387 文档甲'], [p387B, 'P387 文档乙']]) {
+      db387.p('INSERT INTO fact (id,title,content,importance,keywords,status,hit_count,read_count,created_at,updated_at,project) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        .run(id, '', text, 2, '[]', 'active', 0, 0, Date.now(), Date.now(), 'p387')
+    }
+  } catch (e) {
+    console.log('P387 fixture insert failed:', String(e?.message ?? e))
+  }
+  const oldDense = process.env.MEOW_DENSE
+  const oldAbstain = process.env.MEOW_DENSE_ABSTAIN
+  process.env.MEOW_DENSE = '1'
+  process.env.MEOW_DENSE_ABSTAIN = '0.5'
+  V.denseReset()
+  const denseOpts387 = {
+    vecModule: pathToFileURL(fakeMod).href,
+    modelDir,
+    vecCachePath: join(tmp387, 'dense-cache.json'),
+  }
+  const docs387 = [
+    { id: p387A, level: 'fact', title: '', content: 'P387 文档甲', keywords: [], importance: 2, status: 'active' },
+    { id: p387B, level: 'fact', title: '', content: 'P387 文档乙', keywords: [], importance: 2, status: 'active' },
+  ]
+  const warm387 = await V.denseWarm(docs387, denseOpts387)
+  const gate387 = await V.denseGate('P387_QUERY_LOW_COS', docs387, { ...denseOpts387, db: db387 })
+  const src387 = readFileSync(join(root, 'vendor', 'meow-memory', 'lib', 'index.js'), 'utf8')
+  check('P387a 闸门烧掉时最近条目用全库唯一短 id（同前缀兄弟不会印成同一个）',
+    warm387.state === 'ready' && gate387.fired === true &&
+      gate387.nearest === p387A && gate387.nearestShort === '0mp387aa-1' &&
+      gate387.why.includes('（0mp387aa-1）') && !gate387.why.includes('（0mp387aa）'),
+    `state=${warm387.state} fired=${gate387.fired} nearest=${gate387.nearest} short=${gate387.nearestShort} why=${gate387.why}`)
+  check('P387b 搜索调用把 db 交给闸门，gateNote 用 nearestShort 而不是再截 8 位',
+    src387.includes('await denseGate(searchQuery, docs, { k: docs.length, explain, db })') &&
+      src387.includes('gate.nearestShort ?? String(gate.nearest ?? \'\').slice(0, 8)'),
+    `call=${src387.includes('await denseGate(searchQuery, docs, { k: docs.length, explain, db })')} note=${src387.includes('gate.nearestShort ?? String(gate.nearest ?? \'\').slice(0, 8)')}`)
+  if (oldDense === undefined) delete process.env.MEOW_DENSE
+  else process.env.MEOW_DENSE = oldDense
+  if (oldAbstain === undefined) delete process.env.MEOW_DENSE_ABSTAIN
+  else process.env.MEOW_DENSE_ABSTAIN = oldAbstain
+  try { db387.close() } catch {}
+  try { rmSync(tmp387, { recursive: true, force: true }) } catch {}
 }
 
 check('G6 每个 want 都在语料里（问句指向的答案真的存在）', orphans.length === 0, orphans.join(' | '))

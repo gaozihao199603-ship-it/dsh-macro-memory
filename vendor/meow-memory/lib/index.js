@@ -12559,7 +12559,7 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
       }
       // [macro-fusion 0.2.155] 闸门在排序之后、裁剪之前：命中长得像，不等于问的是库里的事。
       // 整篇取回不是「这一问跟库沾不沾边」的判断：闸门一开就把整篇清空，读起来像文档不存在。
-      const gate = docScopeOn ? { fired: false, why: "", nearest: "" } : await denseGate(searchQuery, docs, { k: docs.length, explain });
+      const gate = docScopeOn ? { fired: false, why: "", nearest: "", nearestShort: null } : await denseGate(searchQuery, docs, { k: docs.length, explain, db });
       if (gate.fired) ranked.length = 0;
       // [macro-memory 0.19.0 · W5 F4] 否定识别：命中词前面挂着否定词的那条，分数乘 NEGATION_DAMPEN
       // 并就地重排。插在这里（分数地板 / 去重保留 / 最终顺序之前）是刻意的——只改回执字段
@@ -12762,7 +12762,7 @@ const cmFrac = cmGiven && cmRaw !== void 0 && !Number.isInteger(cmRaw);
       // [0.51.3 · 长文文档] 文档视图不按「弱命中」评价整篇：整篇取回本来就不靠单一问句排序。
       const weakShown = docScopeOn ? "" : weakNote;
       const gateNote = gate.fired
-        ? `这次零命中不是「库里没有」，是这条问句跟记忆库不沾边：${gate.why}；最近的那条是 ${String(gate.nearest ?? '').slice(0, 8)}。真要硬看候选，就把这道闸关掉（环境里设 MEOW_DENSE_ABSTAIN=0），或者把门槛调低（MEOW_DENSE_ABSTAIN=0.3）。`
+        ? `这次零命中不是「库里没有」，是这条问句跟记忆库不沾边：${gate.why}；最近的那条是 ${String(gate.nearestShort ?? String(gate.nearest ?? '').slice(0, 8))}。真要硬看候选，就把这道闸关掉（环境里设 MEOW_DENSE_ABSTAIN=0），或者把门槛调低（MEOW_DENSE_ABSTAIN=0.3）。`
         : "";
       // [macro-fusion 0.2.167] 收口折掉的条数要报出来。0.2.165 那道刀一直在切，
       // 但切完一声不响：读者看到「只给了 5 条」，既不知道同档之外还有 17 条，
@@ -18547,7 +18547,7 @@ async function denseNearest(query, docs, opts = {}) {
 // 闸门判决：{ fired, cos, th, why }。why 是给人看的一句话，回执里会用到。
 async function denseGate(query, docs, opts = {}) {
   const th = denseAbstainCos();
-  const info = { fired: false, cos: null, th, why: '', nearest: null, covered: 0, total: 0 };
+  const info = { fired: false, cos: null, th, why: '', nearest: null, nearestShort: null, covered: 0, total: 0 };
   if (th <= 0) { info.why = '闸门关着（MEOW_DENSE_ABSTAIN=0）'; denseGateLast = info; return info; }
   if (denseDisabled()) { info.why = '稠密被 MEOW_DENSE=0 关掉，不判'; denseGateLast = info; return info; }
   // [macro-fusion 0.6.20] 关键词是人工标签，不是正文的近义改写：问句与某条 keywords 精确相同时，
@@ -18567,6 +18567,13 @@ async function denseGate(query, docs, opts = {}) {
   info.covered = near.covered;
   info.total = near.total;
   info.nearest = near.id;
+  if (near.id !== null && near.id !== void 0) {
+    const nearDoc = (Array.isArray(docs) ? docs : []).find((d) => String(d?.id) === String(near.id));
+    if (opts?.db && nearDoc) {
+      try { info.nearestShort = uniqueShortId(opts.db, String(nearDoc.level ?? ""), String(near.id)); } catch { info.nearestShort = null; }
+    }
+    if (!info.nearestShort) info.nearestShort = String(near.id).slice(0, 8);
+  }
   if (near.covered !== near.total) {
     info.why = `向量只覆盖 ${near.covered}/${near.total} 条，最大值会被低估，这一轮不判`;
     denseGateLast = info;
@@ -18575,7 +18582,7 @@ async function denseGate(query, docs, opts = {}) {
   info.cos = near.max;
   info.fired = near.max < th;
   info.why = info.fired
-    ? `与全库最近的一条（${String(near.id).slice(0, 8)}）余弦只有 ${near.max.toFixed(3)}，低于门槛 ${th}`
+    ? `与全库最近的一条（${info.nearestShort ?? String(near.id).slice(0, 8)}）余弦只有 ${near.max.toFixed(3)}，低于门槛 ${th}`
     : `最近一条余弦 ${near.max.toFixed(3)}，不低于门槛 ${th}`;
   denseGateLast = info;
   return info;
