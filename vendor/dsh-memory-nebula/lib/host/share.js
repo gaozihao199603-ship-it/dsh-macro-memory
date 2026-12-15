@@ -14,7 +14,7 @@
  */
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { auditHygiene, auditHygieneAsync } from './graph.js'
+import { auditHygiene, auditHygieneAsync, defaultIsGlobalProject, splitProjects } from './graph.js'
 
 // NEBULA_SHARE_PROFILE=1 时把切片与拼装的分段耗时打去 stderr。
 // 导出慢的时候先问「慢在哪一段」，别拿总时长猜。
@@ -158,11 +158,22 @@ export function parseShareHide(raw) {
   return rules
 }
 
-function hidesNode(node, rules) {
+// [local-patch 2026-12-16 P336] 快照亮片按项目成员判断：多项目字段共享该项目也算，
+// 全局别名（全局/global/promptLang 自定义）互相认；hide 不能因为 project 是多项目串就漏藏。
+function nodeMatchesProject(nodeProject, target, isGlobalProject = defaultIsGlobalProject) {
+  const want = String(target ?? '').trim()
+  if (!want) return false
+  const names = splitProjects(nodeProject, isGlobalProject)
+  if (isGlobalProject(want)) return names.some((name) => isGlobalProject(name))
+  const low = want.toLowerCase()
+  return names.some((name) => name.toLowerCase() === low)
+}
+
+function hidesNode(node, rules, isGlobalProject = defaultIsGlobalProject) {
   for (const rule of rules) {
     if (rule.kind === 'level' && node.level === rule.value) return true
     if (rule.kind === 'ws' && (node.cluster === rule.value || node.ws === rule.value)) return true
-    if (rule.kind === 'project' && String(node.project || '') === rule.value) return true
+    if (rule.kind === 'project' && nodeMatchesProject(node.project, rule.value, isGlobalProject)) return true
     if (rule.kind === 'status' && node.status === rule.value) return true
   }
   return false
@@ -274,6 +285,7 @@ function buildShareSlice(nebula, scope = null, opts = {}) {
       ? opts.hide // 路由层已经 parse 过，别把 {kind,value} 再字符串化一次
       : parseShareHide(opts.hide)
   const hops = parseShareHops(opts.hops)
+  const isGlobalProject = typeof nebula.isGlobalProject === 'function' ? nebula.isGlobalProject : defaultIsGlobalProject
   const withContent = (node) => {
     const raw = rawById.get(node.id)
     return raw?.content ? { ...node, content: raw.content } : { ...node }
@@ -307,7 +319,7 @@ function buildShareSlice(nebula, scope = null, opts = {}) {
     for (let i = 0; i < full.nodes.length; i++) {
       const n = full.nodes[i]
       if (scope.kind === 'ws' && (n.cluster === scope.value || n.ws === scope.value)) keep.add(i)
-      else if (scope.kind === 'project' && String(n.project || '') === scope.value) keep.add(i)
+      else if (scope.kind === 'project' && nodeMatchesProject(n.project, scope.value, isGlobalProject)) keep.add(i)
     }
   }
 
@@ -315,7 +327,7 @@ function buildShareSlice(nebula, scope = null, opts = {}) {
   // 顺序反了会把「整个日记工作区」重新算成空范围，错误信息也会误导。
   let hidden = 0
   for (const i of [...keep]) {
-    if (hidesNode(full.nodes[i], rules)) {
+    if (hidesNode(full.nodes[i], rules, isGlobalProject)) {
       keep.delete(i)
       hidden++
     }

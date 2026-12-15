@@ -929,6 +929,70 @@ check(
   )
 }
 
+// ── 4.11 离线快照切片按项目成员过滤，hide 不漏多项目 / 全局别名（P336）─────
+{
+  const { sliceShareGraph } = await import('../vendor/dsh-memory-nebula/lib/host/share.js')
+  const customGlobal = (v) => {
+    if (typeof v !== 'string') return false
+    const low = v.trim().toLowerCase()
+    return low === 'global' || v.trim() === '全局' || v.trim() === '全齐'
+  }
+  const mkSliceNode = (id, project) => ({
+    id, label: id, title: id, ws: '/ws/p336', wsTitle: 'P336 快照', level: 'fact', project,
+    status: 'active', importance: 2, hits: 0, createdAt: 1, updatedAt: 1, cluster: 'p336',
+    content: `P336 正文 ${id}`, keywords: [], sessionId: '',
+  })
+  const sliceNodes = [
+    mkSliceNode('s1', 'Alpha'),
+    mkSliceNode('s2', 'Alpha,Gamma'),
+    mkSliceNode('s3', 'global'),
+    mkSliceNode('s4', 'Alpha,全齐'),
+    mkSliceNode('s5', 'Beta'),
+    mkSliceNode('s6', '全齐'),
+  ]
+  const fakeNebula = {
+    signature: 'p336',
+    nodes: sliceNodes,
+    isGlobalProject: customGlobal,
+    publicGraph: () => ({ nodes: sliceNodes, edges: [], clusters: [], stats: { nodes: sliceNodes.length, edges: 0 }, sources: [] }),
+    overview: () => ({
+      stats: { nodes: sliceNodes.length, edges: 0 }, workspaces: [], sources: [], cards: null,
+      truth: { total: sliceNodes.length, groups: [], scoped: false }, externals: null, hygiene: null,
+    }),
+  }
+  const idsOf = (payload) => (payload.graph.nodes || []).map((n) => n.id).sort().join(',')
+  const alpha = sliceShareGraph(fakeNebula, { kind: 'project', value: 'Alpha' })
+  check(
+    'P336a 项目范围切片包含多项目与夹带全局标记的条目',
+    idsOf(alpha) === 's1,s2,s4',
+    `ids=${idsOf(alpha)}`,
+  )
+  const custom = sliceShareGraph(fakeNebula, { kind: 'project', value: '全齐' })
+  check(
+    'P336b 项目范围切片认自定义全局标记并包含 global 别名',
+    idsOf(custom) === 's3,s4,s6',
+    `ids=${idsOf(custom)}`,
+  )
+  const hidAlpha = sliceShareGraph(fakeNebula, null, { hide: ['project:Alpha'] })
+  check(
+    'P336c hide=project:Alpha 隐藏所有携带 Alpha 的条目（多项目也算）',
+    idsOf(hidAlpha) === 's3,s5,s6',
+    `ids=${idsOf(hidAlpha)} hidden=${hidAlpha.scope?.hidden}`,
+  )
+  const hidGlobal = sliceShareGraph(fakeNebula, null, { hide: ['project:全齐'] })
+  check(
+    'P336d hide=project:全齐 隐藏所有全局别名条目',
+    idsOf(hidGlobal) === 's1,s2,s5',
+    `ids=${idsOf(hidGlobal)} hidden=${hidGlobal.scope?.hidden}`,
+  )
+  const beta = sliceShareGraph(fakeNebula, { kind: 'project', value: 'Beta' })
+  check(
+    'P336e 阴性对照：无关项目范围只留 Beta 条目',
+    idsOf(beta) === 's5',
+    `ids=${idsOf(beta)}`,
+  )
+}
+
 // ── 5. 阴性对照：判据不是纸做的 ────────────────────────────────────────────
 // 在内存里把源码改一处，断言那一条判据真的会红；磁盘上的文件一个字节都不动。
 const forceJudge = (s) => {

@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P336 · 快照切片与 hide 按整串比较 project，漏掉多项目与全局别名（2026-12-16）
+- 病：`vendor/dsh-memory-nebula/lib/host/share.js` 的 `hidesNode` 用 `String(node.project || '') === rule.value`，`buildShareSlice` 的项目范围也用 `String(n.project || '') === scope.value` 整串相等。多项目字段 `Alpha,Gamma`、夹带全局标记 `Alpha,global` / `Alpha,全齐` 会被项目范围漏掉；`hide=project:Alpha` 因此漏藏共享 Alpha 的条目（隐私边界漏）；`global`、`全局` 与 promptLang 自定义全局标记也互不相认。
+- 改法（[local-patch 2026-12-16 P336]）：`share.js` 从同包 `graph.js` 导入 `defaultIsGlobalProject, splitProjects`，新增 `nodeMatchesProject(nodeProject, target, isGlobalProject)`：按 `splitProjects` 拆成员，目标是全局标记时用 `names.some(isGlobalProject)`（各全局写法互认），否则小写相等。`hidesNode(node, rules, isGlobalProject)` 与 `buildShareSlice` 的范围选择改用它；`buildShareSlice` 优先用 `nebula.isGlobalProject`，没有时回退默认判断。只 import 同包 graph.js，符合热载副本禁止跨包 import 的约束。
+- 判据：`tools/probe-nebula.mjs` 145→150，新增 P336a–e：夹具 `s1=Alpha`、`s2=Alpha,Gamma`、`s3=global`、`s4=Alpha,全齐`、`s5=Beta`、`s6=全齐`，fake nebula 的 `isGlobalProject` 认 `global`/`全局`/`全齐`；a 范围 `Alpha` 取 `s1,s2,s4`；b 范围 `全齐` 取 `s3,s4,s6`；c `hide=project:Alpha` 留 `s3,s5,s6`；d `hide=project:全齐` 留 `s1,s2,s5`；e 阴性范围 `Beta` 只 `s5`。修前 `.analysis/p336-nebula-red.log` 146/150（a–d 红，e 绿）；修后 `.analysis/p336-nebula-green.log` 150/150。相邻 `probe-share` 50 PASS / 0 FAIL、`probe-nebula-routes` 4/4、`probe-arg-shape` 350 passed、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛基线，`probe-nebula` 145→150，总 **209 支 / 8,789 条断言**（0.69.0 基线 8,239，+550）；`node tools/make-vendor-manifest.mjs` 重记 vendor（dsh-memory-nebula@1.11.79 67 文件 / 1539451 B / a96dc146fb5ffba5；meow-memory 不变）。备份、同步与提交在收尾时补记。
+
+
 ## P335 · 全局标记的多种写法在 projectScopesMeet 里互不相认，版本沿革与冲突候选被切断（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `projectScopesMeet(a, b)`（P303 补的多项目交接口径）在字符串不同后写 `if (isGlobalProject(left) || isGlobalProject(right)) return false`。同一全局项目的两种写法（`global` 与 `全局`，或 promptLang 自定义标记与前两种）本应同口径，却被判为不重叠：读一条 `project=global` 的旧版本时看不见 `project=全局` 的新版本；写前冲突候选同理，查 `project=全局` 看不到 `project=global` 的旧说法。
 - 改法（[local-patch 2026-12-16 P335]）：该分支改为 `return isGlobalProject(left) && isGlobalProject(right)`——两边都是全局才算相遇，全局与普通项目仍不相遇；空项目通配和共享真实项目成员逻辑不变。
