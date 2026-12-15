@@ -10661,7 +10661,9 @@ function buildHitInjection(db, workspace, sessionId, userText, opts = {}, dir = 
         ...shown.map((h) => String(h.id))
       ) ?? [];
       if (stale.length > 0) {
-        const list = stale.slice(0, 5).map((r) => String(r.memory_id).slice(0, 8)).join("、");
+        // [local-patch 2026-12-16 P379] 提醒里的 id 要给 memory_read 照抄，必须唯短前缀。
+        const shortOfShown = new Map(shown.map((h) => [String(h.id), uniqueShortId(db, h.level, h.id)]));
+        const list = stale.slice(0, 5).map((r) => shortOfShown.get(String(r.memory_id)) ?? String(r.memory_id).slice(0, 8)).join("、");
         text = `${text}\n\n⏳ 上一段有 ${stale.length} 条已过截止日期：${list}${stale.length > 5 ? ` 等 ${stale.length} 条` : ""}（只提醒、未删除；细节用 memory_read 看）`;
       }
     }

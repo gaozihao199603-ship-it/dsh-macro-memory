@@ -312,6 +312,21 @@ check('F3 过期条仍在榜上', demoted.rows.length === 2 && demoted.rows[1]?.
     inj2 !== null && !body2.includes('已过截止日期') && body2.includes(String(fresh.id).slice(0, 8)),
     body2.slice(-120),
   )
+  const p379A = `0mp379aa-${'1'.repeat(32)}`
+  const p379B = `0mp379aa-${'2'.repeat(32)}`
+  const p379Past = new Date(2026, 10, 1, 23, 59, 59).getTime()
+  edb.insert({ id: p379A, level: 'fact', content: 'P379 过期注入提示同前缀测试甲：电池更换记录。', project: '全局', keywords: ['p379expiry', '电池更换'], importance: 2, status: 'active' })
+  edb.insert({ id: p379B, level: 'fact', content: 'P379 过期注入提示同前缀测试乙：电池更换记录。', project: '全局', keywords: ['p379expiry', '电池更换'], importance: 2, status: 'active' })
+  expiry.saveExpiry({ workspace, dir: '.dsh-meow', id: p379A, at: p379Past, source: 'explicit' })
+  expiry.saveExpiry({ workspace, dir: '.dsh-meow', id: p379B, at: p379Past, source: 'explicit' })
+  const inj3 = Meow.buildHitInjection(edb, workspace, 'sess-expiry-inject-379', 'P379 过期注入提示 同前缀测试 电池更换记录', { injectBodyMax: 600, injectFloor: 0, injectMarginRatio: 0 }, '.dsh-meow')
+  const body3 = String(inj3?.text ?? '')
+  const expTail = body3.slice(Math.max(0, body3.lastIndexOf('⏳')))
+  check(
+    'G3 自动注入的过期提醒列出唯短前缀，不把同前缀条目写成同一个 8 位 id',
+    expTail.includes('0mp379aa-1') && expTail.includes('0mp379aa-2'),
+    expTail.slice(0, 200),
+  )
 }
 
 

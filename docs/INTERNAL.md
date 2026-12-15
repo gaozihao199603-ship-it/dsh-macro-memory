@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P379 · 自动注入的过期提醒仍印 8 位 id（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `buildHitInjection` 在自动注入末尾拼过期提醒时，用 `String(r.memory_id).slice(0, 8)` 列 id；同 8 位前缀的多条过期条目会印成同一个可照抄 id，模型用 `memory_read` 去查就撞车。
+- 改法（[local-patch 2026-12-16 P379]）：从已注入的 `shown` 建 `shortOfShown`（`uniqueShortId(db, h.level, h.id)`），提醒清单按 memory_id 查唯短前缀，缺映射时才退回 8 位。
+- 判据：`tools/probe-expiry.mjs` 新增 G3（83→84）：插入同前缀两条 fact `0mp379aa-1…`/`0mp379aa-2…` 并把到期日设到过去，触发 `buildHitInjection`，提醒尾行须同时出现两个唯短前缀。修前 `.analysis/p379-expiry-red.log` 1 FAILURE(S)（实得 `0mp379aa、0mp379aa`）；修后 `.analysis/p379-expiry-green.log` ALL PASS；相邻 `probe-inject-hidden` 9 passed / 0 failed、`probe-share` 56 PASS / 0 FAIL、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL；重跑 `tools/make-vendor-manifest.mjs` 更新 `vendor/VENDOR.json`。
+- 读数：`node tools/check-all.mjs --only=probe-expiry --update-baselines` 收敛（`.analysis/p379-baseline.log`），`probe-expiry` 83→84；总 **209 支 / 8,914 条断言**（0.69.0 基线 8,239，+675）。备份、同步与提交在收尾时补记。
+
 ## P378 · search 尾注里的折叠/提班/历史 id 仍截 8 位（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `memory_search` 在折叠去重尾注用 `String(d.keep).slice(0,8)`/`String(d.id).slice(0,8)`，提班尾注用 `lifted.map((h) => String(h.id).slice(0,8))`，历史翻出用 `histIds.push(String(r.id).slice(0,8))`；同 8 位前缀多条时，尾注给用户照抄的 id 会撞成同一个。
 - 改法（[local-patch 2026-12-16 P378]）：历史翻出用 `uniqueShortId(db, r.level, r.id)`；折叠/提班统一用按行所属层查表的 `uniqueShortOfRow(id)`（`uniqueShortId(db, rr.level, rr.id)`）。
