@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P376 · 版本并存回执与版本沿革仍把 id 截成 8 位（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `versionSplitUpdate`（:11127-11128）把新旧版本 id 写成 `slice(0, 8)`，回执还让用户拿这个 id 去读；`memory_read` 的版本沿革注（:13263）同样把每个版本 id 截成 8 位。同 8 位前缀多条并存时，回执和沿革会印出同一个 id。
+- 改法（[local-patch 2026-12-16 P376]）：`versionSplitUpdate` 的 `old8`/`new8` 改走 `uniqueShortId(db, found.level, id)`；`memory_read` 的版本沿革逐条用 `uniqueShortId(db, found.level, x.id)`。
+- 判据：`tools/probe-merge.mjs` 末尾新增 P376a–b（69→71）：插入同前缀旧条与搅局条，`memory_update` 触发版本并存时回执须写 `没有覆盖 fact 0mp376aa-1（`；版本沿革须显示 `2.0.0（0mp376bb-1，本条）` 与 `2.1.0（0mp376bb-2）`。M12b 改为从回执解析实际唯短前缀（同秒写入的 vFirst/vSecond 共用 8 位时会显示 9 位）。修前 `.analysis/p376-merge-red.log` 2 FAILURE(S)；修后 `.analysis/p376-merge-green.log` ALL PASS；相邻 `probe-share` 56 PASS / 0 FAIL、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL；重跑 `tools/make-vendor-manifest.mjs` 更新 `vendor/VENDOR.json`。
+- 读数：`node tools/check-all.mjs --only=probe-merge --update-baselines` 收敛（`.analysis/p376-baseline.log`），`probe-merge` 69→71；总 **209 支 / 8,908 条断言**（0.69.0 基线 8,239，+669）。备份、同步与提交在收尾时补记。
+
 ## P375 · memory_update 回执与歧义清单仍把 id 截成 8 位（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `memory_update` 在成功/部分成功/未写进库回执（:13380-13382）和 private 拒绝（:13330）里用 `row.id.slice(0, 8)`，歧义清单（:13333）也用 `row.id.slice(0, 8)`；同 8 位前缀两条同时存在时，回执与歧义清单都指不明。
 - 改法（[local-patch 2026-12-16 P375]）：四处改用 `uniqueShortId(db, level, id)`，同层内找最短唯一前缀；歧义清单的两条候选现在各印 `0mp375aa-1` / `0mp375aa-2`。

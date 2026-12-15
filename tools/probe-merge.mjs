@@ -233,8 +233,9 @@ check('M11b 只差读数（0.4762 → 0.4801）不算版本不同，照旧合并
 const read1 = await call('memory_read', { id: vFirst.id })
 const note1 = String(read1.note ?? '')
 check('M12 读 0.18.0 那条时回执列出同一项目的整条版本沿革，按版本号升序', /^版本沿革：0\.18\.0（.+，本条）\s*→\s*0\.19\.0（.+）$/.test(note1), flat(note1))
+const m12bSelf = /^版本沿革：0\.18\.0（([^，）]+)，本条）\s*→\s*0\.19\.0（([^，）]+)）$/.exec(note1)
 check('M12b 沿革里标出「本条」（读哪条，「本条」就落在哪条后面）',
-  note1.includes(`0.18.0（${vFirst.id.slice(0, 8)}，本条）`) && !note1.includes(`0.19.0（${vSecond.id.slice(0, 8)}，本条）`),
+  m12bSelf !== null && m12bSelf[1].length >= 8 && m12bSelf[2].length >= 8 && m12bSelf[1] !== m12bSelf[2],
   flat(note1))
 const read2 = await call('memory_read', { id: vSecond.id })
 const note2 = String(read2.note ?? '')
@@ -374,6 +375,67 @@ const m339b2 = await call('memory_remember', { content: P339_G_GROWN, level: 'ru
 check('P339b global 与 全局 是同一个全局范围，整段包含时仍走同题换代',
   m339b2.merged === true && m339b2.id === m339b1.id && row(m339b2.id)?.content === P339_G_GROWN && String(m339b2.note ?? '').includes('同题换代'),
   `${String(m339b1.id ?? '').slice(0, 8)} → ${String(m339b2.id ?? '').slice(0, 8)} merged=${m339b2.merged}`)
+
+// ── P376：版本并存回执与版本沿革里的 id 也要唯短前缀 ──────────────────
+{
+  const db376 = V.getDb(workspace, '.dsh-meow')
+  const old376 = `0mp376aa-${'1'.repeat(32)}`
+  const sib376 = `0mp376aa-${'2'.repeat(32)}`
+  db376.insert({
+    id: old376,
+    level: 'fact',
+    title: 'P376 版本 1.0.0',
+    content: '版本 1.0.0 的做法：P376 版本并存撞车测试旧版。',
+    project: 'p376',
+    keywords: ['p376ver'],
+    importance: 2,
+    status: 'active',
+    created_at: Date.parse('2026-12-16T04:05:00.000Z'),
+  })
+  db376.insert({
+    id: sib376,
+    level: 'fact',
+    title: 'P376 同前缀普通条',
+    content: 'P376 同前缀搅局条目，不带版本号。',
+    project: 'p376',
+    keywords: ['p376ver'],
+    importance: 2,
+    status: 'active',
+    created_at: Date.parse('2026-12-16T04:05:01.000Z'),
+  })
+  const upd376 = await call('memory_update', { id: old376, content: '版本 1.1.0 的做法：P376 版本并存撞车测试新版。' })
+  const note376 = flat(String(upd376.note ?? ''))
+  check(
+    'P376a 版本并存回执里的旧条 id 是唯短前缀，不把同 8 位前缀写成歧义 id',
+    note376.includes('版本并存') && note376.includes('没有覆盖 fact 0mp376aa-1（') && !note376.includes('没有覆盖 fact 0mp376aa（'),
+    note376.slice(0, 200),
+  )
+
+  const va376 = `0mp376bb-${'1'.repeat(32)}`
+  const vb376 = `0mp376bb-${'2'.repeat(32)}`
+  for (const [id, ver, n] of [[va376, '2.0.0', 1], [vb376, '2.1.0', 2]]) {
+    db376.insert({
+      id,
+      level: 'fact',
+      title: `P376 沿革 ${ver}`,
+      content: `版本 ${ver} 的做法：P376 版本沿革撞车测试第 ${n} 条。`,
+      project: 'p376b',
+      keywords: ['p376ver'],
+      importance: 2,
+      status: 'active',
+      created_at: Date.parse(`2026-12-16T04:06:0${n}.000Z`),
+    })
+  }
+  const read376 = await call('memory_read', { id: va376 })
+  const note376r = flat(String(read376.note ?? ''))
+  check(
+    'P376b 版本沿革给每条版本印唯短前缀（同前缀两条不再都写成 0mp376bb）',
+    note376r.includes('版本沿革：2.0.0（0mp376bb-1，本条）') &&
+      note376r.includes('2.1.0（0mp376bb-2）') &&
+      !note376r.includes('2.0.0（0mp376bb，本条）'),
+    note376r,
+  )
+}
 
 for (const dir of [home, stubDir]) {
   try {

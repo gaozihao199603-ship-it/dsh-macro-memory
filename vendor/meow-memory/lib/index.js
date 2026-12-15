@@ -11124,8 +11124,8 @@ function versionSplitUpdate(db, found, patch, sessionId) {
     keywords: patch.keywords !== void 0 ? patch.keywords : found.row.keywords,
     source_session: sessionId
   });
-  const old8 = String(found.row.id).slice(0, 8);
-  const new8 = String(row.id).slice(0, 8);
+  const old8 = uniqueShortId(db, found.level, found.row.id);
+  const new8 = uniqueShortId(db, found.level, row.id);
   const fromV = [...semverTokens(found.row.content)].join("/");
   const toV = [...semverTokens(patch.content)].join("/");
   return {
@@ -13260,7 +13260,7 @@ function readTool(dir) {
           out.history = ["\u8fd9\u6761\u7684\u7248\u672c\u8d26\u6ca1\u8bfb\u51fa\u6765\uff08\u5e93\u91cc\u53ef\u80fd\u8fd8\u6ca1\u5efa\u7248\u672c\u8868\uff09\u2014\u2014\u4e0d\u662f\u300c\u4ece\u6765\u6ca1\u6539\u8fc7\u300d\u3002"];
         }
       }
-      if (vs.length) out.note = "版本沿革：" + vs.map((x) => x.version + "（" + String(x.id).slice(0, 8) + (x.self ? "，本条" : "") + "）").join(" → ");
+      if (vs.length) out.note = "版本沿革：" + vs.map((x) => x.version + "（" + uniqueShortId(db, found.level, x.id) + (x.self ? "，本条" : "") + "）").join(" → ");
       return out;
     },
     presentCall(args) {
