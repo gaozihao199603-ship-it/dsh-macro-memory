@@ -16,6 +16,7 @@ const home = mkdtempSync(join(tmpdir(), 'p195-home-'))
 const ws = mkdtempSync(join(tmpdir(), 'p195-ws-'))
 process.env.DSH_HOME = home
 const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+const Meow = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
 const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false, consolidate: 'write' } })
 await eng.trust(ws)
 const A = { cwd: ws, agentId: 'A', sessionId: 'sa' }
@@ -60,6 +61,30 @@ for (const body of pubBodies) {
 ok(pubLast.includes('已自动落一条巩固摘要'), 'P195e 公开材料照常落摘要（正对照）', pubLast.slice(-300))
 const aPub = await call('memory_search', { query: '柠檬皮' }, A)
 ok(aPub.includes('巩固（') && aPub.includes('柠檬皮'), 'P195f 公开摘要仍然跨 agent 可见（正对照）', aPub.slice(0, 300))
+
+// P367：巩固摘要按材料变成 private 时，不能把它的 id / 首行写进公开旧条。
+const kw367 = ['火龙果', '海岸', '巩固']
+const write367 = (body, scope) => call('memory_remember', { content: body, level: 'lesson', project: 'p367', keywords: kw367, importance: 2, scope }, A)
+await write367('P367 公开一：火龙果海岸的潮汐表贴在门口', 'workspace')
+await write367('P367 公开二：火龙果海岸的补给船每周三靠岸', 'workspace')
+await write367('P367 私密：火龙果海岸的暗号是蓝鲸三号', 'private')
+const db367 = Meow.getDb(ws, '.dsh-meow')
+const rowsBefore367 = db367.p("SELECT id, content FROM lesson WHERE project = ? AND content LIKE 'P367%'").all('p367')
+const pub1Before367 = rowsBefore367.find((r) => r.content.includes('P367 公开一'))
+const pub2Before367 = rowsBefore367.find((r) => r.content.includes('P367 公开二'))
+const last367 = await write367('P367 公开四：火龙果海岸的补给清单更新了', 'workspace')
+const rowsAfter367 = db367.p("SELECT id, content FROM lesson WHERE project = ? AND content LIKE 'P367%'").all('p367')
+const afterOf = (needle) => rowsAfter367.find((r) => r.content.includes(needle))
+const pub1After367 = afterOf('P367 公开一')
+const pub2After367 = afterOf('P367 公开二')
+const privAfter367 = afterOf('P367 私密')
+const summaryRow367 = db367.p("SELECT id, content FROM topic WHERE project = ? AND content LIKE '%巩固（%' ORDER BY created_at DESC").get('p367')
+ok(last367.includes('已自动落一条巩固摘要'), 'P367 前置：混合材料确实触发了巩固摘要', last367.slice(-300))
+ok(!!pub1Before367 && !!pub2Before367 && !!pub1After367 && !!pub2After367 && pub1After367.content === pub1Before367.content && pub2After367.content === pub2Before367.content, 'P367a private 摘要不写进公开旧条', (pub1After367?.content ?? '').slice(-200))
+ok(!!privAfter367 && privAfter367.content.includes('已巩固进'), 'P367b 同一个人的 private 旧条仍可收到巩固句（正对照）', (privAfter367?.content ?? '').slice(-200))
+const bSearch367 = await call('memory_search', { query: '火龙果', status: 'all', project: 'p367' }, B)
+ok(!!summaryRow367 && !bSearch367.includes('已巩固进') && !bSearch367.includes(String(summaryRow367.id ?? '')), 'P367c 别人搜不到 private 摘要 id 与巩固句', bSearch367.slice(0, 320))
+ok(last367.includes('不能写进公开旧条'), 'P367d 回执说明公开旧条为什么没动', last367.slice(-400))
 
 await eng.close()
 try { rmSync(home, { recursive: true, force: true }); rmSync(ws, { recursive: true, force: true }) } catch {}

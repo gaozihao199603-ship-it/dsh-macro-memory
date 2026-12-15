@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P367 · private 巩固摘要被写进公开旧条（2026-12-16）
+- 病：`lib/macro/defs/remember.js:324-382` 的 `consolidateAfterWrite` 已按材料把摘要范围判成 private（P195），但后面给旧条追 `consolidateLineOf({ newId: newOne, newHead: summary })` 时不看旧条归属，循环里所有旧条都收到「（已巩固进：<摘要短 id>「<摘要首行>」）」。混合 private+公开材料触发 write 巩固时，private 摘要的 id 与首行会写进公开旧条，其他 agent 检索公开旧条即可看到该引用。
+- 改法（[local-patch 2026-12-16 P367]）：循环内追加前判断 `summaryScope === 'private' && ownerScopeOf(store, one.id) !== 'private'` 时跳过该旧条，不回写不改状态，回执逐条说明「是公开条目，这次摘要按材料属于 private，不能写进公开旧条——它还没动」；private 旧条与公开摘要照常追句。
+- 判据：`tools/probe-consolidate-scope.mjs` 新增 P367 前置与 a–d（6→11）。前置确认 2 条公开 + 1 条 private + 触发写入确实落了巩固摘要；P367a 两条公开旧条正文与触发前逐字相同；P367b 同一个人的 private 旧条仍收到「已巩固进」（正对照）；P367c agent B 按项目检索看不到「已巩固进」和完整摘要 id；P367d 回执含「不能写进公开旧条」。修前 `.analysis/p367-consolidate-scope-red.log` 8/11 PASS（a、c、d 失败，公开旧条实际出现 `（已巩固进：0mxp5ahr「2026-12-16 · 巩固（p367）：火龙」`）；修后 `.analysis/p367-consolidate-scope-green.log` 11/11 PASS；相邻 `probe-consolidate` ALL PASS（27 条）、`probe-supersede` 48 passed、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-consolidate-scope --update-baselines` 收敛（`.analysis/p367-baseline.log`），`probe-consolidate-scope` 6→11；总 **209 支 / 8,885 条断言**（0.69.0 基线 8,239，+646）。备份、同步与提交在收尾时补记。
+
 ## P366 · private 新条取代公开旧条，把私密正文开头写进公开条目（2026-12-16）
 - 病：`lib/macro/defs/remember.js:384-467` 的 `markSuperseded` 只检查旧条是否可见，没看新旧条目的归属范围。它把 `newHead`（新条正文前 24 字）经 `memory_update` 以 `已被取代：<短 id>「<newHead>」` 追加进旧条正文并标 stale；当新条是 `scope:'private'`、旧条是公开条目时，私密结论的开头与 id 会写进所有 agent 可读的公开旧条。显式 `supersedes` 与 `autoSupersede:'apply'` 两条路径都走 markSuperseded，一起受影响。
 - 改法（[local-patch 2026-12-16 P366]）：`remember.js` 新增 `ownerScopeOf(store,id)`，用 `ownersOf([id])` 的完整 id 键查归属范围；`markSuperseded` 增加 `meowDir` 与 `scope` 参数，判定 `newPrivate && ownerScopeOf(store,v.id) !== 'private'` 时不写旧条、不标 stale，回执说明「private 结论只属于你，不能替公开条目退位」并建议改用公开新条（workspace）。private→private、公开→公开照常写取代句。两处调用（显式 supersedes 与自动取代 apply）都补传 `meowDir, scope: args.scope`。
