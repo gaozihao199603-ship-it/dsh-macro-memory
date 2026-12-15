@@ -672,6 +672,36 @@ check(
   )
 }
 
+// ── P381：read 拒看别人 private 时的提示 id 也要唯短前缀 ──────────────
+{
+  const p381Priv = `0mp381aa-${'1'.repeat(32)}`
+  const p381Pub = `0mp381aa-${'2'.repeat(32)}`
+  for (const [id, title, content] of [
+    [p381Priv, 'P381 私密条', 'P381 私密正文：不给 claude 看。'],
+    [p381Pub, 'P381 公开兄弟条', 'P381 公开正文：同前缀兄弟。'],
+  ]) {
+    db.insert({
+      id,
+      level: 'fact',
+      title,
+      content,
+      project: 'p381',
+      keywords: ['p381private'],
+      importance: 2,
+      status: 'active',
+      created_at: id === p381Priv ? Date.parse('2026-12-16T05:20:01.000Z') : Date.parse('2026-12-16T05:20:02.000Z'),
+    })
+  }
+  store.record(p381Priv, { owner: 'codex', scope: 'private', visibility: 'private', level: 'fact' })
+  const p381Read = await eng.call('memory_read', { id: p381Priv, neighbors: 0 }, as('claude'))
+  const p381Text = String(p381Read?.text ?? '')
+  check(
+    'P381 memory_read 拒看 private 时提示的是唯短前缀（同前缀有公开兄弟条时不印成歧义 0mp381aa）',
+    p381Text.includes('这条（0mp381aa-1）是另一个 agent 的 private') && !p381Text.includes('这条（0mp381aa）'),
+    p381Text.split('\n')[0]?.slice(0, 160) ?? '',
+  )
+}
+
 // ── S7 归属账坏了也不挡写入 ─────────────────────────────────
 db.db.exec('DROP TABLE mem_owner')
 const stillWrites = await eng.call(

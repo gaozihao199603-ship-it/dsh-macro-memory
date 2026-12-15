@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P381 · memory_read 拒看 private 的提示仍印 8 位 id（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `memory_read` 在「匹配到了但全是别人 private」分支的 note 里，把 `matches[0].row.id` 写成 `slice(0, 8)`。当同 8 位前缀还有公开兄弟条或别的层条目时，给出的 id 在 `memory_read`/`memory_update` 里都会撞歧义，用户照抄却查不到或改不动。
+- 改法（[local-patch 2026-12-16 P381]）：该 note 改用 `uniqueShortId(db, matches[0].level, matches[0].row.id)`（P380 后已按整库七层唯一化）。
+- 判据：`tools/probe-share.mjs` 在 P380 后、S7 前新增 P381（57→58）：插入同前缀 fact `0mp381aa-1…`（codex private，`store.record`）与 `0mp381aa-2…`（公开兄弟条），claude 用完整 private id 调 `memory_read`，note 必须含 `这条（0mp381aa-1）是另一个 agent 的 private`，不得出现 `这条（0mp381aa）`。修前 `.analysis/p381-share-red.log` 57 PASS / 1 FAIL（实得 `这条（0mp381aa）是另一个 agent 的 private 记忆`）；修后 `.analysis/p381-share-green.log` 58 PASS / 0 FAIL；相邻 `probe-expiry` ALL PASS、`probe-merge` ALL PASS、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL；重跑 `tools/make-vendor-manifest.mjs` 更新 `vendor/VENDOR.json`。
+- 读数：`node tools/check-all.mjs --only=probe-share --update-baselines` 收敛（`.analysis/p381-baseline.log`），`probe-share` 57→58；总 **209 支 / 8,916 条断言**（0.69.0 基线 8,239，+677）。备份、同步与提交在收尾时补记。
+
 ## P380 · 唯短前缀只在同层查，跨层仍撞歧义（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `uniqueShortId(db, level, id)` 原来只查 `SELECT id FROM ${level} WHERE substr(id, 1, ?) = ?`，而同层只有一条时从 8 位就返回；但 `findByIdAll` 是跨 `LEVELS` 全表按前缀查的。fact 与 lesson 共享同 8 位前缀时，回执给的 8 位 id 在 `memory_read`/`memory_update` 里会命中两条并被拒，模型照着回执走就撞歧义。
 - 改法（[local-patch 2026-12-16 P380]）：`uniqueShortId` 改为从 `min` 起逐位延长，并对全部 `LEVELS` 统计 `substr(id, 1, ?) = ?` 的命中数，只有整库命中 ≤1 才返回该前缀。

@@ -13189,7 +13189,7 @@ function readTool(dir) {
         return {
           found: false,
           id,
-          note: `这条（${String(matches[0].row.id).slice(0, 8)}）是另一个 agent 的 private 记忆，不给你看。private 只对写它的那个 agent 开放；要看自己写的就 memory_search，想共享就让写它的那个 agent 把 scope 改成 workspace。`
+          note: `这条（${uniqueShortId(db, matches[0].level, matches[0].row.id)}）是另一个 agent 的 private 记忆，不给你看。private 只对写它的那个 agent 开放；要看自己写的就 memory_search，想共享就让写它的那个 agent 把 scope 改成 workspace。`
         };
       }
       if (visibleMatches.length > 1) {
