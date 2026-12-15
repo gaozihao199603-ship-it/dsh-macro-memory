@@ -1481,6 +1481,8 @@ function importRewriteNote(r) {
   if (dup.length > 0) {
     lines.push(`  文件里同 id 重复：${dup.length} 条（只写第一条；--overwrite 也不会替换同一文件里刚写进去的那条）`)
     for (const d of dup.slice(0, 5)) lines.push(`    第 ${d.line} 行：${d.id}`)
+    // [local-patch 2026-12-15 P322] 超过 5 条重复也要说明没逐条列出的条数
+    if (dup.length > 5) lines.push(`    另有 ${dup.length - 5} 条没逐条列出`)
   }
   return lines
 }

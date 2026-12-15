@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P322 · 导入重复 id 明细超过 5 条静默截断（2026-12-15）
+- 病：`bin/macro-memory.mjs` 的 `importRewriteNote` 对 `r.duplicates` 只循环 `dup.slice(0, 5)` 打印 `第 N 行：id`，第 6 条起直接丢掉，没有「另有 N 条没逐条列出」；抬头只说总重复条数，用户照明细排查时会漏掉后面的行。
+- 改法（[local-patch 2026-12-15 P322]）：超过 5 条时追加 `另有 ${dup.length - 5} 条没逐条列出`，5 条及以下保持原文不变。
+- 判据：`tools/probe-import-coerce.mjs` 12→14，新增 P322a/b：8 条同 id 预览必须列出前 5 条并报「另有 2 条没逐条列出」；5 条同 id 正对照全部列出且不出现该提示。修前 `.analysis/p322-import-coerce-red.log` 13/14（P322a 红、P322b 绿），修后 `.analysis/p322-import-coerce-green.log` 14/14 ALL PASS；撤修复红证 `.analysis/p322-import-coerce-red2.log` 同红。
+- 读数：`node tools/check-all.mjs --only=probe-import-coerce --update-baselines` 收敛 `probe-import-coerce` 12→14，总 **209 支 / 8,733 条断言**（0.69.0 基线 8,239，+494）。备份、同步与提交在收尾时补记。
+
+
 ## P321 · 布尔开关的等号值被存成字符串而静默失效（2026-12-15）
 - 病：`parseArgv` 的 `--key=value` 分支对 `BOOLEAN` 里的键也把值原样存成字符串；消费端大量使用 `args['dry-run'] === true` / `args.agents === true` / `args.json === true`，字符串 `"true"` 被当成 false。实测 `import --apply=<印> --dry-run=true` 退出 0 并打印「导入完成：写进 1 条」（明确要求 dry-run 却写盘），`init --agents=true` 不写 AGENTS.md，`stats --json=true` 仍输出纯文本。`agents` / `dry-run` / `force` / `open` / `profile` / `install-agent` / `uninstall-agent` 也不在 `BOOLEAN` 里，放在命令或位置参数前还会把后一个 token 吃成值。
 - 改法（[local-patch 2026-12-15 P321]）：把这 7 个开关补进 `BOOLEAN`；`parseArgv` 的等号分支遇到 `BOOLEAN.has(key)` 时按 true/1/yes/on 与 false/0/no/off 归一成布尔，其它值输出 `--<key> 只认 true / false（或直接用 --no-<key>）` 并退 1；非布尔键行为不变。

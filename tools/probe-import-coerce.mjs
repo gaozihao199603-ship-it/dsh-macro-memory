@@ -57,6 +57,20 @@ writeFileSync(file, text, 'utf8')
 const out = execFileSync(process.execPath, [join(root, 'bin', 'macro-memory.mjs'), 'import', file], { cwd: ws, env: { ...process.env, DSH_HOME: home }, encoding: 'utf8' })
 ok(out.includes('字段被改写：7 处') && out.includes('第 1 行 status') && out.includes('文件里同 id 重复：1 条'), 'I12 CLI 预览把改写与重复逐行印出来', out.replace(/\n/g, ' | ').slice(0, 260))
 
+const dupMany = Array.from({ length: 8 }, (_, i) => JSON.stringify({ level: 'fact', id: 'p322dup-0001', content: `P322 重复第 ${i + 1} 条`, importance: 3 })).join('\n') + '\n'
+const manyFile = join(ws, 'p322-many.jsonl')
+writeFileSync(manyFile, dupMany, 'utf8')
+const manyOut = execFileSync(process.execPath, [join(root, 'bin', 'macro-memory.mjs'), 'import', manyFile], { cwd: ws, env: { ...process.env, DSH_HOME: home }, encoding: 'utf8' })
+const manyRows = (manyOut.match(/^    第 \d+ 行：p322dup-0001$/gm) ?? []).length
+ok(manyOut.includes('文件里同 id 重复：7 条') && manyRows === 5 && manyOut.includes('另有 2 条没逐条列出'), 'P322a 同文件重复超过 5 条时列前 5 条并说明另有 2 条没列', manyOut.replace(/\n/g, ' | ').slice(-260))
+
+const dupFive = Array.from({ length: 5 }, (_, i) => JSON.stringify({ level: 'fact', id: 'p322dup-0002', content: `P322 五条第 ${i + 1} 条`, importance: 3 })).join('\n') + '\n'
+const fiveFile = join(ws, 'p322-five.jsonl')
+writeFileSync(fiveFile, dupFive, 'utf8')
+const fiveOut = execFileSync(process.execPath, [join(root, 'bin', 'macro-memory.mjs'), 'import', fiveFile], { cwd: ws, env: { ...process.env, DSH_HOME: home }, encoding: 'utf8' })
+const fiveRows = (fiveOut.match(/^    第 \d+ 行：p322dup-0002$/gm) ?? []).length
+ok(fiveOut.includes('文件里同 id 重复：4 条') && fiveRows === 4 && !fiveOut.includes('没逐条列出'), 'P322b 正对照：重复 4 条时全部逐条列出', fiveOut.replace(/\n/g, ' | ').slice(-220))
+
 for (const d of [ws, ws2, home]) { try { rmSync(d, { recursive: true, force: true }) } catch {} }
 console.log(fails.length === 0 ? 'ALL PASS' : 'FAILURES: ' + fails.length)
 if (fails.length !== 0) process.exitCode = 1
