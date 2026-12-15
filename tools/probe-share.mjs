@@ -486,6 +486,82 @@ check(
   )
 }
 
+// ── P365：取代链读路径必须带上 exec.visibility.hidden，不能漏掉别人的 private ──
+// [local-patch 2026-12-16 P365] `memory_read` / `memory_update` 的 successionNote 以前没传
+// hidden，且 chain.isHiddenId 对生产完整 id 集合认不出短前缀，private 接手者会漏进链行。
+const p365OldPriv = `0mp365aa-${'1'.repeat(27)}`
+const p365NewPub = `0mp365bb-${'2'.repeat(27)}`
+db.insert({
+  id: p365OldPriv,
+  level: 'fact',
+  title: 'P365 私密旧条',
+  content: `P365 私密旧条正文。\n（已被取代：${p365NewPub.slice(0, 8)}「P365 公开新条」，2026-12-16）`,
+  project: 'p365',
+  keywords: ['p365chain'],
+  importance: 2,
+  status: 'stale',
+  created_at: Date.parse('2026-12-16T04:00:00.000Z'),
+})
+db.insert({
+  id: p365NewPub,
+  level: 'fact',
+  title: 'P365 公开新条',
+  content: 'P365 公开新条正文。',
+  project: 'p365',
+  keywords: ['p365chain'],
+  importance: 2,
+  status: 'active',
+  created_at: Date.parse('2026-12-16T04:00:01.000Z'),
+})
+store.record(p365OldPriv, { owner: 'codex', scope: 'private', visibility: 'private', level: 'fact' })
+const p365Read = await eng.call('memory_read', { id: p365NewPub, neighbors: 0 }, as('claude'))
+const p365ReadText = String(p365Read?.text ?? '')
+check(
+  'P365a read 回执不把别人 private 的旧条带进取代链',
+  !p365ReadText.includes('0mp365aa') && !p365ReadText.includes('接手过'),
+  p365ReadText.split('\n').find((l) => l.includes('0mp365aa') || l.includes('接手过')) ?? '',
+)
+const p365Upd = await eng.call('memory_update', { id: p365NewPub, content: 'P365 公开新条正文（claude 改）。' }, as('claude'))
+const p365UpdText = String(p365Upd?.text ?? '')
+check(
+  'P365b update 回执不把别人 private 的旧条带进取代链',
+  !p365UpdText.includes('0mp365aa') && !p365UpdText.includes('接手过'),
+  p365UpdText.split('\n').find((l) => l.includes('0mp365aa') || l.includes('接手过')) ?? '',
+)
+
+const p365OldPub = `0mp365dd-${'3'.repeat(27)}`
+const p365NewPriv = `0mp365ee-${'4'.repeat(27)}`
+db.insert({
+  id: p365OldPub,
+  level: 'fact',
+  title: 'P365 公开旧条',
+  content: `P365 公开旧条正文。\n（已被取代：${p365NewPriv.slice(0, 8)}「P365 私密接手开头」，2026-12-16）`,
+  project: 'p365',
+  keywords: ['p365chain'],
+  importance: 2,
+  status: 'stale',
+  created_at: Date.parse('2026-12-16T04:00:02.000Z'),
+})
+db.insert({
+  id: p365NewPriv,
+  level: 'fact',
+  title: 'P365 私密新条',
+  content: 'P365 私密接手开头：不给 claude 看。',
+  project: 'p365',
+  keywords: ['p365chain'],
+  importance: 2,
+  status: 'active',
+  created_at: Date.parse('2026-12-16T04:00:03.000Z'),
+})
+store.record(p365NewPriv, { owner: 'codex', scope: 'private', visibility: 'private', level: 'fact' })
+const p365Why = await eng.call('memory_admin', { action: 'why', id: p365OldPub }, as('claude'))
+const p365WhyText = String(p365Why?.text ?? '')
+check(
+  'P365c why 的链行说接手者藏在别人 private，不说被删/搬走',
+  p365WhyText.includes('private') && !p365WhyText.includes('不在库里'),
+  p365WhyText.split('\n').find((l) => l.includes('private') || l.includes('不在库里')) ?? p365WhyText.slice(-240),
+)
+
 // ── S7 归属账坏了也不挡写入 ─────────────────────────────────
 db.db.exec('DROP TABLE mem_owner')
 const stillWrites = await eng.call(

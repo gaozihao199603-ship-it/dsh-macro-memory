@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P365 · 取代链读路径漏传 hidden，把别人 private 旧条带进回执（2026-12-16）
+- 病：`lib/macro/defs/read.js`（约 :93）与 `lib/macro/defs/update.js`（约 :403）调用 `successionNote` 时没传 `hidden`，别人 private 的旧条会出现在 read/update 回执的取代链里；`lib/macro/chain.js:49` 与 `lib/macro/why.js:52` 各自维护的 `isHiddenId(set,id)` 只做 `set.has(s)` 与 `s.startsWith(String(h))`。生产 `lib/core/owner.js:213-226 hiddenFor` 返回完整 id 集合，而链里的 `mark.id8` 是短前缀，`s.startsWith(h)` 方向反了会漏判：read/update 直接泄漏 private 旧条，why 把 private 接手者误判成 absent「不在库里」。
+- 改法（[local-patch 2026-12-16 P365]）：`read.js` 与 `update.js` 调 `successionNote` 时补 `hidden: exec?.visibility?.hidden ?? null`；`chain.js` 与 `why.js` 的 `isHiddenId` 增加空串保护并改为 `s.startsWith(one) || one.startsWith(s)` 双向匹配（完整 id 与短前缀都能命中）。
+- 判据：`tools/probe-chain-hidden.mjs` 新增 CH4/CH5（`hidden = new Set([NEW_ID])`）；`tools/probe-share.mjs` 新增 P365a–c（read/update 回执不含别人 private 旧条；why 的链行说 private 不说「不在库里」）。P365 块必须放在 S7 `DROP TABLE mem_owner` 之前，否则归属丢失、测试空转。修前 `.analysis/p365-chain-hidden-red.log` 3 passed / 2 failed、`.analysis/p365-share-red.log` 50 PASS / 3 FAIL；修后 `.analysis/p365-chain-hidden-green.log` 5/5、`.analysis/p365-share-green.log` 53 PASS / 0 FAIL；相邻 `probe-chain-asof` ALL PASS、`probe-read-history` 10/10、`probe-update-private` 13 passed、`probe-update-guard` ALL PASS（16 条）、`probe-validity` 14 passed、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-chain-hidden --update-baselines` 与 `--only=probe-share --update-baselines` 收敛（`.analysis/p365-baseline-chain.log`、`.analysis/p365-baseline-share.log`），`probe-chain-hidden` 3→5、`probe-share` 50→53；总 **209 支 / 8,876 条断言**（0.69.0 基线 8,239，+637）。备份、同步与提交在收尾时补记。
+
 ## P364 · 链接回执对已归档条目印 8 位短 id，照抄 memory_update 会歧义（2026-12-16）
 - 病：`lib/macro/defs/link.js` 的 `runLink` 在 `goneOne` 分支（`resolveIdDetail` 返回 `{kind:'gone', id, status, note}`）把 `goneOne.id` 截成 `String(...).slice(0, 8)` 作为 `sid`，path 与非 path 两种回执都印这个 8 位前缀，并明确让用户拿去 `memory_update` 把 status 改回 active；同一毫秒前缀撞车时照抄会命中多条。
 - 改法（[local-patch 2026-12-16 P364]）：gone 分支改用 `shortenerFor(exec, flow.meowDir)(goneOne.id)`，经 `workspaceOfExec(exec)` 打开当前工作区记忆库、`shortIdsOf` 算全库最短唯一前缀；`createLink` 已将 `flow.meowDir` 设成本次目录。工作区或库不可用时仍退回原 8 位。

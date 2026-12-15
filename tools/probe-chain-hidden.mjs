@@ -78,6 +78,22 @@ check(
   clip(noteBlind),
 )
 
+// [local-patch 2026-12-16 P365] 生产环境的 hidden 集合装的是完整 id，不是 8 位前缀。
+// 之前 isHiddenId 只做 s.startsWith(h)（短前缀 → 长隐藏 id 永远 false），会把 private 接手者说成缺席。
+const fullHidden = new Set([NEW_ID])
+const fullBlind = chain.successionOf({ workspace: ws, dir: DIR, id: OLD_ID, hidden: fullHidden })
+check(
+  'CH4 隐藏集是完整 id 时也认出接手者是 hidden（不是 absent）',
+  fullBlind.mine?.state === 'hidden',
+  JSON.stringify(fullBlind.mine),
+)
+const fullNote = chain.successionNote({ workspace: ws, dir: DIR, id: OLD_ID, hidden: fullHidden })
+check(
+  'CH5 隐藏集是完整 id 时回执仍说 private，不说被删/搬走',
+  fullNote.includes('private') && !fullNote.includes('不在库里'),
+  clip(fullNote),
+)
+
 meow.closeAllDbs?.()
 console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILED'}  ${pass} passed, ${fail} failed`)
 process.exit(fail === 0 ? 0 : 1)
