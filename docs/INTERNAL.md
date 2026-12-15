@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P372 · 邻域注入尾注仍教模型抄「行首那 8 位」，与行首唯短前缀不符（2026-12-16）
+- 病：`lib/macro/neighbor.js:809` 的 `genericTail` 写 `b=行首那 8 位`、`:816` 的 `shortTail` 写 `b=行首 8 位`；同文件 `:773` 行首实际显示 `[${shorten(bare)}]`，生产注入传的是 `shortIdsOf` 算出的唯短前缀（可长于 8 位）。同前缀碰撞时显示 `0mp372aa-1`，尾注却让人抄 `0mp372aa`，会撞歧义。
+- 改法（[local-patch 2026-12-16 P372]）：两处尾注统一改成 `b=行首方括号短 id`，短尾注仍压在 95 字以内；`probe-neighbor.mjs` N4 断言同步新文案，新增 P372a–b（多条 genericTail / 单条 shortTail 都显示唯短前缀并教抄方括号短 id）。
+- 判据：修前 `.analysis/p372-neighbor-red.log` 155 passed / 2 failed（P372a/b 实际仍写 8 位）；修后 `.analysis/p372-neighbor-green.log` 157/157 ALL PASS；相邻 `probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL、`probe-arg-shape` 367 passed。
+- 读数：`node tools/check-all.mjs --only=probe-neighbor --update-baselines` 收敛（`.analysis/p372-baseline.log`），`probe-neighbor` 155→157；总 **209 支 / 8,901 条断言**（0.69.0 基线 8,239，+662）。备份、同步与提交在收尾时补记。
+
 ## P371 · 改指备注与 fixDebt 回执仍把 id 截成 8 位（2026-12-16）
 - 病：`lib/macro/links.js:576` 的 `retargetPending` 把 `from.b.slice(0, 8)` / `to.slice(0, 8)` 写进队列备注，`lib/macro/defs/link.js` 的 `runFixDebt` 回执第 496/499 行也直接切片；同前缀条目会把可照抄的 id 撞成同一个。
 - 改法（[local-patch 2026-12-16 P371]）：`retargetPending(retarget, shortOf = null)` 增加可选短 id 解析器（缺省仍 8 位）；`runFixDebt` 用 `const shortOf = shortenerFor(exec, flow?.meowDir)`（`flow` 为空时也安全），备注与改指/摘除行全部走 `shortOf`；`probe-debt-fix.mjs` 的 F0b/F0c 静态签名同步。

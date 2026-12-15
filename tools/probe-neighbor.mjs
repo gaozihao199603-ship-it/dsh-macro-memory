@@ -113,8 +113,8 @@ const recall = [
   const tail = t.split('\n').pop() ?? ''
   ok('N4 尾部直接教 nebula_link(action="mute")，不再绕两步去 path',
     t.includes('nebula_link(action="mute"') && !t.includes('action="path"'), tail.slice(0, 70))
-  ok('N4 尾部交代 a/b 两端各填什么（a=why 里的来源 id / b=行首那 8 位）',
-    t.includes('why 里那个来源 id') && t.includes('行首那 8 位'), tail.slice(0, 90))
+  ok('N4 尾部交代 a/b 两端各填什么（a=why 里的来源 id / b=行首方括号短 id）',
+    t.includes('why 里那个来源 id') && t.includes('行首方括号短 id'), tail.slice(0, 90))
   ok('N4 尾部仍保留读全文的办法（原有能力不许因为加指引而丢）',
     t.includes('memory_read("0mwq3aa9")') && t.includes('看全文'))
   ok('N4 尾部把判断标准写清：断的是错边，不是「这轮用不上」',
@@ -1436,6 +1436,36 @@ const recall = [
   ok('P363g unmute 只撤对应那条修过账，同前缀的另一条留下',
     leftFixesD.length === 1 && leftFixesD[0].a === da2 && leftFixesD[0].b === db2,
     JSON.stringify(leftFixesD.map((f) => `${f.a}|${f.b}`)))
+}
+
+// ── P372：尾注教模型抄的 b 应是「行首方括号里显示的短 id」，不是固定 8 位 ──────
+{
+  const A372 = '0mp372aa-' + '1'.repeat(32)
+  const B372 = '0mp372aa-' + '2'.repeat(32)
+  const short372 = (id) => (id === B372 ? '0mp372aa-2' : '0mp372aa-1')
+  const R372 = [
+    '星图邻域（1 跳，2 条）：',
+    '',
+    '1. [fact] 甲 强度 0.82 排期口径',
+    `  id: meow:ws:fact:${A372}`,
+    '  为什么：经由「来源」的cooc关联扩散而来',
+    '2. [fact] 乙 强度 0.82 排期口径',
+    `  id: ${B372}`,
+    '  为什么：经由「来源」的cooc关联扩散而来',
+  ].join('\n')
+  const blk372 = NB.neighborBlockOf(R372, { max: 4, chars: 3000, shorten: short372 })
+  const t372 = blk372?.text ?? ''
+  ok('P372a 多条邻域的尾注教抄「行首方括号短 id」，不再写死 8 位',
+    t372.includes('[0mp372aa-1]') && t372.includes('[0mp372aa-2]') &&
+      t372.includes('行首方括号短 id') && !t372.includes('行首那 8 位') && !t372.includes('行首 8 位'),
+    t372.split('\n').pop()?.slice(0, 120) ?? '')
+  const one372 = R372.split('\n').slice(0, 5).join('\n')
+  const blk372b = NB.neighborBlockOf(one372, { max: 4, chars: 3000, shorten: short372 })
+  const t372b = blk372b?.text ?? ''
+  ok('P372b 单条邻域的短尾注也教抄方括号里的短 id，不再写死 8 位',
+    t372b.includes('[0mp372aa-1]') && t372b.includes('行首方括号短 id') &&
+      !t372b.includes('行首 8 位') && !t372b.includes('行首那 8 位'),
+    t372b.split('\n').pop()?.slice(0, 120) ?? '')
 }
 
 // 那个句柄在 Windows 上会占住临时工作区，不关就删不掉（EPERM）。收尾前统一关掉。
