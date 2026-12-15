@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P309 · patch 失败回执引用超长 find 被静默截到 40 字（2026-12-15）
+- 病：`lib/macro/revisions.js` 的 `applyPatches` 在「这一版正文里找不到」与「出现了 N 次」两条错误里都写 `「${find.slice(0, 40)}」`；超过 40 字的 find 被切掉却没有省略号/总长，用户看到的引文像完整 find。
+- 改法（[local-patch 2026-12-15 P309]）：新增 `findLabel(find)`，超过 40 字写成 `${full.slice(0, 40)}…（共 ${full.length} 字）`，否则原样；两条错误引用都改走它。
+- 判据：`tools/probe-revision-warn.mjs` 新增 P309a–c（6→9）：a 找不到时 60 字 find 要含 `…（共 60 字）`；b 出现多次时 50 字 find 要含 `…（共 50 字）` 与 `出现了 2 次`；c 正对照恰好 40 字不截断不加说明。修前 `.analysis/p309-revision-red.log` 2 failed / 7 passed（a/b 红、c 绿），修后 `.analysis/p309-revision-green.log` 9 passed。
+- 读数：`node tools/check-all.mjs --only=probe-revision-warn --update-baselines` 收敛 `probe-revision-warn` 6→9，总 **209 支 / 8,683 条断言**。
+
+
 ## P308 · memory_project 名字写错时的近似候选截到 5 个却不报余量（2026-12-15）
 - 病：`lib/macro/projects.js` 的 `suggestProjects` 只返回前 limit 个（默认 5）候选，`projectSuggestionText` 只拿到截短的数组，7 个近似名时后 2 个被静默丢掉。
 - 改法（[local-patch 2026-12-15 P308]）：`suggestProjects` 把全量候选总数以不可枚举属性 `total` 挂在返回数组上；`projectSuggestionText` 在总数大于列出的条数时于列表后补 `；还有 N 个近似名字没列；limit=${matches.length}`，未截断时输出不变。

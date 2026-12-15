@@ -50,6 +50,34 @@ const id2 = idOf(okText)
 const good = String((await eng.call('memory_update', { id: id2, content: 'P151 正对照：改完仍能退' }, exec2))?.text ?? '')
 ok(good.includes('留底了') && !good.includes('没留成底'), 'W5 正对照：留底成功照旧说「留底了」', good.slice(-200))
 
+// ── [local-patch 2026-12-15 P309] patch 错误回执引用 find 时静默切到 40 字 ──
+{
+  const REV = await import(pathToFileURL(join(root, 'lib', 'macro', 'revisions.js')).href)
+  const longFind = `一二三四五六七八九十${'甲'.repeat(50)}`
+  if (longFind.length !== 60) throw new Error(`P309 夹具长度 ${longFind.length}`)
+  const miss = REV.applyPatches('正文里没有这段话。', [{ find: longFind, replace: 'x' }])
+  ok(
+    !miss.ok && miss.why.includes('…（共 60 字）') && !miss.why.includes(longFind),
+    'P309a 找不到时引用 60 字 find 要带省略号与总长',
+    miss.why,
+  )
+  const repeatBody = `前缀${'乙'.repeat(120)}后缀`
+  const repeatFind = '乙'.repeat(50)
+  const many = REV.applyPatches(repeatBody, [{ find: repeatFind, replace: 'x' }])
+  ok(
+    !many.ok && many.why.includes('…（共 50 字）') && many.why.includes('出现了 2 次'),
+    'P309b 出现多次时引用 50 字 find 要带省略号与总长',
+    many.why,
+  )
+  const exactFind = '的'.repeat(40)
+  const exact = REV.applyPatches(`${exactFind}${exactFind}${exactFind}`, [{ find: exactFind, replace: 'x' }])
+  ok(
+    !exact.ok && exact.why.includes(exactFind) && !exact.why.includes('…（共'),
+    'P309c 正对照：恰好 40 字不截断、不加说明',
+    exact.why,
+  )
+}
+
 eng.close()
 try { rmSync(home, { recursive: true, force: true }) } catch {}
 console.log(fails.length === 0 ? `ALL PASS — ${pass} passed` : `${fails.length} failed — ${pass} passed`)
