@@ -161,7 +161,7 @@
     "tools/probe-p3-sec.mjs": 15,
     "tools/probe-private.mjs": 10,
     "tools/probe-engine-close.mjs": 8,
-    "tools/probe-chain-hidden.mjs": 5,
+    "tools/probe-chain-hidden.mjs": 11,
     "tools/probe-trust.mjs": 13,
     "tools/probe-cost-rotate.mjs": 7,
     "tools/probe-dream-empty.mjs": 10,

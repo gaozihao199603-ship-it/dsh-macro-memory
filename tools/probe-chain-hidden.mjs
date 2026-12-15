@@ -94,6 +94,76 @@ check(
   clip(fullNote),
 )
 
+// [local-patch 2026-12-16 P369] P361 起取代句写的是全库唯一短前缀（可能长于 8 位、带连字符）。
+// chain.js 之前按 [0-9a-z]{4,} 解析、按前 8 位比对：含连字符的前缀被截回 8 位，开头也读丢，
+// 同头兄弟条会被判成 ambiguous；标记指向甲时还会被算到乙的「接手过」里。
+const P369_HEAD = 'P369 两条同头新条。'
+const P369_A = '0mp369aa-11111111111111111111111111111111'
+const P369_B = '0mp369aa-22222222222222222222222222222222'
+const P369_OLD = '0mp369cc-33333333333333333333333333333333'
+const P369_D1 = '0mp369dd-44444444444444444444444444444444'
+const P369_D2 = '0mp369dd-55555555555555555555555555555555'
+const p369Mark = (id8, head = P369_HEAD, day = '2026-12-16') => `（已被取代：${id8}「${head}」，${day}）`
+db.insert({
+  id: P369_A, level: 'fact', title: 'P369 甲', content: P369_HEAD, project: '探针链369',
+  keywords: ['链369'], importance: 1, status: 'active', created_at: 1765756801000,
+})
+db.insert({
+  id: P369_B, level: 'fact', title: 'P369 乙', content: P369_HEAD, project: '探针链369',
+  keywords: ['链369'], importance: 1, status: 'active', created_at: 1765756802000,
+})
+for (const [id, content, created] of [
+  [P369_OLD, `P369 旧条正文。\n${p369Mark('0mp369aa-1')}`, 1765756803000],
+  [P369_D1, `P369 旧条一。\n${p369Mark('0mp369aa-1')}`, 1765756804000],
+  [P369_D2, `P369 旧条二。\n${p369Mark('0mp369aa-1')}`, 1765756805000],
+]) {
+  db.insert({
+    id, level: 'fact', title: 'P369 旧', content, project: '探针链369',
+    keywords: ['链369'], importance: 1, status: 'stale', created_at: created,
+  })
+}
+const parsed369 = chain.supersededBy(`开头\n${p369Mark('0mp369aa-1')}`)
+check(
+  'P369a 含连字符的唯短前缀与开头完整解析',
+  parsed369?.id8 === '0mp369aa-1' && parsed369?.head === P369_HEAD && parsed369?.day === '2026-12-16',
+  JSON.stringify(parsed369),
+)
+check(
+  'P369b 前缀命中数按实际前缀算：唯短前缀只中一条，8 位前缀中两条',
+  chain.prefixState([P369_A, P369_B], '0mp369aa-1') === 1 &&
+    chain.prefixState([P369_A, P369_B], '0mp369aa-2') === 1 &&
+    chain.prefixState([P369_A, P369_B], '0mp369aa') === 2,
+  `${chain.prefixState([P369_A, P369_B], '0mp369aa-1')}/${chain.prefixState([P369_A, P369_B], '0mp369aa-2')}/${chain.prefixState([P369_A, P369_B], '0mp369aa')}`,
+)
+const ch369 = chain.successionOf({ workspace: ws, dir: DIR, id: P369_OLD })
+check(
+  'P369c 唯短前缀指向同头双条中的一条，仍能解析为 exact',
+  ch369.mine?.state === 'exact' && ch369.mine?.id8 === '0mp369aa-1' && ch369.mine?.head === P369_HEAD,
+  JSON.stringify(ch369.mine),
+)
+const ch369B = chain.successionOf({ workspace: ws, dir: DIR, id: P369_B })
+check(
+  'P369d 取代标记只指向甲时，不把三条旧条算到乙头上',
+  ch369B.killed.length === 0,
+  JSON.stringify(ch369B.killed.slice(0, 2)),
+)
+const note369 = chain.successionNote({ workspace: ws, dir: DIR, id: P369_OLD })
+check(
+  'P369e 回执用唯短前缀点名接手者，不再说认不出',
+  note369.includes('已被人接手：0mp369aa-1') && note369.includes(P369_HEAD) && !note369.includes('认不出'),
+  clip(note369),
+)
+const ch369A = chain.successionOf({ workspace: ws, dir: DIR, id: P369_A })
+const note369A = chain.successionNote({ workspace: ws, dir: DIR, id: P369_A })
+check(
+  'P369f 接手过的旧条同前缀撞车时，回执两条都印唯短前缀',
+  ch369A.killed.length === 3 &&
+    note369A.includes('0mp369dd-4') &&
+    note369A.includes('0mp369dd-5') &&
+    !note369A.includes('fact 0mp369dd（'),
+  `${ch369A.killed.length}|${clip(note369A, 240)}`,
+)
+
 meow.closeAllDbs?.()
 console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILED'}  ${pass} passed, ${fail} failed`)
 process.exit(fail === 0 ? 0 : 1)

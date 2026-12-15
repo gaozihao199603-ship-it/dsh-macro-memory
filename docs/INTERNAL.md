@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P369 · 取代链读不懂含连字符的唯短前缀，还把兄弟条算错（2026-12-16）
+- 病：`lib/macro/chain.js` 的 `supersededBy` 用 `[0-9a-z]{4,}` 解析取代句，P361 起写入的唯短前缀（如 `0mp369aa-1`）在连字符处被截成 `0mp369aa`，开头正则也读不到「」；`successionOf` 的 `samePrefix` 按 `shortId` 前 8 位比较，同头兄弟条被判成 ambiguous，`killed` 循环又按 `shortId(mark2.id8) === shore` 只比前 8 位，标记指向甲时也会把旧条算到乙的「接手过」里；回执里 `mine.id8` / `k.id` 仍只印 8 位。
+- 改法（[local-patch 2026-12-16 P369]）：`supersededBy` 的 id 与开头正则改为允许连字符（`[0-9a-z][0-9a-z-]{2,}[0-9a-z]`）；`prefixState` 改为按给定前缀 `startsWith` 计数（要求 ≥8 位）；`successionOf` 引入 `shortIdsOf` / `shortenId`，`samePrefix` 用 `row.id.startsWith(mark.id8)`，计算目标全 id `targetId` 并用前缀互认判断 `pointsHere`，`mine` 增加 `short`，`killed` 增加 `short` 并用于 `successionNote` 显示；`selfHits` 按 `targetId` 实际前缀计算。
+- 判据：`tools/probe-chain-hidden.mjs` 在 CH5 后新增 P369a–f（5→11）：纯函数解析、`prefixState` 唯短/8 位前缀命中数、同头双条下唯短前缀仍 exact、指向甲的标记不算到乙的 `killed`、回执点名唯短前缀、同前缀旧条都印唯短前缀。修前 `.analysis/p369-chain-red.log` 5 passed / 6 failed（P369a–f）；修后 `.analysis/p369-chain-green.log` ALL PASS 11 passed；相邻 `probe-fusion` ALL PASS、`probe-share` 53 PASS / 0 FAIL、`probe-core` 113 PASS / 0 FAIL、`probe-arg-shape` 367 passed。
+- 读数：`node tools/check-all.mjs --only=probe-chain-hidden --update-baselines` 收敛（`.analysis/p369-baseline.log`），`probe-chain-hidden` 5→11；总 **209 支 / 8,893 条断言**（0.69.0 基线 8,239，+654）。备份、同步与提交在收尾时补记。
+
 ## P368 · write 态自动巩固后，回执仍说「库里一个字都没动」（2026-12-16）
 - 病：`lib/macro/defs/remember.js:324-382` 的 `consolidateAfterWrite` 在 `mode === 'write'` 分支已经自动落出巩固摘要并给旧条追「已巩固进」句，却仍把 `consolidateNote(...)` 的结果 `noteNow` 拼在回执前面；`noteNow` 里带着 suggest 专用的「（这段只是提示：库里这一个字都没动。要自动落，配置项 consolidate 设成 write。）」和手写 `memory_remember(content: ...)` 调用模板，与紧接着的「已自动落一条巩固摘要」自相矛盾。
 - 改法（[local-patch 2026-12-16 P368]）：write 分支删除 `noteNow`，返回只保留 `已自动落一条巩固摘要`、逐条追句结果与 `droppedLine`；suggest 与合并早退分支继续调 `consolidateNote`，提示与调用形状原样保留。
