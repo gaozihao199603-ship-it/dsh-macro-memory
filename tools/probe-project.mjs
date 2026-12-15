@@ -1481,5 +1481,46 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws337, { recursive: true, force: true }) } catch {}
 }
 
+// ── [local-patch 2026-12-16 P348] 索引哨兵搭配 group=docs 不再被当成空项目 ──
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-p348-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-p348-ws-'))
+  process.env.DSH_HOME = home
+  const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 'p348' }
+  const kw = ['p348', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']
+  await eng.call('memory_remember', {
+    content: 'P348 文档正文：索引哨兵不该变成项目文档。',
+    project: 'p348proj', keywords: kw, importance: 1, level: 'fact',
+    docId: 'p348-doc', docTitle: 'P348 哨兵文档',
+  }, exec)
+  const page = (args) => eng.call('memory_project', args, exec).then((r) => String(r?.text ?? ''))
+  const starDocs = await page({ project: '*', group: 'docs' })
+  ok(
+    starDocs.includes('项目索引') && starDocs.includes('这些参数这次没参与') && starDocs.includes('group') &&
+      !starDocs.includes('文档视图') && !starDocs.includes('这个项目还没有挂到文档的条目'),
+    'P348a project=* group=docs 仍列项目索引，并说明 group 没参与',
+    starDocs.split('\n').slice(0, 2).join(' / '),
+  )
+  const emptyDocs = await page({ project: '', group: 'docs' })
+  ok(
+    emptyDocs.includes('项目索引') && emptyDocs.includes('这些参数这次没参与') && emptyDocs.includes('group') &&
+      !emptyDocs.includes('文档视图') && !emptyDocs.includes('这个项目还没有挂到文档的条目'),
+    'P348b project="" group=docs 也列项目索引，不假装空项目',
+    emptyDocs.split('\n').slice(0, 2).join(' / '),
+  )
+  const realDocs = await page({ project: 'p348proj', group: 'docs' })
+  ok(
+    realDocs.includes('文档视图（1 篇 / 1 条）') && realDocs.includes('P348 哨兵文档'),
+    'P348c 真实项目 group=docs 仍正常列文档（正对照）',
+    realDocs.split('\n').slice(0, 2).join(' / '),
+  )
+  eng.close()
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

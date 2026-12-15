@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P348 · 项目索引哨兵误入文档视图（2026-12-16）
+- 病：`lib/macro/defs/project.js` 的 `execute` 先判 `want === 'docs'`，后判 `project === '' || project === '*'`（注释写明 `project="*"` 或空串是只读项目索引）。`resolveQuery` 对 `project:"*"` / `""` 保留哨兵 name 且 `keys = null`，`docsOf` 的 `mine` 用 `keys === null ? name === project : …` 拿 `*` / 空串去匹配真实项目名，必得 0 篇，却提前返回 `【*】文档视图（0 篇 / 0 条）…这个项目还没有挂到文档的条目。` / `【】…`，既误报空项目，也丢掉「这些参数这次没参与：group」说明。
+- 改法（[local-patch 2026-12-16 P348]）：文档分支条件改为 `want === 'docs' && project !== '' && project !== '*'`；两个哨兵落回已有索引分支，回项目索引并说明 `group` 没参与。`docsOf` 与正常项目文档视图不变。
+- 判据：`tools/probe-project.mjs` 250→253（新增 P348a–c：P348a `project:"*"` + `group:"docs"`、P348b `project:""` + `group:"docs"` 都要回项目索引且说明 group 未参与、不得出现文档视图/空项目提示；P348c 真实项目 docs 正对照要含 `文档视图（1 篇 / 1 条）` 与文档标题）。修前 `.analysis/p348-project-red.log` 2 FAILURES（P348a/b，P348c 绿）；修后 `.analysis/p348-project-green.log` 253 PASS / 0 FAIL。相邻 `probe-project-scope` 13 passed、`probe-project-alias` 17 passed、`probe-core` 113 PASS / 0 FAIL、`probe-arg-shape` 358 passed、`probe-fusion` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛，`probe-project` 250→253；总 **209 支 / 8,821 条断言**（0.69.0 基线 8,239，+582）。备份、同步与提交在收尾时补记。
+
+
 ## P347 · 列表查询全局标记时误收混合普通项目（2026-12-16）
 - 病：`lib/macro/list.js` 的 `projectMatches` 在 P326 与引擎对齐「NULL 与整串全局对任意项目可见」之后，对其余 project 字段仍用 `tokensOf(raw)` 原样匹配，没有剔除多项目字段里夹带的全局标记。`memory_search({mode:"list", project:"全局"})` 或查询 promptLang 自定义全局标记（如「全齐」）时，`gamma,全局` / `gamma,全齐` 这些只属于 gamma 的条目会被误收进来；普通检索走 P345 后的 `projectList`（逐项过滤全局）与 `projectCovers`，同一过滤不会命中它们。修前夹具实得 project=全局 5 条（含 gamma,全局）、project=全齐 5 条（含 gamma,全齐）。
 - 改法（[local-patch 2026-12-16 P347]）：`projectMatches` 在递归排除 `raw === null` 与整串 `Meow.isGlobalProject(raw)` 后，改为 `const have = tokensOf(raw).filter((one) => !Meow.isGlobalProject(one))` 再按 `wanted.some((one) => have.includes(one))` 匹配。纯全局 / NULL 归属继续按 P326 对任意过滤可见；查询真实项目 gamma 仍能命中 `gamma,全局` / `gamma,全齐`；`*` 与未给 project 不变。
