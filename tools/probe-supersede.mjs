@@ -29,6 +29,7 @@ const sid = await import(pathToFileURL(join(root, 'lib', 'macro', 'shortid.js'))
 const rem = await import(pathToFileURL(join(root, 'lib', 'macro', 'defs', 'remember.js')).href)
 const meow = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
 const rev = await import(pathToFileURL(join(root, 'lib', 'macro', 'revisions.js')).href)
+const ownerMod = await import(pathToFileURL(join(root, 'lib', 'core', 'owner.js')).href)
 const toolsMod = await import(pathToFileURL(join(root, 'lib', 'macro', 'tools.js')).href)
 
 let pass = 0
@@ -700,6 +701,95 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
       `uSummary=${uSummary} updates=${flow.updates.length} text=${text.slice(-420)}`,
     )
   }
+}
+
+// ── P366：private 新条取代公开旧条时，不能把私密开头/新 id 写进公开旧条 ──
+{
+  const ws = mkdtempSync(join(tmpHome, 'p366-ws-'))
+  const dir = '.dsh-meow-p366'
+  mkdirSync(join(ws, dir), { recursive: true })
+  const db = meow.getDb(ws, dir)
+  const oldPub = '0mp366aa-11111111111111111111111111111111'
+  const oldPriv = '0mp366aa-22222222222222222222222222222222'
+  const newPriv = '0mp366aa-33333333333333333333333333333333'
+  const newPriv2 = '0mp366aa-44444444444444444444444444444444'
+  const newPub = '0mp366bb-55555555555555555555555555555555'
+  const oldPubBody = 'P366 公开旧条正文：这条对所有人可见。'
+  const oldPrivBody = 'P366 私密旧条正文：这条只属于我。'
+  const ins = db.p('INSERT INTO fact (id, title, content, importance, keywords, status, hit_count, read_count, created_at, updated_at, project) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+  ins.run(oldPub, '', oldPubBody, 2, '["p366","公开"]', 'active', 0, 0, Date.now(), Date.now(), 'p3')
+  ins.run(oldPriv, '', oldPrivBody, 2, '["p366","私密"]', 'active', 0, 0, Date.now(), Date.now(), 'p3')
+  db.__mutRev = (db.__mutRev ?? 0) + 1
+  const owner = ownerMod.createOwnerStore(db)
+  owner.record(oldPub, { owner: 'A', scope: 'workspace', level: 'fact' })
+  owner.record(oldPriv, { owner: 'A', scope: 'private', level: 'fact' })
+  const execA = { agent: { id: 'A', session: { header: { cwd: ws } } } }
+  const makeFlow = (newId, hits = []) => {
+    const updates = []
+    const rows = new Map([
+      [oldPub, rowOf(oldPub, oldPubBody, 'fact', 'active')],
+      [oldPriv, rowOf(oldPriv, oldPrivBody, 'fact', 'active')],
+    ])
+    return {
+      updates,
+      async call(name, payload) {
+        if (name === 'memory_remember') return { text: '✅ 记忆已写入（fact）', value: { id: newId } }
+        if (name === 'memory_update') {
+          updates.push(payload)
+          return { text: '✅ 已更新', value: { ok: true, id: payload.id } }
+        }
+        return { text: '', value: {} }
+      },
+      async tryCall(name, payload) {
+        if (name === 'memory_search') return { text: '', value: { hits } }
+        if (name === 'memory_read') return { text: '', value: rows.get(payload.id) ?? { found: false } }
+        if (name === 'memory_update') {
+          updates.push(payload)
+          return { text: '✅ 已更新', value: { ok: true, id: payload.id } }
+        }
+        return { text: '', value: {} }
+      },
+      async applyLinks() {
+        return ''
+      },
+    }
+  }
+
+  const fA = makeFlow(newPriv)
+  const toolA = rem.createRemember({ flow: fA, config: { autoSupersede: 'off', consolidate: 'off' }, meowDir: () => dir })
+  const textA = String(await toolA.execute({ content: 'P366 私密新条甲：不要把「珊瑚密码」带给公开旧条。', project: 'p3', keywords: ['p366', '私密'], importance: 2, scope: 'private', supersedes: [oldPub] }, execA))
+  check(
+    'P366a private 新条点名取代公开旧条：公开旧条一个字不动，回执说清原因',
+    fA.updates.length === 0 && textA.includes('private') && textA.includes('公开') && textA.includes('没有动它'),
+    `updates=${fA.updates.length} text=${textA.slice(-320)}`,
+  )
+
+  const fB = makeFlow(newPriv2)
+  const toolB = rem.createRemember({ flow: fB, config: { autoSupersede: 'off', consolidate: 'off' }, meowDir: () => dir })
+  const textB = String(await toolB.execute({ content: 'P366 私密新条乙：这次取代的是我自己的私密旧条。', project: 'p3', keywords: ['p366', '私密'], importance: 2, scope: 'private', supersedes: [oldPriv] }, execA))
+  check(
+    'P366b private 新条取代同类 private 旧条仍照常写取代句（正对照）',
+    fB.updates.length === 1 && fB.updates[0].id === oldPriv && String(fB.updates[0].content ?? '').includes('（已被取代：') && String(fB.updates[0].content ?? '').includes('私密新条乙'),
+    `updates=${fB.updates.length} tail=${String(fB.updates[0]?.content ?? '').slice(-90)} text=${textB.slice(-200)}`,
+  )
+
+  const fC = makeFlow(newPub)
+  const toolC = rem.createRemember({ flow: fC, config: { autoSupersede: 'off', consolidate: 'off' }, meowDir: () => dir })
+  await toolC.execute({ content: 'P366 公开新条：这次取代的是公开旧条，照常写取代句。', project: 'p3', keywords: ['p366', '公开'], importance: 2, scope: 'workspace', supersedes: [oldPub] }, execA)
+  check(
+    'P366c 公开新条取代公开旧条仍照常写取代句（正对照）',
+    fC.updates.length === 1 && String(fC.updates[0].content ?? '').includes('（已被取代：') && String(fC.updates[0].content ?? '').includes('公开新条'),
+    `updates=${fC.updates.length} tail=${String(fC.updates[0]?.content ?? '').slice(-90)}`,
+  )
+
+  const fD = makeFlow(newPriv2, [hit(oldPub, 'fact', oldPubBody, 0.9, 0.8)])
+  const toolD = rem.createRemember({ flow: fD, config: { autoSupersede: 'apply', consolidate: 'off' }, meowDir: () => dir })
+  const textD = String(await toolD.execute({ content: oldPubBody, project: 'p3', keywords: ['p366', '公开'], importance: 2, scope: 'private' }, execA))
+  check(
+    'P366d 自动取代 apply 也要挡住 private 新条去动公开旧条',
+    fD.updates.length === 0 && textD.includes('没有动它'),
+    `updates=${fD.updates.length} text=${textD.slice(-300)}`,
+  )
 }
 
 console.log('')

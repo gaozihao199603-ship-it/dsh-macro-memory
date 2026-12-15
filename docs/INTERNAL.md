@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P366 · private 新条取代公开旧条，把私密正文开头写进公开条目（2026-12-16）
+- 病：`lib/macro/defs/remember.js:384-467` 的 `markSuperseded` 只检查旧条是否可见，没看新旧条目的归属范围。它把 `newHead`（新条正文前 24 字）经 `memory_update` 以 `已被取代：<短 id>「<newHead>」` 追加进旧条正文并标 stale；当新条是 `scope:'private'`、旧条是公开条目时，私密结论的开头与 id 会写进所有 agent 可读的公开旧条。显式 `supersedes` 与 `autoSupersede:'apply'` 两条路径都走 markSuperseded，一起受影响。
+- 改法（[local-patch 2026-12-16 P366]）：`remember.js` 新增 `ownerScopeOf(store,id)`，用 `ownersOf([id])` 的完整 id 键查归属范围；`markSuperseded` 增加 `meowDir` 与 `scope` 参数，判定 `newPrivate && ownerScopeOf(store,v.id) !== 'private'` 时不写旧条、不标 stale，回执说明「private 结论只属于你，不能替公开条目退位」并建议改用公开新条（workspace）。private→private、公开→公开照常写取代句。两处调用（显式 supersedes 与自动取代 apply）都补传 `meowDir, scope: args.scope`。
+- 判据：`tools/probe-supersede.mjs` 新增 P366a–d。P366a 显式 private 新条取代公开旧条：`updates=0`、回执含 private/公开/没有动它；P366b private→private 照常写取代句；P366c 公开→公开照常写取代句；P366d autoSupersede apply 也必须挡住 private→公开。测试用 `createOwnerStore(db).record` 登记归属，exec 带 `agent.id` 才能落 owner。修前 `.analysis/p366-supersede-red.log` 2 FAILED / 46 passed（a、d 都改了公开旧条）；修后 `.analysis/p366-supersede-green.log` 48 passed；相邻 `probe-consolidate` ALL PASS（27 条）、`probe-consolidate-scope` 6/6、`probe-fusion` ALL PASS、`probe-arg-shape` 367 passed、`probe-core` 113 PASS / 0 FAIL、`probe-private` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-supersede --update-baselines` 收敛（`.analysis/p366-baseline.log`），`probe-supersede` 44→48；总 **209 支 / 8,880 条断言**（0.69.0 基线 8,239，+641）。备份、同步与提交在收尾时补记。
+
 ## P365 · 取代链读路径漏传 hidden，把别人 private 旧条带进回执（2026-12-16）
 - 病：`lib/macro/defs/read.js`（约 :93）与 `lib/macro/defs/update.js`（约 :403）调用 `successionNote` 时没传 `hidden`，别人 private 的旧条会出现在 read/update 回执的取代链里；`lib/macro/chain.js:49` 与 `lib/macro/why.js:52` 各自维护的 `isHiddenId(set,id)` 只做 `set.has(s)` 与 `s.startsWith(String(h))`。生产 `lib/core/owner.js:213-226 hiddenFor` 返回完整 id 集合，而链里的 `mark.id8` 是短前缀，`s.startsWith(h)` 方向反了会漏判：read/update 直接泄漏 private 旧条，why 把 private 接手者误判成 absent「不在库里」。
 - 改法（[local-patch 2026-12-16 P365]）：`read.js` 与 `update.js` 调 `successionNote` 时补 `hidden: exec?.visibility?.hidden ?? null`；`chain.js` 与 `why.js` 的 `isHiddenId` 增加空串保护并改为 `s.startsWith(one) || one.startsWith(s)` 双向匹配（完整 id 与短前缀都能命中）。
