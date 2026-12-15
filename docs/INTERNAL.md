@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P335 · 全局标记的多种写法在 projectScopesMeet 里互不相认，版本沿革与冲突候选被切断（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `projectScopesMeet(a, b)`（P303 补的多项目交接口径）在字符串不同后写 `if (isGlobalProject(left) || isGlobalProject(right)) return false`。同一全局项目的两种写法（`global` 与 `全局`，或 promptLang 自定义标记与前两种）本应同口径，却被判为不重叠：读一条 `project=global` 的旧版本时看不见 `project=全局` 的新版本；写前冲突候选同理，查 `project=全局` 看不到 `project=global` 的旧说法。
+- 改法（[local-patch 2026-12-16 P335]）：该分支改为 `return isGlobalProject(left) && isGlobalProject(right)`——两边都是全局才算相遇，全局与普通项目仍不相遇；空项目通配和共享真实项目成员逻辑不变。
+- 判据：`tools/probe-merge.mjs` 65→67，新增 P335a/b：先以 `project=global` 写 `全局沿革 8.1.0…`、再以 `project=全局` 写 `全局沿革 8.2.0…`，两边 `memory_read` 的版本沿革都要同时列出 8.1.0 与 8.2.0；`conflictCandidates` 以查询 `project=全局` 对比 `project=global` 的旧说法要命中，同时不把 `project=Alpha` 的条目拉进来。修前 `.analysis/p335-merge-red.log` 2 FAILURE(S)（P335a 中 global 侧无沿革、P335b 返回 `[]`）；修后 `.analysis/p335-merge-green.log` ALL PASS。相邻 `probe-supersede` 37 passed、`probe-private` ALL PASS、`probe-hygiene` 36/36。
+- 读数：`node tools/check-all.mjs --only=probe-merge --update-baselines` 收敛基线，总 **209 支 / 8,784 条断言**（0.69.0 基线 8,239，+545）；`node tools/make-vendor-manifest.mjs` 重记 vendor（meow-memory@0.33.0 47 文件 / 2604163 B / 0016e7ef929ee884；dsh-memory-nebula 不变）。备份、同步与提交在收尾时补记。
+
+
 ## P334 · 同题旧账的同项目判定整串比较，多项目/全局别名被误标「跨项目」（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/graph.js` 的 `auditHygieneSteps` 在 contain 结果上写 `p.same = String(p.s.project || '') === String(p.l.project || '')`。`Alpha,Gamma` 的短条与 `Gamma` 的长条实际共享项目，`global` 与 `全局` 同属全局，却都因整串不同被判 `why=project`（面板提示「跨项目，当初刻意分开」）；自定义 promptLang 全局标记也未传进体检。
 - 改法（[local-patch 2026-12-16 P334]）：`graph.js` 新增 `projectScopesSame(a, b, isGlobalProject)`：双方无项目算同属未标项目；任一方是纯全局时仅双方都纯全局算同口径；否则按 `sharedProjectNames` 是否共享真实项目成员判断。`auditHygieneSteps` 参数增加 `isGlobalProject: customIsGlobal = null`，用 `globalProjectTester` 归一；`p.same` 改用它。`nebula.js` 的 `hygiene()` 与 `hygieneAsync()` 传 `isGlobalProject: this.isGlobalProject`；`share.js` 的 `hygieneArgsFor` 增加判断器参数，整库与切片两处调用都传 `nebula.isGlobalProject`。

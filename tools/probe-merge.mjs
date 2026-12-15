@@ -341,6 +341,24 @@ const mpNoteC = flat(String(mpReadC.note ?? ''))
 check('M19c 版本沿革：另一个单项目条目只串共享乙项目的 9.2.0/9.3.0，不把甲项目或别的项目拉进来',
   mpReadC.found === true && mpNoteC.includes('9.2.0') && mpNoteC.includes('9.3.0') && !mpNoteC.includes('9.1.0') && !mpNoteC.includes('9.4.0'), mpNoteC)
 
+// P335：全局标记的多种写法（global / 全局 / promptLang 自定义）是同一个全局口径，
+// 版本沿革与冲突候选都不能被整串比较切断；普通项目与全局仍不混在一起。
+const glA = await call('memory_remember', { content: '全局沿革 8.1.0：英文标记的全局规则。', level: 'fact', keywords: ['全局', '沿革'], importance: 2, project: 'global' })
+const glB = await call('memory_remember', { content: '全局沿革 8.2.0：中文标记的全局规则。', level: 'fact', keywords: ['全局', '沿革'], importance: 2, project: '全局' })
+const glReadA = flat(String((await call('memory_read', { id: glA.id })).note ?? ''))
+const glReadB = flat(String((await call('memory_read', { id: glB.id })).note ?? ''))
+check('P335a 版本沿革：global 与 全局 的版本串成同一条链',
+  glReadA.includes('8.1.0') && glReadA.includes('8.2.0') && glReadB.includes('8.1.0') && glReadB.includes('8.2.0'),
+  `A=${glReadA} | B=${glReadB}`)
+const p335Rows = [
+  { id: 'p335-c1', level: 'fact', title: '', content: '发布检查 7.1.0 规则：发布前先跑检查。', keywords: [], project: 'global' },
+  { id: 'p335-c2', level: 'fact', title: '', content: '发布检查 7.1.0 规则：发布前先跑检查。', keywords: [], project: 'Alpha' },
+]
+const p335Hits = V.conflictCandidates(p335Rows, '发布检查 7.2.0 规则：发布前先跑检查。', '全局')
+check('P335b 冲突候选：查询 project=全局 能看到 project=global 的旧说法，不把 Alpha 拉进来',
+  p335Hits.some((x) => x.id === 'p335-c1') && !p335Hits.some((x) => x.id === 'p335-c2'),
+  JSON.stringify(p335Hits.map((x) => x.id)))
+
 for (const dir of [home, stubDir]) {
   try {
     rmSync(dir, { recursive: true, force: true })

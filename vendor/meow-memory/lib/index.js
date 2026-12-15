@@ -503,14 +503,14 @@ function projectCovers(field, name2) {
   if (field === null || isGlobalProject(field)) return true;
   return projectList(field).includes(name2);
 }
-// [local-patch 2026-12-15 P303] 多项目归属（英文逗号分隔）按共享项目名求交集；空项目仍算通配，
-// 全局标记仍只与同一个全局标记相等，不和普通项目混在一起。
+// [local-patch 2026-12-15 P303] [local-patch 2026-12-16 P335] 多项目归属（英文逗号分隔）按共享项目名求交集；
+// 空项目仍算通配，全局的各种写法（全局 / global / promptLang 自定义）彼此算同一口径，但不和普通项目混在一起。
 function projectScopesMeet(a, b) {
   const left = typeof a === "string" ? a.trim() : "";
   const right = typeof b === "string" ? b.trim() : "";
   if (left === "" || right === "") return true;
   if (left === right) return true;
-  if (isGlobalProject(left) || isGlobalProject(right)) return false;
+  if (isGlobalProject(left) || isGlobalProject(right)) return isGlobalProject(left) && isGlobalProject(right);
   const rightNames = new Set(projectList(right));
   return projectList(left).some((name) => rightNames.has(name));
 }
