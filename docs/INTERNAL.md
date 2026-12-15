@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P361 · 自动取代/巩固回执把 8 位短 id 当账号（2026-12-16）
+- 病：`memory_remember` 的 `markSuperseded` 与 `consolidateAfterWrite` 回执都用固定 8 位 `shortId` 展示旧条目、新条目和巩固摘要，并用它拼可照抄的 `supersedes` 清单、写进旧条目的「已被取代 / 已巩固进」句；同秒写入的条目前缀撞车时，这些 id 无法唯一定位，照抄做 `memory_read/update` 会命中多条。
+- 改法（[local-patch 2026-12-16 P361]）：`lib/macro/supersede.js` 导出已有的 `shortenerFor(exec, meowDir)`；`lib/macro/defs/remember.js` 在 `memory_remember` 拿到 `newId` 后算一次全库最短唯一前缀 `shortOf`，传给 `markSuperseded` 与 `consolidateAfterWrite`；`supersedeLineOf`/`consolidateLineOf`/`consolidateSignals`/`markSuperseded` 支持 `shortOf` 并在无上下文时回退 8 位 `shortId`；巩固摘要落库后用新库重算 `afterShort`，回执头部、旧条巩固句与建议清单都用唯一前缀。
+- 判据：`tools/probe-supersede.mjs` 末尾新增 P361（真实临时库 `.dsh-meow-p361`，五条同前缀 `0mp361aa-111…/222…/333…/444…`、`0mp361bb-555…`）；P361a 照抄取代回执含三条唯一旧 id 与新 id；P361b 两条旧条正文的取代句含唯一新 id；P361c 巩固建议列三条唯一旧 id 且 `supersedes` 可按；P361d 自动巩固回执与三条旧条巩固句含唯一摘要 id。修前 `.analysis/p361-supersede-red.log` 40 passed / 4 failed，修后 `.analysis/p361-supersede-green.log` 44 passed；相邻 `probe-consolidate` 27 条、`probe-fusion` ALL PASS、`probe-arg-shape` 365 passed、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-supersede --update-baselines` 收敛（`.analysis/p361-baseline.log`），`probe-supersede` 40→44；总 **209 支 / 8,861 条断言**（0.69.0 基线 8,239，+622）。备份、同步与提交在收尾时补记。
+
 ## P360 · 邻域错边账拿 8 位键精确查完整 raw id，生产路径永远不中（2026-12-16）
 - 病：`lib/macro/neighbor.js` 的 `neighborBlockOf` 用 `suspect.has(bare)` 精确判断节点是否在错边账上。星图 `recall.js` 回执的 `id` 是 `meow:<store>:<level>:<raw>` 完整形式，`uidOf` 剥掉前缀后 `bare` 仍是完整 raw id；而 `createNeighborInjector` 从错边账读出的 `withheld` 是 `ledger.edges` 键里的 `${e.b.slice(0, 8)}` 8 位短键。精确 `Set.has` 永远对不上，已连标三轮的错边在真实路径上仍照常注入。现有 `probe-neighbor` 夹具全用 `0msus001` 等 8 位 id，正好遮住这个错位。
 - 改法（[local-patch 2026-12-16 P360]）：在 `sameId` 后新增 `hasSameId(set, id)`，先试精确 `set.has(id)`，再用 `sameId(String(one).toLowerCase(), id)` 按 ≥8 位前缀认亲；`neighborBlockOf` 的 `if (suspect.has(bare))` 改为 `if (hasSameId(suspect, bare))`。

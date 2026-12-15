@@ -599,6 +599,109 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
 }
 
+// ── P361：写入回执里的取代 / 巩固短 id 也必须唯一（同前缀多条的实库形状）──
+{
+  const ws = mkdtempSync(join(tmpHome, 'p361-ws-'))
+  const dir = '.dsh-meow-p361'
+  mkdirSync(join(ws, dir), { recursive: true })
+  const db = meow.getDb(ws, dir)
+  const old1 = '0mp361aa-11111111111111111111111111111111'
+  const old2 = '0mp361aa-22222222222222222222222222222222'
+  const new1 = '0mp361aa-33333333333333333333333333333333'
+  const summary = '0mp361aa-44444444444444444444444444444444'
+  const old3 = '0mp361bb-55555555555555555555555555555555'
+  const bodyOf = {
+    [old1]: 'P361 旧条目一：同一件事的第一次记录，正文够长。',
+    [old2]: 'P361 旧条目二：同一件事的第二次记录，正文够长。',
+    [old3]: 'P361 旧条目三：同一件事的第三次记录，正文够长。',
+    [new1]: 'P361 新条目：同一件事的又一次记录，正文够长。',
+    [summary]: 'P361 巩固摘要占位。',
+  }
+  const ins = db.p('INSERT INTO fact (id, title, content, importance, keywords, status, hit_count, read_count, created_at, updated_at, project) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+  for (const id of [old1, old2, old3, new1, summary]) {
+    ins.run(id, '', bodyOf[id], 2, '["p361","巩固"]', 'active', 0, 0, Date.now(), Date.now(), 'p3')
+  }
+  db.__mutRev = (db.__mutRev ?? 0) + 1
+  const idx = sid.shortIdsOf(db)
+  const u1 = sid.shortenId(idx, old1)
+  const u2 = sid.shortenId(idx, old2)
+  const u3 = sid.shortenId(idx, old3)
+  const uNew = sid.shortenId(idx, new1)
+  const uSummary = sid.shortenId(idx, summary)
+  const exec = { agent: { session: { header: { cwd: ws } } } }
+  const rows = new Map([old1, old2, old3].map((id) => [id, rowOf(id, bodyOf[id], 'fact', 'active')]))
+  const p361Flow = (hits = []) => {
+    const updates = []
+    const calls = []
+    return {
+      updates,
+      calls,
+      async call(name, payload) {
+        calls.push({ name, payload, via: 'call' })
+        if (name === 'memory_remember') return { text: '✅ 记忆已写入（fact）', value: { id: new1 } }
+        if (name === 'memory_update') {
+          updates.push(payload)
+          return { text: '✅ 已更新', value: { ok: true, id: payload.id } }
+        }
+        return { text: '', value: {} }
+      },
+      async tryCall(name, payload) {
+        calls.push({ name, payload, via: 'tryCall' })
+        if (name === 'memory_search') return { text: '', value: { hits: payload.level ? [] : hits } }
+        if (name === 'memory_read') return { text: '', value: rows.get(payload.id) ?? { found: false } }
+        if (name === 'memory_remember') return { text: '✅ 已写入', value: { id: summary } }
+        if (name === 'memory_update') {
+          updates.push(payload)
+          return { text: '✅ 已更新', value: { ok: true, id: payload.id } }
+        }
+        return { text: '', value: {} }
+      },
+      async applyLinks() {
+        return ''
+      },
+    }
+  }
+  {
+    const flow = p361Flow()
+    const tool = rem.createRemember({ flow, config: { autoSupersede: 'off', consolidate: 'off' }, meowDir: () => dir })
+    const text = String(await tool.execute({ content: 'P361 新条目：同一件事的又一次记录，正文够长。', project: 'p3', keywords: ['p361', '巩固'], importance: 2, supersedes: [old1, old2] }, exec))
+    check(
+      'P361a 取代回执里新旧条目的短 id 都要用唯一前缀（不能再都印 0mp361aa）',
+      text.includes(u1) && text.includes(u2) && text.includes(uNew) && text.includes(`${u1}（fact）`) && text.includes(`${u2}（fact）`),
+      `u1=${u1} u2=${u2} uNew=${uNew} text=${text.slice(-360)}`,
+    )
+    const marked = flow.updates.map((one) => String(one.content ?? ''))
+    check(
+      'P361b 写进旧条目的「已被取代」句也指向唯一的新 id 前缀',
+      flow.updates.length === 2 && marked.length === 2 && marked.every((one) => one.includes(`（已被取代：${uNew}`)),
+      `updates=${flow.updates.length} head=${marked[0]?.slice(-70)}`,
+    )
+  }
+  const hits = [old1, old2, old3].map((id) => ({ id, level: 'fact', keywords: ['p361', '巩固'], content: bodyOf[id], created_at: '2026-12-16T00:00:00Z' }))
+  {
+    const flow = p361Flow(hits)
+    const tool = rem.createRemember({ flow, config: { autoSupersede: 'off', consolidate: 'suggest' }, meowDir: () => dir })
+    const text = String(await tool.execute({ content: 'P361 新条目：同一件事的又一次记录，正文够长。', project: 'p3', keywords: ['p361', '巩固'], importance: 2 }, exec))
+    check(
+      'P361c 巩固建议里列出的 id 与可照抄的 supersedes 都用唯一前缀',
+      text.includes(u1) && text.includes(u2) && text.includes(u3) && text.includes(`'${u1}'`) && text.includes(`'${u2}'`) && text.includes(`'${u3}'`),
+      `u=${u1},${u2},${u3} text=${text.slice(-420)}`,
+    )
+  }
+  {
+    const flow = p361Flow(hits)
+    const tool = rem.createRemember({ flow, config: { autoSupersede: 'off', consolidate: 'write' }, meowDir: () => dir })
+    const text = String(await tool.execute({ content: 'P361 新条目：同一件事的又一次记录，正文够长。', project: 'p3', keywords: ['p361', '巩固'], importance: 2 }, exec))
+    check(
+      'P361d 巩固回执与写入旧条目的「已巩固进」句都用唯一摘要 id 前缀',
+      text.includes(`已自动落一条巩固摘要 ${uSummary}`) &&
+        flow.updates.length === 3 &&
+        flow.updates.every((one) => String(one.content ?? '').includes(`（已巩固进：${uSummary}`)),
+      `uSummary=${uSummary} updates=${flow.updates.length} text=${text.slice(-420)}`,
+    )
+  }
+}
+
 console.log('')
 if (fail > 0) {
   console.log(`${fail} FAILED / ${pass} passed`)
