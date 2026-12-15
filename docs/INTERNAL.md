@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P383 · why 拒看 private 的提示仍印 8 位 id（2026-12-16）
+- 病：`lib/macro/why.js` 的 `buildWhy` 在 `visible.length === 0 && found.length > 0` 分支里，拒看提示用 `short(want)`（`String(id).slice(0, 8)`）。用户传完整私密 id 或唯短前缀时，同 8 位前缀若还有公开兄弟条，提示会印成歧义 8 位，照抄去查又撞歧义；与 P381 修的 `memory_read` 同类。
+- 改法（[local-patch 2026-12-16 P383]）：用已建好的 `shortIndex` 对命中行算 `shortenId(shortIndex, one.row.id)`；单条保持原话「这条（<唯短前缀>）是另一个 agent 的 private 记忆…」，多条改说「这个前缀命中 N 条 private 记忆（a、b…），都不给你看」。
+- 判据：`tools/probe-share.mjs` 在 P381 后、S7 前新增 P383（58→59）：插入同前缀 fact `0mp383aa-1…`（codex private，`store.record`）与 `0mp383aa-2…`（公开兄弟条），claude 用完整 private id 调 `memory_admin({action:'why'})`，提示须含 `这条（0mp383aa-1）是另一个 agent 的 private`，不得含 `这条（0mp383aa）`。修前 `.analysis/p383-share-red.log` 58 PASS / 1 FAIL（实得 `这条（0mp383aa）是另一个 agent 的 private`）；修后 `.analysis/p383-share-green.log` 59 PASS / 0 FAIL；相邻 `probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL、`probe-neighbor` 157/157 ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-share --update-baselines` 收敛（`.analysis/p383-baseline.log`），`probe-share` 58→59；总 **209 支 / 8,919 条断言**（0.69.0 基线 8,239，+680）。备份、同步与提交在收尾时补记。
+
 ## P382 · 整理账本/清单的短 id 未按整库唯一化（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `uniqueShortIdsAmong(rows, min = 8)` 只比较 `rows` 里的 id 前缀；整理用的 `allRows` 来自 `collectDreamRounds`，只包含本轮选中的行。库外若还有共享同前缀的条目，整理账本与清单印出的短 id 在 `memory_read`/`memory_update` 跨全库（`findByIdAll`）解析时会撞歧义，模型照抄还查不到。
 - 改法（[local-patch 2026-12-16 P382]）：`uniqueShortIdsAmong(rows, min = 8, db = null)` 在传入 db 时对每个 id 调 `uniqueShortId(db, levelOf.get(id) ?? "", id, min)`（P380 后已跨七层唯一化）；`dreamPlanPairs(allRows, db = null)`、`dreamPlanConflicts(allRows, db = null)`、`dreamPlanDigest(rounds, db = null)` 透传 db；`buildDreamMessage` 调 `uniqueShortIdsAmong(allRows, 8, db)`；`startWindowDream` 调 `dreamPlanDigest(rounds, db)`。

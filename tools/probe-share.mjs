@@ -702,6 +702,36 @@ check(
   )
 }
 
+// ── P383：why 拒看别人 private 时的提示 id 也要唯短前缀 ──────────────
+{
+  const p383Priv = `0mp383aa-${'1'.repeat(32)}`
+  const p383Pub = `0mp383aa-${'2'.repeat(32)}`
+  for (const [id, title, content] of [
+    [p383Priv, 'P383 私密条', 'P383 私密正文：不给 claude 看。'],
+    [p383Pub, 'P383 公开兄弟条', 'P383 公开正文：同前缀兄弟。'],
+  ]) {
+    db.insert({
+      id,
+      level: 'fact',
+      title,
+      content,
+      project: 'p383',
+      keywords: ['p383private'],
+      importance: 2,
+      status: 'active',
+      created_at: id === p383Priv ? Date.parse('2026-12-16T05:25:01.000Z') : Date.parse('2026-12-16T05:25:02.000Z'),
+    })
+  }
+  store.record(p383Priv, { owner: 'codex', scope: 'private', visibility: 'private', level: 'fact' })
+  const p383Why = await eng.call('memory_admin', { action: 'why', id: p383Priv }, as('claude'))
+  const p383Text = String(p383Why?.text ?? '')
+  check(
+    'P383 memory_admin why 拒看 private 时提示的是唯短前缀（同前缀有公开兄弟条时不印成歧义 0mp383aa）',
+    p383Text.includes('这条（0mp383aa-1）是另一个 agent 的 private') && !p383Text.includes('这条（0mp383aa）'),
+    p383Text.split('\n').find((l) => l.includes('private'))?.slice(0, 160) ?? p383Text.slice(0, 160),
+  )
+}
+
 // ── S7 归属账坏了也不挡写入 ─────────────────────────────────
 db.db.exec('DROP TABLE mem_owner')
 const stillWrites = await eng.call(
