@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P299 · hygiene 的空白 kind 被当成假类别（2026-12-15）
+- 病：`lib/macro/defs/admin.js` 的 `guardHygiene` 对 `kind` 做 `raw.trim().toLowerCase()` 后，`name === ''` 直接 return，原样的 `args.kind`（如 `"   "`、`"\t\n "`）仍是真值；`lib/macro/defs/admin.js` 用 `pick(args, spec.params)` 原样递下去，`vendor/dsh-memory-nebula/lib/index.js` 的 `const kinds = args.kind ? [args.kind] : Object.keys(NAME)` 便只查一个不存在的类别，只印一行「   （0）」而抬头仍报全量总数。空串 `""` 正好是假值所以没暴露。
+- 改法（[local-patch 2026-12-15 P299]）：`guardHygiene` 在 `name === ''` 时先 `args.kind = ''` 再 return，让下游只判真假的分支走全部概览；合法类别与报错口径不变。
+- 判据：`tools/probe-fusion.mjs` 的 AU5 后新增 P299a/b（838→840）：a `kind:"   "` 转发给星图的 `args.kind` 必须为假值；b `kind:"\t\n "` 同样。修前 2 FAILURE（分别是 `"   "` 与 `"\t\n "`），修后 840 PASS；撤 `admin.js` 修复红证 `.analysis/p299-fusion-red.log` 2 红。`verify.mjs` 的旧静态判据要求字面 `if (name === '') return`，现改为匹配「先 `args.kind = ''` 再 return」的写法，标签同步改成「空串和纯空白＝没给」。总 **209 支 / 8,646 条断言**。
+
+
 ## P297 · 布尔参数回执把超长坏值静默截到 24 字（2026-12-15）
 - 病：`lib/macro/defs/search.js` 的 `normalizeBoolArgs` 用 `const raw = next[key].trim().slice(0, 24)` 同时做匹配与回执引用；超过 24 字的无效字符串在尾注里被截断且没有省略号与总字数，读起来像调用方只给了前 24 字。
 - 改法（[local-patch 2026-12-15 P297]）：改用 `full = next[key].trim()` 做 `words.get(full.toLowerCase())`；回执值 `raw = full.length > 24 ? `${full.slice(0, 24)}…（共 ${full.length} 字）` : full`，24 字及以内保持原样。

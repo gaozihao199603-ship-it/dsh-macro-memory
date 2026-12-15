@@ -4942,8 +4942,8 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     'defs/admin.js',
   )
   check(
-    'hyg: 空串＝没给（与缺省同义），不报错也不塞一个空类别下去',
-    adminSrc64.includes("if (name === '') return"),
+    'hyg: 空串和纯空白＝没给（与缺省同义），归一成空串、不报错也不塞一个空类别下去',
+    /if \(name === ''\) \{[^}]*args\.kind = ''[^}]*return[^}]*\}/.test(adminSrc64),
     'defs/admin.js',
   )
   check(

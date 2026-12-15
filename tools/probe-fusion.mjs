@@ -5410,6 +5410,15 @@ check(
       const r = await runAdmin({ action: 'hygiene', kind: '' })
       check('AU5 kind 给空串当没给：不报错，也不发一个空类别过去', r.error === '' && (r.seen[0]?.args?.kind ?? '') === '', `${r.error.slice(0, 40)}|${r.seen[0]?.args?.kind}`)
     }
+    // AU5b（P299）: 全是空白也等于没给——下游只判真假，空白串会被当成一个不存在的类别
+    {
+      const r = await runAdmin({ action: 'hygiene', kind: '   ' })
+      check('P299a 全是空白的 kind 当没给：不发过去、不落成一个假类别', r.error === '' && !r.seen[0]?.args?.kind, `${r.error.slice(0, 40)}|${JSON.stringify(r.seen[0]?.args?.kind)}`)
+    }
+    {
+      const r = await runAdmin({ action: 'hygiene', kind: '\t\n ' })
+      check('P299b 制表符/换行组成的空白 kind 也当没给', r.error === '' && !r.seen[0]?.args?.kind, `${r.error.slice(0, 40)}|${JSON.stringify(r.seen[0]?.args?.kind)}`)
+    }
     // AU6: 中文类别名不猜——猜错比不猜更贵
     {
       const r = await runAdmin({ action: 'hygiene', kind: '重复' })
