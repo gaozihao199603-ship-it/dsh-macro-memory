@@ -17,7 +17,7 @@
  * 用法：node tools/probe-ambient.mjs
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -404,8 +404,46 @@ const row = (over = {}) => ({
   const dbDup = fakeDb({ project: [row({ title: '重复名', project: '甲,甲' }), row({ title: '甲单', project: '甲' })] })
   const gotDup = buildAmbient(dbDup, { now: NOW })
   check('P295c 同一行重复写同一项目名只计一次', gotDup.projects.length === 1 && gotDup.projects[0].name === '甲' && gotDup.projects[0].count === 2, JSON.stringify(gotDup.projects))
-  const gotGlobal = buildAmbient(fakeDb({ project: [row({ title: '全局项', project: '全局' })] }), { now: NOW })
-  check('P295d 单项目「全局」正对照照旧计 1', gotGlobal.projects.length === 1 && gotGlobal.projects[0].name === '全局' && gotGlobal.projects[0].count === 1, JSON.stringify(gotGlobal.projects))
+  const gotSingle = buildAmbient(fakeDb({ project: [row({ title: '单项目', project: '甲' })] }), { now: NOW })
+  check('P295d 单项目正对照照旧计 1', gotSingle.projects.length === 1 && gotSingle.projects[0].name === '甲' && gotSingle.projects[0].count === 1, JSON.stringify(gotSingle.projects))
+}
+
+// ── [local-patch 2026-12-16 P338] 现状快照的项目分布不把全局标记当项目 ────
+{
+  const got = buildAmbient(fakeDb({
+    project: [
+      row({ title: '全局一', project: '全局' }),
+      row({ title: '全局二', project: 'global' }),
+      row({ title: '混合', project: 'Alpha,global' }),
+      row({ title: '普通', project: 'Alpha' }),
+    ],
+  }), { now: NOW })
+  const line = got.text.split('\n').find((l) => l.startsWith('项目：')) ?? ''
+  check('P338a 现状项目分布不算 全局 / global，混合字段只算真实项目', got.projects.length === 1 && got.projects[0].name === 'Alpha' && got.projects[0].count === 2, JSON.stringify(got.projects))
+  check('P338b 现状勾出的项目行不出现全局标记', line === '项目：Alpha 2', line)
+
+  const home = mkdtempSync(join(tmpdir(), 'probe-ambient-p338-home-'))
+  mkdirSync(join(home, 'prompts', 'p338'), { recursive: true })
+  const labels = readFileSync(join(root, 'vendor/meow-memory/lib/prompts/zh/labels.md'), 'utf8')
+  writeFileSync(join(home, 'prompts', 'p338', 'labels.md'), labels.replace(/^- project\.global:.*$/m, '- project.global: 全齐'), 'utf8')
+  Meow.setActiveHomeDir(home)
+  Meow.setPromptLang('p338')
+  const marker = Meow.globalProjectMarker()
+  const custom = buildAmbient(fakeDb({
+    project: [
+      row({ title: '自定义全局', project: marker }),
+      row({ title: '自定义混合', project: 'Alpha,全齐' }),
+      row({ title: '普通', project: 'Alpha' }),
+    ],
+  }), { now: NOW })
+  const customLine = custom.text.split('\n').find((l) => l.startsWith('项目：')) ?? ''
+  check('P338c 自定义 project.global 标记也不当项目，混合字段只算真实项目', marker === '全齐' && custom.projects.length === 1 && custom.projects[0].name === 'Alpha' && custom.projects[0].count === 2 && customLine === '项目：Alpha 2', `marker=${marker} projects=${JSON.stringify(custom.projects)} line=${customLine}`)
+  const onlyGlobal = buildAmbient(fakeDb({
+    project: [row({ title: '全全局', project: '全局' }), row({ title: '自定义全局', project: marker })],
+  }), { now: NOW })
+  check('P338d 只有全局标记时不出现「项目：」行', onlyGlobal.projects.length === 0 && !onlyGlobal.text.includes('项目：'), onlyGlobal.text)
+  Meow.setPromptLang('zh')
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
 }
 
 // ── P304 现状串按条数上限截断时，要说清还有多少没列 ───────────────────────

@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P338 · 现状快照的项目分布把全局标记当成项目（2026-12-16）
+- 病：`lib/macro/ambient.js` 的 `buildAmbient` 在统计 project 层项目分布时，只 `splitProjectNames(row?.project)` + 同项去重，未过滤 `Meow.isGlobalProject(name)`；每轮注入的现状行把 `全局` / `global` / promptLang 自定义全局标记（如「全齐」）放进「项目：…」，并把它算进「共 N 个项目」。混合字段 `Alpha,global` / `Alpha,全齐` 也留下全局标记。
+- 改法（[local-patch 2026-12-16 P338]）：项目分布循环在拆名后过滤 `!Meow.isGlobalProject(one)`；总条数 / 分层 / 最近更新 / 规矩 / 待办 / 截断余量不变。P295d 原先拿「全局」当单项目正对照，现改为真实单项目「甲」，避免旧判据钉住错误口径。
+- 判据：`tools/probe-ambient.mjs` 83→87，新增 P338a–d：P338a 夹具 `全局`、`global`、`Alpha,global`、`Alpha` → projects 只有 `Alpha` 2；P338b 项目行 `项目：Alpha 2` 且无全局标记；P338c 临时 home 语言包 `project.global: 全齐`，夹具 `全齐`、`Alpha,全齐`、`Alpha` → 只有 `Alpha` 2；P338d 只有 `全局` + `全齐` 时不出现「项目：」行。修前 `.analysis/p338-ambient-red.log` 83/87 PASS（4 FAIL）；修后 `.analysis/p338-ambient-green.log` 87/87 PASS。相邻 `probe-inject` 17/17、`probe-project` 250 条 ALL PASS、`probe-arg-shape` 350 passed。
+- 读数：`node tools/check-all.mjs --only=probe-ambient --update-baselines` 收敛，`probe-ambient` 83→87、`probe-ambient-view` 6，合计 93；总 **209 支 / 8,795 条断言**（0.69.0 基线 8,239，+556）。备份、同步与提交在收尾时补记。
+
+
 ## P337 · 项目索引把全局标记当成项目名（2026-12-16）
 - 病：`lib/macro/projects.js:162` 的 `projectIndex` 对 `splitProjectNames(row?.project)` 直接写入 map，未跳过 `Meow.isGlobalProject(name)`；`projectIndexText` 于是把 `全局` / `global` / promptLang 自定义全局标记（如「全齐」）当成项目名，`memory_project(project="*")` 的「共 N 个项目名、M 条归属」与建议候选都把它们算进去。P324/P327/P328 已确定「全局不是项目名」。
 - 改法（[local-patch 2026-12-16 P337]）：`projects.js` 的 projectIndex 在拆分后过滤 `!Meow.isGlobalProject(name)`；未改计数、层级、样本与多项目每个真实项目各计一次的逻辑。
