@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P316 · memory_search 的 project 多项目数组被拒绝（2026-12-15）
+- 病：`lib/macro/defs/search.js` 的 `normalizeFilterArgs` 把 `project: ["圆","方"]` 当成错误直接抛「project 只认一个项目名……要跨项目看就分别查」，但同一段代码对单元素数组按字符串归一，工具 schema 写明「逗号多选」，vendor 的 `projectList`/`projectCovers` 也支持逗号串；调用方按 schema 用数组表达多选反而得到与能力相反的假提示。
+- 改法（[local-patch 2026-12-15 P316]）：在 P117 的多项目分支把数组名字用 `,` 连接成 `next.project`，并写入 `project 给的是数组：按逗号串「…」处理了。`；单元素数组仍保留原文案，非字符串项与空数组守卫不变；类型错误提示里的「只含一个名字的数组」改成「项目名数组」。
+- 判据：`tools/probe-round-args.mjs` 13→15（R9b 改为断言项目并集与说明，新增 R9c 逗号串正对照与 P316a `mode:"list"` 多项目数组并集；并加第三项目阴性对照）。修前 `.analysis/p316-round-red.log` 2 FAILURES（R9b/P316a 红、R9c 绿），修后 `.analysis/p316-round-green.log` 15/15 ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-round-args --update-baselines` 收敛 `probe-round-args` 13→15，总 **209 支 / 8,699 条断言**（0.69.0 基线 8,239，+460）。备份、同步与提交在收尾时补记。
+
+
 ## P315 · expires_hint 的非法日期时间被顺延（2026-12-15）
 - 病：`lib/macro/expiry.js` 的 `isoDateTime` 直接 `new Date(y, mo-1, d, h, mi, 0, 0)`，不校验分量；`parseExpiryHint('2026-02-30 10:00')` 落到 3 月 2 日，`'2026-12-05 25:00'` 落到次日 01:00，`'2026-12-05 10:60'` 落到 11:00，违反「认不出返回 null，不猜」。修分量校验后，返回 null 的非法时间又继续落到 `isoDate`，把 `2026-12-05 25:00` 退成 `2026-12-05` 当天结束。
 - 改法（[local-patch 2026-12-15 P315]）：`isoDateTime` 无匹配时返回 `undefined`、日期时间存在但分量越界/日期不存在返回 `null`、合法才返回毫秒；`parseExpiryHint` 改为 `if (exact !== undefined) return exact`，带日期时间形状的输入不再回退 `isoDate`。纯日期与其它相对日期解析不变。

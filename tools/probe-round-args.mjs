@@ -53,8 +53,26 @@ ok(emptyLevel.includes('空数组') && emptyLevel.includes('轮换夹具'), 'R8 
 
 const arrProject = await run({ project: ['圆'], expand: false })
 ok(arrProject.includes('轮换夹具') && arrProject.includes('按里面的「圆」'), 'R9 project 给单元素数组按那个项目查', arrProject.split('\n')[0])
+
+// [local-patch 2026-12-15 P316] 工具说明和底层引擎都支持 project 逗号多选，但融合层曾把数组里的
+// 多个项目名直接拒绝，还反过来劝「要跨项目看就分别查」——数字形态和文字都在说假话。
+await eng.call('memory_remember', { content: 'P316 方项目：预算表放在展会箱', project: '方', keywords: kw, importance: 2 }, exec)
+await eng.call('memory_remember', { content: 'P316 丙项目：预算表放在仓库', project: '丙', keywords: kw, importance: 2 }, exec)
 const twoProjects = await run({ project: ['圆', '方'], expand: false }).catch((err) => 'THROW ' + err.message)
-ok(twoProjects.startsWith('THROW') && twoProjects.includes('只认一个项目名'), 'R9b project 给多个要报错，不许悄悄挑一个', twoProjects.slice(0, 80))
+ok(
+  twoProjects.includes('轮换夹具') && twoProjects.includes('P316 方项目') && !twoProjects.includes('P316 丙项目') &&
+    twoProjects.includes('数组') && twoProjects.includes('按逗号串「圆,方」'),
+  'R9b project 给多个项目名要按逗号串合并查，不许多查也不许报错',
+  twoProjects.slice(0, 160),
+)
+const commaProjects = await run({ project: '圆,方', expand: false })
+ok(commaProjects.includes('轮换夹具') && commaProjects.includes('P316 方项目') && !commaProjects.includes('按逗号串'), 'R9c project 逗号串照常多选（正对照）', commaProjects.split('\n')[0])
+const listTwoProjects = await eng.call('memory_search', { query: '', mode: 'list', project: ['圆', '方'], k: 10 }, exec).then((r) => String(r?.text ?? '')).catch((err) => 'THROW ' + err.message)
+ok(
+  listTwoProjects.includes('轮换夹具') && listTwoProjects.includes('P316 方项目') && !listTwoProjects.includes('P316 丙项目'),
+  'P316a mode=list 的 project 多元素数组也按多项目并集列',
+  listTwoProjects.slice(0, 220),
+)
 
 const listArr = await eng.call('memory_search', { query: '', mode: 'list', level: ['fact'], k: 5 }, exec).then((r) => String(r?.text ?? ''))
 ok(listArr.includes('level=fact') && listArr.includes('数组'), 'R10 mode=list 也认数组形态的 level', listArr.split('\n')[0])
