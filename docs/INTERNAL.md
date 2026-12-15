@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P349 · 空结果荐词漏掉全局条目、又把全局过滤当成没筛（2026-12-16）
+- 病：`lib/macro/vocab.js` 的 `vocabIndex` 用 `projectNamesOf(project)` 决定项目范围，而 `projectNamesOf` 会按 `Meow.isGlobalProject` 滤掉全局标记。查 `project:"全局"`（或自定义全局标记）时 `wantedProjects = []`，`vocabIndex` 把空数组当成「不筛项目」，返回其他普通项目的词，用户照着再查仍是零命中；查普通项目时又只匹配包含该项目的字段，漏掉 `project:null` 与纯全局条目，可检索实际通过引擎 `projectCovers` 把这些条目的词视为对所有项目可见。
+- 改法（[local-patch 2026-12-16 P349]）：先按原始 `project` 拆出查询成员（`*`、空串仍视为不筛），逐行判断可见性：`project == null` 或整串全局的条目对所有项目可见；任何普通项目查询都可看到它们；全局标记查询只匹配这类全局/无主条目，普通项目只匹配其实项目成员（`projectNamesOf` 已拆并过滤全局标记）。词表收集关键词/项目词/短标题与截断不变。
+- 判据：`tools/probe-vocab.mjs` P324d 的旧口径「自定义全局标记过滤等同不筛项目」改写为 P349a（标记查询只含全局词，不混普通词），P324 块后新增独立 P349 夹具（全局 / null / Alpha / Beta / `Alpha,全局`，各带唯一关键词）与 P349b–e：全局只含全局+无主；Alpha 含 Alpha、混合、全局与无主且排除 Beta；不存在项目只含全局+无主；不筛时五词全收。修前 `.analysis/p349-vocab-red.log` 29/33（P349a–d 红，e 绿）；修后 `.analysis/p349-vocab-green.log` 33/33。相邻 `probe-fusion` ALL PASS、`probe-arg-shape` 358 passed、`probe-core` 113 PASS / 0 FAIL、`probe-project` 253 PASS。
+- 读数：`node tools/check-all.mjs --only=probe-vocab --update-baselines` 收敛，`probe-vocab` 29→33；总 **209 支 / 8,825 条断言**（0.69.0 基线 8,239，+586）。备份、同步与提交在收尾时补记。
+
+
 ## P348 · 项目索引哨兵误入文档视图（2026-12-16）
 - 病：`lib/macro/defs/project.js` 的 `execute` 先判 `want === 'docs'`，后判 `project === '' || project === '*'`（注释写明 `project="*"` 或空串是只读项目索引）。`resolveQuery` 对 `project:"*"` / `""` 保留哨兵 name 且 `keys = null`，`docsOf` 的 `mine` 用 `keys === null ? name === project : …` 拿 `*` / 空串去匹配真实项目名，必得 0 篇，却提前返回 `【*】文档视图（0 篇 / 0 条）…这个项目还没有挂到文档的条目。` / `【】…`，既误报空项目，也丢掉「这些参数这次没参与：group」说明。
 - 改法（[local-patch 2026-12-16 P348]）：文档分支条件改为 `want === 'docs' && project !== '' && project !== '*'`；两个哨兵落回已有索引分支，回项目索引并说明 `group` 没参与。`docsOf` 与正常项目文档视图不变。

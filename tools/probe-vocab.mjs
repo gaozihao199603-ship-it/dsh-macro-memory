@@ -200,8 +200,8 @@ try {
     const wide = vocabIndex({ workspace: ws, dir, project: marker }).map((one) => one.term)
     const unfiltered = vocabIndex({ workspace: ws, dir }).map((one) => one.term)
     ok(
-      'P324d 自定义全局标记当 project 过滤时等同不筛项目，词表覆盖所有项目',
-      wide.includes('标记词') && wide.includes('普通词'),
+      'P349a 自定义全局标记当 project 过滤时只覆盖全局条目，不混普通项目（原 P324d 旧口径）',
+      wide.includes('标记词') && !wide.includes('普通词'),
       `terms=${wide.join(',')}`,
     )
     ok(
@@ -213,6 +213,45 @@ try {
     Meow.setPromptLang('zh')
     try { rmSync(home, { recursive: true, force: true }) } catch {}
     try { rmSync(ws, { recursive: true, force: true }) } catch {}
+  }
+
+  // ── P349 空结果荐词的项目可见范围必须与检索 projectCovers 一致 ──────────
+  {
+    const ws349 = mkdtempSync(join(tmpdir(), 'macro-vocab-p349-ws-'))
+    const db349 = Meow.getDb(ws349, dir)
+    db349.insert({ level: 'fact', content: '全局条目。', keywords: ['全局玉律'], project: '全局', importance: 2 })
+    db349.insert({ level: 'fact', content: '无主条目。', keywords: ['无主玉律'], project: null, importance: 2 })
+    db349.insert({ level: 'fact', content: 'Alpha 条目。', keywords: ['阿尔法玉律'], project: 'Alpha', importance: 2 })
+    db349.insert({ level: 'fact', content: 'Beta 条目。', keywords: ['贝塔玉律'], project: 'Beta', importance: 2 })
+    db349.insert({ level: 'fact', content: '混合条目。', keywords: ['混合玉律'], project: 'Alpha,全局', importance: 2 })
+    const termsOf = (project) =>
+      new Set(vocabIndex({ workspace: ws349, dir, ...(project === undefined ? {} : { project }) }).map((one) => one.term))
+    const un = termsOf(undefined)
+    ok(
+      'P349e 不筛项目时词表仍收齐全部条目',
+      ['全局玉律', '无主玉律', '阿尔法玉律', '贝塔玉律', '混合玉律'].every((one) => un.has(one)),
+      `terms=${[...un].join(',')}`,
+    )
+    const gl = termsOf('全局')
+    ok(
+      'P349b project=全局 只荐全局与无主条目，不把普通项目词当全局词',
+      gl.has('全局玉律') && gl.has('无主玉律') && !gl.has('阿尔法玉律') && !gl.has('贝塔玉律') && !gl.has('混合玉律'),
+      `terms=${[...gl].join(',')}`,
+    )
+    const alpha = termsOf('Alpha')
+    ok(
+      'P349c project=Alpha 同时覆盖 Alpha、混合条目、全局与无主条目，排除 Beta',
+      alpha.has('阿尔法玉律') && alpha.has('混合玉律') && alpha.has('全局玉律') && alpha.has('无主玉律') && !alpha.has('贝塔玉律'),
+      `terms=${[...alpha].join(',')}`,
+    )
+    const missing = termsOf('没有这个项目')
+    ok(
+      'P349d 不存在的项目过滤仍只保留对任意项目可见的全局与无主条目',
+      missing.has('全局玉律') && missing.has('无主玉律') && !missing.has('阿尔法玉律') && !missing.has('贝塔玉律') && !missing.has('混合玉律'),
+      `terms=${[...missing].join(',')}`,
+    )
+    db349.close()
+    try { rmSync(ws349, { recursive: true, force: true }) } catch {}
   }
 } finally {
   try {
