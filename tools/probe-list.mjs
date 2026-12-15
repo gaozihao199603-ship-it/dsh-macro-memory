@@ -335,6 +335,23 @@ const base = { workspace, dir, now: NOW }
   check('P326f project=gamma 列出 project=NULL 的全局条目', shows(gammaList, 5))
   const allList = runList({ workspace: p326ws, dir, now: NOW, project: '*', limit: 20 })
   check('P326g project=* 正对照仍列出全部六条', allList.includes('共 6 条') && [1, 2, 3, 4, 5, 6].every((n) => shows(allList, n)), allList.split('\n')[0])
+
+  // [local-patch 2026-12-16 P347] 多项目字段里的全局标记不是项目成员：
+  // 查询全局标记时只命中纯全局/空归属条目，不能把挂着真实项目的条目误收进来。
+  p326db.insert(p326row(7, 'P347 混合中文', 'gamma,全局'))
+  p326db.insert(p326row(8, 'P347 混合自定义', 'gamma,全齐'))
+  const globalQuery = runList({ workspace: p326ws, dir, now: NOW, project: '全局', limit: 20 })
+  check('P347a project=全局 命中纯全局/自定义全局/空归属，排除混合普通项目',
+    [2, 3, 4, 5].every((n) => shows(globalQuery, n)) && !shows(globalQuery, 7) && !shows(globalQuery, 1) && !shows(globalQuery, 6),
+    globalQuery.split('\n')[0])
+  const customQuery = runList({ workspace: p326ws, dir, now: NOW, project: '全齐', limit: 20 })
+  check('P347b project=全齐 不把 gamma,全齐 当成全局条目',
+    shows(customQuery, 4) && shows(customQuery, 5) && !shows(customQuery, 8),
+    customQuery.split('\n')[0])
+  const gammaMixed = runList({ workspace: p326ws, dir, now: NOW, project: 'gamma', limit: 20 })
+  check('P347c project=gamma 仍命中 gamma,全局 与 gamma,全齐',
+    shows(gammaMixed, 7) && shows(gammaMixed, 8) && shows(gammaMixed, 1) && !shows(gammaMixed, 6),
+    gammaMixed.split('\n')[0])
   p326db.close?.()
 }
 

@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P347 · 列表查询全局标记时误收混合普通项目（2026-12-16）
+- 病：`lib/macro/list.js` 的 `projectMatches` 在 P326 与引擎对齐「NULL 与整串全局对任意项目可见」之后，对其余 project 字段仍用 `tokensOf(raw)` 原样匹配，没有剔除多项目字段里夹带的全局标记。`memory_search({mode:"list", project:"全局"})` 或查询 promptLang 自定义全局标记（如「全齐」）时，`gamma,全局` / `gamma,全齐` 这些只属于 gamma 的条目会被误收进来；普通检索走 P345 后的 `projectList`（逐项过滤全局）与 `projectCovers`，同一过滤不会命中它们。修前夹具实得 project=全局 5 条（含 gamma,全局）、project=全齐 5 条（含 gamma,全齐）。
+- 改法（[local-patch 2026-12-16 P347]）：`projectMatches` 在递归排除 `raw === null` 与整串 `Meow.isGlobalProject(raw)` 后，改为 `const have = tokensOf(raw).filter((one) => !Meow.isGlobalProject(one))` 再按 `wanted.some((one) => have.includes(one))` 匹配。纯全局 / NULL 归属继续按 P326 对任意过滤可见；查询真实项目 gamma 仍能命中 `gamma,全局` / `gamma,全齐`；`*` 与未给 project 不变。
+- 判据：`tools/probe-list.mjs` 58→61（新增 P347a–c：P347a 查询全局只列纯全局 / 自定义全局 / 空归属，排除 gamma,全局；P347b 查询自定义标记「全齐」不把 gamma,全齐 当全局条目；P347c 查询 gamma 仍命中两条混合字段并排除 beta）。修前 `.analysis/p347-list-red.log` 59 PASS / 2 FAIL（P347a/b，P347c 正对照绿）；修后 `.analysis/p347-list-green.log` 61/61。相邻 `probe-arg-shape` 358 passed、`probe-project` ALL PASS、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-list --update-baselines` 收敛，`probe-list` 58→61；总 **209 支 / 8,818 条断言**（0.69.0 基线 8,239，+579）。备份、同步与提交在收尾时补记。
+
+
 ## P346 · 主题页把全局标记当成项目边界（2026-12-16）
 - 病：`lib/macro/topicpages.js` 的局部 `projectList(raw)` 只把 project 按逗号拆开、trim 并去空，没有过滤 `Meow.isGlobalProject`。`buildTopicPages` 的项目粗分桶因此把纯全局条目（`全局` / `global` / promptLang 自定义 `project.global`，如「全齐」）聚成伪全局页；`Alpha,全局` / `Alpha,global` / `Alpha,全齐` 这类多项目字段还会同时进入 Alpha 桶和全局桶，把不同项目的记忆串进全局页并改变 orphans 计数。修前夹具实测：内置标记场景页为 `全局:4` + `Alpha:3`、孤儿 1；自定义 `全齐` 场景为 `Alpha:4` + `全齐:5`、孤儿 0。
 - 改法（[local-patch 2026-12-16 P346]）：局部 `projectList` 的过滤条件改为 `one !== '' && !Meow.isGlobalProject(one)`。纯全局条目不产生项目桶（与空 project 一样跳过），夹带全局标记的多项目字段只按真实项目分桶，真实多项目的每个项目仍各自成桶；`buildTopicPages` 的分组与去重主体未动。
