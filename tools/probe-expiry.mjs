@@ -140,6 +140,11 @@ check('A15 英文 by 日期', expiry.parseExpiryHint('by 2026-12-31') === dayEnd
 check('A16 不是日期返回 null', expiry.parseExpiryHint('不是日期', base) === null)
 check('A17 expiryOn 默认开', expiry.expiryOn({}) === true)
 check('A18 expiryOn 可关', expiry.expiryOn({ expiry: false }) === false)
+const validDateTime = new Date(2026, 11, 5, 10, 30, 0, 0).getTime()
+check('P315a 不存在的日期时间不许顺延', expiry.parseExpiryHint('2026-02-30 10:00', base) === null, String(expiry.parseExpiryHint('2026-02-30 10:00', base)))
+check('P315b 越界小时不许顺延', expiry.parseExpiryHint('2026-12-05 25:00', base) === null, String(expiry.parseExpiryHint('2026-12-05 25:00', base)))
+check('P315c 越界分钟不许顺延', expiry.parseExpiryHint('2026-12-05 10:60', base) === null, String(expiry.parseExpiryHint('2026-12-05 10:60', base)))
+check('P315d 合法日期时间照旧精确解析', expiry.parseExpiryHint('2026-12-05 10:30', base) === validDateTime, String(expiry.parseExpiryHint('2026-12-05 10:30', base)))
 
 check('B1 截止日期可推断', expiry.inferExpiry('截止 2026-12-31 前完成 F9 验收', base) === dayEnd(2026, 12, 31))
 check('B2 今天下午要做的事', expiry.inferExpiry('今天下午要把计划写完', base) === dayEnd(2026, 12, 5))

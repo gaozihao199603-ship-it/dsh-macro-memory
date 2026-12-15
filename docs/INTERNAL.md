@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P315 · expires_hint 的非法日期时间被顺延（2026-12-15）
+- 病：`lib/macro/expiry.js` 的 `isoDateTime` 直接 `new Date(y, mo-1, d, h, mi, 0, 0)`，不校验分量；`parseExpiryHint('2026-02-30 10:00')` 落到 3 月 2 日，`'2026-12-05 25:00'` 落到次日 01:00，`'2026-12-05 10:60'` 落到 11:00，违反「认不出返回 null，不猜」。修分量校验后，返回 null 的非法时间又继续落到 `isoDate`，把 `2026-12-05 25:00` 退成 `2026-12-05` 当天结束。
+- 改法（[local-patch 2026-12-15 P315]）：`isoDateTime` 无匹配时返回 `undefined`、日期时间存在但分量越界/日期不存在返回 `null`、合法才返回毫秒；`parseExpiryHint` 改为 `if (exact !== undefined) return exact`，带日期时间形状的输入不再回退 `isoDate`。纯日期与其它相对日期解析不变。
+- 判据：`tools/probe-expiry.mjs` 在 A18 后新增 P315a–d（79→83）：`2026-02-30 10:00`、`2026-12-05 25:00`、`2026-12-05 10:60` 必须返回 null；合法 `2026-12-05 10:30` 须等于 `new Date(2026,11,5,10,30,0,0).getTime()`。修前 `.analysis/p315-expiry-red.log` 3 FAILURE(S)（a/b/c 红、d 绿），修后 `.analysis/p315-expiry-green.log` 83/83 ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-expiry --update-baselines` 收敛 `probe-expiry` 79→83，总 **209 支 / 8,697 条断言**（0.69.0 基线 8,239，+458）。
+
+
 ## P314 · mute 批量失败清单里单跳原话被静默截断（2026-12-15）
 - 病：`lib/macro/defs/link.js` 的 `muteVerdict` 在识别星图失败后返回 `why: t.split('\n')[0].slice(0, 70)`，超长原话没有省略号与总长；批量 `runMuteBatch` 把该 why 直接列进失败清单。
 - 改法（[local-patch 2026-12-15 P314]）：复用 P311 的 `clipWhy`，改成 `clipWhy(t.split('\n')[0], 70)`，超长写 `前 70 字…（共 N 字）`，短原话不变。
