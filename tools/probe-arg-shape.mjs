@@ -1849,6 +1849,46 @@ ok(
   'P314b mute 批量失败的短原话原样引用、不加省略说明', p314Short.slice(0, 260),
 )
 
+// [local-patch 2026-12-16 P345] 全局标记不是项目名：多项目字段里夹带的 全局/global/自定义标记也要滤掉。
+mkdirSync(join(home, 'prompts', 'p345'), { recursive: true })
+writeFileSync(
+  join(home, 'prompts', 'p345', 'labels.md'),
+  readFileSync(at('vendor', 'meow-memory', 'lib', 'prompts', 'zh', 'labels.md'), 'utf8').replace('- project.global: 全局', '- project.global: 全齐'),
+)
+const p345OldLang = typeof Meow.getPromptLang === 'function' ? Meow.getPromptLang() : null
+Meow.setPromptLang('p345')
+const p345List = Meow.projectList('Alpha, 全局, global, GLOBAL, 全齐, , Beta, 全局,Gamma')
+ok(
+  JSON.stringify(p345List) === JSON.stringify(['Alpha', 'Beta', 'Gamma']),
+  'P345a projectList 拆出的全局别名不当作项目名', JSON.stringify(p345List),
+)
+const p345Label = Meow.projectLabel('Alpha,全局')
+const p345Pure = Meow.projectLabel('全齐')
+ok(
+  p345Label === 'Alpha' && p345Pure === '全齐',
+  'P345b projectLabel 混合字段只印真实项目，纯全局仍印全局标记',
+  `${JSON.stringify(p345Label)} / ${JSON.stringify(p345Pure)}`,
+)
+const p345Covers = [Meow.projectCovers('Alpha,全局', 'Alpha'), Meow.projectCovers('Alpha,全局', '全局'), Meow.projectCovers('Beta,全齐', '全齐')]
+ok(
+  JSON.stringify(p345Covers) === JSON.stringify([true, false, false]),
+  'P345c projectCovers 不把混合字段里的全局标记当成可筛项目名', JSON.stringify(p345Covers),
+)
+const p345Ws = mkdtempSync(join(tmpdir(), 'p345-project-names-'))
+const p345Db = Meow.getDb(p345Ws, '.dsh-meow')
+p345Db.insert({ id: 'p345a001', level: 'fact', content: 'P345 混合全局', project: 'Alpha,全局', importance: 2 })
+p345Db.insert({ id: 'p345b001', level: 'fact', content: 'P345 混合英文全局', project: 'Gamma,global', importance: 2 })
+p345Db.insert({ id: 'p345c001', level: 'fact', content: 'P345 混合自定义全局', project: 'Delta,全齐', importance: 2 })
+p345Db.insert({ id: 'p345d001', level: 'fact', content: 'P345 普通项目', project: 'Beta', importance: 2 })
+const p345Names = p345Db.listProjectNames()
+ok(
+  p345Names.includes('Alpha') && p345Names.includes('Beta') && p345Names.includes('Delta') && p345Names.includes('Gamma')
+  && !p345Names.includes('全局') && !p345Names.includes('global') && !p345Names.includes('全齐'),
+  'P345d db.listProjectNames 不把混合字段里的全局标记列进项目目录',
+  JSON.stringify(p345Names),
+)
+if (p345OldLang !== null) Meow.setPromptLang(p345OldLang)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

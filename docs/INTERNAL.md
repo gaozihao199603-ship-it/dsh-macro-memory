@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P345 · projectList 把混合字段里的全局标记当项目名（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `projectList(field)` 只用 `isGlobalProject(field)` 判断整串，`project="Alpha,全局"`、`"Gamma,global"`、promptLang 自定义全局标记混入多项目字段时仍会原样拆出全局成员。`db.listProjectNames()` 的注释写明「全局标记不是项目，projectList 已排除」，但混合行仍把 `全局`、`global`、`全齐` 列进项目目录；`projectLabel` 印出 `Alpha/全局`、`projectCovers` 把「全局」当可筛项目、`visibleProjectNames`/`groupByProject`/dream project-summary 等项目清单消费方也随之带入全局标记。
+- 改法（[local-patch 2026-12-16 P345]）：`projectList` 保留空值与纯全局返回 `[]`，逗号拆分后逐项 trim 并过滤 `isGlobalProject(s)`，只返回真实项目名；其余调用方沿用统一的 `projectList` 口径。`projectLabel` 对纯全局仍返回全局标记，对混合字段只印真实项目。
+- 判据：`tools/probe-arg-shape.mjs` 354→358（新增 P345a–d：`projectList("Alpha, 全局, global, GLOBAL, 全齐, , Beta, 全局,Gamma")` 只留 `Alpha/Beta/Gamma`、`projectLabel` 混合字段只印 `Alpha` 且纯全局仍印 `全齐`、`projectCovers` 混合字段不把全局标记当可筛项目、临时库 `listProjectNames` 不列全局标记且保留 Alpha/Beta/Delta/Gamma）。修前 `.analysis/p345-arg-shape-red.log` 4 FAIL（P345a–d）；修后 `.analysis/p345-arg-shape-green.log` 358 passed。相邻 `probe-fusion`、`probe-project`、`probe-project-scope`（13）、`probe-project-alias`（17）、`probe-list`（58/0）、`probe-stats-cli`（26/26）、`probe-ruler`、`probe-ambient`（87/87）、`probe-topic-pages`（46/46）、`probe-export`、`probe-inject-compiler`（19/0）、`probe-dream-panel`、`probe-core`（113/0）、`probe-supersede`（37）均通过。
+- 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛，`probe-arg-shape` 354→358；总 **209 支 / 8,812 条断言**（0.69.0 基线 8,239，+573）。备份、同步与提交在收尾时补记。
+
+
 ## P344 · why 同题冲突的全局标记互不相认（2026-12-16）
 - 病：`lib/macro/why.js` 的 `sameProject(a,b)` 用 `splitProjectNames` 拆名后只做字面成员比较与空数组等长判断；`project="global"` 与 `project="全局"`（或 promptLang 自定义 `project.global`，如「全齐」）虽同属引擎 `projectScopesMeet` 的全局口径，却互不相认，`memory_admin({action:"why"})` 的同题冲突列表会漏掉另一写法的同题条目。
 - 改法（[local-patch 2026-12-16 P344]）：拆名后先判断两侧是否「成员全是 `Meow.isGlobalProject`」；任一侧为纯全局时，仅两边都为纯全局才返回 true（普通项目与纯全局仍不混）。否则沿用原共享成员判断；空白归属仍只和空白成组（P301c），夹带全局标记的多项目仍按普通成员匹配（P344c）。

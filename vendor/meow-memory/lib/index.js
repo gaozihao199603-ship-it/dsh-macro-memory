@@ -496,8 +496,9 @@ function isGlobalScope(field) {
   return trimmed === "" || isGlobalProject(trimmed);
 }
 function projectList(field) {
+  // [local-patch 2026-12-16 P345] 多项目字段逐项拆，夹带的全局标记不是项目名。
   if (!field || isGlobalProject(field)) return [];
-  return field.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+  return field.split(",").map((s) => s.trim()).filter((s) => s.length > 0 && !isGlobalProject(s));
 }
 function projectCovers(field, name2) {
   if (field === null || isGlobalProject(field)) return true;
