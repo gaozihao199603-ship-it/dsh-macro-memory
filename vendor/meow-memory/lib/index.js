@@ -8862,7 +8862,14 @@ function normalizeInjectBudget(source) {
     const [min, max] = INJECT_BUDGET_LIMITS[key];
     const whole = Math.round(n);
     const clamped = Math.min(max, Math.max(min, whole));
-    if (clamped !== whole) {
+    // [local-patch 2026-12-15 P293] 小数以前静默 Math.round，越界时还只报取整后的数；保留原值并说清取整/封顶。
+    const rawText = typeof raw === "string" ? `「${raw}」` : ` ${String(raw)}`;
+    const fractional = !Number.isInteger(n);
+    if (fractional && clamped !== whole) {
+      adjustments.push(`${key} 给的是${rawText}，注入预算只认整数——四舍五入后是 ${whole}，又超出 ${min}–${max}，这次按 ${clamped} 算`);
+    } else if (fractional) {
+      adjustments.push(`${key} 给的是${rawText}，注入预算只认整数——四舍五入后按 ${whole} 算，不是你原样给的那个`);
+    } else if (clamped !== whole) {
       adjustments.push(`${key} 从 ${whole} 夹到 ${clamped}（允许 ${min}–${max}）`);
     }
     values[key] = clamped;

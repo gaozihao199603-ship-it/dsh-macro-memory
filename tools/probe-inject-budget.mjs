@@ -205,6 +205,55 @@ check('B36 面板的生效值 = 执行 resolver 的值', panelMerged.body.includ
 const projLine = panelMerged.body.split('\n').find((one) => one.includes('重放·项目段')) ?? ''
 check('B37 没有覆盖文件时子段标「默认」，不冒充生效/继承', projLine.includes('（默认）') && !projLine.includes('（生效）') && !projLine.includes('（继承）'), projLine)
 
+// ── 十、P293：小数预算不许静默取整 ─────────────────────────────────────────────
+const budgetPathFor = (w) => join(w, dir, 'inject-budget.json')
+const wsFrac = join(tmp, 'frac-ws')
+mkdirSync(join(wsFrac, dir), { recursive: true })
+const fracIn = Meow.writeRuntimeInjectBudget(wsFrac, dir, { replay: 2500.5 }, { reason: 'P293：范围内小数' })
+const fracInNote = fracIn.adjustments.join('；')
+check(
+  'P293a 范围内小数 replay=2500.5 取整为 2501，并说清原值、只认整数与四舍五入',
+  fracIn.replay === 2501 && fracInNote.includes('replay 给的是 2500.5') && fracInNote.includes('注入预算只认整数') && fracInNote.includes('四舍五入') && fracInNote.includes('2501'),
+  fracInNote,
+)
+const fracOut = Meow.writeRuntimeInjectBudget(wsFrac, dir, { written: 50.5 }, { reason: 'P293：越界小数' })
+const fracOutNote = fracOut.adjustments.join('；')
+check(
+  'P293b 越界小数 written=50.5 保留原值并同时说明取整 51 与封顶 300',
+  fracOut.written === 300 && fracOutNote.includes('written 给的是 50.5') && fracOutNote.includes('四舍五入后是 51') && fracOutNote.includes('按 300 算') && !fracOutNote.includes('written 从 51 夹到 300'),
+  fracOutNote,
+)
+writeFileSync(budgetPathFor(wsFrac), JSON.stringify({ version: 1, replay: 2500.5, reason: 'P293：手改小数' }), 'utf8')
+const fracReadPanel = Budget.readInjectionBudgetPanel({ workspace: wsFrac, dir, config })
+check(
+  'P293c 手改文件里的小数在只读面板里说明「读入时夹过」与原值 2500.5',
+  fracReadPanel.body.includes('读入时夹过') && fracReadPanel.body.includes('replay 给的是 2500.5') && fracReadPanel.body.includes('注入预算只认整数'),
+  fracReadPanel.body.split('\n').filter((l) => l.includes('夹过') || l.includes('replay：')).join(' / '),
+)
+const wsFracTool = join(tmp, 'frac-tool-ws')
+mkdirSync(join(wsFracTool, dir), { recursive: true })
+const fracExec = { agent: { session: { header: { cwd: wsFracTool } } } }
+const fracToolOut = toolText(await admin.execute({ action: 'inject_budget', inject: { replay: 2400.4, reason: 'P293：工具口' } }, fracExec))
+check(
+  'P293d 工具口 replay=2400.4 回执带小数说明并落 2400',
+  fracToolOut.includes('这次夹过') && fracToolOut.includes('replay 给的是 2400.4') && fracToolOut.includes('注入预算只认整数') && fracToolOut.includes('2400') && JSON.parse(readFileSync(budgetPathFor(wsFracTool), 'utf8')).replay === 2400,
+  fracToolOut.split('\n').filter((l) => l.includes('夹过')).join(' / '),
+)
+const wsPlain = join(tmp, 'plain-int-ws')
+mkdirSync(join(wsPlain, dir), { recursive: true })
+const plainInt = Meow.writeRuntimeInjectBudget(wsPlain, dir, { replay: 2400 }, { reason: 'P293：整数对照' })
+check(
+  'P293e 整数预算正对照：不报四舍五入，也不带夹过说明',
+  plainInt.replay === 2400 && plainInt.adjustments.length === 0 && !plainInt.adjustments.join('；').includes('只认整数'),
+  JSON.stringify(plainInt.adjustments),
+)
+const fracStr = Meow.writeRuntimeInjectBudget(wsFrac, dir, { replay: '2500.5' }, { reason: 'P293：字符串小数' })
+check(
+  'P293f 字符串小数也保留原样「2500.5」并说明取整到 2501',
+  fracStr.replay === 2501 && fracStr.adjustments.join('；').includes('replay 给的是「2500.5」') && fracStr.adjustments.join('；').includes('2501'),
+  fracStr.adjustments.join('；'),
+)
+
 console.log(`\n${fail === 0 ? 'ALL PASS' : `${fail} FAILURE(S)`} (${pass} pass, ${fail} fail)`)
 console.log(`临时目录：${tmp}`)
 process.exit(fail === 0 ? 0 : 1)
