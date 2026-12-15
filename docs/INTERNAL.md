@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P397 · 蓝图树按精确 id 查树边，`memory_read` 用短前缀读时树位置丢失（2026-12-16）
+- 病：`lib/macro/tree.js` 的 `treeOf` 直接执行 `WHERE child_id = ?` / `WHERE parent_id = ?`，只接受完整节点 id；但 `memory_read`、`memory_search` 的回执默认给最短唯一前缀（如 `0mp397aa-2`），`lib/macro/defs/read.js:128` 把用户传的短前缀原样交给 `treeNote`。于是用短前缀能读到正文，`treeOf` 却返回空 `parents/children`，`treeNote` 不出树位置；同前缀多条时也不该猜错节点。
+- 改法（[local-patch 2026-12-16 P397]）：`lib/macro/tree.js` 的 `treeOf` 先从未空的 `memory_tree.child_id`/`parent_id` 并集中按 `substr(node_id,1,length(?))=?` 找前缀匹配；完整 id 在匹配中时优先用它，否则只在唯一匹配时接受，多个匹配返回 `out.missing="ambiguous"` 且不继续，零匹配返回 `"not-found"`。后续查父/子与 BFS 的 `seen` 全部改用解析后的 `nodeId`，不回退到原始 `want`。
+- 判据：`tools/probe-blueprint.mjs` 在 P358 后新增 P397，种子父节点 `0mp397aa-111…` / 子节点 `0mp397aa-222…` 共用 8 位前缀，`memory_tree` 建边；用唯一短前缀 `0mp397aa-2` 调 `treeOf` 必须得到父节点完整 id 且 `depth=2`，`treeNote` 必须带出「蓝图树：第 2 层」与父节点短 id/正文，再用父短前缀 `0mp397aa-1` 调 `treeNote` 必须带出子节点；撞车前缀 `0mp397aa` 调 `treeOf` 的 `children` 必须为空。修前 `.analysis/p397-blueprint-red.log`：EXIT=1，实际 `parents=[]`、期望 `[0mp397aa-111…]`；修后 `.analysis/p397-blueprint-green.log`：60 项判据全部通过（EXIT=0）；相邻 `probe-slots` 31/31、`probe-read-history` 10/10、`probe-chain-hidden` 11/0、`probe-blueprint-ui` 30、`probe-blueprint-validity` 9/9、`probe-arg-shape` 367、`probe-core` 113/0、`probe-fusion` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-blueprint --update-baselines` 第 1 轮收敛（`.analysis/p397-baseline.log`），`probe-blueprint` 59→60；总 **209 支 / 8,976 条断言**（0.69.0 基线 8,239，+737）。备份、同步与提交在收尾时补记。
+
 ## P396 · 预计算缓存会固化星图扩散答案，星图变化后 30 天仍回旧回执（2026-12-16）
 - 病：`lib/macro/precomputed.js` 的 `precomputedKey` 只拒绝非 local 模式、docScope、as_of、days、非 active status，却允许默认开启扩散的检索（`lib/macro/defs/search.js:1103` 的 `expand` 默认 true）进入缓存。命中路径 `precomputedHit` 直接返回缓存的整段正文并早退，完全跳过 `runSearch` 里的 `nebula_recall`（会走 `ensureFresh`）与实时扩散；星图重建、link/mute 或来源变化后，旧星图答案仍会按 30 天缓存返回，和文档「只缓存本地检索」的承诺相违背。
 - 改法（[local-patch 2026-12-16 P396]）：`lib/macro/precomputed.js` 的 `precomputedKey` 在查询串检查后加入 `if (args.expand !== false) return null`（execute 已先经 `normalizeBoolArgs` 把明确词串归一成布尔）；只有显式 `expand:false` 的本地检索才计数、落盘和命中，默认或 `expand:true` 都直接实时检索。测试夹具 `F16` 里两次直接构造的 `precomputedKey` 补上 `expand:false`。

@@ -1560,6 +1560,37 @@ ok('P358 蓝图树回执的父/子短 id 同前缀撞车时仍能唯一定位', 
   assert.ok(parentNote.includes('子 1 条：0mp358aa-2「P358 子节点正文'), `子节点短 id 应唯一，实际：${parentNote}`)
 })
 
+// [local-patch 2026-12-16 P397] memory_read 接受最短唯一前缀；treeOf 不能只按精确 id 查树边。
+ok('P397 蓝图树按短唯一前缀解析当前节点与父子关系', () => {
+  const wsP397 = makeWorkspace('ws-p397')
+  const fileP397 = join(wsP397, '.dsh-meow', 'memory.db')
+  const parentId = '0mp397aa-11111111111111111111111111'
+  const childId = '0mp397aa-22222222222222222222222222'
+  const parentShort = '0mp397aa-1'
+  const childShort = '0mp397aa-2'
+  const seed = new DatabaseSync(fileP397)
+  try {
+    seed.exec('CREATE TABLE memory_tree (child_id TEXT NOT NULL, parent_id TEXT NOT NULL, blueprint_id TEXT, created_at INTEGER NOT NULL)')
+    const insFact = seed.prepare('INSERT INTO fact (id, content, created_at, updated_at) VALUES (?, ?, ?, ?)')
+    insFact.run(parentId, 'P397 父节点正文。', 1, 1)
+    insFact.run(childId, 'P397 子节点正文。', 2, 2)
+    seed
+      .prepare('INSERT INTO memory_tree (child_id, parent_id, blueprint_id, created_at) VALUES (?, ?, ?, ?)')
+      .run(childId, parentId, 'p397-bp', 1)
+  } finally {
+    seed.close()
+  }
+  const fromChild = treeOf({ workspace: wsP397, dir: '.dsh-meow', id: childShort })
+  assert.deepEqual(fromChild.parents, [parentId], `短前缀应解析到唯一的父节点，实际：${JSON.stringify(fromChild)}`)
+  assert.equal(fromChild.depth, 2, '短前缀读子节点应仍报第 2 层')
+  const childNote = treeNote({ workspace: wsP397, dir: '.dsh-meow', id: childShort })
+  assert.ok(childNote.includes('蓝图树：第 2 层'), `短前缀应带出树位置，实际：${childNote}`)
+  assert.ok(childNote.includes('父 0mp397aa-1「P397 父节点正文'), `短前缀应带出父节点，实际：${childNote}`)
+  const parentNote = treeNote({ workspace: wsP397, dir: '.dsh-meow', id: parentShort })
+  assert.ok(parentNote.includes('子 1 条：0mp397aa-2「P397 子节点正文'), `短前缀应带出子节点，实际：${parentNote}`)
+  assert.deepEqual(treeOf({ workspace: wsP397, dir: '.dsh-meow', id: '0mp397aa' }).children, [], '撞车前缀不能猜一个节点')
+})
+
 const { closeStore } = await import(pathToFileURL(at('vendor', 'dsh-memory-nebula', 'lib', 'host', 'store.js')).href)
 closeStore()
 rmSync(tmp, { recursive: true, force: true })
