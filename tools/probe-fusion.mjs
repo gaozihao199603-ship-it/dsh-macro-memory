@@ -5086,6 +5086,50 @@ check(
   )
 }
 
+// ── P400. memory_read 用短前缀读时，星图邻居查询要拿解析后的完整 id ─────────────
+{
+  const { createUnifiedTools } = await import(pathToFileURL(join(root, 'lib/macro/tools.js')).href)
+  const fullId = 'p400-abcdef0123456789abcdef0123456789'
+  const askedIds = []
+  const entries = new Map()
+  const add = (name, fn) => entries.set(name, { name, vendor: 'stub', def: { name, execute: fn }, options: {} })
+  add('memory_read', async () => ({ found: true, id: fullId, text: '正文-P400：一条带星图邻居的记忆。' }))
+  add('nebula_inspect', async (args) => {
+    askedIds.push(String(args.id))
+    if (args.id !== fullId) return { id: args.id, text: `星图里没有 id=${args.id} 的记忆。这不等于「记忆没了」：图里现有 7 条节点。` }
+    return { id: args.id, text: '## 连接到的记忆（1/1）\n- p400-neighbor' }
+  })
+  const bridge = {
+    has: (n) => entries.has(n),
+    get: (n) => entries.get(n),
+    names: () => [...entries.keys()],
+    awaitTool: async (n) => entries.get(n),
+    async call(name, args) {
+      const e = entries.get(name)
+      if (!e) throw new Error('macro-memory：这项能力还没就绪')
+      const value = await e.def.execute(args)
+      return { entry: e, def: e.def, value, text: typeof value === 'string' ? value : value.text }
+    },
+    async tryCall(name, args) {
+      try {
+        return await bridge.call(name, args)
+      } catch (err) {
+        return { entry: undefined, def: undefined, value: undefined, text: '星图邻居未完成：' + err.message }
+      }
+    },
+    promptDeclarations: () => [],
+  }
+  const tools = createUnifiedTools({ bridge, config: { toolWaitMs: 10, linkWaitMs: 10, flushThrottleMs: 0 } })
+  const shortId = 'p400-abcd'
+  const out = String(await tools.find((t) => t.name === 'memory_read').execute({ id: shortId, neighbors: 2 }, {}))
+  check('P400a 传给 nebula_inspect 的是解析后的完整 id', askedIds[0] === fullId, `asked=${JSON.stringify(askedIds)}`)
+  check(
+    'P400b 短前缀读取仍能带出星图邻居',
+    out.includes('## 连接到的记忆（1/1）') && out.includes('p400-neighbor') && !out.includes('星图这次没查到'),
+    out.split('\n').slice(-3).join(' | ').slice(0, 220),
+  )
+}
+
 // ── CD. 写入时给的 links：用不了的要数出来，不许悄悄丢（0.2.78）───────────────
 {
   const { createUnifiedTools } = await import(pathToFileURL(join(root, 'lib/macro/tools.js')).href)

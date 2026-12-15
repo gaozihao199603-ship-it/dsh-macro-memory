@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P400 · memory_read 用短前缀读时星图邻居丢失（2026-12-16）
+- 病：`memory_read` 支持最短唯一前缀（检索与来源回执默认给出的短 id），meow 端会解析成完整行并在 `main.value.id` 返回；但 `lib/macro/defs/read.js` 在 `withNeighbors` 中仍把原始 `args.id` 原样传给 `nebula_inspect`。星图 `vendor/dsh-memory-nebula/lib/host/nebula.js:1367-1371 detail(id)` 只按 `byId`（完整 node id）、`byUid`（完整 id 冒号后段）与 `graph.js:1453-1455 findNode`（精确 `x.id === id`）查；短前缀查不到，正文与来源行正常，但邻居段缺失，回执多出「星图这次没查到这条记忆」提示。
+- 改法（[local-patch 2026-12-16 P400]）：`found` 检查后取 `const readId = String(main.value?.id ?? args.id)`；后续 `successionNote`/`provenanceNote`/`slotsNote`/`expiryNoteFor`/`treeNote` 以及 `withNeighbors` 的 `nebula_inspect({ id: readId, neighbors: count })` 统一使用解析后的完整 id。`tools/criteria.mjs` 的静态契约同步从 `{ id: args.id, neighbors: count }` 改为 `{ id: readId, neighbors: count }`。不修改星图跨工作区前缀匹配语义。
+- 判据：`tools/probe-fusion.mjs` 在 CC 后、CD 前新增 P400：stub `memory_read` 对短输入返回 `found:true, id:完整 36 位 id`，stub `nebula_inspect` 记录收到的 id 并只对完整 id 返回邻居段；断言传给星图的 id 是完整 id，且短前缀读取仍能带出「连接到的记忆」邻居、不出现查不到提示。红证 `.analysis/p400-fusion-red.log`：EXIT=1，2 FAILURE（asked=["p400-abcd"]，邻居缺失）；绿证 `.analysis/p400-fusion-green.log`：EXIT=0，ALL PASS（P400a/P400b 均通过）。
+- 相邻探针全绿：`probe-core` 113 PASS / 0 FAIL、`probe-arg-shape` 367 passed、`probe-share` 69 PASS / 0 FAIL、`probe-read-history` ALL PASS 10/10、`probe-blueprint` 60 项、`probe-slots` ALL PASS 31/31、`probe-expiry` ALL PASS、`probe-arg-owners` 7 passed。
+- 读数：`node tools/check-all.mjs --only=probe-fusion --update-baselines` 第 1 轮收敛（`.analysis/p400-baseline.log`），`probe-fusion` 847→849；总 **209 支 / 8,985 条断言**（0.69.0 基线 8,239，+746）。备份、同步与提交在收尾时补记。
+
 ## P399 · memory_read 用短前缀读时来源附注丢失版本留底提示（2026-12-16）
 - 病：`lib/macro/provenance.js:143` 的 `provenanceNote` 调 `revisionNote({ workspace, dir, id })` 时传的是调用方原始 `id`；`lib/macro/revisions.js` 的 `revisionNote` 用 `WHERE memory_id = ?` 精确查留底表。`memory_read` 用最短唯一前缀（回执默认格式）读取某条有修订留底的记忆时，主读取与来源行都成功，但 revision 计数查不到整行，回执少掉「手里留着最近 N 版旧正文能退回去」。
 - 改法（[local-patch 2026-12-16 P399]）：`provenanceOf` 已通过 `Meow.readRowsByIds` 解析出完整 `p.row.id`；`provenanceNote` 改用 `id: p.row.id` 调 `revisionNote`，让版本留底查询与主条解析后的完整 id 同口径。其余辅助信息 helper（slots/expiry 已支持短前缀，chain/tree 已处理）不动。
