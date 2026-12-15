@@ -16,7 +16,7 @@
  */
 import { root } from './_root.mjs'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -213,6 +213,35 @@ try {
     ok('P320f --cwd 纯空白也退 1', blank.code === 1 && blank.text.includes('--cwd') && blank.text.includes('缺值'), `code=${blank.code}`)
     const good = runAt(c, ['stats', '--no-nebula', `--cwd=${c.ws}`])
     ok('P320g 正对照：合法 --cwd 照常运行', good.code === 0 && good.text.includes('宏记忆 · 库概况'), `code=${good.code}`)
+  }
+
+  // 14) --开关=true 不能被当成字符串而静默失效（P321）
+  {
+    const a = sandbox('p321a')
+    const b = sandbox('p321b')
+    const seedA = run(a, ['remember', 'P321EXTRA 只该在 A 里', '--project', '探针', '--keywords', 'p321', '--importance', '2', '--no-nebula'])
+    const seedB = run(b, ['remember', 'P321SEED B 的种子', '--project', '探针', '--keywords', 'p321', '--importance', '2', '--no-nebula'])
+    const file = join(a.ws, 'p321.jsonl')
+    const ex = run(a, ['export', '--format', 'jsonl', '--to', file])
+    const pv = run(b, ['import', file, '--no-nebula'])
+    const stamp = (pv.text.match(/--apply=([0-9a-f]{8})/) ?? [])[1] ?? ''
+    ok('P321a 夹具：导出与预览给出 8 位印', seedA.code === 0 && seedB.code === 0 && ex.code === 0 && pv.code === 0 && stamp.length === 8, `export=${ex.code} preview=${pv.code} stamp=${stamp}`)
+    const dr = run(b, ['import', file, `--apply=${stamp}`, '--dry-run=true', '--no-nebula'])
+    ok('P321b --dry-run=true 必须只预览', dr.code === 0 && dr.text.includes('预览：') && !dr.text.includes('导入完成'), `code=${dr.code} head=${dr.text.trim().split('\n')[0]}`)
+    const check = join(b.ws, 'after.jsonl')
+    run(b, ['export', '--format', 'jsonl', '--to', check])
+    const after = existsSync(check) ? readFileSync(check, 'utf8') : ''
+    ok('P321c --dry-run=true 时库里没有多出 P321EXTRA', after.includes('P321SEED') && !after.includes('P321EXTRA'), `bytes=${after.length}`)
+
+    const c = sandbox('p321d')
+    const init = run(c, ['init', '--agents=true', '--no-nebula'])
+    const agents = join(c.ws, 'AGENTS.md')
+    ok('P321d init --agents=true 真写 AGENTS.md 围栏', init.code === 0 && existsSync(agents) && readFileSync(agents, 'utf8').includes('<!-- macro-memory:begin'), `code=${init.code}`)
+
+    const j = run(c, ['stats', '--no-nebula', '--json=true'])
+    ok('P321e stats --json=true 输出仍是 JSON', j.code === 0 && j.text.trim().startsWith('{'), `code=${j.code} head=${j.text.trim().slice(0, 40)}`)
+    const jb = run(c, ['stats', '--no-nebula', '--json'])
+    ok('P321f 正对照：裸 --json 仍输出 JSON', jb.code === 0 && jb.text.trim().startsWith('{'), `code=${jb.code}`)
   }
 } finally {
   for (const d of made) {

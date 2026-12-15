@@ -307,6 +307,7 @@ const BOOLEAN = new Set([
   'allow-shrink', 'no-allow-shrink', 'rewrite', 'no-rewrite', 'stale', 'no-stale',
   'expand', 'no-expand', 'pack', 'no-pack', 'dedupe', 'no-dedupe', 'rrf', 'no-rrf',
   'explain', 'no-explain', 'band-keep', 'no-band-keep', 'no-profile', 'no-links', 'overwrite',
+  'agents', 'dry-run', 'force', 'open', 'profile', 'install-agent', 'uninstall-agent',
 ])
 // 全部认识的参数（命令共用一张表，不做逐命令白名单：合法参数用错命令只当没用到，
 // 这里只拦「根本不存在」的写法）。没有这张表时 `--stauts stale` 会被静默当成
@@ -383,7 +384,20 @@ function parseArgv(argv) {
       if (eq > 0) {
         const key = a.slice(2, eq)
         if (!KNOWN.has(key)) out.__unknown.push({ raw: `--${key}`, key })
-        put(key, a.slice(eq + 1))
+        if (BOOLEAN.has(key)) {
+          // [local-patch 2026-12-15 P321] --dry-run=true / --json=true 以前存成字符串，
+          // 后面 `=== true` 全判假：dry-run 反而写盘、agents 不写、json 不打 JSON。
+          const v = a.slice(eq + 1).trim().toLowerCase()
+          const yes = v === 'true' || v === '1' || v === 'yes' || v === 'on'
+          const no = v === 'false' || v === '0' || v === 'no' || v === 'off'
+          if (!yes && !no) {
+            out(`--${key} 只认 true / false（或直接用 --no-${key}）`)
+            process.exit(1)
+          }
+          put(key, yes)
+        } else {
+          put(key, a.slice(eq + 1))
+        }
         continue
       }
       const key = a.slice(2)

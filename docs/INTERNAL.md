@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P321 · 布尔开关的等号值被存成字符串而静默失效（2026-12-15）
+- 病：`parseArgv` 的 `--key=value` 分支对 `BOOLEAN` 里的键也把值原样存成字符串；消费端大量使用 `args['dry-run'] === true` / `args.agents === true` / `args.json === true`，字符串 `"true"` 被当成 false。实测 `import --apply=<印> --dry-run=true` 退出 0 并打印「导入完成：写进 1 条」（明确要求 dry-run 却写盘），`init --agents=true` 不写 AGENTS.md，`stats --json=true` 仍输出纯文本。`agents` / `dry-run` / `force` / `open` / `profile` / `install-agent` / `uninstall-agent` 也不在 `BOOLEAN` 里，放在命令或位置参数前还会把后一个 token 吃成值。
+- 改法（[local-patch 2026-12-15 P321]）：把这 7 个开关补进 `BOOLEAN`；`parseArgv` 的等号分支遇到 `BOOLEAN.has(key)` 时按 true/1/yes/on 与 false/0/no/off 归一成布尔，其它值输出 `--<key> 只认 true / false（或直接用 --no-<key>）` 并退 1；非布尔键行为不变。
+- 判据：`tools/probe-cli-flags.mjs` 新增第 14 块 P321a–f：夹具确认导出与预览给出 8 位印；`import --apply=<印> --dry-run=true` 必须只预览且库里没有多出 `P321EXTRA`；`init --agents=true` 必须写 `AGENTS.md` 围栏；`stats --json=true` 必须输出 JSON；正对照裸 `--json` 输出 JSON。修前 `.analysis/p321-cli-flags-red.log` 45/49（P321b/c/d/e 红，a/f 绿），修后 `.analysis/p321-cli-flags-green.log` 49/49；相邻 9 支 CLI/导出/快照/stats/serve 探针全绿。
+- 读数：`node tools/check-all.mjs --only=probe-cli-flags --update-baselines` 收敛 `probe-cli-flags` 43→49，总 **209 支 / 8,731 条断言**（0.69.0 基线 8,239，+492）。备份、同步与提交在收尾时补记。
+
+
 ## P320 · 空值路径参数静默退回默认（2026-12-15）
 - 病：P319 的 `checkValueFlags` 只拦截解析成 `true` 的缺值长参数；显式 `--cwd=` / `--project-dir=` / `--data-dir=` / `--home-dir=` / `--file=` 得到空串，`cwdOf` 会 `path.resolve('')` 退回 `process.cwd()`，`engineOptions` / `cmdStats` / `writeAgentsFiles` 等又用 `trim() !== ''` 或 `length > 0` 把空值当没给：`--project-dir=` 退回 `.dsh-meow`，`--data-dir=`/`--home-dir=` 退回配置或默认目录，`--file=` 退回默认 `AGENTS.md`——用户以为指了别处，实际读写的是默认位置。
 - 改法（[local-patch 2026-12-15 P320]）：`bin/macro-memory.mjs` 新增 `NON_EMPTY_ARGS = new Set(['cwd', 'data-dir', 'project-dir', 'home-dir', 'file'])`；`checkValueFlags` 在缺值检查后再遍历这些键，值为空串/纯空白（数组则全部为空）时输出 `--${key} 缺值：后面要跟一个非空值，这次什么都没做。` 并退 1；合法路径保持原行为。
