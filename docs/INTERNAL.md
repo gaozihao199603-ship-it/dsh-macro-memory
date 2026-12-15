@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P358 · 蓝图树回执的父/子短 id 撞车，照指示抄会无法 update（2026-12-16）
+- 病：`lib/macro/tree.js` 的 `short(id)` 直接取 `String(id ?? "").slice(0, 8)`，`treeNote` 用它在「父 …；子 N 条：…」里标父/子节点，末尾还写着「改正文照常用 memory_update」。蓝图发布同一批节点的 id 共享同一时间前缀，8 位极易撞车；实测两条 fact `0mp358aa-111…` 与 `0mp358aa-222…` 挂成父子时，父/子标签都只写 `0mp358aa`，用户照抄该短 id 调 `memory_update` 会命中多条并被拒。项目文档（P354）、取代建议（P356）、解释回执（P357）都已接入 `shortid.js`，`treeNote` 是第四个漏点。
+- 改法（[local-patch 2026-12-16 P358]）：`lib/macro/tree.js` 引入 `{ shortIdsOf, shortenId } from "./shortid.js"`，删掉本地 `short()`；`treeNote` 声明 `let shortIndex = null`，在原本就会打开的只读 `DatabaseSync` 连接上执行 `shortIndex = shortIdsOf({ p: (sql) => db.prepare(sql) })`，`label` 改为 `${shortenId(shortIndex, one)}…`，数据库连接与 finally 关闭逻辑不变（注释明确不借 `Meow.getDb` 缓存，Windows 临时库才删得掉）。
+- 判据：`tools/probe-blueprint.mjs` 在 P1-2 测试后、`closeStore()` 前新增 P358 独立工作区 `ws-p358`：建 `fact` 两条同 8 位前缀 id `0mp358aa-111…`（父，正文「P358 父节点正文。」）与 `0mp358aa-222…`（子，正文「P358 子节点正文。」）并写 `memory_tree(child→parent)`。查子节点回执必须含 `父 0mp358aa-1「P358 父节点正文` 且不得含 `父 0mp358aa「`；查父节点回执必须含 `子 1 条：0mp358aa-2「P358 子节点正文`。修前 `.analysis/p358-blueprint-red.log`：`probe-blueprint` 退出 1，P358 实际输出 `父 0mp358aa「P358 父节点正文。」`；修后 `.analysis/p358-blueprint-green.log`：PASS，`probe-blueprint: 59 项判据全部通过`。相邻 `probe-blueprint-validity` ALL PASS 9/9、`probe-blueprint-ui` 退出 0（基线 31 条）、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-blueprint --update-baselines` 收敛，`probe-blueprint` 58→59；总 **209 支 / 8,853 条断言**（0.69.0 基线 8,239，+614）。备份、同步与提交在收尾时补记。
+
 ## P357 · 解释回执的短 id 撞车，冲突指引让人照抄到歧义 id（2026-12-16）
 - 病：`lib/macro/why.js` 的 `short(id)` 直接 `String(id).slice(0,8)`，`buildWhy` 的前缀歧义列表、正文抬头和同题冲突列表都用它。同一秒写入的记忆 8 位前缀经常相同（全库曾撞 9 对），歧义列表会把两条印成 `fact 0mp357aa、fact 0mp357aa`；正文抬头与冲突行也只印相同的 8 位，冲突列表还明确给出 `memory_update(id, status:"stale")` 的处理指引，照抄会命中多条而被拒绝。项目文档（P354）与取代建议（P356）先后改用了 `shortid.js` 的唯短 id，`why` 仍漏着。
 - 改法（[local-patch 2026-12-16 P357]）：`lib/macro/why.js` 引入 `shortIdsOf` / `shortenId`，`buildWhy` 建库后只算一次 `shortIndex = shortIdsOf(db)`；歧义列表、正文抬头、同题冲突行都改用 `shortenId(shortIndex, id)`，会话 id 仍保留 8 位展示；歧义提示从「至少 8 位」改为「照上面列出的唯一前缀（可能比 8 位长），或者直接给整条 id 再问」。

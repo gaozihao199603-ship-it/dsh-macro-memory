@@ -1535,6 +1535,31 @@ ok('P1-2 发布覆盖正文留底、不复活、不降级、关键词取并集',
   blueprint.purgeBlueprint(bp)
 })
 
+// [local-patch 2026-12-16 P358] 同前缀的蓝图节点：回执给用户的父/子短 id 必须唯一；8 位撞车时用唯短前缀。
+ok('P358 蓝图树回执的父/子短 id 同前缀撞车时仍能唯一定位', () => {
+  const wsP358 = makeWorkspace('ws-p358')
+  const fileP358 = join(wsP358, '.dsh-meow', 'memory.db')
+  const parentId = '0mp358aa-11111111111111111111111111'
+  const childId = '0mp358aa-22222222222222222222222222'
+  const seed = new DatabaseSync(fileP358)
+  try {
+    seed.exec('CREATE TABLE memory_tree (child_id TEXT NOT NULL, parent_id TEXT NOT NULL, blueprint_id TEXT, created_at INTEGER NOT NULL)')
+    const insFact = seed.prepare('INSERT INTO fact (id, content, created_at, updated_at) VALUES (?, ?, ?, ?)')
+    insFact.run(parentId, 'P358 父节点正文。', 1, 1)
+    insFact.run(childId, 'P358 子节点正文。', 2, 2)
+    seed
+      .prepare('INSERT INTO memory_tree (child_id, parent_id, blueprint_id, created_at) VALUES (?, ?, ?, ?)')
+      .run(childId, parentId, 'p358-bp', 1)
+  } finally {
+    seed.close()
+  }
+  const childNote = treeNote({ workspace: wsP358, dir: '.dsh-meow', id: childId })
+  assert.ok(childNote.includes('父 0mp358aa-1「P358 父节点正文'), `父节点短 id 应唯一，实际：${childNote}`)
+  assert.ok(!childNote.includes('父 0mp358aa「'), `父节点不应只给 8 位撞车前缀，实际：${childNote}`)
+  const parentNote = treeNote({ workspace: wsP358, dir: '.dsh-meow', id: parentId })
+  assert.ok(parentNote.includes('子 1 条：0mp358aa-2「P358 子节点正文'), `子节点短 id 应唯一，实际：${parentNote}`)
+})
+
 const { closeStore } = await import(pathToFileURL(at('vendor', 'dsh-memory-nebula', 'lib', 'host', 'store.js')).href)
 closeStore()
 rmSync(tmp, { recursive: true, force: true })
