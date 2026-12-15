@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P371 · 改指备注与 fixDebt 回执仍把 id 截成 8 位（2026-12-16）
+- 病：`lib/macro/links.js:576` 的 `retargetPending` 把 `from.b.slice(0, 8)` / `to.slice(0, 8)` 写进队列备注，`lib/macro/defs/link.js` 的 `runFixDebt` 回执第 496/499 行也直接切片；同前缀条目会把可照抄的 id 撞成同一个。
+- 改法（[local-patch 2026-12-16 P371]）：`retargetPending(retarget, shortOf = null)` 增加可选短 id 解析器（缺省仍 8 位）；`runFixDebt` 用 `const shortOf = shortenerFor(exec, flow?.meowDir)`（`flow` 为空时也安全），备注与改指/摘除行全部走 `shortOf`；`probe-debt-fix.mjs` 的 F0b/F0c 静态签名同步。
+- 判据：`probe-debt-fix.mjs` 新增 P371a–b（33→35）：改指备注写入唯短前缀（`0mp371ol-1` / `0mp371hh-1`），并静态检查 fixDebt 不再切片。修前 `.analysis/p371-debt-fix-red.log` 33 PASS / 2 FAIL；修后 `.analysis/p371-debt-fix-green.log` 35 PASS / 0 FAIL；相邻 `probe-fixdebt-real-flow` 14 passed、`probe-relink-pass` 21 passed、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-debt-fix --update-baselines` 收敛（`.analysis/p371-baseline.log`），`probe-debt-fix` 33→35；总 **209 支 / 8,899 条断言**（0.69.0 基线 8,239，+660）。备份、同步与提交在收尾时补记。
+
 ## P370 · 死链查验口拒收带连字符的记忆 id，继承解析还截掉唯短前缀（2026-12-16）
 - 病：`lib/macro/linkflow.js` 的 `resolveKnownId` 用 `/^[0-9a-z]{8,}$/i` 判形状，把本机合法完整 id（`0m...-<32hex>`）和含连字符的唯短前缀（`0mp370aa-1`）一律判成 unknown；`supersededIndex` 抓取代句的正则 `/已被取代[：:]\s*([0-9a-z]{4,})/gi` 遇 `-` 就停，`0mp370aa-1` 被截回 `0mp370aa`。
 - 改法（[local-patch 2026-12-16 P370]）：`resolveKnownId` 的形状改为 `/^[0-9a-z]{8,}(?:-[0-9a-z]+)?$/i`（仍拒星图节点 id）；`supersededIndex` 的 RE 改为 `/已被取代[：:]\s*([0-9a-z][0-9a-z-]{2,}[0-9a-z])/gi`；`probe-debt-fix.mjs` F5c/F5d 同步新口径。

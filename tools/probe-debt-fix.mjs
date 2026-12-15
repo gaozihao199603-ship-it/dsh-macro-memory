@@ -55,12 +55,12 @@ ok(
   'F0b 改指与摘除各有一个落盘入口（不是让调用方自己拼 dropPending/queuePending）',
   typeof L.retargetPending === 'function' &&
     typeof L.dropDeadPending === 'function' &&
-    linksSrc.includes('export function retargetPending(retarget)') &&
+    linksSrc.includes('export function retargetPending(retarget, shortOf = null)') &&
     linksSrc.includes('export function dropDeadPending(drop)'),
 )
 ok(
   'F0c 改指用的是 queuePending 的去重语义，不是裸写文件',
-  /export function retargetPending\(retarget\) \{[\s\S]{0,900}queuePending\(from\.a, to, note, PENDING_REASONS\.deferred\)/.test(linksSrc),
+  /export function retargetPending\(retarget, shortOf = null\) \{[\s\S]{0,900}queuePending\(from\.a, to, note, PENDING_REASONS\.deferred\)/.test(linksSrc),
 )
 
 // ── F1 规矩：四种归属都要分得出来 ────────────────────────────────────────────
@@ -238,6 +238,30 @@ ok(
 ok(
   'F5d 形状不对的 id 直接判 unknown（星图节点 id 不能被当成「记忆没了」；带连字符的完整 id 放行）',
   flowSrc.includes('/^[0-9a-z]{8,}(?:-[0-9a-z]+)?$/i'),
+)
+
+// ── P371：改指备注与回执的短 id 也要唯一（不再硬截 8 位） ──────────────────────
+const p371Old = '0mp371old-' + '1'.repeat(32)
+const p371Heir = '0mp371aa-1'
+const p371Short = (id) => (id === p371Old ? '0mp371ol-1' : id === p371Heir ? '0mp371hh-1' : String(id ?? '').slice(0, 8))
+L.retargetPending(
+  [{ from: { a: 'MEM_P371A', b: p371Old, note: '用户原话' }, to: p371Heir }],
+  p371Short,
+)
+const p371Row = L.readPending().find((e) => e.a === 'MEM_P371A')
+ok(
+  'P371a 改指备注里的旧目标与接手者都写唯短前缀（不再截 8 位）',
+  !!p371Row && p371Row.note.includes('原目标 0mp371ol-1 已被取代，改指到 0mp371hh-1'),
+  p371Row?.note ?? '缺',
+)
+ok(
+  'P371b fixDebt 回执给改指/摘除行用 shortenerFor，不再切片 from.a/from.b/to',
+  defSrc.includes('shortenerFor(exec, flow?.meowDir)') &&
+    defSrc.includes('shortOf(from.a)') &&
+    defSrc.includes('shortOf(from.b)') &&
+    defSrc.includes('shortOf(to)') &&
+    !defSrc.includes('from.a.slice(0, 8)') &&
+    !defSrc.includes('e.a.slice(0, 8)'),
 )
 
 process.env.DSH_HOME = ''
