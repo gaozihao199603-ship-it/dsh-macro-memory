@@ -1963,6 +1963,37 @@ ok(
 )
 if (p345OldLang !== null) Meow.setPromptLang(p345OldLang)
 
+// [local-patch 2026-12-16 P364] memory_link 碰到已归档/已删除条目时只印 8 位 sid，
+// 下文却让人拿它去 memory_update 把 status 改回 active；同前缀撞车时照抄会命中多条。
+const p364Dir = '.dsh-meow-p364'
+const p364Db = Meow.getDb(ws, p364Dir)
+const p364A = `0mp364aa-${'1'.repeat(27)}`
+const p364B = `0mp364aa-${'2'.repeat(27)}`
+const p364ShortA = p364A.slice(0, 10)
+p364Db.insert({ id: p364A, level: 'fact', content: 'P364 已归档条目。', importance: 2, status: 'archived' })
+p364Db.insert({ id: p364B, level: 'fact', content: 'P364 活跃条目。', importance: 2 })
+const p364Exec = { agent: { session: { header: { cwd: ws } } } }
+const p364Flow = {
+  meowDir: p364Dir,
+  linkCallMs: 1000,
+  resolveIdDetail: async (id) => (id === 'goneA' ? { kind: 'gone', id: p364A, status: 'archived' } : { kind: 'ok', id: p364B }),
+  flushLinks: async () => {},
+  tryCall: async () => ({}),
+}
+const p364Link = createLink({ flow: p364Flow, meowDir: p364Dir })
+const p364Path = String(await p364Link.execute({ action: 'path', a: 'goneA', b: p364B }, p364Exec))
+ok(
+  p364Path.includes(`路径不存在：${p364ShortA} 这条记忆已归档`) && !p364Path.includes('路径不存在：0mp364aa '),
+  'P364a link path 遇到已归档条目时给出唯一短 id，照抄 memory_update 不会撞歧义',
+  p364Path.slice(0, 200),
+)
+const p364Mute = String(await p364Link.execute({ action: 'mute', a: 'goneA', b: p364B }, p364Exec))
+ok(
+  p364Mute.includes(`（${p364ShortA}）`) && !p364Mute.includes('（0mp364aa）'),
+  'P364b link mute 遇到已归档条目时提示里的 id 也使用唯一短 id',
+  p364Mute.slice(0, 200),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {

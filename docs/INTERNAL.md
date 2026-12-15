@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P364 · 链接回执对已归档条目印 8 位短 id，照抄 memory_update 会歧义（2026-12-16）
+- 病：`lib/macro/defs/link.js` 的 `runLink` 在 `goneOne` 分支（`resolveIdDetail` 返回 `{kind:'gone', id, status, note}`）把 `goneOne.id` 截成 `String(...).slice(0, 8)` 作为 `sid`，path 与非 path 两种回执都印这个 8 位前缀，并明确让用户拿去 `memory_update` 把 status 改回 active；同一毫秒前缀撞车时照抄会命中多条。
+- 改法（[local-patch 2026-12-16 P364]）：gone 分支改用 `shortenerFor(exec, flow.meowDir)(goneOne.id)`，经 `workspaceOfExec(exec)` 打开当前工作区记忆库、`shortIdsOf` 算全库最短唯一前缀；`createLink` 已将 `flow.meowDir` 设成本次目录。工作区或库不可用时仍退回原 8 位。
+- 判据：`tools/probe-arg-shape.mjs` 末尾新增 P364a–b（临时库 `.dsh-meow-p364`，两条同前缀 fact `0mp364aa-…1`/`…2`，唯一前缀 `0mp364aa-1`；stub flow 让 `resolveIdDetail` 对 `goneA` 返回已归档完整 id）。修前 `.analysis/p364-arg-shape-red.log` FAILURES: 2（回执印 `0mp364aa`），修后 `.analysis/p364-arg-shape-green.log` ALL PASS — 367 passed；相邻 `probe-link-pending` ALL PASS、`probe-link-visibility` 10 passed、`probe-debt-fix` 33 PASS / 0 FAIL、`probe-fixdebt-real-flow` 10 passed / 0 failed、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛（`.analysis/p364-baseline.log`），`probe-arg-shape` 365→367；总 **209 支 / 8,871 条断言**（0.69.0 基线 8,239，+632）。备份、同步与提交在收尾时补记。
+
 ## P363 · 邻域错边账和修过账把唯一前缀砍回 8 位（2026-12-16）
 - 病：`lib/macro/neighbor.js` 的注入器已经按全库最短唯一前缀（`shortIdsOf`）把 `e.a`/`e.b` 传给 `neighborBlockOf`，但写错边账时仍把两者 `slice(0, 8)` 当键；`recordNeighborFix` 的键与 `a`/`b` 也固定 8 位，`dropNeighborFix` 按 8 位键查，`clearSuspectEdge` 用双向 8 位 `startsWith` 匹配，`hasSameId` 也按前 8 位认亲。同 8 位前缀的条目会撞键合并、互相压住，`mute` 销账时连坐清掉另一条，修过账面板、unmute 命令与 `neighbor-fix` 日志都印出无法唯一定位的短 id。
 - 改法（[local-patch 2026-12-16 P363]）：`lib/macro/neighbor.js` 新增 `idStemHit(stored, given)`（旧 8 位键按前 8 位等值，长键只认完整前缀）与 `edgeKeyHit(key, a, b)`；`clearSuspectEdge`、`dropNeighborFix` 改用它精确销账；`recordNeighborFix` 接受 `shortOf`（缺省仍 8 位）并原样存唯一前缀；`hasSameId` 对长前缀只做完整前缀匹配，旧 8 位键仍走 `sameId`；注入器写错边账改存 `e.a|e.b`。`lib/macro/defs/link.js` 引入 `shortenerFor`，`noteSuspectCleared` 的 mute 分支计算 `shortOf = shortenerFor(exec, meowDir)`，传给 `recordNeighborFix` 并把 `neighbor-fix` 日志改成唯一前缀。
