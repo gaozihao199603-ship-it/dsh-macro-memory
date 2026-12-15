@@ -139,6 +139,18 @@ check('P290c 用短前缀命中第 30 条也认得', navLateShort.includes('（3
 const navBoth = T.topicNavOf(built.pages, [page.members[0].id, lateId])
 check('P290d 同时命中第 1 条与第 30 条，计数为 2', navBoth.includes('（30 条，本次命中 2 条）'), navBoth.split('\n')[1] ?? '')
 
+// ── [local-patch 2026-12-15 P292] orphans 要把页内没印出来的成员也算进「已入页」 ──
+check(
+  'P292a 30 条成页时 orphans 只数页外那 5 条，不把页内未印的 18 条算成孤儿',
+  built.orphans === rows2.length + rowsWeak.length,
+  `orphans=${built.orphans} expected=${rows2.length + rowsWeak.length}`,
+)
+check(
+  'P292b 30 条全在同一页时 orphans 为 0',
+  T.buildTopicPages(rows30).orphans === 0,
+  `orphans=${T.buildTopicPages(rows30).orphans}`,
+)
+
 // ── P7 接线：search.js 真的调了它、开关真的注册了 ─────────────────────
 const searchSrc = readFileSync(join(root, 'lib', 'macro', 'defs', 'search.js'), 'utf8')
 check('P7a search.js 引入了 topicpages', /from '\.\.\/topicpages\.js'/.test(searchSrc))

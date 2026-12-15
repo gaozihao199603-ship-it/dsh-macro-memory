@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P292 · 主题页把没印出来的页内成员误算成孤儿（2026-12-15）
+- 病：`lib/macro/topicpages.js` 的 `buildTopicPages`（:206-208）用 `for (const p of pages) for (const m of p.members) used.add(m.id)` 标记已入页条目，但 `pageOf` 只把前 `TOPIC_PAGE_MEMBER_MAX`（12）条放进 `page.members`，全量成员在 `page.all`。30 条一页时 `used` 只收前 12 条，后 18 条被 `list.filter((r) => !used.has(r.row.id)).length` 计成 orphans；`probe-topic-pages` 的 30+5 夹具返回 23，真实页外只有 5 条。
+- 改法（[local-patch 2026-12-15 P292]）：标记 used 时优先取全量 `p.all`（非空），否则回退 `p.members`。`topicNavOf` 的 P290 全量命中/总数逻辑、打印上限与膨胀比口径都不动。
+- 判据：`tools/probe-topic-pages.mjs` 在 P290d 后新增 P292a–b（44→46）：a 30 条成页 + 5 条页外时 `orphans===5`（修前 23）；b 30 条全在一页时 `orphans===0`（修前 18）。修前 44/46，修后 46/46；撤掉修复红证仍为 P292a/b 两红。总 **209 支 / 8,618 条断言**。
+
+
 ## P291 · 项目画像把截断的已实现/版本线/待办列表当全量（2026-12-15）
 - 病：`lib/macro/projectprofile.js` 的 `buildProjectProfile` 用 `shippedLimit`（默认 3 / 紧凑 2）、`versionLimit`（4 / 2）、`todoLimit`（3 / 2）对已实现、版本线、待办直接 `slice`，列表后面没有任何余量说明；`体检` 的 active 总数和各组计数却按完整 groups 统计，读者会把「已实现 3 条 / 版本线 4 个 / 待办 3 条」误当全部。
 - 改法（[local-patch 2026-12-15 P291]）：`buildProjectProfile` 先保存完整 `shippedAll`、`versionAll`；截断时在已实现列表尾追加 `- …还有 ${shippedAll.length - shipped.length} 条没列（共 ${shippedAll.length} 条）`，在版本线尾追加 `- …还有 ${versionAll.length - versionLine.length} 个版本没列（共 ${versionAll.length} 个）`，待办行在 picks 后追加 `；另有 ${todos.length - picks.length} 条 active 待办没列（共 ${todos.length} 条）`；未截断时不加说明。
