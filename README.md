@@ -1,31 +1,47 @@
 # 宏记忆 · Macro Memory
 
-**让 agent 不再每次开新会话就失忆。**
+[简体中文](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/README.md) · [English](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/README.en.md)
 
-对话一关，上下文清零：昨天定下的发布流程、上周踩过的坑、你说过「别再问第二遍」的偏好，下一轮全要重讲一遍。宏记忆把值得留下的写进本地 SQLite，下一轮按需召回——**9 个工具、常驻注入 1,267 字符、检索 2.9 ms**；每一次「记了没、为什么没记」都留账。
+**让 coding agent 记得住，也说得清为什么记。**
 
-可接 DSH、Codex、Claude Code、Cursor 与任何 MCP 宿主。npm 包名 `dsh-macro-memory`（DSH 市场同名），装好后的命令与 Homebrew formula 仍叫 `macro-memory`；插件、MCP 与 CLI 读同一份本地 SQLite，可用 `MACRO_MEMORY_HOME` 指到同一处。
+对话一关，上下文清零：昨天定下的发布流程、上周踩过的坑、你说过「别再问第二遍」的偏好，下一轮全要重讲一遍。宏记忆是给 coding agent 用的本地优先长期记忆层：把值得留下的写进本地 SQLite，下一轮按需召回；同时把每一次「为什么被召回、为什么没被召回、花了多少字符、被谁改过」都写成可查的账。
 
-> **如果它替你省下过一次「再讲一遍」，点个 ⭐ 让下一个人也能找到它。**
+**9 个统一 `memory_*` 工具 · 常驻注入 1,267 字符 · 检索 p50 2.9 ms · 每个工作区一份本地库 · 可接 DSH / Codex / Claude Code / Cursor / 任意 MCP 宿主。**
 
-![version](https://img.shields.io/npm/v/dsh-macro-memory?color=3BAEF0) ![license](https://img.shields.io/npm/l/dsh-macro-memory?color=2BD9C3) ![node](https://img.shields.io/badge/node-%E2%89%A524-0B1B2B) ![mcp](https://img.shields.io/badge/MCP-2025--06--18-3BAEF0) ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2BD9C3)
+![version](https://img.shields.io/npm/v/dsh-macro-memory?color=3BAEF0) ![downloads](https://img.shields.io/npm/dm/dsh-macro-memory?color=3BAEF0) ![license](https://img.shields.io/npm/l/dsh-macro-memory?color=2BD9C3) ![node](https://img.shields.io/badge/node-%E2%89%A524-0B1B2B) ![mcp](https://img.shields.io/badge/MCP-2025--06--18-3BAEF0) ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2BD9C3) [![awesome-dsh-plugin](https://img.shields.io/badge/awesome--dsh--plugin-listed-2BD9C3)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 
-当前版本 **0.70.0** · 每一版的改动、读数与回滚在 [CHANGELOG](docs/CHANGELOG.md) · 一条命令试：`npx -y dsh-macro-memory mcp`
+当前版本 **0.70.0** · [CHANGELOG](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/CHANGELOG.md) · [评测口径](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/EVAL-CLAIMS.md) · 一条命令试：`npx -y dsh-macro-memory mcp`
 
 ![宏记忆](docs/images/hero.png)
 
-## 30 秒看懂
+> **如果它替你省下过一次「再讲一遍」，点个 ⭐ 让下一个人也能找到它。** 用着哪里不顺手，直接开 issue 说场景——门面的每一处改进都来自真实使用。
 
-| | 没有记忆层 | 装上之后 |
+## 为什么选宏记忆
+
+多数记忆插件解决「让它记住」；宏记忆多走一步，解决 **「敢不敢信它记住的东西」**——给 coding agent 的记忆加一层治理：
+
+- **省上下文**：9 个统一工具替代 17 个零散工具，常驻手册只占 **1,267 字符**；本地检索 p50 **2.9 ms**，按需召回而不是把整库塞给模型。
+- **说得清**：每轮注入都留账——哪几条进了、各占多少字、被哪道闸挡下；单条记忆能查首次写入、版本沿革、取代链、同题冲突与项目来源。
+- **不容易脏**：七层 SQLite + 项目硬隔离 + 逐字重复合并 + 整段包含换代 + 到期提醒 + 版本留底 + 快照恢复；体检会把重复、同题旧账、凑数、超重、孤岛等问题列成清单。
+- **不锁宿主**：DSH 插件、任意 MCP 宿主与 CLI 读同一套 core、同一份 schema、同一个本地库；换宿主不丢记忆。
+- **本地优先**：默认只写本机 SQLite，不上传、不需要额外服务、零必需原生依赖；语义向量与重排是可选能力，装不上自动退回词法并说明原因。
+
+## 和 DSH 里的其它记忆插件怎么选
+
+同一生态里的几个选择各有侧重，下面只写定位差异，不评优劣；各项目迭代很快，具体能力以各自官方 README 为准：
+
+| 项目 | 更偏向的定位 | 更适合谁 |
 | --- | --- | --- |
-| 新会话开场 | 「我们上次说到哪了？」把背景再讲一遍 | 上次的约束、决定、踩过的坑自动召回，直接接着干 |
-| 你说过的偏好 | 每次重新交代 | 写进 `user` 层，跨会话生效，越用越少解释 |
-| 三个月前的决定 | 翻聊天记录 | 一条 `memory_search` 命中，并说明它为什么被选中 |
-| 记岔了 / 记脏了 | 不知道它到底记了什么 | 注入账、落选原因、版本沿革、同题旧账都能查 |
+| **宏记忆** | 可审计、可解释、可回滚的**记忆治理层**：9 个统一工具 + 注入账 / 来源账 / 版本留底 / 快照 / 项目硬隔离，DSH / MCP / CLI 共用一个 core | 需要长期跑项目、在意 token 开销与「它到底记了什么、为什么没记」的 coding agent 用户与团队 |
+| [dsh-mnemon](https://github.com/omdsh-dev/dsh-mnemon) | 组合式 memory + skills，多 provider、WebUI 配置、动图引导 | 想要可组合策略、可视化配置与更丰富接入面的人 |
+| [dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve) | 记忆 + 待办 + 技能进化 + 子代理调度的“全家桶”，强调工作流 | 想一次性把多种协同能力装齐、按场景开箱即用的人 |
+| [dsh-memory（灵枢）](https://github.com/FuRongJun-1999/dsh-memory) | 「她是谁」的自我层、写入复核、人格陪伴与社区 | 更看重人格连续性、自我认知与陪伴体验的人 |
+| [dsh-fish-memory](https://github.com/Yuuyuko-uu/dsh-fish-memory) | 「会淡忘」的轻量长期记忆，按半衰期自然降权 | 喜欢更轻、更有生命感的记忆隐喻、接受自然遗忘的人 |
+| [dsh-meow-memory](https://github.com/Phant0Meow/dsh-meow-memory) | 七层记忆内核上游，机制丰富、多语言文档 | 只需要记忆内核本身与原始 UI 的人（宏记忆内置并扩展了这一内核） |
 
-## 和你可能在用的方案差在哪
+**宏记忆的取舍很明确**：不追求「什么都能管」的全家桶，而是把记忆本身做成可观测、可追责的系统。你可以在面板与 `memory_admin` 里看到每轮注入、每条落选原因、每次整理和每份额度的账；库坏了有快照和只读比对，写错了有版本和取代链。
 
-只写形态差异，各家版本迭代都很快，具体能力以官方文档为准：
+### 和其它全局记忆方案差在哪
 
 | 方案 | 形态 | 数据落在哪 | 要额外跑服务吗 |
 | --- | --- | --- | --- |
@@ -39,14 +55,17 @@
 
 ## 目录
 
-- [30 秒看懂](#30-秒看懂)
-- [和你可能在用的方案差在哪](#和你可能在用的方案差在哪)
+- [为什么选宏记忆](#为什么选宏记忆)
+- [和 DSH 里的其它记忆插件怎么选](#和-dsh-里的其它记忆插件怎么选)
+  - [和其它全局记忆方案差在哪](#和其它全局记忆方案差在哪)
 - [60 秒上手](#60-秒上手)
+- [先看账：它记了什么、花了多少、为什么没记](#先看账它记了什么花了多少为什么没记)
 - [它适合谁](#它适合谁)
 - [它解决的四件事](#它解决的四件事)
 - [工作方式](#工作方式)
 - [九个工具](#九个工具)
 - [项目与文档记忆](#项目与文档记忆)
+- [人造记忆蓝图](#人造记忆蓝图)
 - [三张对外面](#三张对外面)
 - [接入任意 agent](#接入任意-agent)
 - [安装](#安装)
@@ -88,6 +107,37 @@ memory_read({ id: '0mww…', neighbors: 6, budget: 1200 })
 
 不需要先建库，也不需要写 schema。DSH 插件直接用宿主库；独立 CLI / MCP 第一次 `memory_remember` 会在当前工作区建库。之后的检索、项目画像、星图和快照都从这一份库读。
 
+## 先看账：它记了什么、花了多少、为什么没记
+
+很多人装上后只看到 `memory_*` 工具，以为没有地方看历史。其实三本账都能直接翻：
+
+1. **看全部记忆（不只是这次命中的）**
+
+   ```js
+   memory_search({ mode: 'list', status: 'all', sort: 'recent', k: 50, offset: 0 })
+   ```
+
+   `mode:'list'` 就是按库浏览、不做关键词检索；`status:'all'` 把 stale（退位）和 archived 也列出来，`project` / `level` / `days` 可硬过滤，`k` 最大 50，回执头部会写「共 N 条，第 x–y 条」，按 `offset` 翻页即可看完整历史。
+
+2. **看每一轮注入账，以及它为什么没进来**
+
+   ```js
+   memory_admin({ action: 'inject', limit: 20 })
+   memory_admin({ action: 'why', id: '0mww…' })
+   ```
+
+   注入账逐轮列出带进去的记忆、各占多少字，以及落选原因（`literal` / `floor` / `margin` / 窗口 / 错边 / 等预算）；`why` 查一条记忆的首次写入、召回次数、版本沿革、取代链与同题冲突。DSH 侧边栏的「宏记忆」面板里也有「注入账」页，「宏记忆 · 星图」里能看记忆之间的连接与路径。
+
+3. **看额度、成本与逐条花费**
+
+   ```js
+   memory_admin({ action: 'inject_budget' })
+   memory_admin({ action: 'budget' })
+   memory_admin({ action: 'cost' })
+   ```
+
+   `inject_budget` 看五段运行时额度的默认值、当前覆盖与生效值；`budget` 看逐条记忆的注入额度账（估算与 `dream-debug.log` 实测对账）；`cost` 看最近工具调用的参数 / 结果字数、耗时与成功率。`inject` 在 `injectLeverage` 开启时还会追加「最划算 / 白花」条目。注入账按**真实字符数**记录（常驻手册 1,267 字符，约 0.4K token；具体 token 随模型分词器而异），不会拿估算值冒充实测。
+
 ## 它适合谁
 
 **适合**
@@ -114,7 +164,7 @@ memory_read({ id: '0mww…', neighbors: 6, budget: 1200 })
 
 ## 工作方式
 
-![一轮四步](docs/images/memory-flow.png)
+![一轮四步](https://raw.githubusercontent.com/hanhan9999999999999999999/dsh-macro-memory/main/docs/images/memory-flow.png)
 
 **① 取候选**　本地检索（无 LLM 参与）+ 星图邻域 + 共现扩词。1,200 条库 p50 为 2.9 ms，重复问句不重拼索引。
 
@@ -131,7 +181,7 @@ memory_read({ id: '0mww…', neighbors: 6, budget: 1200 })
 
 **④ 落账**　`picks=` 记录每条真实字数，`drops=` 记录五种落选原因，面板据此给出对策。
 
-![注入账](docs/images/token-budget.png)
+![注入账](https://raw.githubusercontent.com/hanhan9999999999999999999/dsh-macro-memory/main/docs/images/token-budget.png)
 
 ## 九个工具
 
@@ -280,7 +330,7 @@ npx -y dsh-macro-memory trust "/你的/项目目录"
 
 ## 性能与评测
 
-同一台机器、同一份冻结语料，只替换被测对象。所有数字都可用仓库脚本复算，完整口径见 [EVAL-CLAIMS](docs/EVAL-CLAIMS.md)。
+同一台机器、同一份冻结语料，只替换被测对象。所有数字都可用仓库脚本复算，完整口径见 [EVAL-CLAIMS](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/EVAL-CLAIMS.md)。
 
 | 项 | 数值 | 说明 |
 | --- | --- | --- |
@@ -317,7 +367,7 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 - 长条目摘要（0.50.0，默认开）：`memory_search` 对超过 400 字、且 `content_max >= 100` 的命中，在出口压成 60–84 字，保留首句、与问句最相关的句子和带数字/结论的硬信息；标 `abstracted: true`，不再标 `truncated`。全文仍由 `memory_read` 原样给出；`abstract: false` 或配置 `abstract: false` 回到旧的按 `content_max` 截断。摘要有损，逐字引用时先读全文。
 - 自建 gold 146 条（含 106 条干扰）：照抄 1.000 / 换说法 1.000 / 时间锚 0.889 / 误伤 0。
 
-历史逐版读数（0.22.4–0.26.0 的完整表格与实验记录）见 [docs/READINGS.md](docs/READINGS.md)。
+历史逐版读数（0.22.4–0.26.0 的完整表格与实验记录）见 [docs/READINGS.md](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/READINGS.md)。
 
 ## 可靠性
 
@@ -340,7 +390,7 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 - **换说法有边界**：桥词必须在库中出现过（`df > 0`）；从未被写下过的说法学不到。
 - **`private` 不是权限系统**：检索、直读、`memory_project`、`why`、常驻注入（首轮快照 / 每轮命中 / 压缩重放）、`memory_dream` 整理账与星图的 `recall` / `bridge` / `inspect` / `link` / `path` / `stats` / `hygiene` 已过滤；DSH 工具面 0.47.0 起也按 agent 算 hidden，0.48.0 把同一份 hidden 注入引擎的注入与整理读路径，写入时落 owner/scope。合并写入未带 `scope` 时保留原边界，不静默降级，也不把原 owner 换成后来的写入者。认不出 agent 或读库失败时注入按旧行为放行；`stats` 的全图总数仍是整图口径，已在回执里说明。
 
-完整清单见 [EVAL-CLAIMS](docs/EVAL-CLAIMS.md)。
+完整清单见 [EVAL-CLAIMS](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/EVAL-CLAIMS.md)。
 
 ## 常见问题
 
@@ -380,7 +430,7 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 ## 参与开发
 
 ```bash
-node tools/check-all.mjs                   # 192 支自检，全绿才算改完（570–615s）
+node tools/check-all.mjs                   # 209 支自检，全绿才算改完（570–615s）
 node tools/check-all.mjs --tag=nebula       # 只跑一块：10 组任选，加地基五支（nebula 16 支 / 126s）
 node tools/check-all.mjs --tag=recall --jobs=8   # 全量并发：按上次耗时贪心分桶（46 支 109s→30s）
 node tools/doctor.mjs         # 交付物体检：版本、字节数、图、市场索引
@@ -397,39 +447,39 @@ node tools/check-market.mjs   # 市场索引能否被宿主接受
 
 ## 文档
 
-完整文档在仓库的 [`docs/`](docs/README.md)。npm 包只带本 README、[MAC.md](docs/MAC.md) 与 [CHANGELOG.md](docs/CHANGELOG.md)。
+完整文档在仓库的 [`docs/`](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/README.md)。npm 包只带中英文 README、[MAC.md](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/MAC.md)、[CHANGELOG.md](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/CHANGELOG.md) 与 [EVAL-CLAIMS.md](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/EVAL-CLAIMS.md)。
 
 **第一次来**
 
-- [文档地图](docs/README.md)：先看哪份、哪些只是历史。
-- [接手](docs/ONBOARDING.md)：两天路线、十条必知、三条红线。
-- [架构](docs/ARCHITECTURE.md)：分层、一次调用的完整路径、存储与并发。
+- [文档地图](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/README.md)：先看哪份、哪些只是历史。
+- [接手](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/ONBOARDING.md)：两天路线、十条必知、三条红线。
+- [架构](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/ARCHITECTURE.md)：分层、一次调用的完整路径、存储与并发。
 
 **改代码 / 发版**
 
-- [开发](docs/DEVELOPMENT.md)：三棵树、编码规则、加工具、提交前检查。
-- [测试](docs/TESTING.md)：192 支探针、基线账本、怎么证明检查能红。
-- [发版](docs/RELEASE.md)：版本、tag、四平台产物、formula、市场、npm。
-- [运维](docs/OPERATIONS.md)：数据在哪、故障怎么查、快照与恢复。
-- [安全](docs/SECURITY.md)：信任门、归属、可见性、脱敏、网络面。
-- [贡献](docs/CONTRIBUTING.md)：可贡献范围、评审口径、提交清单。
+- [开发](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/DEVELOPMENT.md)：三棵树、编码规则、加工具、提交前检查。
+- [测试](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/TESTING.md)：209 支探针、基线账本、怎么证明检查能红。
+- [发版](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/RELEASE.md)：版本、tag、四平台产物、formula、市场、npm。
+- [运维](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/OPERATIONS.md)：数据在哪、故障怎么查、快照与恢复。
+- [安全](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/SECURITY.md)：信任门、归属、可见性、脱敏、网络面。
+- [贡献](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/CONTRIBUTING.md)：可贡献范围、评审口径、提交清单。
 
 **查依据**
 
-- [决策记录](docs/DECISIONS.md)：为什么是现在这样，放弃了什么。
-- [术语表](docs/GLOSSARY.md)：L0、RRF、单写者、三棵树等词的确切含义。
-- [版本历史](docs/CHANGELOG.md)：每一版改了什么、读数多少。
-- [评测口径](docs/EVAL-CLAIMS.md)：对外可引用的数字及测量方法。
-- [读数档案](docs/READINGS.md)：0.22.4–0.26.0 的逐版读数原文。
-- [跨平台](docs/MAC.md)：macOS / Linux 的安装、路径、复原与真机清单。
+- [决策记录](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/DECISIONS.md)：为什么是现在这样，放弃了什么。
+- [术语表](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/GLOSSARY.md)：L0、RRF、单写者、三棵树等词的确切含义。
+- [版本历史](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/CHANGELOG.md)：每一版改了什么、读数多少。
+- [评测口径](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/EVAL-CLAIMS.md)：对外可引用的数字及测量方法。
+- [读数档案](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/READINGS.md)：0.22.4–0.26.0 的逐版读数原文。
+- [跨平台](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/MAC.md)：macOS / Linux 的安装、路径、复原与真机清单。
 
 **历史材料**（描述当时，不是现状）
 
-- [0.1.x 设计](DESIGN.md)、[逐轮开发日志](docs/INTERNAL.md)、[0.9.0 发布介绍](docs/INTRO.md)、[各阶段方案](docs/PLAN-COMMERCIAL.md)。
+- [0.1.x 设计](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/DESIGN.md)、[逐轮开发日志](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/INTERNAL.md)、[0.9.0 发布介绍](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/INTRO.md)、[各阶段方案](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/PLAN-COMMERCIAL.md)。
 
 ## 许可与第三方
 
-本包为 **MIT**（见 [LICENSE](LICENSE)）。内置两套 MIT 组件，改动逐条说明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)：
+本包为 **MIT**（见 [LICENSE](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/LICENSE)）。内置两套 MIT 组件，改动逐条说明见 [THIRD-PARTY-NOTICES.md](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/THIRD-PARTY-NOTICES.md)：
 
 | 组件 | 来源 | 用途 |
 | --- | --- | --- |

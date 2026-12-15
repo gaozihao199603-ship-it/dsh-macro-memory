@@ -14,7 +14,7 @@
 | exports | `.` `./core` `./mcp` `./cli` `./ui` `./client` `./dsh` `./cordis.patch.yml` `./package.json` |
 | bin | `macro-memory` → `./bin/macro-memory.mjs` `dsh-macro-memory` → `./bin/macro-memory.mjs` |
 | scripts | `build:client` `verify` `probe` `dual` `pack:dual` `probe:core` `mcp` `doctor` `sea` `pack:sea` `formula` `ci` |
-| files | `bin` `lib` `vendor` `docs/images` `docs/MAC.md` `docs/CHANGELOG.md` `cordis.patch.yml` `README.md` |
+| files | `bin` `lib` `vendor` `docs/images` `docs/MAC.md` `docs/CHANGELOG.md` `docs/EVAL-CLAIMS.md` `cordis.patch.yml` `README.md` `README.en.md` |
 
 ## 2. 目录分层
 

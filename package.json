@@ -2,7 +2,7 @@
   "name": "dsh-macro-memory",
   "version": "0.70.0",
   "private": false,
-  "description": "DSH 与任意 MCP agent 共用的本地长期记忆系统：七层 SQLite 主库、按需召回、项目画像、星图与蓝图面板；9 个 memory_* 工具加一段最小常驻注入。",
+  "description": "DSH 与任意 MCP agent 共用的本地优先长期记忆系统：可审计的七层 SQLite 主库、按需召回、项目画像、星图与蓝图面板；9 个 memory_* 工具加一段最小常驻注入。Local-first, auditable long-term memory for coding agents, DSH, and any MCP host.",
   "type": "module",
   "repository": {
     "type": "git",
@@ -35,8 +35,10 @@
     "docs/images",
     "docs/MAC.md",
     "docs/CHANGELOG.md",
+    "docs/EVAL-CLAIMS.md",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "README.en.md"
   ],
   "scripts": {
     "build:client": "node build.mjs",
@@ -74,15 +76,25 @@
     "dsh-plugin",
     "memory",
     "macro",
+    "long-term-memory",
+    "agent-memory",
+    "coding-agent",
+    "memory-management",
+    "memory-audit",
+    "local-first",
+    "sqlite",
+    "context-engineering",
     "meow-memory",
     "memory-nebula",
     "fusion",
     "unified-tools",
     "mcp",
+    "mcp-server",
     "model-context-protocol",
-    "agent-memory",
     "codex",
     "claude-code",
+    "cursor",
+    "ai-agents",
     "universal"
   ]
 }
