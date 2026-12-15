@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P353 · 星图过滤把混合项目里的全局标记当项目成员（2026-12-16）
+- 病：`lib/macro/graphfilter.js` 的 `projectCoversAny(field, names)` 在整串全局早退后把 `raw` 按英文逗号拆成 `own`，没有过滤 `Meow.isGlobalProject`；查 `project:"全局"`（或 `global` / promptLang 自定义标记）时，`alpha,全局` / `alpha,全齐` 这类只属于 alpha 的混合条目也会被星图 / 补邻居项目过滤放行，与 P345 后的 `projectList` 和 P347 后的本地列表口径相反。
+- 改法（[local-patch 2026-12-16 P353]）：`own` 的过滤条件改为 `one !== '' && !isGlobalProject(one)`。整串即全局标记的条目仍早退对所有项目可见；混合字段只按真实项目成员匹配，混合里只有全局标记时 `own` 为空、不命中。
+- 判据：`tools/probe-graphfilter.mjs` 末尾新增 P353 块：a 纯函数断言 `projectCoversAny('alpha,全局', ['全局'])`、`('alpha,global', ['global'])`、`('alpha,<自定义标记>', [marker])` 均为 false，`('alpha,<自定义标记>', ['alpha'])` 与纯标记对 alpha 仍为 true；b 在 P323 的自定义 `全齐` 语言包下，星图含纯 `全齐`、`alpha,全局`、`alpha,全齐` 三节点，query `project:"全齐"` 只留纯全局节点且报「保留 1 / 3」。修前 `.analysis/p353-graphfilter-red.log` 10 PASS / 2 FAIL；修后 `.analysis/p353-graphfilter-green.log` 12 PASS / 0 FAIL。相邻 `probe-fusion` ALL PASS；`probe-arg-shape` 362 passed；`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-graphfilter --update-baselines` 收敛，`probe-graphfilter` 10→12；总 **209 支 / 8,840 条断言**（0.69.0 基线 8,239，+601）。备份、同步与提交在收尾时补记。
+
+
 ## P352 · why 的同题冲突把混合项目里的全局标记当共享项目（2026-12-16）
 - 病：`lib/macro/why.js` 的 `sameProject(a, b)` 在 P344 修完全局别名后仍用 `left.some((name) => right.includes(name))`，而 `left/right = splitProjectNames(...)` 未滤掉全局标记。`Alpha,全局` 与 `Beta,全局` 没有共享真实项目，却因共有的 `全局` 被当成同项目；`Alpha,global`/`Beta,global` 和自定义 `全齐` 的混合字段同样受害。`conflictRows` 用它筛同层 active 候选，于是 `memory_admin(why)` 给出跨项目「同题冲突」。
 - 改法（[local-patch 2026-12-16 P352]）：在筛选掉纯全局分支之后，取 `leftNames = left.filter((name) => !Meow.isGlobalProject(name))`、`rightNames = ...`，用 `leftNames.some((name) => rightNames.includes(name))`。纯全局别名互认（P344）、空白只配空白（P301）、混合项目与纯全局不互认、共享真实项目的混合字段仍匹配（如 `Alpha,全局` 对 `Alpha,global`）。

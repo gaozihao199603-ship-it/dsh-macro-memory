@@ -296,5 +296,37 @@ async function run(opts, args) {
   )
 }
 
+// P353：混合项目字段里的全局标记不是项目成员（与 P345/P347 同口径）
+{
+  const marker = Meow.globalProjectMarker()
+  put('mixg1', 'fact', 'alpha,全局', 'active', 'P353 混合全局条目')
+  put('mixg2', 'fact', `alpha,${marker}`, 'active', 'P353 混合自定义全局条目')
+  const mixedGlobalOff =
+    !projectCoversAny('alpha,全局', ['全局']) &&
+    !projectCoversAny('alpha,global', ['global']) &&
+    !projectCoversAny(`alpha,${marker}`, [marker]) &&
+    projectCoversAny(`alpha,${marker}`, ['alpha']) &&
+    projectCoversAny(marker, ['alpha'])
+  check(
+    'P353a 纯函数：混合项目里的全局标记不是成员，真实项目成员与纯全局仍照旧可见',
+    mixedGlobalOff,
+    `global=${projectCoversAny('alpha,全局', ['全局'])}, custom=${projectCoversAny(`alpha,${marker}`, [marker])}, alpha=${projectCoversAny(`alpha,${marker}`, ['alpha'])}, pure=${projectCoversAny(marker, ['alpha'])}`,
+  )
+  const graph = [
+    { id: 'g2', level: 'fact', project: marker, title: '全局', preview: '自定义全局标记条目' },
+    { id: 'mixg1', level: 'fact', project: 'alpha,全局', title: '混合', preview: 'P353 混合全局条目' },
+    { id: 'mixg2', level: 'fact', project: `alpha,${marker}`, title: '混合', preview: 'P353 混合自定义全局条目' },
+  ]
+  const text = await run({ graph, hits: [] }, { query: '项目过滤', project: marker })
+  check(
+    'P353b 星图按自定义全局标记筛时只留纯全局条目，混合项目里的标记不算成员',
+    text.includes('自定义全局标记条目') &&
+      !text.includes('P353 混合全局条目') &&
+      !text.includes('P353 混合自定义全局条目') &&
+      text.includes('保留 1 / 3'),
+    text.split('\n').slice(0, 3).join(' | '),
+  )
+}
+
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 process.exit(fail === 0 ? 0 : 1)
