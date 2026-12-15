@@ -775,6 +775,55 @@ check(
   check('P325e isGlobalProject 从非热入口注入并传进热载 Nebula', wired, '')
 }
 
+// ── 4.8 项目画像按项目成员过滤（P331）──────────────────────────────────────
+{
+  const { Nebula } = await import('../vendor/dsh-memory-nebula/lib/host/nebula.js')
+  const mkProfileNode = (id, project, extra = {}) => ({
+    id, uid: id, ws: '/ws/p331', wsTitle: 'P331 项目画像', level: 'fact', status: 'active',
+    title: id, label: id, content: `P331 正文 ${id}`, project, importance: 2,
+    createdAt: 1, updatedAt: 1, keywords: [], ...extra,
+  })
+  const nb = new Nebula()
+  nb.signature = 'p331-profile'
+  nb.nodes = [
+    mkProfileNode('pp1', 'Alpha,Gamma'),
+    mkProfileNode('pp2', 'Alpha'),
+    mkProfileNode('pp3', 'Gamma'),
+    mkProfileNode('pp4', 'Beta'),
+    mkProfileNode('pp5', 'Alpha,global'),
+  ]
+  nb.graph = { nodes: nb.nodes.map((n) => ({ id: n.id, degree: 0 })), edges: [] }
+  const alpha = nb.projectProfile('Alpha')
+  const gamma = nb.projectProfile('Gamma')
+  const beta = nb.projectProfile('Beta')
+  check(
+    'P331a 项目画像包含共享该项目的多项目条目（含全局别名）',
+    alpha.total === 3 && ['pp1', 'pp2', 'pp5'].every((id) => alpha.recent.some((x) => x.id === id)),
+    `alpha.total=${alpha.total} recent=${alpha.recent.map((x) => x.id).join(',')}`,
+  )
+  check(
+    'P331b 另一个共享项目也按成员收齐',
+    gamma.total === 2 && ['pp1', 'pp3'].every((id) => gamma.recent.some((x) => x.id === id)),
+    `gamma.total=${gamma.total} recent=${gamma.recent.map((x) => x.id).join(',')}`,
+  )
+  check(
+    'P331c 阴性对照：无关项目不混入多项目条目',
+    beta.total === 1 && beta.recent.length === 1 && beta.recent[0].id === 'pp4',
+    `beta.total=${beta.total} recent=${beta.recent.map((x) => x.id).join(',')}`,
+  )
+  const customGlobal = (v) => typeof v === 'string' && v.trim() === '全齐'
+  const nbc = new Nebula({ isGlobalProject: customGlobal })
+  nbc.signature = 'p331-custom-global'
+  nbc.nodes = [mkProfileNode('pc1', 'Alpha,全齐'), mkProfileNode('pc2', 'Alpha')]
+  nbc.graph = { nodes: nbc.nodes.map((n) => ({ id: n.id, degree: 0 })), edges: [] }
+  const alphaCustom = nbc.projectProfile('Alpha')
+  check(
+    'P331d 自定义全局标签不挡住同条目的真实项目',
+    alphaCustom.total === 2 && ['pc1', 'pc2'].every((id) => alphaCustom.recent.some((x) => x.id === id)),
+    `total=${alphaCustom.total} recent=${alphaCustom.recent.map((x) => x.id).join(',')}`,
+  )
+}
+
 // ── 5. 阴性对照：判据不是纸做的 ────────────────────────────────────────────
 // 在内存里把源码改一处，断言那一条判据真的会红；磁盘上的文件一个字节都不动。
 const forceJudge = (s) => {

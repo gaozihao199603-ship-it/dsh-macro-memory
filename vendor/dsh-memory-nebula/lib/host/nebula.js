@@ -16,7 +16,7 @@ import { crumb, crumbSpan } from './crumb.js'
 import { cacheDir, cacheEnabled, implFingerprint, loadGraphCache, loadNewestGraphCache, saveGraphCache, sourceSetKey } from './graphcache.js'
 import { discoverSources, scanAllAsync, probeAll, adapterCatalog } from './adapters/index.js'
 import { appendIngest, describeSkips } from './adapters/ingest.js'
-import { buildGraphAsync, findNode, auditHygiene, auditHygieneAsync, contentKeyOf, heatOf, defaultIsGlobalProject } from './graph.js'
+import { buildGraphAsync, findNode, auditHygiene, auditHygieneAsync, contentKeyOf, heatOf, defaultIsGlobalProject, splitProjects } from './graph.js'
 import { readSessionLedgers as meowSessionLedgers } from './adapters/meow.js'
 import { recall, recallAsync, resolveIds, ensureTokenCacheAsync } from './recall.js'
 import { bridge as bridgeFn } from './bridge.js'
@@ -2467,7 +2467,8 @@ export class Nebula extends EventEmitter {
     const project = String(name || '').trim()
     if (!project) return { project: '', total: 0, sections: [] }
     const list = this.nodes.filter(
-      (n) => n.level !== 'source' && n.status === 'active' && String(n.project || '').trim() === project,
+      (n) => n.level !== 'source' && n.status === 'active' &&
+        splitProjects(n.project, this.isGlobalProject).includes(project),
     )
     const at = (n) => Number(n.updatedAt || n.createdAt || 0)
     const byRecent = list.slice().sort((a, b) => at(b) - at(a))

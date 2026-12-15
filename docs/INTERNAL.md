@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P331 · 单项目画像用整串项目等值筛选，漏掉共享该项目的多项目记忆（2026-12-16）
+- 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `projectProfile(name)` 用 `String(n.project || "").trim() === project` 过滤 active 节点。项目字段允许英文逗号多项目（`Alpha,Gamma`）或夹带全局标记（`Alpha,global` / 自定义 `Alpha,全齐`）；这些条目属于 Alpha，却因整串不等于 `Alpha` 被画像漏掉，前端点开项目画像时看到的条目数与正文不完整。
+- 改法（[local-patch 2026-12-16 P331]）：从 `graph.js` 导入 `splitProjects`，画像筛选改成 `splitProjects(n.project, this.isGlobalProject).includes(project)`；与图里的项目归属、星图过滤一样按项目成员判断。`isGlobalProject` 仍用构造函数归一后的判断器，自定义 promptLang 全局标记同样生效。
+- 判据：`tools/probe-nebula.mjs` 133→137（新增 P331a–d：Alpha 同时收 `Alpha,Gamma` 与 `Alpha,global`，Gamma 收 `Alpha,Gamma`，Beta 阴性对照不收，自定义 `Alpha,全齐` 仍归 Alpha）。修前 `.analysis/p331-nebula-red.log` 134/137（P331a、P331b、P331d 红，P331c 绿）；修后 `.analysis/p331-nebula-green.log` 137/137；相邻 `probe-graph` ALL PASS、`probe-graphfilter` 10/10、`probe-breadcrumb` 93/93、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛基线，总 **209 支 / 8,770 条断言**（0.69.0 基线 8,239，+531）；`node tools/make-vendor-manifest.mjs` 重记 vendor（dsh-memory-nebula@1.11.79 67 文件 / 1536945 B / e351239e383b10ae；meow-memory 不变）。备份、同步与提交在收尾时补记。
+
+
 ## P330 · 共现自学习的项目层把多项目字段与全局标记整串当项目名（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `buildCoocSyn` 在 byProject 阶段用 `String(docs[i].project ?? "全局")` 整串作键，不按英文逗号拆项目，也不识别 `isGlobalProject`。于是 `project="Alpha"` 与 `project="Alpha,Gamma"` 共享 Alpha 却被分到两个项目层组，学不到跨文档共现；`global`、`全局`、promptLang 自定义 `project.global` 标记各自成桶；`Beta,全局` 整串成键。项目层的本意是「同一 project 的跨文档 +1」，多项目口径以 `projectList` / `projectCovers` / `isGlobalProject` 为准（`projectCovers` 把 null / 纯全局视为对所有项目可见）。
 - 改法（[local-patch 2026-12-16 P330]）：byProject 分组先把 `docs[i].project` 归一成 trim 后的字符串；用 `projectList(raw)` 按逗号拆名并过滤掉 `isGlobalProject(name)`；没有真实项目（null / 空 / 纯全局 / 只含全局标记）的条目进同一个 `null` 全局桶；有真实项目的条目对每个去重后的项目名各 push 同一份词号数组。同条层、项目层闭式算法、输出排序与旧单项目夹具均未改。
