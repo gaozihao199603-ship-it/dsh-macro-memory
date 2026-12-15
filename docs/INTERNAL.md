@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P351 · 文档视图的全局查询不跨全局别名、还误收混合项目（2026-12-16）
+- 病：`lib/macro/defs/project.js` 的 `docsOf` 与 `rowsOf` 本地回退用 `projectList(r.project).some((name) => keys === null ? name === project : keys.has(projectVariantKey(name)))` 匹配项目。`resolveQuery` 对全局查询时 `projectIndex`/`projectGroups` 都不收全局标记，`keys` 只剩目标自身变体键；`projectVariantKey("global")`、`projectVariantKey("全局")`、自定义 `project.global` 标记互不相等，所以 `memory_project({project:"global", group:"docs"})` 看不到项目字段为 `全局` 的同一批文档。且 `projectList("Alpha,全局")` 会拆出 `全局`，查询 `全局` 时命中 `keys`，又把混合项目长文误收进全局视图。
+- 改法（[local-patch 2026-12-16 P351]）：新增 `matchesProjectField(rawProject, project, keys)`：查询目标 `Meow.isGlobalProject(project)` 时，只匹配空归属或整串 `Meow.isGlobalProject(raw)`（`Alpha,全局` 不算全局）；普通项目仍按 `projectList(rawProject)` + `keys.has(projectVariantKey(name))` 匹配。`rowsOf` 与 `docsOf` 的 `mine` 统一改用该函数，与引擎 P350 的 `projectViewIncludes` 同口径。
+- 判据：`tools/probe-project.mjs` 在 P350 块后新增 P351a–d：临时 labels 把 `project.global` 改成 `全齐`，写 `p351-doc`（project `全局` 的 fact 与 `global` 的 lesson）、`p351-custom`（`全齐`）、`p351-mix`（`Alpha,全局`）；a `project:"global", group:"docs"` 要 `2 篇 / 3 条`、含全局与自定义标题且不含混合标题；b `project:"全局"` 同口径；c `project:"全齐"` 也认全部全局别名；d `project:"Alpha"` 只认混合长文（正对照）。修前 `.analysis/p351-project-red.log` 3 FAIL（a 1 篇/1 条、b 2 篇/2 条且混入混合长文、c 1 篇/1 条；d 绿）；修后 `.analysis/p351-project-green7.log` ALL PASS（262 条）。相邻 `probe-project-scope` 13 passed、`probe-project-alias` 17 passed、`probe-core` 113 PASS / 0 FAIL、`probe-arg-shape` 358 passed、`probe-fusion` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛，`probe-project` 258→262；总 **209 支 / 8,834 条断言**（0.69.0 基线 8,239，+595）。备份、同步与提交在收尾时补记。
+
+
 ## P350 · 全局项目视图把合法全局标记误报成查无此名（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `buildProjectSection`、`buildCompilerProjectSection` 和 `projectTool` 空回执统计都用 `projectList(r.project).includes(project)` 找项目行。P345 把 `projectList` 改成逐成员拆名并过滤全局标记后，纯 `全局`/`global`（以及 promptLang 自定义全局标记）返回空数组；`memory_project({project:"全局"})` 在只有 fact/lesson/topic 时于是得到「这个名字在库里一条都对不上、库里现在一个项目名都没有」的假结论；有 project/rules 行时则靠融合层 `rowsOf` 回退才显示，且多出「引擎没找到」提示。
 - 改法（[local-patch 2026-12-16 P350]）：新增 `projectViewIncludes(field, project)`：目标项目是全局标记时只匹配 `field === null`、空串或整串 `isGlobalProject` 的条目；目标普通项目仍走 `projectList(field).includes(target)`，所以 `Alpha,全局` 只属于 Alpha、不进全局视图。`buildProjectSection` / `buildCompilerProjectSection` 的 project、rules 行筛选，`memory_project` 的 matched 判定与 fact/lesson/topic 计数统一改用该函数；`projectList` 的多项目过滤口径不动。

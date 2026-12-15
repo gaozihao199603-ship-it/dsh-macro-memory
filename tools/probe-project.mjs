@@ -1576,5 +1576,87 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws, { recursive: true, force: true }) } catch {}
 }
 
+// ── [local-patch 2026-12-16 P351] 文档视图的全局查询要跨全局别名命中 ────────
+{
+  const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const home = mkdtempSync(join(tmpdir(), 'probe-project-p351-'))
+  const ws = mkdtempSync(join(tmpdir(), 'probe-project-p351-ws-'))
+  mkdirSync(join(home, 'prompts', 'p351'), { recursive: true })
+  const labels = readFileSync(join(root, 'vendor/meow-memory/lib/prompts/zh/labels.md'), 'utf8')
+  writeFileSync(
+    join(home, 'prompts', 'p351', 'labels.md'),
+    labels.replace(/^- project\.global:.*$/m, '- project.global: 全齐'),
+    'utf8',
+  )
+  const oldHome = Meow.activeHomeDir()
+  const oldLang = Meow.getPromptLang()
+  Meow.setActiveHomeDir(home)
+  process.env.DSH_HOME = home
+  const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+  const activeHome = Meow.activeHomeDir()
+  if (activeHome !== home && String(activeHome).toLowerCase().startsWith(tmpdir().toLowerCase())) {
+    mkdirSync(join(activeHome, 'prompts', 'p351'), { recursive: true })
+    writeFileSync(
+      join(activeHome, 'prompts', 'p351', 'labels.md'),
+      labels.replace(/^- project\.global:.*$/m, '- project.global: 全齐'),
+      'utf8',
+    )
+  }
+  Meow.setPromptLang('p351')
+  await eng.trust(ws)
+  const exec = { cwd: ws, agentId: 'tester', sessionId: 'p351' }
+  const kw = (tag) => ['p351', tag, '全局', '文档', '别名', '探针', '测试', '项目']
+  await eng.call('memory_remember', {
+    content: 'P351 全局长文事实：备份要先验路径。', level: 'fact', project: '全局',
+    keywords: kw('a'), importance: 2, docId: 'p351-doc', docTitle: 'P351 全局长文',
+  }, exec)
+  await eng.call('memory_remember', {
+    content: 'P351 全局长文教训：先还原再排查。', level: 'lesson', project: 'global',
+    keywords: kw('b'), importance: 2, docId: 'p351-doc', docTitle: 'P351 全局长文',
+  }, exec)
+  await eng.call('memory_remember', {
+    content: 'P351 自定义全局长文：全齐也是全局。', level: 'fact', project: '全齐',
+    keywords: kw('c'), importance: 2, docId: 'p351-custom', docTitle: 'P351 自定义全局长文',
+  }, exec)
+  await eng.call('memory_remember', {
+    content: 'P351 混合项目长文：只属于 Alpha。', level: 'fact', project: 'Alpha,全局',
+    keywords: kw('d'), importance: 2, docId: 'p351-mix', docTitle: 'P351 混合项目长文',
+  }, exec)
+  const page = (args) => eng.call('memory_project', args, exec).then((r) => String(r?.text ?? ''))
+  const globalEn = await page({ project: 'global', group: 'docs' })
+  ok(
+    globalEn.includes('文档视图（2 篇 / 3 条）') && globalEn.includes('P351 全局长文') &&
+      globalEn.includes('P351 自定义全局长文') && !globalEn.includes('P351 混合项目长文'),
+    'P351a project=global group=docs 看到 全局 / global / 全齐 的文档，不收混合项目长文',
+    globalEn.split('\n').slice(0, 3).join(' / '),
+  )
+  const globalZh = await page({ project: '全局', group: 'docs' })
+  ok(
+    globalZh.includes('文档视图（2 篇 / 3 条）') && globalZh.includes('P351 全局长文') &&
+      globalZh.includes('P351 自定义全局长文') && !globalZh.includes('P351 混合项目长文'),
+    'P351b project=全局 group=docs 与 global 同口径',
+    globalZh.split('\n').slice(0, 3).join(' / '),
+  )
+  const globalCustom = await page({ project: '全齐', group: 'docs' })
+  ok(
+    globalCustom.includes('文档视图（2 篇 / 3 条）') && globalCustom.includes('P351 全局长文') &&
+      globalCustom.includes('P351 自定义全局长文') && !globalCustom.includes('P351 混合项目长文'),
+    'P351c project=全齐 group=docs 也认全部全局别名',
+    globalCustom.split('\n').slice(0, 3).join(' / '),
+  )
+  const alpha = await page({ project: 'Alpha', group: 'docs' })
+  ok(
+    alpha.includes('文档视图（1 篇 / 1 条）') && alpha.includes('P351 混合项目长文') &&
+      !alpha.includes('P351 全局长文') && !alpha.includes('P351 自定义全局长文'),
+    'P351d project=Alpha group=docs 只认混合里的真实成员 Alpha（正对照）',
+    alpha.split('\n').slice(0, 3).join(' / '),
+  )
+  eng.close()
+  Meow.setPromptLang(oldLang)
+  Meow.setActiveHomeDir(oldHome)
+  try { rmSync(home, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1
