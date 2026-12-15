@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P377 · vendor 取代句解析仍按 8 位，唯短前缀在 dream/提班里失效（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `chainMarkOf` 正则只认 `[0-9a-z]{4,}` 再 `slice(0,8)`，P361/P369 写入的 `0mp377aa-1` 类连字符唯短前缀被截成 `0mp377aa` 且开头解析为空；`dreamChainIssues` 按 8 位建桶，`liftSuccessors` 只比 `String(c.id).slice(0,8) === mark.id8`。同前缀兄弟存在时，dream 误报 ambiguous，search 的接手者提不上来。
+- 改法（[local-patch 2026-12-16 P377]）：`chainMarkOf` 的 id/head 正则改为 `[0-9a-z][0-9a-z-]{2,}[0-9a-z]` 并保留完整前缀；`dreamChainIssues` 改为对全库行按完整 `startsWith(one.mark.id8)` 过滤；`liftSuccessors` 按 `mark.id8` 前缀 `startsWith` 匹配候选。
+- 判据：`tools/probe-fusion.mjs` 新增 P377a–c（844→847）：同前缀兄弟存在时含连字符唯短前缀仍解析 exact（dream 不报 ambiguous）；不存在的唯短前缀判 absent 且 who 保留完整前缀；`liftSuccessors` 能提出正确接手者、不被兄弟干扰。修前 `.analysis/p377-fusion-red.log` 3 FAILURE(S)；修后 `.analysis/p377-fusion-green.log` ALL PASS；相邻 `probe-merge` ALL PASS、`probe-share` 56 PASS / 0 FAIL、`probe-arg-shape` 367 passed、`probe-core` 113 PASS / 0 FAIL、`probe-dream-panel` ALL PASS；重跑 `tools/make-vendor-manifest.mjs` 更新 `vendor/VENDOR.json`。
+- 读数：`node tools/check-all.mjs --only=probe-fusion --update-baselines` 收敛（`.analysis/p377-baseline.log`），`probe-fusion` 844→847；总 **209 支 / 8,911 条断言**（0.69.0 基线 8,239，+672）。备份、同步与提交在收尾时补记。
+
 ## P376 · 版本并存回执与版本沿革仍把 id 截成 8 位（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `versionSplitUpdate`（:11127-11128）把新旧版本 id 写成 `slice(0, 8)`，回执还让用户拿这个 id 去读；`memory_read` 的版本沿革注（:13263）同样把每个版本 id 截成 8 位。同 8 位前缀多条并存时，回执和沿革会印出同一个 id。
 - 改法（[local-patch 2026-12-16 P376]）：`versionSplitUpdate` 的 `old8`/`new8` 改走 `uniqueShortId(db, found.level, id)`；`memory_read` 的版本沿革逐条用 `uniqueShortId(db, found.level, x.id)`。

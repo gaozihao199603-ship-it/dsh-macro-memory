@@ -7609,6 +7609,35 @@ check(
   check('RT6 文案三语都在', rtMissing.length === 0, rtMissing.join(' '))
 }
 
+// P377：P361/P369 起取代句写的是全库唯短前缀（可能长于 8 位、带连字符），vendor 的
+// chainMarkOf/dreamChainIssues/liftSuccessors 还按 8 位无连字符解析，会把同前缀兄弟误判成撞车。
+{
+  const p377Claim = (idPfx, head = '新说法正文') => `落地口径（已被取代：${idPfx}「${head}」，2026-12-16）`
+  const p377Row = (content) => ({ id: '0mp377old-1', level: 'fact', content, updated_at: 5 })
+  const p377Db = {
+    list: (lv) => (lv === 'fact' ? [
+      { id: '0mp377aa-11111111111111111111111111111111', content: '新说法正文' },
+      { id: '0mp377aa-22222222222222222222222222222222', content: '完全不同的乙' },
+    ] : []),
+  }
+  const p377Chain = Meow.dreamChainIssues([p377Row(p377Claim('0mp377aa-1'))], p377Db)
+  check('P377a 含连字符唯短前缀能唯一定位接手者：已解析 exact，dream 不误报 ambiguous',
+    p377Chain.total === 0, JSON.stringify(p377Chain).slice(0, 220))
+  const p377Absent = Meow.dreamChainIssues([p377Row(p377Claim('0mp377aa-9'))], p377Db)
+  check('P377b 不存在的唯短前缀仍判 absent，who 保留完整前缀',
+    p377Absent.total === 1 && p377Absent.list[0].state === 'absent' && p377Absent.list[0].who === '0mp377aa-9',
+    JSON.stringify(p377Absent.list[0] ?? {}).slice(0, 200))
+  const p377Shown = [{ id: '0mp377old-11111111111111111111111111111111', content: p377Claim('0mp377bb-1') }]
+  const p377Cut = [
+    { id: '0mp377bb-11111111111111111111111111111111', level: 'fact', content: '新说法正文' },
+    { id: '0mp377bb-22222222222222222222222222222222', level: 'fact', content: '完全不同的乙' },
+  ]
+  const p377Lift = Meow.liftSuccessors(p377Shown, p377Cut)
+  check('P377c liftSuccessors 认得含连字符唯短前缀，同前缀兄弟不干扰',
+    p377Lift.length === 1 && String(p377Lift[0].id) === String(p377Cut[0].id),
+    `lifted=${p377Lift.length}`)
+}
+
 // ── RU. 这轮写的，库里早有了（0.2.144）──────────────────────────────────────────
 // dream 前三块（逐字重复 / 重复详写 / 疑似冲突）都只在本轮行里互相比：新写一条与三个月前那条一字不差，
 // dream 一句话都不说。这一段验的是「本轮某条 ⇔ 全库某条」这一侧。

@@ -14032,11 +14032,13 @@ function chainMarkOf(text) {
   const at = s.indexOf(SUPERSEDE_MARK_D);
   if (at < 0) return null;
   const rest = s.slice(at + SUPERSEDE_MARK_D.length);
-  const idm = /^\s*([0-9a-z]{4,})/.exec(rest);
+  // [local-patch 2026-12-16 P377] 取代句自 P361/P369 起写唯短前缀（可长于 8 位、含连字符）；
+  // 原来只认 [0-9a-z]{4,} 再 slice(0,8)，会把 0mp377aa-1 截成 0mp377aa 并与同前缀兄弟撞车。
+  const idm = /^\s*([0-9a-z][0-9a-z-]{2,}[0-9a-z])/.exec(rest);
   if (idm === null) return null;
-  const headm = /^[0-9a-z]{4,}「([^」]*)」/.exec(rest);
+  const headm = /^[0-9a-z][0-9a-z-]{2,}[0-9a-z]「([^」]*)」/.exec(rest);
   const daym = /[，,]\s*(\d{4}-\d{1,2}-\d{1,2})\s*[）)]/.exec(rest);
-  return { id8: idm[1].slice(0, 8), head: headm?.[1] ?? "", day: daym?.[1] ?? "" };
+  return { id8: idm[1], head: headm?.[1] ?? "", day: daym?.[1] ?? "" };
 }
 function chainHeadOf(text) {
   const first = String(text ?? "").split("\n").map((line) => line.trim()).find((line) => line.length > 0) ?? "";
@@ -14056,18 +14058,15 @@ function dreamChainIssues(allRows, db) {
   }
   // 全库扫一遍只在真有 claim 时才付——没有断链的清单，一分钱不多花。
   if (claims.length === 0) return { list: [], total: 0 };
-  const index = new Map();
+  const index = [];
   for (const level of LEVELS) {
     const list = db.list(level, {});
-    for (const r of Array.isArray(list) ? list : []) {
-      const key = String(r.id ?? "").slice(0, 8);
-      const arr = index.get(key);
-      if (arr === undefined) index.set(key, [r]); else arr.push(r);
-    }
+    for (const r of Array.isArray(list) ? list : []) index.push(r);
   }
   const out = [];
   for (const one of claims) {
-    const hits = index.get(one.mark.id8) ?? [];
+    // [local-patch 2026-12-16 P377] 按完整前缀过滤，不再固定拿前 8 位建桶。
+    const hits = index.filter((r) => String(r.id ?? "").startsWith(one.mark.id8));
     // 撞车是常态（同秒写入前 8 位必然相同），所以先按开头筛：取代句里的开头就是为这一刻留的。
     const sure = hits.length > 1 && one.mark.head !== ""
       ? hits.filter((r) => chainHeadMatch(chainHeadOf(r.content), one.mark.head))
@@ -14199,7 +14198,8 @@ function liftSuccessors(shown, cut) {
   for (const h of shown) {
     const mark = chainMarkOf(h.content);
     if (mark === null) continue;
-    const cand = cut.filter((c) => String(c.id ?? "").slice(0, 8) === mark.id8);
+    // [local-patch 2026-12-16 P377] mark.id8 现在保留完整唯短前缀（可含连字符、长于 8 位）。
+    const cand = cut.filter((c) => mark.id8.length >= 4 && String(c.id ?? "").startsWith(mark.id8));
     if (cand.length === 0) continue;
     const sure = cand.length > 1 && mark.head !== ""
       ? cand.filter((c) => chainHeadMatch(chainHeadOf(c.content), mark.head))
