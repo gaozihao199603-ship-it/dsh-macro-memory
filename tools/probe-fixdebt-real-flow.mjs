@@ -140,5 +140,36 @@ ok(
   rE,
 )
 
+// ── P370：完整 id 与含连字符的唯短前缀也是记忆 id，查验口不能因形状拒收 ──────
+const OLD370 = '0mold370-' + '1'.repeat(32)
+const HEIR370 = '0mp370aa-1'
+const SIB370 = '0mp370aa-2'
+const FULL370 = '0mp370aa-' + '2'.repeat(32)
+const p370Bridge = {
+  async call(name, args, ex) {
+    return this.tryCall(name, args, ex)
+  },
+  async tryCall(name, args) {
+    if (name !== 'memory_read') return { value: null, text: 'not wired' }
+    if (args.id === HEIR370) return { value: { found: true, id: FULL370, status: 'active', content: 'P370 接手条正文。' } }
+    if (args.id === SIB370) return { value: { found: true, id: '0mp370aa-' + '3'.repeat(32), status: 'active', content: 'P370 同头兄弟。' } }
+    if (args.id === OLD370) return { value: { found: true, id: OLD370, status: 'stale', content: `P370 旧条正文。（已被取代：${HEIR370}「P370 接手条正文。」，2026-12-16）` } }
+    return { value: { found: false, id: args.id, note: '找不到这条记忆' } }
+  },
+}
+const flow370 = createLinkFlow({ bridge: p370Bridge })
+const knownFull = await flow370.resolveKnownId(OLD370, exec)
+ok('P370a 完整 id（含连字符）在查验口仍算在库', knownFull === 'yes', String(knownFull))
+const knownHeir = await flow370.resolveKnownId(HEIR370, exec)
+ok('P370b 含连字符的唯短前缀能归一并在查验口算在库', knownHeir === 'yes', String(knownHeir))
+const heirs370 = await flow370.supersededBy(OLD370, exec)
+ok(
+  'P370c 解析取代句保留完整唯短前缀，不再截回 8 位',
+  heirs370.length === 1 && heirs370[0] === HEIR370,
+  JSON.stringify(heirs370),
+)
+const knownNode = await flow370.resolveKnownId('meow:ws:fact:' + OLD370, exec)
+ok('P370d 星图节点 id 仍判 unknown，形状保护没被放宽过头', knownNode === 'unknown', String(knownNode))
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail > 0) process.exitCode = 1

@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P370 · 死链查验口拒收带连字符的记忆 id，继承解析还截掉唯短前缀（2026-12-16）
+- 病：`lib/macro/linkflow.js` 的 `resolveKnownId` 用 `/^[0-9a-z]{8,}$/i` 判形状，把本机合法完整 id（`0m...-<32hex>`）和含连字符的唯短前缀（`0mp370aa-1`）一律判成 unknown；`supersededIndex` 抓取代句的正则 `/已被取代[：:]\s*([0-9a-z]{4,})/gi` 遇 `-` 就停，`0mp370aa-1` 被截回 `0mp370aa`。
+- 改法（[local-patch 2026-12-16 P370]）：`resolveKnownId` 的形状改为 `/^[0-9a-z]{8,}(?:-[0-9a-z]+)?$/i`（仍拒星图节点 id）；`supersededIndex` 的 RE 改为 `/已被取代[：:]\s*([0-9a-z][0-9a-z-]{2,}[0-9a-z])/gi`；`probe-debt-fix.mjs` F5c/F5d 同步新口径。
+- 判据：`tools/probe-fixdebt-real-flow.mjs` 新增 P370a–d（10→14）：完整 id 与唯短前缀查验为 yes、`supersededBy` 保留 `0mp370aa-1`、星图节点仍 unknown。修前 `.analysis/p370-fixdebt-real-flow-red.log` 11 passed / 3 failed；修后 `.analysis/p370-fixdebt-real-flow-green.log` 14 passed；相邻 `probe-debt-fix` 33 PASS / 0 FAIL、`probe-relink-pass` 21 passed、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-fixdebt-real-flow --update-baselines` 收敛（`.analysis/p370-baseline.log`），`probe-fixdebt-real-flow` 10→14；总 **209 支 / 8,897 条断言**（0.69.0 基线 8,239，+658）。备份、同步与提交在收尾时补记。
+
 ## P369 · 取代链读不懂含连字符的唯短前缀，还把兄弟条算错（2026-12-16）
 - 病：`lib/macro/chain.js` 的 `supersededBy` 用 `[0-9a-z]{4,}` 解析取代句，P361 起写入的唯短前缀（如 `0mp369aa-1`）在连字符处被截成 `0mp369aa`，开头正则也读不到「」；`successionOf` 的 `samePrefix` 按 `shortId` 前 8 位比较，同头兄弟条被判成 ambiguous，`killed` 循环又按 `shortId(mark2.id8) === shore` 只比前 8 位，标记指向甲时也会把旧条算到乙的「接手过」里；回执里 `mine.id8` / `k.id` 仍只印 8 位。
 - 改法（[local-patch 2026-12-16 P369]）：`supersededBy` 的 id 与开头正则改为允许连字符（`[0-9a-z][0-9a-z-]{2,}[0-9a-z]`）；`prefixState` 改为按给定前缀 `startsWith` 计数（要求 ≥8 位）；`successionOf` 引入 `shortIdsOf` / `shortenId`，`samePrefix` 用 `row.id.startsWith(mark.id8)`，计算目标全 id `targetId` 并用前缀互认判断 `pointsHere`，`mine` 增加 `short`，`killed` 增加 `short` 并用于 `successionNote` 显示；`selfHits` 按 `targetId` 实际前缀计算。

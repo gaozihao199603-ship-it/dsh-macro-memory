@@ -232,12 +232,12 @@ ok(
   typeof flowInst.supersededBy === 'function' && typeof flowInst.resolveKnownId === 'function',
 )
 ok(
-  'F5c 抽接手者的正则按引擎的 id 口径放宽（[0-9a-z]{4,}，不是 8 位十六进制）',
-  /已被取代\[：:\]\\s\*\(\[0-9a-z\]\{4,\}\)/i.test(flowSrc) || /\[0-9a-z\]\{4,\}/i.test(flowSrc),
+  'F5c 抽接手者的正则按引擎的 id 口径放宽（允许连字符唯短前缀，不只是 base36）',
+  flowSrc.includes('已被取代[：:]\\s*([0-9a-z][0-9a-z-]{2,}[0-9a-z])'),
 )
 ok(
-  'F5d 形状不对的 id 直接判 unknown（星图节点 id 不能被当成「记忆没了」）',
-  /\/\^\[0-9a-z\]\{8,\}\$\/i?/.test(flowSrc),
+  'F5d 形状不对的 id 直接判 unknown（星图节点 id 不能被当成「记忆没了」；带连字符的完整 id 放行）',
+  flowSrc.includes('/^[0-9a-z]{8,}(?:-[0-9a-z]+)?$/i'),
 )
 
 process.env.DSH_HOME = ''
