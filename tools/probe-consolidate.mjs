@@ -51,7 +51,7 @@ function hit(n, patch = {}) {
 }
 
 /** 假 flow：记下每一次调用，按名字回固定回执。 */
-function makeFlow({ hits = [hit(1), hit(2), hit(3)], semantic = [] } = {}) {
+function makeFlow({ hits = [hit(1), hit(2), hit(3)], semantic = [], rememberDropped = [] } = {}) {
   const calls = []
   // 主写入走 flow.call、巩固走 flow.tryCall——同名 memory_remember 会被两者都用，所以必须分开数，
   // 否则「巩固有没有多写一条」这个问题的答案永远是「有」（主写入那一条）。
@@ -74,7 +74,7 @@ function makeFlow({ hits = [hit(1), hit(2), hit(3)], semantic = [] } = {}) {
         const rows = payload.level ? semantic : hits
         return { text: '', value: { hits: rows } }
       }
-      if (name === 'memory_remember') return { text: '✅ 已写入', value: { id: TOPIC_ID } }
+      if (name === 'memory_remember') return { text: '✅ 已写入', value: { id: TOPIC_ID, dropped: rememberDropped } }
       if (name === 'memory_update') return { text: '✅ 已更新', value: { ok: true } }
       return { text: '', value: null }
     },
@@ -89,12 +89,12 @@ const ARGS = {
   level: 'fact',
 }
 
-async function run(config, flowOpts) {
+async function run(config, flowOpts, argsPatch = {}) {
   const flow = makeFlow(flowOpts)
   // [macro-fusion 0.4.0] 取代（P3）任何档都会自己打一枪 memory_search（这里显式 off），把「巩固发了几枪」数乱：
   // 这一支量的是巩固，取代一律关掉，别让两个功能的调用混在同一张账上。
   const tool = createRemember({ flow, config: { autoSupersede: 'off', ...config } })
-  const text = await tool.execute(ARGS, {})
+  const text = await tool.execute({ ...ARGS, ...argsPatch }, {})
   return { text, flow }
 }
 
@@ -309,6 +309,47 @@ check(
   'P288d write 态落库的摘要也带「…还有 2 条没列（共 5 条）」',
   wroteManyContent.includes('…还有 2 条没列（共 5 条）') && wroteMany.flow.of('memory_remember').length === 1,
   wroteManyContent,
+)
+
+// ── 10. [local-patch 2026-12-15 P296] 巩固里的关键词不能被静默截短或拼成一个词 ──────────
+const TEN_KW = Array.from({ length: 10 }, (_, i) => `kw${i + 1}`)
+const tenHits = [1, 2, 3].map((n) => hit(n, { keywords: ['kw1', 'kw2', `第${n}条`] }))
+const kwSuggest = await run({ consolidate: 'suggest' }, { hits: tenHits }, { keywords: TEN_KW })
+check(
+  'P296a suggest 的现成调用形状把 10 个关键词拆成 10 个独立字符串，一个都不丢',
+  kwSuggest.text.includes("'kw1', 'kw2', 'kw3', 'kw4', 'kw5', 'kw6', 'kw7', 'kw8', 'kw9', 'kw10'") &&
+    !kwSuggest.text.includes("'kw1、kw2、kw3"),
+  kwSuggest.text.slice(0, 520),
+)
+const kwWrite = await run({ consolidate: 'write' }, { hits: tenHits }, { keywords: TEN_KW })
+const kwWritePayload = kwWrite.flow.of('memory_remember')[0]?.payload ?? {}
+const kwWriteWords = Array.isArray(kwWritePayload.keywords) ? kwWritePayload.keywords : []
+check(
+  'P296b write 态自动落摘要时 10 个关键词一个不少（不再悄悄只留前 8 个）',
+  kwWriteWords.length === 10 && kwWriteWords.join(',') === TEN_KW.join(','),
+  JSON.stringify(kwWriteWords),
+)
+const kwSummary = consolidateSummary({ rows: fiveRows, project: 'P296', keywords: TEN_KW, at: atP288 })
+check(
+  'P296c 摘要首行预览 6 个关键词并写明「等 10 个」',
+  kwSummary.includes('：kw1、kw2、kw3、kw4、kw5、kw6 等 10 个') && !kwSummary.includes('：kw1、kw2、kw3、kw4、kw5、kw6\n'),
+  kwSummary.split('\n')[0],
+)
+const threeKwSummary = consolidateSummary({ rows: fiveRows, project: 'P296', keywords: ['巩固', '摘要', '总结'], at: atP288 })
+check(
+  'P296d 正对照：3 个关键词没有「等 3 个」这种多余说明',
+  threeKwSummary.includes('：巩固、摘要、总结') && !threeKwSummary.includes('等 3 个'),
+  threeKwSummary.split('\n')[0],
+)
+const kwDropped = await run(
+  { consolidate: 'write' },
+  { hits: tenHits, rememberDropped: ['keywords（给了 30 个，只留前 24 个）'] },
+  { keywords: TEN_KW },
+)
+check(
+  'P296e 摘要落库时上游丢了参数，回执要如实说没完全生效',
+  kwDropped.text.includes('摘要落库时这些参数没完全生效：keywords（给了 30 个，只留前 24 个）'),
+  kwDropped.text.slice(-240),
 )
 
 console.log('')

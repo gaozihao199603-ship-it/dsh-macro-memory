@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P296 · 巩固功能的关键词被静默截短或拼成一个词（2026-12-15）
+- 病：`lib/macro/defs/remember.js` 的 `consolidateNote` 用 `[...kwOf(keywords)].slice(0, 6).join('、')` 生成建议调用的 `keywords: ['a、b、c']`，把多个关键词拼成一个字符串且从第 7 个起直接消失；`consolidateSummary` 首行也只取前 6 个 join、不说还有多少；`consolidateAfterWrite` 自动落摘要时传 `[...kwOf(keywords)].slice(0, 8)`，vendor 明明允许 24 个且会在 `value.dropped` 报告丢参，融合层却把 >8 个的关键词和 dropped 都静默吞掉。
+- 改法（[local-patch 2026-12-15 P296]）：新增 `keywordPreviewOf(words, limit = 6)`（超过时拼 `前 6 个 等 N 个`）与 `keywordCallList(words)`（逐词转义并加单引号，`,` 连接）；`consolidateSummary` 首行用预览助手；`consolidateNote` 的建议调用改为 `keywords: ['kw1', 'kw2', ...]` 全部列出；`consolidateAfterWrite` 传全部 `[...kwOf(keywords)]`，读取 `wrote.value.dropped` 并在回执末尾加「摘要落库时这些参数没完全生效：…」。
+- 判据：`tools/probe-consolidate.mjs` 的 `run` 增加 `argsPatch`，`makeFlow` 增加 `rememberDropped`，P288d 后新增 P296a–e（22→27）：a suggest 的 10 个关键词是 10 个独立引号字符串且不含 `'kw1、kw2、kw3`；b write 落摘要 payload 恰好 10 个 kw；c 摘要首行含 `：kw1、kw2、kw3、kw4、kw5、kw6 等 10 个`；d 正对照 3 个关键词不含 `等 3 个`；e 模拟上游 dropped 时回执含「摘要落库时这些参数没完全生效：keywords（给了 30 个，只留前 24 个）」。修前 4 FAILED / 23 passed（d 绿），修后 27/27；撤 `remember.js` 修复的红证日志 `.analysis/p296-consolidate-red.log` 仍 4 红。总 **209 支 / 8,637 条断言**。
+
+
 ## P295 · 现状快照的项目计数把多项目条目当单个项目名（2026-12-15）
 - 病：`lib/macro/ambient.js:214-225` 的项目计数直接用 `const name = String(row?.project ?? '').trim()` 当 Map 键，注释却写「同名（多项目条目）算各自一次」；`project="甲,乙"` 会显示成项目名「甲,乙」，带空格的 `" 甲 , 乙 "` 更进一步变成原样带空格的键，同一行 `"甲,甲"` 则会把同一个项目重复计两次。
 - 改法（[local-patch 2026-12-15 P295]）：`ambient.js` 从 `projects.js` 引入 `splitProjectNames`（与引擎 `projectList` / 项目索引同一口径），项目计数改为 `for (const name of new Set(splitProjectNames(row?.project))) counts.set(name, ...)`；排序、上限、待办等逻辑不变。
