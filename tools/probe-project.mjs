@@ -1368,5 +1368,32 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   )
 }
 
+// ── [local-patch 2026-12-15 P308] memory_project 名字写错时的近似建议只列 5 个，余量不说明 ──
+{
+  const suggestIdx = []
+  for (let i = 1; i <= 7; i++) suggestIdx.push({ name: `projTest${i}`, count: 8 - i, active: 8 - i, stale: 0, other: 0, levels: ['fact'], lastAt: NOW, sample: null })
+  const near5 = Projects.suggestProjects('projTest', suggestIdx, 5)
+  const text5 = Projects.projectSuggestionText('projTest', near5)
+  ok(
+    text5.includes('还有 2 个近似名字没列；limit=5') &&
+      text5.includes('「projTest1」') && text5.includes('「projTest5」') && !text5.includes('「projTest6」'),
+    'P308a 7 个近似项目名只列前 5 个时，要报还有 2 个没列',
+    text5.slice(0, 320),
+  )
+  const text7 = Projects.projectSuggestionText('projTest', Projects.suggestProjects('projTest', suggestIdx, 7))
+  ok(
+    text7.includes('「projTest7」') && !text7.includes('近似名字没列'),
+    'P308b 正对照：limit=7 列全 7 个候选时不报余量',
+    text7.slice(0, 320),
+  )
+  const text2 = Projects.projectSuggestionText('projTest', Projects.suggestProjects('projTest', suggestIdx, 2))
+  ok(
+    text2.includes('还有 5 个近似名字没列；limit=2') &&
+      text2.includes('「projTest2」') && !text2.includes('「projTest3」'),
+    'P308c limit=2 时按全部 7 个候选报余 5 个',
+    text2.slice(0, 320),
+  )
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

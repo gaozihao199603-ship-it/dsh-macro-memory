@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P308 · memory_project 名字写错时的近似候选截到 5 个却不报余量（2026-12-15）
+- 病：`lib/macro/projects.js` 的 `suggestProjects` 只返回前 limit 个（默认 5）候选，`projectSuggestionText` 只拿到截短的数组，7 个近似名时后 2 个被静默丢掉。
+- 改法（[local-patch 2026-12-15 P308]）：`suggestProjects` 把全量候选总数以不可枚举属性 `total` 挂在返回数组上；`projectSuggestionText` 在总数大于列出的条数时于列表后补 `；还有 N 个近似名字没列；limit=${matches.length}`，未截断时输出不变。
+- 判据：`tools/probe-project.mjs` 新增 P308a–c（242→245）：a 7 个近似项目名 limit=5 要报还有 2 个没列且不列 `projTest6`；b 正对照 limit=7 列全 7 个且不报余量；c limit=2 要报还有 5 个没列、只列前 2 个。修前 `.analysis/p308-project-red.log` 2 FAILED（a/c 红、b 绿），修后 `.analysis/p308-project-green.log` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛 `probe-project` 242→245，总 **209 支 / 8,680 条断言**。
+
+
 ## P307 · 多个写错项目名的近似候选被截断且不报余量（2026-12-15）
 - 病：`lib/macro/projects.js` 的 `projectSearchMissText` 对每个缺失项目名调用 `suggestProjects(name, index, limit)` 先各自截候选，再合并排序后 `slice(0, cap)`；超过上限没余量说明，前一个名字的高分候选还能把后一个名字的候选全挤掉。
 - 改法（[local-patch 2026-12-15 P307]）：每个 miss 名按 `Math.max(index.length, 1)` 取全量候选，合并去重排序后统一截到 `cap`；有隐藏候选时在列表尾部补 `；还有 N 个近似项目名没列；limit=${cap}`，未截断时输出不变。
