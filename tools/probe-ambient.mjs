@@ -387,6 +387,27 @@ const row = (over = {}) => ({
   check('P81c 文本说清有几条过期被略过', got.text.includes('另有 1 条已过期'), got.text.split('\n').slice(0, 2).join(' / '))
   db2.close?.()
 }
+// ── P295：多项目条目要按逗号拆开，各自计一次 ─────────────────────────────
+{
+  const dbP = fakeDb({
+    project: [
+      row({ title: '多项目一', project: '甲,乙' }),
+      row({ title: '甲一', project: '甲' }),
+      row({ title: '乙一', project: '乙' }),
+      row({ title: '乙二', project: '乙' }),
+      row({ title: '多项目空白', project: ' 甲 , 乙 ' }),
+    ],
+  })
+  const got = buildAmbient(dbP, { now: NOW })
+  check('P295a 多项目条目按每个项目各计一条', got.projects.length === 2 && got.projects[0].name === '乙' && got.projects[0].count === 4 && got.projects[1].name === '甲' && got.projects[1].count === 3, JSON.stringify(got.projects))
+  check('P295b 现状串不把「甲,乙」当单个项目名', got.text.includes('项目：乙 4 · 甲 3') && !got.text.includes('甲,乙'), got.text.split('\n').find((l) => l.startsWith('项目：')) ?? '')
+  const dbDup = fakeDb({ project: [row({ title: '重复名', project: '甲,甲' }), row({ title: '甲单', project: '甲' })] })
+  const gotDup = buildAmbient(dbDup, { now: NOW })
+  check('P295c 同一行重复写同一项目名只计一次', gotDup.projects.length === 1 && gotDup.projects[0].name === '甲' && gotDup.projects[0].count === 2, JSON.stringify(gotDup.projects))
+  const gotGlobal = buildAmbient(fakeDb({ project: [row({ title: '全局项', project: '全局' })] }), { now: NOW })
+  check('P295d 单项目「全局」正对照照旧计 1', gotGlobal.projects.length === 1 && gotGlobal.projects[0].name === '全局' && gotGlobal.projects[0].count === 1, JSON.stringify(gotGlobal.projects))
+}
+
 // ── 汇总 ───────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('---')

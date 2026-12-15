@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P295 · 现状快照的项目计数把多项目条目当单个项目名（2026-12-15）
+- 病：`lib/macro/ambient.js:214-225` 的项目计数直接用 `const name = String(row?.project ?? '').trim()` 当 Map 键，注释却写「同名（多项目条目）算各自一次」；`project="甲,乙"` 会显示成项目名「甲,乙」，带空格的 `" 甲 , 乙 "` 更进一步变成原样带空格的键，同一行 `"甲,甲"` 则会把同一个项目重复计两次。
+- 改法（[local-patch 2026-12-15 P295]）：`ambient.js` 从 `projects.js` 引入 `splitProjectNames`（与引擎 `projectList` / 项目索引同一口径），项目计数改为 `for (const name of new Set(splitProjectNames(row?.project))) counts.set(name, ...)`；排序、上限、待办等逻辑不变。
+- 判据：`tools/probe-ambient.mjs` 在 P81c 后新增 P295a–d（74→78）：a `"甲,乙"` + `"甲"` + `"乙"`×2 + `" 甲 , 乙 "` 得 `乙 4 / 甲 3`；b 现状串写 `项目：乙 4 · 甲 3` 且不含 `甲,乙`；c `"甲,甲"` 与 `"甲"` 只计 `甲 2`；d 单项目 `"全局"` 正对照照旧计 1。修前 75/78（a/b/c 红，d 绿），修后 78/78；撤掉 ambient 修复的红证日志 `.analysis/p295-ambient-red.log` 仍 3 红。总 **209 支 / 8,632 条断言**。
+
+
 ## P294 · 写预算的回执少了 present，刚写的覆盖段被标成「继承」（2026-12-15）
 - 病：`vendor/meow-memory/lib/index.js` 的 `writeRuntimeInjectBudget` 返回 `{ ...record, path, adjustments: norm.adjustments }`，没带 `present`；`lib/macro/injectbudget.js` 的 `budgetTable` 用 `Array.isArray(current?.present) ? current.present : []`，于是 `setInjectionBudget` 写完后紧接的面板把所有段都当未覆盖，刚写的 replay 2300 显示成「2300 字（继承）」。多次写入时旧覆盖段虽在 record 里，回执同样没有合并后的 present 清单。
 - 改法（[local-patch 2026-12-15 P294]）：`writeRuntimeInjectBudget` 合并旧文件 `current.present` 与本次 `norm.present` 为 `mergedPresent`，在回执里返回 `present: mergedPresent`；写盘内容、夹值与调整说明（含 P293 小数说明）都不变。
