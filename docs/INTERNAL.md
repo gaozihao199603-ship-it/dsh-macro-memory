@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P329 · 整理账项目走向没按逗号拆多项目（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `dreamStoreProjects` 用 `SELECT project AS name, COUNT(*) AS n ... GROUP BY project` 的结果直接写 `byProject[name]`。但 meow 的 `project` 字段支持英文逗号多项目，`projectList` / `projectCovers` 按逗号拆成员；于是一条 `project="Alpha,Gamma"` 在项目走向里会成为名为 `Alpha,Gamma` 的项目，`project="Beta,全局"` 会把全局标记一起写进项目名，整理账无法按真实项目汇总。
+- 改法（[local-patch 2026-12-16 P329]）：`dreamStoreProjects` 在原有空串 / 全局整串跳过之后，把 `name` 按英文逗号拆开、每段 trim，跳过空段与 `isGlobalProject` 标记，再分别累加到 `byProject[project]`；普通项目名与 `active` / `byLevel` 不变。
+- 判据：`tools/probe-ruler.mjs` 109→110（新增 P329：fact 的 `project="Alpha,Gamma"`、lesson 的 `project="Beta,全局"`，要求 byProject 恰为 `Alpha:1 / Gamma:1 / Beta:1`，不含 `Alpha,Gamma` 与 `Beta,全局`）。修前 `.analysis/p329-ruler-red.log` 1 FAILED（`byProject={"Alpha,Gamma":1,"Beta,全局":1}`）；修后 `.analysis/p329-ruler-green.log` ALL PASS；相邻 `probe-fusion` ALL PASS、`probe-cooc` 28 passed、`probe-arg-shape` 350 passed、`probe-core` 113 PASS 全过。
+- 读数：`node tools/check-all.mjs --only=probe-ruler --update-baselines` 收敛基线，总 **209 支 / 8,762 条断言**（0.69.0 基线 8,239，+523）；`node tools/make-vendor-manifest.mjs` 重记 vendor。备份、同步与提交在收尾时补记。
+
+
 ## P328 · 整理账的项目走向把全局标记算成了项目（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `dreamStoreProjects(db)` 为整理账项目走向统计五层 active 条数时，`const name = String(row?.name ?? "").trim()` 之后只 `if (name === "" || n <= 0) continue`，没有排除 `isGlobalProject(name)`。因此 `project=全局`、`project=global`、`project=GLOBAL` 以及 promptLang 自定义 `project.global` 标记都会在 `dreamStoreScale().byProject` 里占一个键，整理账（`dreamledger.js` 的 `projectTrendLine`）会把「全局」当项目显示、甚至报成涨得最多的项目。注释自己也写着「NULL 与空串不是一个项目（全局条目不占名字）」。
 - 改法（[local-patch 2026-12-16 P328]）：`dreamStoreProjects` 跳过条件改为 `name === "" || n <= 0 || isGlobalProject(name)`；`dreamStoreScale` 的 `active` / `byLevel` 不受影响，普通项目照常按五层相加。

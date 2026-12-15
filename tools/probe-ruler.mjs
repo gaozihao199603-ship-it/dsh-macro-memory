@@ -1247,6 +1247,21 @@ check(
   p328eOk,
   `scale=${JSON.stringify(p328eScale)}`,
 )
+// P329：project 字段支持英文逗号多项目，项目走向必须按真实项目分别计数（并排掉夹在其中的全局标记）。
+qScaleDb.update('fact', String(p328Fact?.id), { project: 'Alpha,Gamma' })
+qScaleDb.update('lesson', String(p328Lesson?.id), { project: 'Beta,全局' })
+const p329Scale = V.dreamStoreScale(qScaleDb)
+check(
+  'P329 多项目归属按逗号拆开分别计数，混合全局标记只算真实项目：Alpha/Gamma/Beta 各 1',
+  p329Scale.active === 2 &&
+    p329Scale.byProject?.Alpha === 1 &&
+    p329Scale.byProject?.Gamma === 1 &&
+    p329Scale.byProject?.Beta === 1 &&
+    Object.keys(p329Scale.byProject ?? {}).length === 3 &&
+    !Object.prototype.hasOwnProperty.call(p329Scale.byProject ?? {}, 'Alpha,Gamma') &&
+    !Object.prototype.hasOwnProperty.call(p329Scale.byProject ?? {}, 'Beta,全局'),
+  `scale=${JSON.stringify(p329Scale)}`,
+)
 const qProjTopic = qProjDb.db.prepare("SELECT id FROM topic WHERE status = 'active' LIMIT 1").get()
 qProjDb.update('topic', String(qProjTopic?.id), { status: 'archived' })
 const qProj2 = V.dreamStoreScale(qProjDb)

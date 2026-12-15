@@ -14330,7 +14330,12 @@ function dreamStoreProjects(db) {
       const n = Number(row?.n) || 0;
       // [local-patch 2026-12-16 P328] 全局标记不是项目名：不占 byProject 的键（null / 空串已由 name === "" 排除）。
       if (name === "" || n <= 0 || isGlobalProject(name)) continue;
-      byProject[name] = (byProject[name] || 0) + n;
+      // [local-patch 2026-12-16 P329] project 是多值字段：按逗号拆开分别计入真实项目，夹带的全局标记跳过。
+      for (const one of name.split(",")) {
+        const project = one.trim();
+        if (project === "" || isGlobalProject(project)) continue;
+        byProject[project] = (byProject[project] || 0) + n;
+      }
     }
   }
   return byProject;
