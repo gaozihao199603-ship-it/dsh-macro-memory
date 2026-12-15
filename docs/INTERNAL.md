@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P352 · why 的同题冲突把混合项目里的全局标记当共享项目（2026-12-16）
+- 病：`lib/macro/why.js` 的 `sameProject(a, b)` 在 P344 修完全局别名后仍用 `left.some((name) => right.includes(name))`，而 `left/right = splitProjectNames(...)` 未滤掉全局标记。`Alpha,全局` 与 `Beta,全局` 没有共享真实项目，却因共有的 `全局` 被当成同项目；`Alpha,global`/`Beta,global` 和自定义 `全齐` 的混合字段同样受害。`conflictRows` 用它筛同层 active 候选，于是 `memory_admin(why)` 给出跨项目「同题冲突」。
+- 改法（[local-patch 2026-12-16 P352]）：在筛选掉纯全局分支之后，取 `leftNames = left.filter((name) => !Meow.isGlobalProject(name))`、`rightNames = ...`，用 `leftNames.some((name) => rightNames.includes(name))`。纯全局别名互认（P344）、空白只配空白（P301）、混合项目与纯全局不互认、共享真实项目的混合字段仍匹配（如 `Alpha,全局` 对 `Alpha,global`）。
+- 判据：`tools/probe-arg-shape.mjs` 在 P344d 后新增 P352a–d：夹具 fact rows `p352a001 Alpha,全局`/`p352a002 Beta,全局`、`p352b001 Alpha,global`/`p352b002 Beta,global`、`p352c001 Gamma,全局`/`p352c002 Gamma,global`；a/b 要求能连到共享 Alpha 的条目、不连 Beta 同名全局；c 要求 Gamma 两种全局别名仍互认；d 临时语言包自定义 `全齐`，`Delta,全齐` 不连 `Beta,全齐`。修前 `.analysis/p352-arg-shape-red.log` 4 FAILURES；修后 `.analysis/p352-arg-shape-green.log` ALL PASS（362 条）。相邻 `probe-validity` 14 passed、0 failed；`probe-share` 50 PASS / 0 FAIL；`probe-fusion` ALL PASS；`probe-supersede` 37 passed。
+- 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛，`probe-arg-shape` 358→362；总 **209 支 / 8,838 条断言**（0.69.0 基线 8,239，+599）。备份、同步与提交在收尾时补记。
+
+
 ## P351 · 文档视图的全局查询不跨全局别名、还误收混合项目（2026-12-16）
 - 病：`lib/macro/defs/project.js` 的 `docsOf` 与 `rowsOf` 本地回退用 `projectList(r.project).some((name) => keys === null ? name === project : keys.has(projectVariantKey(name)))` 匹配项目。`resolveQuery` 对全局查询时 `projectIndex`/`projectGroups` 都不收全局标记，`keys` 只剩目标自身变体键；`projectVariantKey("global")`、`projectVariantKey("全局")`、自定义 `project.global` 标记互不相等，所以 `memory_project({project:"global", group:"docs"})` 看不到项目字段为 `全局` 的同一批文档。且 `projectList("Alpha,全局")` 会拆出 `全局`，查询 `全局` 时命中 `keys`，又把混合项目长文误收进全局视图。
 - 改法（[local-patch 2026-12-16 P351]）：新增 `matchesProjectField(rawProject, project, keys)`：查询目标 `Meow.isGlobalProject(project)` 时，只匹配空归属或整串 `Meow.isGlobalProject(raw)`（`Alpha,全局` 不算全局）；普通项目仍按 `projectList(rawProject)` + `keys.has(projectVariantKey(name))` 匹配。`rowsOf` 与 `docsOf` 的 `mine` 统一改用该函数，与引擎 P350 的 `projectViewIncludes` 同口径。

@@ -1660,6 +1660,52 @@ try {
   if (p344OldLang !== null) Meow.setPromptLang(p344OldLang)
 }
 
+// [local-patch 2026-12-16 P352] why 的 sameProject 在夹带全局标记的混合项目之间拿拆出的「全局」
+// 当共享项目（Alpha,全局 对 Beta,全局），把不相干项目错配成同题冲突。
+const p352Base = 'P352 极地冰盖观测记录：风速、气温与海冰厚度每天固定时刻测量，异常数据记入航海日志。'
+const p352Rows = [
+  ['p352a001', 'Alpha,全局', '甲全局'],
+  ['p352a002', 'Beta,全局', '乙全局'],
+  ['p352b001', 'Alpha,global', '甲英文全局'],
+  ['p352b002', 'Beta,global', '乙英文全局'],
+  ['p352c001', 'Gamma,全局', '丙全局'],
+  ['p352c002', 'Gamma,global', '丙英文全局'],
+]
+for (const [id, project, tail] of p352Rows) {
+  p284Db.insert({ id, level: 'fact', content: `${p352Base} ${tail}`, project, importance: 2 })
+}
+const p352a = await call('memory_admin', { action: 'why', id: 'p352a001', limit: 20 })
+ok(
+  p352a.ok && p352a.text.includes('p352b001') && !p352a.text.includes('p352a002') && !p352a.text.includes('p352b002'),
+  'P352a why 混合项目 Alpha,全局 不因共有的全局标记连到 Beta,全局，但共享 Alpha 仍相连',
+  p352a.text.slice(-320),
+)
+const p352b = await call('memory_admin', { action: 'why', id: 'p352b001', limit: 20 })
+ok(
+  p352b.ok && p352b.text.includes('p352a001') && !p352b.text.includes('p352a002') && !p352b.text.includes('p352b002'),
+  'P352b why 混合项目 Alpha,global 不因共有的 global 标记连到 Beta,global，但共享 Alpha 仍相连',
+  p352b.text.slice(-320),
+)
+const p352c = await call('memory_admin', { action: 'why', id: 'p352c001', limit: 20 })
+ok(
+  p352c.ok && p352c.text.includes('p352c002') && !p352c.text.includes('p352a002'),
+  'P352c why 共享真实项目 Gamma 的两种全局别名混排仍能互认（正对照）',
+  p352c.text.slice(-320),
+)
+let p352dPass = false
+let p352dDetail = ''
+try {
+  Meow.setPromptLang('p344')
+  p284Db.insert({ id: 'p352d001', level: 'fact', content: `${p352Base} 丁自定义全局`, project: 'Delta,全齐', importance: 2 })
+  p284Db.insert({ id: 'p352d002', level: 'fact', content: `${p352Base} 乙自定义全局`, project: 'Beta,全齐', importance: 2 })
+  const p352d = await call('memory_admin', { action: 'why', id: 'p352d001', limit: 20 })
+  p352dPass = p352d.ok && !p352d.text.includes('p352d002')
+  p352dDetail = p352d.text.slice(-320)
+} finally {
+  if (p344OldLang !== null) Meow.setPromptLang(p344OldLang)
+}
+ok(p352dPass, 'P352d why 自定义全局标记 全齐 的混合项目也不把全局词当共享项目', p352dDetail)
+
 // [local-patch 2026-12-15 P271] limitOf 曾把纯空白当 Number("   ")=0，回执还说「是你要求不列」。
 const { limitOf } = await import(pathToFileURL(at('lib', 'macro', 'panel.js')).href)
 const p271Blank = limitOf({ defaultLimit: 5 }, { limit: '   ' })
