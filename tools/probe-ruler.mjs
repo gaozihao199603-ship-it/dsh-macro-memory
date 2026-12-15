@@ -1340,5 +1340,45 @@ check(
   `r0=${cfMsg(cfCross, 0).includes('【疑似冲突 1 对】')} r1=${cfMsg(cfCross, 1).includes('【疑似冲突 1 对】')}`,
 )
 
+// ── P382：整理清单/账本里的唯短前缀必须按整库算，而不是只按这一轮选中的行 ──
+{
+  const p382Ws = join(home, 'ws-p382')
+  mkdirSync(p382Ws, { recursive: true })
+  const p382Db = V.getDb(p382Ws, '.dsh-meow')
+  const p382A = '0mp382aaa-11111111111111111111111111'
+  const p382B = '0mp382aab-22222222222222222222222222'
+  const p382C = '0mp382aaa-33333333333333333333333333'
+  const p382Dup = 'P382 同前缀核对内容：这一句在两条事实里逐字相同，用来触发整理重复对。'
+  for (const [id, content] of [
+    [p382A, p382Dup],
+    [p382B, p382Dup],
+    [p382C, 'P382 库外条目：这一轮没有被整理选中，但它的 id 与甲共享到第 10 位前缀。'],
+  ]) {
+    p382Db.insert({ id, level: 'fact', content, keywords: ['p382dream'], importance: 2, status: 'active' })
+  }
+  const p382Rounds = [{
+    kind: 'atomic',
+    groups: [{ name: '', rows: [
+      { id: p382A, level: 'fact', content: p382Dup, keywords: ['p382dream'], updated_at: 1 },
+      { id: p382B, level: 'fact', content: p382Dup, keywords: ['p382dream'], updated_at: 2 },
+    ] }],
+    projects: [],
+  }]
+  const p382Digest = V.dreamPlanDigest(p382Rounds, p382Db)
+  const p382DupPair = (p382Digest.pairs ?? []).find((p) => p.kind === 'dup')
+  check(
+    'P382a 整理账本里的对子短 id 按整库唯一化（库外同前缀条目也算），不能停在只对本轮行唯一的 0mp382aaa',
+    p382DupPair?.a === '0mp382aaa-1' && p382DupPair?.b === '0mp382aab',
+    `a=${p382DupPair?.a} b=${p382DupPair?.b}`,
+  )
+  const p382Msg = V.buildDreamMessage(p382Db, 'sess-p382', Date.now(), p382Rounds, 0)
+  const p382MsgText = typeof p382Msg === 'string' ? p382Msg : JSON.stringify(p382Msg)
+  check(
+    'P382b 整理清单里印的短 id 同样按整库唯一化（可直接拿去 memory_read）',
+    p382MsgText.includes('0mp382aaa-1') && !p382MsgText.includes('0mp382aaa ⇄'),
+    p382MsgText.split('\n').find((l) => l.includes('⇄'))?.slice(0, 140) ?? p382MsgText.slice(0, 140),
+  )
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`)
 process.exit(failures === 0 ? 0 : 1)

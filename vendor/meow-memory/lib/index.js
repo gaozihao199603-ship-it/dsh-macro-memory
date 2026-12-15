@@ -13841,10 +13841,16 @@ function formatRow(r, kwLabel, noneLabel) {
 // [macro-fusion 0.2.92] 同一批写下的两条 id 前 8 位常常一模一样（时间戳前缀），于是重复对会印成
 // 「0mwo20eo ⇄ 0mwo20eo」——读的人只能理解为「自己和自己重复」。清单里出现的短 id 必须相互可区分：
 // 从 8 位起，只要和清单里任何另一个 id 撞前缀就往下延，直到不同为止。
-function uniqueShortIdsAmong(rows, min = 8) {
+function uniqueShortIdsAmong(rows, min = 8, db = null) {
   const ids = rows.map((r) => String(r.id ?? ""));
   const out = /* @__PURE__ */ new Map();
+  const levelOf = /* @__PURE__ */ new Map();
+  if (db) for (const r of rows) if (r && r.id) levelOf.set(String(r.id), String(r.level ?? ""));
   for (const id of ids) {
+    if (db) {
+      out.set(id, uniqueShortId(db, levelOf.get(id) ?? "", id, min));
+      continue;
+    }
     let n = min;
     while (n < id.length && ids.some((o) => o !== id && o.slice(0, n) === id.slice(0, n))) n++;
     out.set(id, id.slice(0, n));
@@ -14268,8 +14274,8 @@ function dreamPlanProjectNames(rounds) {
   }
   return out;
 }
-function dreamPlanPairs(allRows) {
-  const shortOf = uniqueShortIdsAmong(allRows);
+function dreamPlanPairs(allRows, db = null) {
+  const shortOf = uniqueShortIdsAmong(allRows, 8, db);
   const named = (row) => String(shortOf.get(String(row.id ?? "")) ?? String(row.id ?? ""));
   const level = (row) => String(row.level ?? "");
   const out = [];
@@ -14293,8 +14299,8 @@ function dreamPlanPairs(allRows) {
 // [macro-fusion 0.2.114] 账本明细里记一对疑似冲突，与重复对不是同一种卡片：
 // 重复对问「要不要并成一条」，冲突对问「两条说法哪里不一样、谁更新」——所以只记差异与时间，不记判决。
 // newerAt 记的是「新那条」的更新时间（时间一样就记两者相等的那一个，读侧据此说「分不出谁新」）。
-function dreamPlanConflicts(allRows) {
-  const shortOf = uniqueShortIdsAmong(allRows);
+function dreamPlanConflicts(allRows, db = null) {
+  const shortOf = uniqueShortIdsAmong(allRows, 8, db);
   const named = (row) => String(shortOf.get(String(row.id ?? "")) ?? String(row.id ?? ""));
   const out = [];
   for (const p of dreamConflictPairs(allRows, Infinity)) {
@@ -14319,7 +14325,7 @@ function dreamPlanConflicts(allRows) {
   }
   return out.slice(0, DREAM_PLAN_PAIR_CAP);
 }
-function dreamPlanDigest(rounds) {
+function dreamPlanDigest(rounds, db = null) {
   const rowsOf = (r) => (Array.isArray(r.groups) ? r.groups.flatMap((g) => (Array.isArray(g.rows) ? g.rows : [])) : []);
   const allRows = rounds.flatMap(rowsOf);
   const covers = dreamCoverPairs(allRows, DREAM_COVER_MIN, Infinity);
@@ -14337,8 +14343,8 @@ function dreamPlanDigest(rounds) {
     // [macro-fusion 0.2.114] 疑似冲突：与 dup/cover 分开两个字段。dup 与 cover 是「同一句话存了两份」，
     // 读侧拿 dup+cover 对账落了几对卡片；冲突是另一种病，混进同一个计数会让「对子没落账」那句误报。
     conflicts: conflicts.length,
-    pairs: dreamPlanPairs(allRows),
-    conflictPairs: dreamPlanConflicts(allRows)
+    pairs: dreamPlanPairs(allRows, db),
+    conflictPairs: dreamPlanConflicts(allRows, db)
   };
 }
 // [macro-fusion 0.2.103] 账本原来只记「这一轮翻了几条」（清单里的行），不记「库本身有多大」。
@@ -14478,7 +14484,7 @@ ${groupsText}`;
     const allRows = rounds.filter((r) => Array.isArray(r.groups)).flatMap((r) => r.groups.flatMap((g) => g.rows));
     const roundIds = new Set(roundRows.map((r) => String(r.id ?? "")));
     const dupPairs = dreamDupPairs(allRows).filter((p) => dreamPairOwner(rounds, p) === idx);
-    const shortOf = uniqueShortIdsAmong(allRows);
+    const shortOf = uniqueShortIdsAmong(allRows, 8, db);
     const dupBlock = dupPairs.length === 0 ? "" : `
 ${lbl3("dream.dup.title", { n: String(dupPairs.length), threshold: String(Math.round(DEDUP_THRESHOLD * 100)) })}
 ${dupPairs.map((p) => {
@@ -14644,7 +14650,7 @@ function startWindowDream(ctx, agent, workspace, dir = ".dsh-meow", onDreamState
   db.setDreamMeta(`dreamplan:${sessionId}`, JSON.stringify(rounds));
   // [macro-fusion 0.2.96] 先把这轮的规模算成一份摘要：回执要念给模型听，落库要留给事后对账。
   // 只在真的 claim 成功之后算——被 claimed 挡回来的那次不该为一个不会跑的整理烧一遍分词。
-  const digest = dreamPlanDigest(rounds);
+  const digest = dreamPlanDigest(rounds, db);
   // [macro-fusion 0.2.103] 库规模只在这一刻取一次：再晚模型就已经动手改库了，取到的就不是「整理前」。
   digest.store = dreamStoreScale(db);
   // [macro-memory 0.9.3 W7 / F17] 字数在**同一刻**取：晚一行取就可能撞上别的会话正在写，

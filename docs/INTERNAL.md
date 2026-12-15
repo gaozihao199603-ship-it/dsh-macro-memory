@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P382 · 整理账本/清单的短 id 未按整库唯一化（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `uniqueShortIdsAmong(rows, min = 8)` 只比较 `rows` 里的 id 前缀；整理用的 `allRows` 来自 `collectDreamRounds`，只包含本轮选中的行。库外若还有共享同前缀的条目，整理账本与清单印出的短 id 在 `memory_read`/`memory_update` 跨全库（`findByIdAll`）解析时会撞歧义，模型照抄还查不到。
+- 改法（[local-patch 2026-12-16 P382]）：`uniqueShortIdsAmong(rows, min = 8, db = null)` 在传入 db 时对每个 id 调 `uniqueShortId(db, levelOf.get(id) ?? "", id, min)`（P380 后已跨七层唯一化）；`dreamPlanPairs(allRows, db = null)`、`dreamPlanConflicts(allRows, db = null)`、`dreamPlanDigest(rounds, db = null)` 透传 db；`buildDreamMessage` 调 `uniqueShortIdsAmong(allRows, 8, db)`；`startWindowDream` 调 `dreamPlanDigest(rounds, db)`。
+- 判据：`tools/probe-ruler.mjs` 末尾新增 P382（110→112），临时 `ws-p382` 插入 fact A=`0mp382aaa-111…`、B=`0mp382aab-222…`（同正文触发 dup）、C=`0mp382aaa-333…`（不进 rounds，与 A 共享到第 10 位前缀）。P382a 要求 `dreamPlanDigest(p382Rounds, p382Db)` 的 dup 对 a 为 `0mp382aaa-1`、b 为 `0mp382aab`；P382b 要求 `buildDreamMessage(p382Db, 'sess-p382', Date.now(), p382Rounds, 0)` 含 `0mp382aaa-1` 且不含 `0mp382aaa ⇄`。修前 `.analysis/p382-ruler-red.log` 2 FAILED（实得 a=0mp382aaa b=0mp382aab）；修后 `.analysis/p382-ruler-green.log` ALL PASS；相邻 `probe-dream-slim` 16/16、`probe-dream-empty` 10/0、`probe-dream-supersedes` exit 0、`probe-dream-unsent` ALL PASS (8 passed)、`probe-dream-panel` ALL PASS、`probe-fusion` ALL PASS、`probe-arg-shape` 367 passed、`probe-core` 113 PASS / 0 FAIL；重跑 `tools/make-vendor-manifest.mjs` 更新 `vendor/VENDOR.json`。
+- 读数：`node tools/check-all.mjs --only=probe-ruler --update-baselines` 收敛（`.analysis/p382-baseline.log`），`probe-ruler` 110→112；总 **209 支 / 8,918 条断言**（0.69.0 基线 8,239，+679）。备份、同步与提交在收尾时补记。
+
 ## P381 · memory_read 拒看 private 的提示仍印 8 位 id（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `memory_read` 在「匹配到了但全是别人 private」分支的 note 里，把 `matches[0].row.id` 写成 `slice(0, 8)`。当同 8 位前缀还有公开兄弟条或别的层条目时，给出的 id 在 `memory_read`/`memory_update` 里都会撞歧义，用户照抄却查不到或改不动。
 - 改法（[local-patch 2026-12-16 P381]）：该 note 改用 `uniqueShortId(db, matches[0].level, matches[0].row.id)`（P380 后已按整库七层唯一化）。

@@ -7139,13 +7139,13 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   check(
     'dream 重复: 重复对是模块级的两个纯函数（可单测），门槛默认取写侧同一个 DEDUP_THRESHOLD',
     vSrc.includes('function dreamDupPairs(rows, threshold = DEDUP_THRESHOLD,') &&
-      vSrc.includes('function uniqueShortIdsAmong(rows, min = 8)') &&
+      vSrc.includes('function uniqueShortIdsAmong(rows, min = 8, db = null)') &&
       vSrc.includes('var DREAM_DUP_MAX = 5;'),
   )
   check(
     'dream 重复: 清单里真的用上了（算 / 渲染 / 并进 list 三处缺一不可）',
     vSrc.includes('const dupPairs = dreamDupPairs(allRows)') &&
-      vSrc.includes('const shortOf = uniqueShortIdsAmong(allRows);') &&
+      vSrc.includes('const shortOf = uniqueShortIdsAmong(allRows, 8, db);') &&
       vSrc.includes('listBlock + dupBlock + repeatBlock'),
   )
   check(
@@ -7206,7 +7206,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     'dream 跨轮次: 对子在整窗口的行上算（allRows 覆盖 atomic + topic，不再是 roundRows 自说自话）',
     vSrc.includes('const allRows = rounds.filter((r) => Array.isArray(r.groups)).flatMap((r) => r.groups.flatMap((g) => g.rows));') &&
       vSrc.includes('const dupPairs = dreamDupPairs(allRows).filter((p) => dreamPairOwner(rounds, p) === idx);') &&
-      vSrc.includes('const shortOf = uniqueShortIdsAmong(allRows);'),
+      vSrc.includes('const shortOf = uniqueShortIdsAmong(allRows, 8, db);'),
   )
   check(
     'dream 跨轮次: 归属轮次由纯函数 dreamPairOwner 决定（先出现的那一轮负责说，同一对只印一次）',
@@ -7666,9 +7666,9 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   check(
     'dream 摘要: 对子明细随账落库（短 id 与清单同一套，上限 6 对）',
     vSrc.includes('var DREAM_PLAN_PAIR_CAP = 6;') &&
-      vSrc.includes('function dreamPlanPairs(allRows)') &&
-      vSrc.includes('const shortOf = uniqueShortIdsAmong(allRows);') &&
-      vSrc.includes('pairs: dreamPlanPairs(allRows)') &&
+      vSrc.includes('function dreamPlanPairs(allRows, db = null)') &&
+      vSrc.includes('const shortOf = uniqueShortIdsAmong(allRows, 8, db);') &&
+      vSrc.includes('pairs: dreamPlanPairs(allRows, db)') &&
       vSrc.includes('return out.slice(0, DREAM_PLAN_PAIR_CAP);') &&
       vSrc.includes('words: Array.isArray(p.words) ? p.words.slice(0, DREAM_MERGE_WORDS) : []'),
   )
@@ -7768,7 +7768,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     'dream 规模: 开工那一刻取一次，跟着摘要落进 dream_meta（不是收尾再数——收尾时库已经被改过了）',
     (() => {
       const seg = vSrc.slice(vSrc.indexOf('function startWindowDream('), vSrc.indexOf('function advanceDream('))
-      const a = seg.indexOf('const digest = dreamPlanDigest(rounds);')
+      const a = seg.indexOf('const digest = dreamPlanDigest(rounds, db);')
       const b = seg.indexOf('digest.store = dreamStoreScale(db);')
       const c = seg.indexOf('db.setDreamMeta(`dreamdigest:${sessionId}`, JSON.stringify(digest));')
       const d = seg.indexOf('onDreamState?.(sessionId, "dreaming", { plan: digest });')
@@ -8825,7 +8825,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
     '冲突: 计数与明细分两个字段（混进 dup/cover 会让读侧「对子没落账」误报），计数不受上限截断',
     meowSrc114.includes('const conflicts = dreamConflictPairs(allRows, Infinity)') &&
       meowSrc114.includes('conflicts: conflicts.length,') &&
-      meowSrc114.includes('conflictPairs: dreamPlanConflicts(allRows)') &&
+      meowSrc114.includes('conflictPairs: dreamPlanConflicts(allRows, db)') &&
       meowSrc114.includes('for (const p of dreamConflictPairs(allRows, Infinity)) {'),
   )
   check(
