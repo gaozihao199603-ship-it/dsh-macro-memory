@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P330 · 共现自学习的项目层把多项目字段与全局标记整串当项目名（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `buildCoocSyn` 在 byProject 阶段用 `String(docs[i].project ?? "全局")` 整串作键，不按英文逗号拆项目，也不识别 `isGlobalProject`。于是 `project="Alpha"` 与 `project="Alpha,Gamma"` 共享 Alpha 却被分到两个项目层组，学不到跨文档共现；`global`、`全局`、promptLang 自定义 `project.global` 标记各自成桶；`Beta,全局` 整串成键。项目层的本意是「同一 project 的跨文档 +1」，多项目口径以 `projectList` / `projectCovers` / `isGlobalProject` 为准（`projectCovers` 把 null / 纯全局视为对所有项目可见）。
+- 改法（[local-patch 2026-12-16 P330]）：byProject 分组先把 `docs[i].project` 归一成 trim 后的字符串；用 `projectList(raw)` 按逗号拆名并过滤掉 `isGlobalProject(name)`；没有真实项目（null / 空 / 纯全局 / 只含全局标记）的条目进同一个 `null` 全局桶；有真实项目的条目对每个去重后的项目名各 push 同一份词号数组。同条层、项目层闭式算法、输出排序与旧单项目夹具均未改。
+- 判据：`tools/probe-cooc.mjs` 28→32（新增 P330a–d：`Alpha` + `Alpha,Gamma` 经共同 Alpha 相连；`null` + `global` + `全局` 共用一个全局桶；`Beta` + `Beta,全局` 只按 Beta 归组；Alpha 与 Gamma 阴性对照）。修前 `.analysis/p330-cooc-red.log` 29 passed / 3 failed（P330a–c 红、P330d 绿）；修后 `.analysis/p330-cooc-green.log` 32 passed / 0 failed；相邻 `probe-fusion` ALL PASS、`probe-arg-shape` 350 passed、`probe-private` ALL PASS。
+- 读数：`node tools/check-all.mjs --only=probe-cooc --update-baselines` 收敛基线，总 **209 支 / 8,766 条断言**（0.69.0 基线 8,239，+527）；`node tools/make-vendor-manifest.mjs` 重记 vendor（meow-memory@0.33.0 47 文件 / 2604050 B / 739ac9034556931f）。备份、同步与提交在收尾时补记。
+
+
 ## P329 · 整理账项目走向没按逗号拆多项目（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `dreamStoreProjects` 用 `SELECT project AS name, COUNT(*) AS n ... GROUP BY project` 的结果直接写 `byProject[name]`。但 meow 的 `project` 字段支持英文逗号多项目，`projectList` / `projectCovers` 按逗号拆成员；于是一条 `project="Alpha,Gamma"` 在项目走向里会成为名为 `Alpha,Gamma` 的项目，`project="Beta,全局"` 会把全局标记一起写进项目名，整理账无法按真实项目汇总。
 - 改法（[local-patch 2026-12-16 P329]）：`dreamStoreProjects` 在原有空串 / 全局整串跳过之后，把 `name` 按英文逗号拆开、每段 trim，跳过空段与 `isGlobalProject` 标记，再分别累加到 `byProject[project]`；普通项目名与 `active` / `byLevel` 不变。

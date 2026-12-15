@@ -4847,9 +4847,19 @@ function buildCoocSyn(docs, n, opts) {
   for (let i = 0; i < docs.length; i++) {
     const words = wordsArr[i];
     if (words.length === 0) continue;
-    const p = String(docs[i].project ?? "全局");
-    if (!byProject.has(p)) byProject.set(p, []);
-    byProject.get(p).push(words);
+    // [local-patch 2026-12-16 P330] 项目层照 projectList / projectCovers 口径拆多项目字段：
+    // 无真实项目的条目共用一个全局桶；整串当项目名会让共享项目的两条记忆彼此看不见。
+    const raw = docs[i].project == null ? "" : String(docs[i].project).trim();
+    const names = raw === "" ? [] : projectList(raw).filter((name) => !isGlobalProject(name));
+    if (names.length === 0) {
+      if (!byProject.has(null)) byProject.set(null, []);
+      byProject.get(null).push(words);
+      continue;
+    }
+    for (const p of new Set(names)) {
+      if (!byProject.has(p)) byProject.set(p, []);
+      byProject.get(p).push(words);
+    }
   }
   // ── 项目层（弱证据）：不落表，按闭式算 ─────────────────────────────────────
   // [2026-12-01 · 0.24.0] 这一层原来是「每条 × 每个词 × 每个并集词」往 Map 里各写两格。

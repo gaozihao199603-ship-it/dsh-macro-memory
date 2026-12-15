@@ -94,6 +94,47 @@ const show = (m) => (m ? [...m].map(([k, v]) => k + '→' + v.join('/')).join(' 
     `松针 → ${(c3?.get('松针') ?? []).join('/') || '空'}`)
 }
 
+// ── P330 项目层按真实项目分组 ────────────────────────────────────────────────
+// 多项目字段与全局标记都不能拿整串当项目名，否则同项目的两条记忆互相看不见。
+{
+  const multi = [
+    mk('p330a1', 'Alpha', '', ['松针']),
+    mk('p330a2', 'Alpha,Gamma', '', ['柏油']),
+  ]
+  const cMulti = V.buildCoocSyn(multi, multi.length)
+  ok('P330a 多项目字段按真实项目拆开：Alpha 与 Alpha,Gamma 能通过共同的 Alpha 相连',
+    (cMulti?.get('松针') ?? []).includes('柏油') && (cMulti?.get('柏油') ?? []).includes('松针'),
+    `松针 → ${(cMulti?.get('松针') ?? []).join('/') || '空'}`)
+
+  const globals = [
+    mk('p330b1', null, '', ['太阳']),
+    mk('p330b2', 'global', '', ['月亮']),
+    mk('p330b3', '全局', '', ['星星']),
+  ]
+  const cGlobal = V.buildCoocSyn(globals, globals.length)
+  ok('P330b 全局标记（null / global / 全局）共用同一个全局桶',
+    (cGlobal?.get('月亮') ?? []).includes('太阳') && (cGlobal?.get('月亮') ?? []).includes('星星'),
+    `月亮 → ${(cGlobal?.get('月亮') ?? []).join('/') || '空'}`)
+
+  const mixed = [
+    mk('p330c1', 'Beta', '', ['晨雾']),
+    mk('p330c2', 'Beta,全局', '', ['晚霞']),
+  ]
+  const cMixed = V.buildCoocSyn(mixed, mixed.length)
+  ok('P330c 多项目里夹全局标记时只按真实项目 Beta 归组',
+    (cMixed?.get('晨雾') ?? []).includes('晚霞') && (cMixed?.get('晚霞') ?? []).includes('晨雾'),
+    `晨雾 → ${(cMixed?.get('晨雾') ?? []).join('/') || '空'}`)
+
+  const apart = [
+    mk('p330d1', 'Alpha', '', ['孤松']),
+    mk('p330d2', 'Gamma', '', ['孤柏']),
+  ]
+  const cApart = V.buildCoocSyn(apart, apart.length)
+  ok('P330d 阴性对照：没有共同项目的两条记忆不靠项目层相连',
+    !(cApart?.get('孤松') ?? []).includes('孤柏'),
+    `孤松 → ${(cApart?.get('孤松') ?? []).join('/') || '空'}`)
+}
+
 // ── K3 三道门 ───────────────────────────────────────────────────────────────
 {
   // 条件概率门：甲门出现在 9 条里，只有 1 条带乙门 → count=2（同条 +2）、ratio=2/9≈0.22 < 0.25
