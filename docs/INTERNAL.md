@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P300 · 导出按项目过滤漏掉多项目条目（2026-12-15）
+- 病：`lib/macro/portability.js` 的 `collectEntries` 拿整串 `String(row.project ?? "") !== proj` 做等值比较；记忆的 `project` 支持「甲,乙」多项目写法，`bin/macro-memory.mjs export --project 甲` 会把 `project="甲,乙"` 与 `" 甲 , 乙 "` 的条目漏掉，导出的备份悄悄少一半。`exportMemories` 与 CLI 走同一过滤。
+- 改法（[local-patch 2026-12-15 P300]）：顶部引入 `splitProjectNames`；`collectEntries` 用 `new Set(splitProjectNames(proj))` 建请求项目集合，过滤改为 `splitProjectNames(row.project).some((one) => wantedProjects.has(one))`；请求里给多个项目名（如 `"甲, 乙"`）时取并集，空项目过滤与不存在的项目行为不变。
+- 判据：`tools/probe-export.mjs` 的 E15 新增 P300a–d（造 `P300-MULTI`/`SINGLE-A`/`SINGLE-B`/`SPACE` 四条）：a `project:"甲"` 3 条含 MULTI 与 SPACE；b `project:"乙"` 3 条含 SINGLE-B/MULTI 不含 SINGLE-A；c `"甲, 乙"` 4 条并集；d `"丙"` 0 条。修前 `FAIL 3/52`（a/b/c 红、d 绿），修后 ALL PASS；撤 `portability.js` 修复红证 `.analysis/p300-export-red.log` 仍 3 红。
+- 读数：`node tools/check-all.mjs --only=probe-export --update-baselines` 收敛 `probe-export` 49→53，总 **209 支 / 8,650 条断言**。
+
+
 ## P299 · hygiene 的空白 kind 被当成假类别（2026-12-15）
 - 病：`lib/macro/defs/admin.js` 的 `guardHygiene` 对 `kind` 做 `raw.trim().toLowerCase()` 后，`name === ''` 直接 return，原样的 `args.kind`（如 `"   "`、`"\t\n "`）仍是真值；`lib/macro/defs/admin.js` 用 `pick(args, spec.params)` 原样递下去，`vendor/dsh-memory-nebula/lib/index.js` 的 `const kinds = args.kind ? [args.kind] : Object.keys(NAME)` 便只查一个不存在的类别，只印一行「   （0）」而抬头仍报全量总数。空串 `""` 正好是假值所以没暴露。
 - 改法（[local-patch 2026-12-15 P299]）：`guardHygiene` 在 `name === ''` 时先 `args.kind = ''` 再 return，让下游只判真假的分支走全部概览；合法类别与报错口径不变。

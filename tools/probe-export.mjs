@@ -270,6 +270,24 @@ check('E14 CLI 遇到不认识的层名直接顶回去', badCli.status === 1 && 
 const apiUnknown = P.exportMemories({ workspace: wsB, format: 'jsonl', levels: ['factt'] })
 check('E14 API 也不假装：0 条且 unknownLevels 记着', apiUnknown.entries === 0 && apiUnknown.unknownLevels.includes('factt'), JSON.stringify([apiUnknown.entries, apiUnknown.unknownLevels]))
 
+// ---------- E15 项目过滤认多项目条目（P300）----------
+// 病：记忆的 project 支持「甲,乙」多项目写法，导出过滤却拿整串 row.project === proj
+// 做等值比较，给 --project 甲 时把「甲,乙」的条目漏掉，导出的备份少了一半。
+const wsH = join(home, 'ws-h')
+const storeH = Meow.getDb(wsH, '.dsh-meow')
+storeH.insert({ level: 'fact', content: 'P300-MULTI 甲乙都要导', project: '甲,乙', importance: 2, keywords: ['P300', '项目', '过滤', '导出', '多项目', '甲', '乙', '样本'] })
+storeH.insert({ level: 'fact', content: 'P300-SINGLE-A 只归甲', project: '甲', importance: 2, keywords: ['P300', '项目', '过滤', '导出', '单项目', '甲', '样本', '一'] })
+storeH.insert({ level: 'fact', content: 'P300-SINGLE-B 只归乙', project: '乙', importance: 2, keywords: ['P300', '项目', '过滤', '导出', '单项目', '乙', '样本', '二'] })
+storeH.insert({ level: 'fact', content: 'P300-SPACE 带空格的甲乙', project: ' 甲 , 乙 ', importance: 2, keywords: ['P300', '项目', '过滤', '导出', '空格', '甲', '乙', '样本'] })
+const p300a = P.collectEntries({ workspace: wsH, project: '甲' }).entries
+check('P300a 导出过滤「甲」包含「甲,乙」与带空格写法', p300a.length === 3 && p300a.some((e) => e.content.includes('P300-MULTI')) && p300a.some((e) => e.content.includes('P300-SPACE')), JSON.stringify(p300a.map((e) => e.content)))
+const p300b = P.exportMemories({ workspace: wsH, project: '乙' })
+check('P300b 导出过滤「乙」包含两类多项目条目', p300b.entries === 3 && p300b.text.includes('P300-SINGLE-B') && p300b.text.includes('P300-MULTI') && !p300b.text.includes('P300-SINGLE-A'), JSON.stringify([p300b.entries, p300b.text.includes('P300-MULTI')]))
+const p300c = P.collectEntries({ workspace: wsH, project: '甲, 乙' }).entries
+check('P300c 导出过滤给多个项目名取并集', p300c.length === 4, JSON.stringify(p300c.map((e) => e.content)))
+const p300d = P.collectEntries({ workspace: wsH, project: '丙' }).entries
+check('P300d 正对照：不存在的项目仍导出 0 条', p300d.length === 0, JSON.stringify(p300d.length))
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}
