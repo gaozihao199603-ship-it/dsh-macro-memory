@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P324 · 自定义全局项目标记在项目注册表 / 近名提示 / 词表里仍被当普通项目（2026-12-15）
+- 病：引擎 `isGlobalProject` 认 promptLang 自定义 labels 的 `project.global`，但 `lib/macro/project-registry.js` 的 `isGlobalProjectName`、`lib/macro/projects.js` 的 `projectAliasNote` / `projectSearchMissText`、`lib/macro/vocab.js` 的 `projectNamesOf` 都只写死「全局」/「global」。自定义语言包把标记设为「全齐」后：别名注册表接受「全齐」并让项目修复/写入归一改到普通项目；检索零命中时报「全齐」近名项目；`vocabIndex({project:"全齐"})` 只筛该标记行而不是等同不筛，且把标记本身收进词表。
+- 改法（[local-patch 2026-12-15 P324]）：`isGlobalProjectName` 非空时直接返回 `Meow.isGlobalProject(trimmed)`；`projectAliasNote` 与 `projectSearchMissText` 用 `Meow.isGlobalProject(name)` 跳过全局标记；`vocab.js` 的 `projectNamesOf` 过滤 `!Meow.isGlobalProject(one)`，与引擎全局语义对齐。
+- 判据：`tools/probe-project.mjs` 245→248（新增 P324a–c：自定义标记识别、别名/修复不能改写全局、近名与检索候选不提示），`tools/probe-vocab.mjs` 27→29（新增 P324d/e：按自定义标记过滤等同不筛项目、标记本身不进词表）。修前 `.analysis/p324-project-red2.log` FAILURES:3、`.analysis/p324-vocab-red2.log` 27/29 FAILED（P324a–e 全红）；修后 `.analysis/p324-project-green.log` ALL PASS、`.analysis/p324-vocab-green.log` 29/29 ALL PASS；相邻 `probe-graphfilter`（10 PASS）、`probe-arg-shape`（350 passed）、`probe-fusion`（ALL PASS）、`probe-private`（ALL PASS）全过。
+- 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 与 `--only=probe-vocab --update-baselines` 收敛两支基线，总 **209 支 / 8,739 条断言**（0.69.0 基线 8,239，+500）。备份、同步与提交在收尾时补记。
+
+
 ## P323 · 自定义全局项目标记在星图过滤里被当成普通项目（2026-12-15）
 - 病：`lib/macro/graphfilter.js` 用 `GLOBAL_NAMES = new Set(['全局', 'global'])` 判断全局项目；vendor `isGlobalProject` 还接受 promptLang 自定义 labels 里 `project.global` 的标记（实例覆盖可放 homedir/.dsh-meow/prompts/<lang>/labels.md）。用户自定义全局标记后，引擎 `projectCovers` 认为它全局可见，星图过滤却把它当普通项目，带 project 过滤时节点被丢入「属别的项目」。
 - 改法（[local-patch 2026-12-15 P323]）：删掉静态 `GLOBAL_NAMES`，导入 vendor 导出的 `isGlobalProject`，`projectCoversAny` 改为 `raw === '' || isGlobalProject(raw)` 即视为全局可见；多项目与空归属口径不变。

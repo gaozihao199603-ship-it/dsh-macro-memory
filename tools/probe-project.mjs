@@ -1395,5 +1395,45 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   )
 }
 
+// ── [local-patch 2026-12-15 P324] 自定义 project.global 标记也要按全局项目对待 ──
+{
+  const home324 = mkdtempSync(join(tmpdir(), 'probe-project-p324-home-'))
+  const ws324 = mkdtempSync(join(tmpdir(), 'probe-project-p324-ws-'))
+  mkdirSync(join(home324, 'prompts', 'p324'), { recursive: true })
+  const labels = readFileSync(join(root, 'vendor/meow-memory/lib/prompts/zh/labels.md'), 'utf8')
+  writeFileSync(
+    join(home324, 'prompts', 'p324', 'labels.md'),
+    labels.replace(/^- project\.global:.*$/m, '- project.global: 全齐'),
+    'utf8',
+  )
+  Meow.setActiveHomeDir(home324)
+  Meow.setPromptLang('p324')
+  const marker = Meow.globalProjectMarker()
+  const db324 = Meow.getDb(ws324, DIR)
+  db324.insert({ id: 'p324g1', level: 'fact', project: marker, content: 'P324 自定义全局条目', keywords: ['p324'], importance: 2 })
+  db324.insert({ id: 'p324a1', level: 'fact', project: 'alpha', content: 'P324 普通项目条目', keywords: ['p324'], importance: 2 })
+  ok(marker === '全齐' && G.isGlobalProjectName(marker), 'P324a 自定义 project.global 被识别为全局项目名', `marker=${marker}`)
+  const plan = G.projectRepairPlan({ workspace: ws324, dir: DIR, aliases: [{ from: marker, to: 'alpha' }] })
+  const clean = G.projectRepairPlan({ workspace: ws324, dir: DIR })
+  ok(
+    plan.rows.length === 0 &&
+      !plan.changes.some((one) => one.from.includes(marker)) &&
+      plan.aliasNotes.some((one) => one.includes('aliases[0]')) &&
+      !clean.groups.some((one) => one.names.includes(marker)),
+    'P324b 全局标记不能登记为项目别名，也不能被项目修复改写成普通项目',
+    `rows=${plan.rows.length} notes=${plan.aliasNotes.join(' | ')} groups=${clean.groups.map((one) => one.names.join('/')).join(',')}`,
+  )
+  const idx = [{ name: `${marker}项目`, count: 3, active: 3, stale: 0, other: 0, levels: ['fact'], lastAt: NOW, sample: null }]
+  ok(
+    Projects.projectSearchMissText(marker, idx, 5) === '' && Projects.projectAliasNote(marker, idx) === '',
+    'P324c 全局标记不当作写错的项目名给近名建议或检索候选',
+    `search=${Projects.projectSearchMissText(marker, idx, 5)} alias=${Projects.projectAliasNote(marker, idx)}`,
+  )
+  db324.close()
+  Meow.setPromptLang('zh')
+  try { rmSync(home324, { recursive: true, force: true }) } catch {}
+  try { rmSync(ws324, { recursive: true, force: true }) } catch {}
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

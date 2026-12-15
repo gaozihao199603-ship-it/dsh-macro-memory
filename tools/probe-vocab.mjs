@@ -11,7 +11,7 @@
 //   V5 空库：库空时仍然只说「还没有记忆」，不拿词表乱补
 //
 // 零网络、零 LLM：临时工作区里的一只真库 + 假 flow。
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as Meow from '../vendor/meow-memory/lib/index.js'
@@ -178,6 +178,41 @@ try {
     const emptyExec = { agent: { session: { header: { cwd: emptyWorkspace } } } }
     const emptyText = textOf(await tool.execute({ query: '折光律', expand: false }, emptyExec))
     ok('V5a 空库不追加候选句', !emptyText.includes('字面最接近的说法是'), emptyText.slice(-100))
+  }
+
+  // ── P324 自定义 project.global 标记不当作项目名，也不缩窄词表范围 ──
+  {
+    const home = mkdtempSync(join(tmpdir(), 'macro-vocab-p324-home-'))
+    const ws = mkdtempSync(join(tmpdir(), 'macro-vocab-p324-ws-'))
+    mkdirSync(join(home, 'prompts', 'p324'), { recursive: true })
+    const labels = readFileSync(new URL('../vendor/meow-memory/lib/prompts/zh/labels.md', import.meta.url), 'utf8')
+    writeFileSync(
+      join(home, 'prompts', 'p324', 'labels.md'),
+      labels.replace(/^- project\.global:.*$/m, '- project.global: 全齐'),
+      'utf8',
+    )
+    Meow.setActiveHomeDir(home)
+    Meow.setPromptLang('p324')
+    const marker = Meow.globalProjectMarker()
+    const db324 = Meow.getDb(ws, dir)
+    db324.insert({ level: 'fact', content: '全局标记条目', keywords: ['标记词'], project: marker, importance: 2 })
+    db324.insert({ level: 'fact', content: '普通项目条目', keywords: ['普通词'], project: '宝石', importance: 2 })
+    const wide = vocabIndex({ workspace: ws, dir, project: marker }).map((one) => one.term)
+    const unfiltered = vocabIndex({ workspace: ws, dir }).map((one) => one.term)
+    ok(
+      'P324d 自定义全局标记当 project 过滤时等同不筛项目，词表覆盖所有项目',
+      wide.includes('标记词') && wide.includes('普通词'),
+      `terms=${wide.join(',')}`,
+    )
+    ok(
+      'P324e 自定义全局标记不作为项目词进入词表',
+      !unfiltered.includes(marker),
+      `terms=${unfiltered.join(',')}`,
+    )
+    db324.close()
+    Meow.setPromptLang('zh')
+    try { rmSync(home, { recursive: true, force: true }) } catch {}
+    try { rmSync(ws, { recursive: true, force: true }) } catch {}
   }
 } finally {
   try {
