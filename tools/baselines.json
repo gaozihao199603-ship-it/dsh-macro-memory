@@ -29,7 +29,7 @@
     "tools/probe-cli-surface.mjs": 5,
     "tools/probe-client-ui.mjs": 34,
     "tools/probe-cold.mjs": 10,
-    "tools/probe-consolidate.mjs": 27,
+    "tools/probe-consolidate.mjs": 29,
     "tools/probe-context.mjs": 64,
     "tools/probe-cooc.mjs": 32,
     "tools/probe-core.mjs": 113,
@@ -240,7 +240,7 @@
     "tools/probe-cli-surface.mjs": 56,
     "tools/probe-client-ui.mjs": 96,
     "tools/probe-cold.mjs": 111,
-    "tools/probe-consolidate.mjs": 100,
+    "tools/probe-consolidate.mjs": 103,
     "tools/probe-context.mjs": 188,
     "tools/probe-cooc.mjs": 128,
     "tools/probe-core.mjs": 43148,
@@ -422,7 +422,7 @@
     "tools/probe-timestamps.mjs": 1914,
     "tools/probe-scope-change.mjs": 5264,
     "tools/probe-library-count.mjs": 896,
-    "tools/probe-consolidate-scope.mjs": 1165
+    "tools/probe-consolidate-scope.mjs": 1435
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,

@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P368 · write 态自动巩固后，回执仍说「库里一个字都没动」（2026-12-16）
+- 病：`lib/macro/defs/remember.js:324-382` 的 `consolidateAfterWrite` 在 `mode === 'write'` 分支已经自动落出巩固摘要并给旧条追「已巩固进」句，却仍把 `consolidateNote(...)` 的结果 `noteNow` 拼在回执前面；`noteNow` 里带着 suggest 专用的「（这段只是提示：库里这一个字都没动。要自动落，配置项 consolidate 设成 write。）」和手写 `memory_remember(content: ...)` 调用模板，与紧接着的「已自动落一条巩固摘要」自相矛盾。
+- 改法（[local-patch 2026-12-16 P368]）：write 分支删除 `noteNow`，返回只保留 `已自动落一条巩固摘要`、逐条追句结果与 `droppedLine`；suggest 与合并早退分支继续调 `consolidateNote`，提示与调用形状原样保留。
+- 判据：`tools/probe-consolidate.mjs` 在 P7 后新增 P368a/b（27→29）。P368a 断言 write 回执不含「库里这一个字都没动」「配置项 consolidate 设成 write」「memory_remember(content:」；P368b 正对照确认 suggest 仍保留提示与现成调用形状。修前 `.analysis/p368-consolidate-red.log` 1 FAILED / 28 passed（P368a）；修后 `.analysis/p368-consolidate-green.log` ALL PASS（29 条）；相邻 `probe-consolidate-scope` 11/11、`probe-supersede` 48 passed、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-consolidate --update-baselines` 收敛（`.analysis/p368-baseline.log`），`probe-consolidate` 27→29；总 **209 支 / 8,887 条断言**（0.69.0 基线 8,239，+648）。备份、同步与提交在收尾时补记。
+
 ## P367 · private 巩固摘要被写进公开旧条（2026-12-16）
 - 病：`lib/macro/defs/remember.js:324-382` 的 `consolidateAfterWrite` 已按材料把摘要范围判成 private（P195），但后面给旧条追 `consolidateLineOf({ newId: newOne, newHead: summary })` 时不看旧条归属，循环里所有旧条都收到「（已巩固进：<摘要短 id>「<摘要首行>」）」。混合 private+公开材料触发 write 巩固时，private 摘要的 id 与首行会写进公开旧条，其他 agent 检索公开旧条即可看到该引用。
 - 改法（[local-patch 2026-12-16 P367]）：循环内追加前判断 `summaryScope === 'private' && ownerScopeOf(store, one.id) !== 'private'` 时跳过该旧条，不回写不改状态，回执逐条说明「是公开条目，这次摘要按材料属于 private，不能写进公开旧条——它还没动」；private 旧条与公开摘要照常追句。

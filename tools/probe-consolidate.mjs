@@ -175,6 +175,20 @@ check(
   'receipt',
 )
 
+// P368：write 已经落库时，回执不能再带 suggest 的「库里一个字都没动」和手写调用形状。
+check(
+  'P368a write 态回执不再说「库里这一个字都没动」，也不引导用户再手写一条摘要',
+  !wrote.text.includes('库里这一个字都没动') &&
+    !wrote.text.includes('配置项 consolidate 设成 write') &&
+    !wrote.text.includes('memory_remember(content:'),
+  wrote.text.split('\n').slice(0, 5).join(' | ').slice(0, 260),
+)
+check(
+  'P368b suggest 态仍保留「库里这一个字都没动」与现成调用形状（正对照）',
+  base.text.includes('库里这一个字都没动') && base.text.includes('memory_remember(content:'),
+  base.text.split('\n').slice(-3).join(' | ').slice(0, 200),
+)
+
 // ── 4. merge：语义层满了，即使 write 也只提示并条，不落新条 ──────────────────────────
 const full = await run(
   { consolidate: 'write' },
