@@ -637,6 +637,41 @@ check(
   )
 }
 
+// ── P380：唯短前缀必须跨层唯一（findByIdAll 全表找，不能只在同层查） ──────────
+{
+  const p380F = `0mp380aa-${'1'.repeat(32)}`
+  const p380L = `0mp380aa-${'2'.repeat(32)}`
+  db.insert({
+    id: p380F,
+    level: 'fact',
+    title: 'P380 跨层撞车 fact',
+    content: 'P380 跨层同前缀 fact 正文。',
+    project: 'p380',
+    keywords: ['p380unique'],
+    importance: 2,
+    status: 'active',
+    created_at: Date.parse('2026-12-16T05:15:01.000Z'),
+  })
+  db.insert({
+    id: p380L,
+    level: 'lesson',
+    title: 'P380 跨层撞车 lesson',
+    content: 'P380 跨层同前缀 lesson 正文。',
+    project: 'p380',
+    keywords: ['p380unique'],
+    importance: 2,
+    status: 'active',
+    created_at: Date.parse('2026-12-16T05:15:02.000Z'),
+  })
+  const p380Upd = await eng.call('memory_update', { id: p380F, content: 'P380 更新后的正文。' }, as('claude'))
+  const p380UpdText = String(p380Upd?.text ?? '')
+  check(
+    'P380 回执短 id 跨层唯一（fact 与 lesson 同 8 位前缀时，update 回执不再只印 0mp380aa）',
+    p380UpdText.includes('✅ 已更新（fact 0mp380aa-1）') && !p380UpdText.includes('✅ 已更新（fact 0mp380aa）'),
+    p380UpdText.split('\n')[0]?.slice(0, 160) ?? '',
+  )
+}
+
 // ── S7 归属账坏了也不挡写入 ─────────────────────────────────
 db.db.exec('DROP TABLE mem_owner')
 const stillWrites = await eng.call(

@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P380 · 唯短前缀只在同层查，跨层仍撞歧义（2026-12-16）
+- 病：`vendor/meow-memory/lib/index.js` 的 `uniqueShortId(db, level, id)` 原来只查 `SELECT id FROM ${level} WHERE substr(id, 1, ?) = ?`，而同层只有一条时从 8 位就返回；但 `findByIdAll` 是跨 `LEVELS` 全表按前缀查的。fact 与 lesson 共享同 8 位前缀时，回执给的 8 位 id 在 `memory_read`/`memory_update` 里会命中两条并被拒，模型照着回执走就撞歧义。
+- 改法（[local-patch 2026-12-16 P380]）：`uniqueShortId` 改为从 `min` 起逐位延长，并对全部 `LEVELS` 统计 `substr(id, 1, ?) = ?` 的命中数，只有整库命中 ≤1 才返回该前缀。
+- 判据：`tools/probe-share.mjs` 在 P375 后、S7 前新增 P380（56→57）：写入同前缀 fact `0mp380aa-1…` 与 lesson `0mp380aa-2…`，调 `memory_update({id: fact, content: 'P380 更新后的正文。'})`，回执必须是 `✅ 已更新（fact 0mp380aa-1）`，不能是 `fact 0mp380aa`。修前 `.analysis/p380-share-red.log` 56 PASS / 1 FAIL（实得 `✅ 已更新（fact 0mp380aa）：content。`）；修后 `.analysis/p380-share-green.log` 57 PASS / 0 FAIL；相邻 `probe-merge` ALL PASS、`probe-arg-shape` 367 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL；重跑 `tools/make-vendor-manifest.mjs` 更新 `vendor/VENDOR.json`。
+- 读数：`node tools/check-all.mjs --only=probe-share --update-baselines` 收敛（`.analysis/p380-baseline.log`），`probe-share` 56→57；总 **209 支 / 8,915 条断言**（0.69.0 基线 8,239，+676）。备份、同步与提交在收尾时补记。
+
 ## P379 · 自动注入的过期提醒仍印 8 位 id（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `buildHitInjection` 在自动注入末尾拼过期提醒时，用 `String(r.memory_id).slice(0, 8)` 列 id；同 8 位前缀的多条过期条目会印成同一个可照抄 id，模型用 `memory_read` 去查就撞车。
 - 改法（[local-patch 2026-12-16 P379]）：从已注入的 `shown` 建 `shortOfShown`（`uniqueShortId(db, h.level, h.id)`），提醒清单按 memory_id 查唯短前缀，缺映射时才退回 8 位。

@@ -11004,8 +11004,12 @@ function uniqueShortId(db, level, id, min = 8) {
   if (full.length <= min) return full;
   for (let n = min; n < full.length; n++) {
     const p = full.slice(0, n);
-    const hits = db.p(`SELECT id FROM ${level} WHERE substr(id, 1, ?) = ?`).all(p.length, p);
-    if (hits.length <= 1) return p;
+    let hits = 0;
+    for (const lv of LEVELS) {
+      hits += db.p(`SELECT id FROM ${lv} WHERE substr(id, 1, ?) = ?`).all(p.length, p).length;
+      if (hits > 1) break;
+    }
+    if (hits <= 1) return p;
   }
   return full;
 }
