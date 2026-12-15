@@ -1,6 +1,13 @@
 # 内部日志（INTERNAL）
 
 
+## P326 · list 模式的项目过滤漏掉全局 / 无归属条目（2026-12-16）
+- 病：`lib/macro/list.js` 的 `projectMatches(row, wanted)` 把 `row.project` 按逗号拆词后只做精确比较；`project=alpha` 时 `project=全局` / `global` / 自定义全局标记以及 `NULL` 的条目全被排除。引擎 `filterSearchable` 走 `projectCovers(field, name)`，对 `field === null || isGlobalProject(field)` 返回 true；`lib/macro/graphfilter.js` 也把全局 / 空归属对任意项目放行。于是同一项目在普通检索里能看到的全局规则 / 事实，切到 `mode="list"` 按项目浏览时消失，文档与口径（`docs/INTERNAL.md` 0.51.4 段）也写明全局对所有项目可见。
+- 改法（[local-patch 2026-12-16 P326]）：`projectMatches` 在 `wanted.length === 0` 后先判 `row?.project === null` 与 `typeof raw === 'string' && Meow.isGlobalProject(raw)` 直接返回 true，再按原有的逗号拆词精确匹配。普通项目名、逗号多选、`project="*"` 与未给 project 的路径逐位不变；不改存储、检索排序或 schema。
+- 判据：`tools/probe-list.mjs` 51→58（新增 P326a–g：自定义 promptLang 标签「全齐」生效；`project=gamma` 保留 gamma 且不混入 beta；分别列出 `全局`、`global`、`全齐` 与 `NULL` 条目；`project="*"` 正对照仍列全六条）。修前 `.analysis/p326-list-red.log` 54 passed / 4 failed（P326c–f 红）；修后 `.analysis/p326-list-green.log` 58/58；相邻 `probe-arg-shape` 350 passed、`probe-fusion` ALL PASS、`probe-graphfilter` 10 PASS、`probe-stats-cli` 21/21、`probe-core` 113 PASS 全过。
+- 读数：`node tools/check-all.mjs --only=probe-list --update-baselines` 收敛基线，总 **209 支 / 8,751 条断言**（0.69.0 基线 8,239，+512）。备份、同步与提交在收尾时补记。
+
+
 ## P325 · 星图宿主只认字面「全局」，不认 global 与自定义全局标签（2026-12-15）
 - 病：`vendor/dsh-memory-nebula/lib/host/graph.js` 的 `projectRank`、`primaryByNode` 与跨工作区项目桥只判断 `name === '全局'`，`nebula.js` 的卡片项目列表与单一真源分组也写死 `!== '全局'`；`graph.js` 的默认口径不认 meow 的 `global` 别名，也没有入口接收 promptLang 自定义 `project.global` 标签。把标记设为「全齐」或直接用 `global` 时，全局项目会被当具体项目：压过复合项目里的真实项目、跨工作区生成项目桥，卡片与单一真源也按全局标签分组。
 - 改法（[local-patch 2026-12-15 P325]）：`graph.js` 新增 `defaultIsGlobalProject`（认「全局」/`global`）与可选判断器参数，`projectRank`、`splitProjects`、`clusterProjectLabel`、`buildGraphSteps` 全部透传；`buildGraphSteps` 顶部归一 `input.isGlobalProject` 并在项目桥、项目计数、主项目与簇标签使用。`nebula.js` 构造函数保存归一后的 `this.isGlobalProject`（异常回退默认），传给 `buildGraphAsync`，卡片项目过滤与 `truthSources` 分组同步改用。热载副本禁止跨包 import，所以由非热入口 `vendor/dsh-memory-nebula/lib/index.js` 从 `../../meow-memory/lib/index.js` 引入 `isGlobalProject`，注入 `LiveEngine`，`live.js` 再传给 `new mod.Nebula({ isGlobalProject })`。

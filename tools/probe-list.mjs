@@ -8,7 +8,7 @@
  *   ④ 空结果、越界 offset、非法参数都要说清原因，不能静默返回空；
  *   ⑤ `query` 与 list 互斥——想按词查就回到 local，不能把列表伪装成检索。
  */
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -289,6 +289,53 @@ const base = { workspace, dir, now: NOW }
   check('P12a 过期的条目标出「已过期（日期）」，不装成活着', text.includes('已过期（2020-01-01）'), text.split('\n').slice(0, 6).join(' / '))
   check('P12b 抬头说清这一页里有几条过期', text.includes('其中 1 条已过期'), text.split('\n')[0])
   check('P12c 没过期的那条没被误标', (text.match(/已过期（/g) ?? []).length === 1, String((text.match(/已过期（/g) ?? []).length))
+}
+
+// ── P326 全局项目条目对任意 project 过滤可见：list 与检索 / 星图同口径 ─────────
+{
+  const p326ws = join(sandboxHome, 'workspace-p326')
+  const p326id = (n) => `p326${String(n).padStart(4, '0')}${'a'.repeat(28)}`
+  const meowHome = join(sandboxHome, 'meow-home')
+  const labelsDir = join(meowHome, 'prompts', 'p326')
+  mkdirSync(labelsDir, { recursive: true })
+  const zhLabels = readFileSync(join(root, 'vendor', 'meow-memory', 'lib', 'prompts', 'zh', 'labels.md'), 'utf8')
+  const customLabels = zhLabels.replace(/^(\s*-?\s*project\.global:\s*).*$/m, '$1全齐')
+  if (customLabels === zhLabels) throw new Error('P326 夹具：zh labels 里没找到 project.global 行')
+  writeFileSync(join(labelsDir, 'labels.md'), customLabels)
+  Meow.setActiveHomeDir(meowHome)
+  Meow.setPromptLang('p326')
+  check('P326a 自定义语言包的全局标记已生效', Meow.globalProjectMarker() === '全齐' && Meow.isGlobalProject('全齐'), Meow.globalProjectMarker())
+
+  const p326db = Meow.getDb(p326ws, dir)
+  const p326row = (n, title, project) => ({
+    id: p326id(n),
+    level: 'fact',
+    title,
+    content: `${title} 的正文。`,
+    importance: 2,
+    ...(project === undefined ? {} : { project }),
+    keywords: ['p326'],
+    status: 'active',
+    created_at: at(5),
+    updated_at: at(5),
+  })
+  p326db.insert(p326row(1, 'P326 Gamma', 'gamma'))
+  p326db.insert(p326row(2, 'P326 全局中文', '全局'))
+  p326db.insert(p326row(3, 'P326 全局英文', 'global'))
+  p326db.insert(p326row(4, 'P326 自定义全局', '全齐'))
+  p326db.insert(p326row(5, 'P326 无项目', undefined))
+  p326db.insert(p326row(6, 'P326 Beta', 'beta'))
+
+  const gammaList = runList({ workspace: p326ws, dir, now: NOW, project: 'gamma', limit: 20 })
+  const shows = (text, n) => text.includes(short(p326id(n)))
+  check('P326b project=gamma 仍列出普通 gamma 条目且不混入 beta', shows(gammaList, 1) && !shows(gammaList, 6), gammaList.split('\n')[0])
+  check('P326c project=gamma 列出 project=全局 的条目', shows(gammaList, 2))
+  check('P326d project=gamma 列出 project=global 的条目', shows(gammaList, 3))
+  check('P326e project=gamma 列出 promptLang 自定义全局标记的条目', shows(gammaList, 4))
+  check('P326f project=gamma 列出 project=NULL 的全局条目', shows(gammaList, 5))
+  const allList = runList({ workspace: p326ws, dir, now: NOW, project: '*', limit: 20 })
+  check('P326g project=* 正对照仍列出全部六条', allList.includes('共 6 条') && [1, 2, 3, 4, 5, 6].every((n) => shows(allList, n)), allList.split('\n')[0])
+  p326db.close?.()
 }
 
 db.close?.()
