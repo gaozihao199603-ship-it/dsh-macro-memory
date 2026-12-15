@@ -12,7 +12,7 @@
 //
 // 不做的事：不连主人的真库（hits 全是桩）、不看 wall clock（日期是字面量）。
 import { root } from './_root.mjs'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -25,6 +25,7 @@ process.env.DSH_HOME = tmpHome
 process.on('exit', () => { try { rmSync(tmpHome, { recursive: true, force: true }) } catch {} })
 
 const sp = await import(pathToFileURL(join(root, 'lib', 'macro', 'supersede.js')).href)
+const sid = await import(pathToFileURL(join(root, 'lib', 'macro', 'shortid.js')).href)
 const rem = await import(pathToFileURL(join(root, 'lib', 'macro', 'defs', 'remember.js')).href)
 const meow = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
 const rev = await import(pathToFileURL(join(root, 'lib', 'macro', 'revisions.js')).href)
@@ -536,6 +537,66 @@ const searchesOf = (flow) => flow.calls.filter((c) => c.name === 'memory_search'
   )
   const noDup = sp.duplicateCandidatesOf({ hits: [{ id: 'meow:a:lesson:7', level: 'lesson', title: '别的教训', preview: '另一件完全不相干的事，讲的是进程退出码。' }], content: '目标：让这个插件成为单一融合入口' })
   check('S20 同主题但内容不同的两条不许并（宁可漏判，不可误杀）', noDup.length === 0, `误判 ${noDup.length} 条`)
+}
+
+// ── P356：自动取代建议里的短 id 必须能在库里唯一解析 ──
+{
+  const ws = mkdtempSync(join(tmpHome, 'p356-ws-'))
+  const dir = '.dsh-meow-p356'
+  mkdirSync(join(ws, dir), { recursive: true })
+  const db = meow.getDb(ws, dir)
+  const samePrefix1 = '0mp356aa-11111111111111111111111111'
+  const samePrefix2 = '0mp356aa-22222222222222222222222222'
+  const other = '0mp356bb-33333333333333333333333333'
+  const body = 'P356 唯一短 id 测试：同一句话写了两遍，前缀相同的两条必须都抄得出来。'
+  const ins = db.p('INSERT INTO fact (id, title, content, importance, keywords, status, hit_count, read_count, created_at, updated_at, project) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+  for (const id of [samePrefix1, samePrefix2, other]) {
+    ins.run(id, '', body, 2, '["p356"]', 'active', 0, 0, Date.now(), Date.now(), 'p3')
+  }
+  db.__mutRev = (db.__mutRev ?? 0) + 1
+  const idx = sid.shortIdsOf(db)
+  const unique1 = sid.shortenId(idx, samePrefix1)
+  const unique2 = sid.shortenId(idx, samePrefix2)
+  const uniqueOther = sid.shortenId(idx, other)
+  const shortOf = (id) => sid.shortenId(idx, id)
+  const hits = [
+    hit(samePrefix1, 'fact', body, 0.9, 0.8),
+    hit(samePrefix2, 'fact', body, 0.9, 0.8),
+  ]
+  const dups356 = sp.duplicateCandidatesOf({ hits, content: body, newId: NEW_ID, shortOf })
+  check(
+    'P356a 同一 8 位前缀的两条重复候选，候选里的 id8 必须各自唯一（不能再都印 0mp356aa）',
+    unique1 !== unique2 &&
+      unique1.length > 8 &&
+      dups356.length === 2 &&
+      dups356.map((c) => c.id8).sort().join(',') === [unique1, unique2].sort().join(','),
+    `id8=${dups356.map((c) => c.id8).join(',')} 应=${unique1},${unique2} 其它前缀长度=${uniqueOther.length}`,
+  )
+  const conflictHits = [
+    hit(samePrefix1, 'fact', '插件版本 0.4.0，判据全绿', 0.62, 0.42),
+    hit(samePrefix2, 'fact', '插件版本 0.4.0，判据全绿', 0.62, 0.42),
+  ]
+  const conflicts356 = sp.conflictCandidatesOf({
+    hits: conflictHits,
+    content: '插件版本 0.4.1，判据全绿',
+    newId: NEW_ID,
+    shortOf,
+  })
+  check(
+    'P356b 同一 8 位前缀的两条冲突候选也各自拿到唯一 id8（不只重复候选修了）',
+    conflicts356.length === 2 &&
+      conflicts356.map((c) => c.id8).sort().join(',') === [unique1, unique2].sort().join(','),
+    `id8=${conflicts356.map((c) => c.id8).sort().join(',')}`,
+  )
+  const flow = mkFlow({ hits })
+  const tool = rem.createRemember({ flow, config: { autoSupersede: 'suggest', consolidate: 'off' }, meowDir: () => dir })
+  const exec = { agent: { session: { header: { cwd: ws } } } }
+  const text = String(await tool.execute({ content: body, project: 'p3', keywords: ['p356', '唯一短id'], importance: 2 }, exec))
+  check(
+    'P356c 建议回执里可直接抄的两条短 id 各自唯一、没退回撞车的 8 位',
+    text.includes(unique1) && text.includes(unique2) && !text.includes(`'${samePrefix1.slice(0, 8)}'`),
+    `应=${unique1},${unique2} 回执=${text.slice(-320)}`,
+  )
 }
 
 console.log('')

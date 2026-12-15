@@ -1,6 +1,12 @@
 # 内部日志（INTERNAL）
 
 
+## P356 · 取代建议里的短 id 撞车，回执让用户无法处置（2026-12-16）
+- 病：`lib/macro/supersede.js` 的冲突/重复候选直接把 `memory_search` 返回的完整 id `slice(0, 8)` 当建议短 id，`supersedeSuggestNote` 又把它拼进 `supersedes: ['…']`。同一秒写入的条目 8 位前缀经常相同（全库曾撞 9 对）；两条候选会印成同一个短 id，用户照抄后 `markSuperseded` 的 `memory_read` 命中多条且排除新条目后仍不唯一，只能拒绝并要求完整 id。
+- 改法（[local-patch 2026-12-16 P356]）：`supersede.js` 新增 `rawId8` 与 `shortenerFor(exec, meowDir)`（按工作区与记忆目录读取 `Meow.getDb`，用 `shortIdsOf` + `shortenId` 算最短唯一前缀；无工作区或异常退回 raw 8 位）；`conflictCandidatesOf` / `duplicateCandidatesOf` 接收可选 `shortOf` 并统一用它算 `id8`，skip 同时认完整 id、唯一短 id 与旧 8 位前缀；`supersedeAdvice` 新增 `meowDir` 参数并接入，`lib/macro/defs/remember.js` 调用时传入自己的 `meowDir`。
+- 判据：`tools/probe-supersede.mjs` 新增 P356 块，临时库写三条 fact，其中两条 id 为 `0mp356aa-111…`/`0mp356aa-222…`（同 8 位前缀）、一条 `0mp356bb-333…`。P356a 重复候选的 `id8` 必须是 `0mp356aa-1`/`0mp356aa-2`；P356b 冲突候选同样唯一；P356c 经 `createRemember`（`autoSupersede:'suggest'`、真实临时库、`meowDir`）拿到的回执同时含两个唯一短 id 且不含带引号的旧 `'0mp356aa'`。修前 `.analysis/p356-supersede-red.log` 37 passed / 3 failed；修后 `.analysis/p356-supersede-green.log` 40 passed。相邻 `probe-arg-shape` 362 passed、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
+- 读数：`node tools/check-all.mjs --only=probe-supersede --update-baselines` 收敛，`probe-supersede` 37→40；总 **209 支 / 8,849 条断言**（0.69.0 基线 8,239，+610）。备份、同步与提交在收尾时补记。
+
 ## P355 · 增益账没按可见范围遮掉别人的 private 条目（2026-12-16）
 - 病：`lib/macro/defs/admin.js` 的 `inject` 在 `config.injectLeverage === true` 时调用 `readLeveragePanel({ workspace, dir: dirName, config })`，只把 `exec.visibility.hidden` 传给了 `readInjectPanel`，没传给增益账。`lib/macro/leverage.js` 读工作区共享的 `dream-debug.log.old` / `dream-debug.log`，其中的 `picks` 行带 id8、层名、字数，再按 `read_count` 把条次汇成 `最划算` / `白花` 榜单（id8 直接印在正文）；同工作区另一个 agent 运行 `memory_admin(action:"inject")` 时会看到 private 条目的 id8、层名与字数，专用注入账的遮罩因此被旁路。
 - 改法（[local-patch 2026-12-16 P355]）：`readLeveragePanel` 新增 `hidden = null`，在 `leverageRows` 之后用 `hiddenIn(hidden, id)` 无条件过滤条次（全 id、8 位短 id、短到长前缀都认，避免日志只存短 id 时漏遮）；被滤条次不进 `rounds`/条次/字数/读数分母，正文追加「另有 N 条次不在你的可见范围，已略去（不进分母）」，全部不可见时单独说明这一节不出数；`admin.inject` 调用补传 `hidden: exec?.visibility?.hidden ?? null`。`spend` 的既有过滤口径不动。
