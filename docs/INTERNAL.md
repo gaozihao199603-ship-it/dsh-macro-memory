@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P489 导出遇到期表读失败时静默丢掉到期日，且只读导出会新建表
+
+- P489 病：`lib/macro/expiry.js:401-429` 的 `readExpiries()` 调 `readyDb()`（`:315-319` 会 `CREATE TABLE IF NOT EXISTS memory_expiry`），且 catch 吞掉异常返回空/部分 Map；到期表坏、缺列或同名坏视图时导出成功但到期日静默消失，老库只读导出还会建出新表。
+- 改法：`readExpiries({ workspace, dir, ids, strict = false })` 改用 `Meow.getDb()`，先查 `sqlite_master` 判断 `memory_expiry` 是否存在，缺表直接返回空 Map 且不建表；存在则用 `db.p()` 分批读；catch 中 `strict: true` 抛 `到期表 memory_expiry 读不出来，导出暂停：…`，默认仍返回空 Map。`lib/macro/portability.js:1113` 导出调用传 `strict: true`。
+- 判据：`tools/probe-export.mjs` 新增 P489a/b/c；修前 `FAIL P489a ... threw:false`、`FAIL P489c ... hasTable:true`（FAIL 2/87，exit 1），修后 ALL PASS（P489a 报 `到期表 memory_expiry 读不出来，导出暂停：no such table: main.__p489_missing__`，P489c hasTable:false）；相关 `probe-expiry` ALL PASS、`probe-list` 63/0 全过；该支 85→88，全仓 211 支 / 9,284 条断言。
+- 备份：改前 `D:\备份\20261217-042414-p489-expiry-read\`（`expiry.js`、`portability.js`、`probe-export.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P488 导出时某层表读失败被静默当空
 
 - P488 病：`lib/macro/portability.js` 的 `collectEntries()` 在 `store.list(level, …)` 抛错时仍 `rows = []`，某层表存在但读不出来（同名坏视图/缺列等）时导出成功但整层条目静默消失。

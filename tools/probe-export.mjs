@@ -682,6 +682,46 @@ check(
   JSON.stringify({ entries: p488bOut?.entries, has: p488bOut?.text?.includes('P488b OLD DB') }),
 )
 
+// P489：到期表存在但读不出来时，导出不能静默丢掉到期日；非导出读路径仍降级；老库无到期表时不建表。
+const wsP489 = join(home, 'ws-p489')
+const storeP489 = Meow.getDb(wsP489, '.dsh-meow')
+const p489Id = storeP489.insert({ level: 'fact', content: 'P489 到期表读取故障', project: 'p489', importance: 2, keywords: ['P489', '到期', '导出'] }).id
+const exp489At = Date.now() + 30 * 86400000
+E.saveExpiry({ workspace: wsP489, dir: '.dsh-meow', id: p489Id, at: exp489At, hint: 'P489 截止', source: 'explicit' })
+storeP489.db.exec('DROP TABLE memory_expiry; CREATE VIEW memory_expiry AS SELECT * FROM __p489_missing__')
+let p489Threw = false
+let p489Err = ''
+try {
+  P.exportMemories({ workspace: wsP489, format: 'jsonl', selfId: 'bob' })
+} catch (err) {
+  p489Threw = true
+  p489Err = String(err?.message ?? err)
+}
+check(
+  'P489a 到期表存在但读不出来时，导出必须报错而不是静默丢掉到期日',
+  p489Threw && /到期|导出/.test(p489Err),
+  JSON.stringify({ threw: p489Threw, err: p489Err }),
+)
+const p489Grace = E.readExpiries({ workspace: wsP489, dir: '.dsh-meow', ids: [p489Id] })
+check(
+  'P489b 非导出读路径 readExpiries 遇坏到期表仍降级为空 Map',
+  p489Grace instanceof Map && p489Grace.size === 0,
+  JSON.stringify({ size: p489Grace?.size }),
+)
+const wsP489c = join(home, 'ws-p489c')
+const storeP489c = Meow.getDb(wsP489c, '.dsh-meow')
+storeP489c.insert({ level: 'fact', content: 'P489c 老库没有到期表', project: 'p489', importance: 2, keywords: ['P489', '老库', '只读'] })
+let p489cOut = null
+try {
+  p489cOut = P.exportMemories({ workspace: wsP489c, format: 'jsonl', selfId: 'bob' })
+} catch {}
+const p489cHasExpiry = Boolean(storeP489c.db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE name = 'memory_expiry'").get())
+check(
+  'P489c 老库没有到期表时导出仍成功，且只读导出不新建 memory_expiry 表',
+  p489cOut?.entries === 1 && !p489cHasExpiry,
+  JSON.stringify({ entries: p489cOut?.entries, hasTable: p489cHasExpiry }),
+)
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}

@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 导出遇到期表读失败时静默丢掉到期日，且只读导出会新建表（P489）
+> **一、病与改法。** `lib/macro/expiry.js` 的 `readExpiries()` 用 `readyDb()` 读到期表：一方面它会 `CREATE TABLE IF NOT EXISTS memory_expiry`，让导出这种只读动作在旧库里新建表；另一方面查询异常被 catch 吞掉，返回空或部分 Map，导出时到期日静默丢失。现在改为先查 `sqlite_master`，没有 `memory_expiry` 直接按空处理且不建表；查询失败时 `strict: true` 抛出「到期表 memory_expiry 读不出来，导出暂停：…」，导出调用传 `strict: true`，其余读路径继续降级为空 Map。
+> **二、判据与读数。** `tools/probe-export.mjs` 新增 P489a/b/c：把 `memory_expiry` 换成引用缺失表的坏视图，修前导出成功但 `threw:false`；老库无到期表时修前导出会新建表 `hasTable:true`。修后 `probe-export` 88 条全过（85→88），相关 `probe-expiry`、`probe-list`（63/0）全过；全仓 211 支 / 9,284 条断言。
+> **三、影响面与回滚。** 只改 `readExpiries()` 的读表方式与新增 `strict` 参数，以及 `exportMemories()` 传入 `strict: true`；到期表结构、保存/清除逻辑与其它调用点行为不变。改前备份 `D:\备份\20261217-042414-p489-expiry-read\`（`expiry.js`、`portability.js`、`probe-export.mjs`）。
+> **四、已知问题。** 到期表损坏时导出会直接失败，需要等库恢复或修表后重试；其余读路径仍按降级为空处理，不阻断主流程。
+
 > **发版后维护（2026-12-17，未发版）** · 导出时某层表读失败被静默当空（P488）
 > **一、病与改法。** `lib/macro/portability.js` 的 `collectEntries()` 对 `store.list(level)` 的异常用 `rows = []` 静默吞掉；某层表存在但读失败（坏视图/缺列/SQLite 错误）时，导出仍成功但整层记忆悄悄消失，回执条目数少一层。现在先查 `sqlite_master` 判断该层表是否存在：老库确实缺层表仍跳过，表存在但读取失败则抛「<层> 层读不出来，导出暂停：…」。
 > **二、判据与读数。** `tools/probe-export.mjs` 新增 P488a/b：真实 SQLite 把 `lesson` 表替换成引用缺失表的同名坏视图，修前导出成功、`threw:false`（FAIL 1/84），修后 `threw:true` 且报 `lesson 层读不出来`；另测缺层表老库仍能正常导出其余层。该支 83→85；相关 `probe-import-coerce`、`probe-import-links`、`probe-redact` 60/60 全过；全仓 211 支 / 9,281 条断言。
