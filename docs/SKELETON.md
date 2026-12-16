@@ -21,9 +21,9 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 312.9 KB |
-| `lib/core` | 18 | 178.3 KB |
+| `lib/core` | 18 | 178.5 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1240.8 KB |
+| `lib/macro` | 60 | 1240.7 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -43,14 +43,14 @@
 | `lib/core/config.js` | 8.2 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:133` `saveConfig:157` |
 | `lib/core/daemon.js` | 15.7 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:314` `daemonStatus:392` |
 | `lib/core/dbbroken.js` | 1.4 | `isDbBrokenError:11` `dbBrokenHelp:16` |
-| `lib/core/engine.js` | 32.3 | `DEFAULT_TOOL_WAIT_MS:38` `CORE_NAME:41` `makeExec:50` `createMacroEngine:115` |
+| `lib/core/engine.js` | 32.2 | `DEFAULT_TOOL_WAIT_MS:38` `CORE_NAME:41` `makeExec:50` `createMacroEngine:115` |
 | `lib/core/fence.js` | 8.3 | `FENCE_BEGIN:14` `FENCE_END:15` `FENCE_VERSION:16` `detectEol:38` `renderBlock:47` `locateAll:66` `locate:93` `spliceBlock:102` `stripBlock:161` `looksEmpty:172` |
 | `lib/core/foreign-private.js` | 4.1 | `foreignPrivateIds:67` `clearForeignPrivateCache:118` |
 | `lib/core/index.js` | 2.6 | — |
 | `lib/core/jsonl.js` | 2.0 | `appendLine:38` |
 | `lib/core/migrate.js` | 3.3 | `SCHEMA_VERSION:16` `readSchemaVersion:26` `stampSchema:40` `checkSchema:53` `schemaRefusalText:62` |
 | `lib/core/mini-host.js` | 10.3 | `createMiniHost:62` |
-| `lib/core/owner.js` | 18.1 | `SCOPES:17` `DEFAULT_SCOPE_BY_LEVEL:20` `defaultScopeOf:52` `normalizeScope:57` `createOwnerStore:66` `tagOwners:316` `labelOf:358` `buildVisibility:379` |
+| `lib/core/owner.js` | 18.3 | `SCOPES:17` `DEFAULT_SCOPE_BY_LEVEL:20` `defaultScopeOf:52` `normalizeScope:57` `createOwnerStore:66` `tagOwners:323` `labelOf:365` `buildVisibility:386` |
 | `lib/core/paths.js` | 5.0 | `APP_DIR_NAME:21` `defaultDataDir:33` `resolveDataDir:58` `dbDirOf:75` `detectHomeDir:96` `CONFIG_FILE:109` |
 | `lib/core/serve.js` | 21.9 | `startServe:126` `serveStats:533` |
 | `lib/core/trust.js` | 9.7 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:134` `listTrusted:144` `ensureTrust:187` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 910.1 |
+| `docs/CHANGELOG.md` | 910.7 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 322.8 |
+| `docs/EVAL-CLAIMS.md` | 323.4 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2497.5 |
+| `docs/INTERNAL.md` | 2499.5 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

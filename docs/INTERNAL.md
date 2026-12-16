@@ -1,3 +1,11 @@
+## P422 · scope 放宽后 visibility 留下旧值，非法参数还能写归属（2026-12-16）
+
+- 病：`lib/core/owner.js:129-160` 的 `record` 在已有条目只传 `scope` 时保留旧 `visibility`；`lib/macro/defs/remember.js:653-661` 的 `recordOwnerFor` 与 `lib/core/engine.js:236-248` 的 `recordOwnership` 又把不在工具 schema 的 `args.visibility` 传进去（`lib/macro/defs/argnotes.js:17-24` 明说 visibility 不是工具参数）。读侧 `hiddenFor` 与导出 `readHiddenIds` 只认 `scope`，于是先 private 再 `memory_update({scope:'workspace'})` 会留下 `scope=workspace, visibility=private`，导出/导入带着自相矛盾的归属；调用参数里硬塞 `visibility:'private'` 也能污染旁表。
+- 改法（[local-patch 2026-12-16 P422]）：`record` 的 `sc` 按 scope > visibility > 原值 > 默认计算，并始终 `vis = sc`，两列同步；`remember.js` 与 `engine.js` 的归属记录都不再传 `visibility`。`recordOwnerFor` / `record` 的 visibility 参数仍留给直接调用方，`importJsonl` 最终 UPDATE 仍按导出值还原。
+- 判据：`tools/probe-update-private.mjs` 新增 P422a–c——a 在 `memory_remember` 里塞 `visibility:'private'` 与 `scope:'workspace'`，断言两列都是 workspace；b 先写 private 再 `memory_update({scope:'workspace'})`，断言两列都 workspace 且回执说已改；c 公开收窄 private 正对照两列都 private。红证 `.analysis/p422-update-private-red.log` EXIT=1（2 FAILURES：P422a/b 均 `scope=workspace visibility=private`）；绿证 `.analysis/p422-update-private-green.log` EXIT=0（26 passed）。
+- 相邻：`probe-share` 69/0、`probe-export` PASS、`probe-scope-change` 24 passed、`probe-core` 113/0、`probe-update-guard` 16 条、`probe-private-arg` ALL PASS。
+- 读数：单支基线 `probe-update-private` 23→26（`.analysis/p422-baseline.log` 第 1 轮收敛），总 **209 支 / 9,078 条断言**（0.69.0 基线 8,239，+839）。
+
 ## P421 · snapshot apply 只挪 *.json 普通文件，空清单不建目录（2026-12-16）
 
 - 病：`lib/macro/reclaim.js:9-16` 自带三条约束——只碰 `<root>/*.json`，别的扩展名、子目录、符号链接一个都不动；`planSessionPrune` 却用跟随符号链接的 `statSync`，`applySessionPrune` 也只挡 `/`、`\`、`.`、`..`，不看后缀、不看文件类型，循环前先 `mkdirSync(archiveRoot)`。名字清单由调用方（`lib/macro/defs/admin.js` snapshot apply）传入；一旦清单里混入 `.txt`、名为 `.json` 的目录或 junction，就会被 rename 进归档。

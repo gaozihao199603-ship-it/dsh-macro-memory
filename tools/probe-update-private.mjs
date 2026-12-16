@@ -112,6 +112,30 @@ ok(patch416.includes('这次没改') && afterRev416 === beforeRev416, 'P416b 短
 const full416 = await tryCall416({ id: p416a, content: 'P416 甲：完整 id 的更新仍然正常，不会误伤同前缀的乙' }, A)
 ok(full416.includes('已更新') && rowContent(p416a).includes('完整 id 的更新仍然正常') && rowContent(p416b).includes('同前缀的另一条'), 'P416c 完整 id 更新照常成功，另一条不受影响', `回执=${full416.slice(0, 100)}`)
 
+// [local-patch 2026-12-16 P422] visibility 不是调用参数，也不是改了 scope 之后留下的旧值：
+// 旁表里 scope 与 visibility 必须一起走，否则导出/导入会带着自相矛盾的归属。
+const ownerRow422 = (id) => db.db.prepare('SELECT scope, visibility FROM mem_owner WHERE id = ?').get(id) ?? {}
+const p422a = idOf(await eng.call('memory_remember', {
+  content: 'P422 甲：调用参数里硬塞的 visibility 不该绕过 scope',
+  project: 'p422', importance: 2, keywords: ['p422'], scope: 'workspace', visibility: 'private',
+}, A))
+const row422a = ownerRow422(p422a)
+ok(row422a.scope === 'workspace' && row422a.visibility === 'workspace', 'P422a remember 带 visibility 参数时不按它写，旁表仍与 scope 一致', `scope=${row422a.scope || '(无)'} visibility=${row422a.visibility || '(无)'}`)
+const p422b = idOf(await eng.call('memory_remember', {
+  content: 'P422 乙：先写私密，再放宽给工作区',
+  project: 'p422', importance: 2, keywords: ['p422'], scope: 'private',
+}, A))
+const upd422b = text(await eng.call('memory_update', { id: p422b, scope: 'workspace' }, A))
+const row422b = ownerRow422(p422b)
+ok(row422b.scope === 'workspace' && row422b.visibility === 'workspace' && upd422b.includes('可见范围已改成 workspace'), 'P422b scope 放宽回 workspace 时 visibility 跟着改，不留下 private 旧值', `scope=${row422b.scope || '(无)'} visibility=${row422b.visibility || '(无)'} ${upd422b.slice(0, 80)}`)
+const p422c = idOf(await eng.call('memory_remember', {
+  content: 'P422 丙：公开条目收窄回私密',
+  project: 'p422', importance: 2, keywords: ['p422'], scope: 'workspace',
+}, A))
+text(await eng.call('memory_update', { id: p422c, scope: 'private' }, A))
+const row422c = ownerRow422(p422c)
+ok(row422c.scope === 'private' && row422c.visibility === 'private', 'P422c scope 收窄到 private 时两边一起收紧（正对照）', `scope=${row422c.scope || '(无)'} visibility=${row422c.visibility || '(无)'}`)
+
 let bad = 0
 for (const one of results) {
   if (one.ok) console.log(`PASS ${one.name}`)
