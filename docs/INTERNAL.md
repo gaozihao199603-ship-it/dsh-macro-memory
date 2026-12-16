@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P499 改指先删旧再排新导致失败丢欠账
+
+- P499 病：`lib/macro/links.js:666-679` 的 `retargetPending()` 对每条改指先 `dropPending()` 写盘、再 `queuePending()` 写盘；第二次写盘失败（磁盘错误/写队列失败）时旧欠账已删、新欠账未入队，且 `runFixDebt()` 仍按 `verdict.retarget` 列出改指条目。
+- 改法：新增 `retargetPendingEx()`，在同一把锁内一次读改写、一次 `writePending`，失败保留盘上旧队列并返回 done/failed；`retargetPending()` 保留计数包装；新增 `dropDeadPendingEx()` 区分实际摘除/失败；`runFixDebt()` 用 Ex 结果汇报实际条数，只列真正完成的改指/摘除并提示失败数。
+- 判据：`tools/probe-debt-fix.mjs` 新增 P499/P499b（monkeypatch `fs.renameSync` 注入第二次/唯一一次写盘 EIO）；修前 P499 丢旧账，修后 **37 PASS / 0 FAIL**；相关 `probe-link-pending`、`probe-relink-pass` 21/0、`probe-offline-queue` 16/0、`probe-arg-shape` 374/0；该支 35→37，全仓 211 支 / 9,305 条断言。
+- 备份：改前 `D:\备份\20261217-051949-p499-retarget-atomic\`（`links.js`、`link.js`、`probe-debt-fix.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P498 待补连线队列摘账锁忙被当成没有
 
 - P498 病：`lib/macro/links.js:266-277` 的 `dropPending()` 只回布尔，锁忙与「本来没有」都回 false；`lib/macro/defs/link.js:670-677` 的 unlink 分支 `if (!had) return r2.text` 不提示欠账仍在，下次读记忆会按旧欠账补回连线。

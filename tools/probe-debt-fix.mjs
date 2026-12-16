@@ -13,7 +13,8 @@
  * 而其中若干条的目标早被取代了，永远补不上。反过来，扫得太狠就成了删用户的连线。
  * 两个方向的错都要有判据，所以这里既有「该改的改了」也有「查不出来的一条都没动」。
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import fs, { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { root } from './_root.mjs'
@@ -59,8 +60,9 @@ ok(
     linksSrc.includes('export function dropDeadPending(drop)'),
 )
 ok(
-  'F0c 改指用的是 queuePending 的去重语义，不是裸写文件',
-  /export function retargetPending\(retarget, shortOf = null\) \{[\s\S]{0,900}queuePending\(from\.a, to, note, PENDING_REASONS\.deferred(?:, ws)?\)/.test(linksSrc),
+  'F0c 改指在同一把锁里一次写盘，用去重语义且不再先摘旧再单独排队',
+  typeof L.retargetPendingEx === 'function' &&
+    /export function retargetPendingEx\(retarget, shortOf = null\) \{[\s\S]{0,2800}withPendingLock\(\(\) => \{[\s\S]{0,1800}writePending\(list\)/.test(linksSrc),
 )
 
 // ── F1 规矩：四种归属都要分得出来 ────────────────────────────────────────────
@@ -202,8 +204,8 @@ ok(
   'F4e runFixDebt 用 readPending 读队列、用 planFixDebts 出计划、用两个落盘入口收尾',
   /function runFixDebt\(/.test(defSrc) &&
     (defSrc.match(/planFixDebts\(/) ?? []).length >= 1 &&
-    defSrc.includes('retargetPending(') &&
-    defSrc.includes('dropDeadPending('),
+    defSrc.includes('retargetPendingEx(') &&
+    defSrc.includes('dropDeadPendingEx('),
 )
 ok(
   'F4f 回显里四个数都点出来（改指 / 摘除 / 再等 / 没查成），不许只报总量',
@@ -262,6 +264,70 @@ ok(
     defSrc.includes('shortOf(to)') &&
     !defSrc.includes('from.a.slice(0, 8)') &&
     !defSrc.includes('e.a.slice(0, 8)'),
+)
+
+// ── P499：改指必须原子：写盘失败时旧欠账不能先被删掉 ──────────────────────────
+rmSync(L.pendingPath(), { force: true })
+L.queuePendingEx('MEM_P499A', 'MEM_OLDTARGET', '用户原话', '', 'ws499')
+const origRename499 = fs.renameSync
+let renameCount499 = 0
+fs.renameSync = function (from, to) {
+  if (String(to) === L.pendingPath()) {
+    renameCount499 += 1
+    if (renameCount499 === 2) {
+      const err = new Error('P499 注入第二次写盘失败')
+      err.code = 'EIO'
+      throw err
+    }
+  }
+  return origRename499.apply(this, arguments)
+}
+syncBuiltinESMExports()
+let ret499 = 0
+try {
+  ret499 = L.retargetPending([
+    { from: { a: 'MEM_P499A', b: 'MEM_OLDTARGET', note: '用户原话', ws: 'ws499' }, to: 'MEM_NEWTARGET' },
+  ])
+} finally {
+  fs.renameSync = origRename499
+  syncBuiltinESMExports()
+}
+const rows499 = L.readPending()
+ok(
+  'P499 改指只写一次盘：不会先删旧欠账再让第二次写盘失败把改指弄丢',
+  rows499.some((e) => e.a === 'MEM_P499A' && e.b === 'MEM_NEWTARGET')
+    && !rows499.some((e) => e.a === 'MEM_P499A' && e.b === 'MEM_OLDTARGET')
+    && ret499 === 1,
+  JSON.stringify({ ret499, renames: renameCount499, rows: rows499.map((e) => [e.a, e.b, e.ws]) }),
+)
+
+rmSync(L.pendingPath(), { force: true })
+L.queuePendingEx('MEM_P499B', 'MEM_OLDTARGET', '用户原话', '', 'ws499')
+fs.renameSync = function (from, to) {
+  if (String(to) === L.pendingPath()) {
+    const err = new Error('P499 注入唯一一次写盘失败')
+    err.code = 'EIO'
+    throw err
+  }
+  return origRename499.apply(this, arguments)
+}
+syncBuiltinESMExports()
+let ret499b = 99
+try {
+  ret499b = L.retargetPending([
+    { from: { a: 'MEM_P499B', b: 'MEM_OLDTARGET', note: '用户原话', ws: 'ws499' }, to: 'MEM_NEWTARGET' },
+  ])
+} finally {
+  fs.renameSync = origRename499
+  syncBuiltinESMExports()
+}
+const rows499b = L.readPending()
+ok(
+  'P499b 写盘失败时旧欠账原样留着，回执计数不假装改指成功',
+  ret499b === 0
+    && rows499b.some((e) => e.a === 'MEM_P499B' && e.b === 'MEM_OLDTARGET')
+    && !rows499b.some((e) => e.a === 'MEM_P499B' && e.b === 'MEM_NEWTARGET'),
+  JSON.stringify({ ret499b, rows: rows499b.map((e) => [e.a, e.b]) }),
 )
 
 process.env.DSH_HOME = ''

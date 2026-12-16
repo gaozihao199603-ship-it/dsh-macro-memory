@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 待补连线改指先删旧再排新，第二次写盘失败会丢欠账（P499）
+> **一、病与改法。** `lib/macro/links.js` 的 `retargetPending()` 对每条改指先 `dropPending()` 写一次盘，再 `queuePending()` 写一次盘；第二次写盘失败时旧端点已经从队列删掉、新端点没排上，用户的连线欠账就丢了，而且回执仍可能把未完成的改指列出来。现在新增 `retargetPendingEx()`，在同一把锁内一次读改写、一次 `writePending` 完成整批改指；写失败不改盘上旧队列，并返回实际完成/失败明细。`dropDeadPendingEx()` 返回实际摘除与失败项，`runFixDebt()` 只列真正完成的改指/摘除并提示失败条数。
+> **二、判据与读数。** `tools/probe-debt-fix.mjs` 新增 P499：临时队列放 `MEM_P499A→MEM_OLDTARGET`，拦截 `fs.renameSync` 让第二次写盘抛 EIO；修前第一次 drop 成功、第二次 queue 失败导致旧账消失且新账不在；修后只写一次盘，变成 `MEM_P499A→MEM_NEWTARGET`。P499b 让唯一一次写盘失败，断言旧欠账原样保留且 `retargetPending` 回 0。该支 **37 PASS / 0 FAIL**（35→37）；相关 `probe-link-pending`、`probe-relink-pass` 21/0、`probe-offline-queue` 16/0、`probe-arg-shape` 374/0 全过；全仓 211 支 / 9,305 条断言。
+> **三、影响面与回滚。** 只改改指落盘为原子单写、摘账明细和 fixDebt 回执；正常改指保留原话与改指标记、已有 `a→heir` 去重、队列上限与按 ws 归属的语义不变。改前备份 `D:\备份\20261217-051949-p499-retarget-atomic\`（`links.js`、`link.js`、`probe-debt-fix.mjs`）。
+> **四、已知问题。** 同批改指里某条遇到队列满时，该条保留旧账并计入失败，其余条目可成功；`dropDeadPending` 与 `retargetPending` 的布尔/计数旧接口保留给旧调用方。
+
 > **发版后维护（2026-12-17，未发版）** · 待补连线队列摘账只回布尔，锁忙被当成「本来就没有」（P498）
 > **一、病与改法。** `lib/macro/links.js` 的 `dropPending()` 只返回布尔值，队列锁忙、写盘失败与「队列里本来没有这一对」都回 false；`lib/macro/defs/link.js` 的 `memory_link(unlink)` 用 `if (!had) return r2.text` 静默放行，用户看不到欠账没撤掉，下次读记忆还会自动补回连线。现在新增 `dropPendingEx()`，区分 `{ok:true,code:'absent'}`、`{ok:true,code:'dropped'}`、`{ok:false,code:'busy'|'write-failed'|'invalid'}`；unlink 在未撤掉时明确警告稍后重试，`dropPending()` 保留原布尔接口给旧调用方。
 > **二、判据与读数。** `tools/probe-link-pending.mjs` 新增 P498：先排一对，再持 `pending-links.jsonl.lock` 调 `memory_link(unlink)`；修前回执只说「没有找到这条手工连线」、队列仍留 1 条；修后回执含「待补队列」「没撤」，并保留欠账待重试。该支 28→29 全过；相关 `probe-debt-fix` 35/0、`probe-relink-pass` 21/0、`probe-offline-queue` 16/0、`probe-p3-sec` 22/0 全过；全仓 211 支 / 9,303 条断言。
