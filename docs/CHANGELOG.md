@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 待补连线队列的陈旧锁接管后，旧持有者会误删新持有者的锁（P491）
+> **一、病与改法。** `lib/macro/links.js` 的 `withPendingLock()` 用 `wx` 锁文件串行读改写，但锁文件没有 owner token。慢持有者超过 10 秒后被别的进程当陈旧锁 `unlinkSync` 接管，旧持有者结束时 `finally` 又无条件 `unlinkSync(lock)`，把新持有者的锁删掉，第三个写者于是同时进入，可能互相用旧快照覆盖队列。现在取得锁时把 `pid:时间:随机` token 写进锁文件，释放前只读锁内容，等于自己的 token 才删除。
+> **二、判据与读数。** `tools/probe-link-pending.mjs` 新增 P491：monkeypatch `fs.writeFileSync` 在队列写临时文件时把当前锁改陈旧、递归让另一路接管，再模拟 C 建一把新锁；修前旧持有者退出后新锁消失（`kept491:false`，FAIL 1），修后新锁保留且探针 27 条全过（26→27）。相关 `probe-offline-queue` 14、`probe-relink-pass` 21、`probe-fixdebt-real-flow` 14、`probe-audit-hidden` 10、`probe-link-visibility` 10 全过；全仓 211 支 / 9,288 条断言。
+> **三、影响面与回滚。** 只改待补连线队列锁的获得与释放；队列格式、过期/上限、工作区归属与补连流程不变。改前备份 `D:\备份\20261217-043413-p491-links-lock\`（`links.js`、`probe-link-pending.mjs`）。
+> **四、已知问题。** 取锁等待超过 2 秒仍按既有约定无锁继续（宁可偶发丢一条，不阻塞记忆主功能）；本次只消除旧持有者误删新锁这一条放大竞态的路径。
+
 > **发版后维护（2026-12-17，未发版）** · private 改公开时历史清理失败仍会放行，旧草稿可能随历史泄露（P490）
 > **一、病与改法。** `lib/macro/revisions.js` 的 `dropPrivateEraHistory()` 把删除 `memory_revisions` / `memory_validity` 的异常静默吞掉；`lib/macro/defs/update.js` 的 `commitScope()` 先写新可见范围，再调清理，清理失败时仍回报「可见范围已改成 workspace」。现在删除放进同一事务并返回 `{ok, error}`；清理失败时 `commitScope()` 把归属回退为 private 并保留原 `private_since`，回执明说范围没有落盘；`lib/core/owner.js` 的 `record()` 新增可选 `privateSince`，让回退不把 private 起点重置。
 > **二、判据与读数。** `tools/probe-scope-change.mjs` 新增 P490a/b/c：用 `BEFORE DELETE ON memory_revisions` 触发器阻断私密旧稿清理，修前 A 回执仍称「已改成 workspace」、scope 变成 workspace、B 的 `memory_read history:true` 能读到旧稿；修后 P490a 回执含「没清掉」且范围保持 private，P490b B 看不到旧稿，P490c 撤掉触发器后重试成功清掉旧稿。该支 35→38，全部通过；相关 `probe-read-history`、`probe-restore-live`、`probe-revision-rotate`、`probe-revision-warn`、`probe-update-private`、`probe-private`、`probe-asof-scope`、`probe-consolidate-scope` 均全过；全仓 211 支 / 9,287 条断言。

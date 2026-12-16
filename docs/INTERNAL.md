@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P491 待补连线锁被接管后旧持有者误删新锁
+
+- P491 病：`lib/macro/links.js:180-207` 的 `withPendingLock()` 锁文件无 owner token；慢持有者超过 `PENDING_LOCK_STALE_MS=10000` 被接管后，旧持有者 finally 无条件 `unlinkSync(lock)` 会删掉后来者的新锁，使第三个写者并发进入读改写队列。
+- 改法：取锁时把 `pid:时间:随机` token 写入锁文件；finally 中先 `readFileSync(lock)`，内容等于自己的 token 才 `unlinkSync`；锁获取/等待超时口径不变。
+- 判据：`tools/probe-link-pending.mjs` 新增 P491，用 monkeypatch `fs.writeFileSync` 在写队列 tmp 时把锁改陈旧并递归触发接管，再放一把 `C-owner-token` 锁；修前 `kept491:false`（FAIL 1），修后探针 27 条全过（26→27）；相关 `probe-offline-queue` 14、`probe-relink-pass` 21、`probe-fixdebt-real-flow` 14、`probe-audit-hidden` 10、`probe-link-visibility` 10 全过；全仓 211 支 / 9,288 条断言。
+- 备份：改前 `D:\备份\20261217-043413-p491-links-lock\`（`links.js`、`probe-link-pending.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P490 private 改公开时历史清理失败仍放行
 
 - P490 病：`lib/macro/revisions.js:106-127` 的 `dropPrivateEraHistory()` 把 `memory_revisions` / `memory_validity` 删除异常静默吞掉；`lib/macro/defs/update.js:288-309` 的 `commitScope()` 先写新范围再清旧稿，清理失败仍回「可见范围已改成 workspace」，导致 B 可在历史里读到 private 旧稿。

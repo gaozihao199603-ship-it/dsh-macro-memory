@@ -1,4 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import fs from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -171,6 +173,46 @@ ok(
 ok(
   links.belongsToWorkspace({ a: 'p479-x', b: 'p479-y', ws: 'E:\\P479\\ws' }, 'e:/p479/other/../ws/') === true,
   'P479c 归属判断认同一工作区的不同路径写法',
+)
+
+// P491：陈旧锁可被接管，但旧持有者结束时只许释放自己的锁，不能把后来者的锁删掉。
+const lock491 = `${links.pendingPath()}.lock`
+const realWrite491 = fs.writeFileSync
+let fired491 = false
+let inner491 = null
+let cReady491 = false
+try { rmSync(lock491, { force: true }) } catch {}
+const hook491 = function (file, data, opts) {
+  if (!fired491 && typeof file === 'string' && file.includes(`pending-links.jsonl.${process.pid}.`) && file.endsWith('.tmp')) {
+    fired491 = true
+    try {
+      const old = new Date(Date.now() - 60000)
+      utimesSync(lock491, old, old)
+      inner491 = links.queuePendingEx('p491-b-a', 'p491-b-b', '', '', '')
+      realWrite491.call(fs, lock491, 'C-owner-token', { flag: 'wx' })
+      cReady491 = existsSync(lock491) && readFileSync(lock491, 'utf8') === 'C-owner-token'
+    } catch (err) {
+      inner491 = { ok: false, error: String(err?.message ?? err) }
+    }
+  }
+  return realWrite491.apply(this, arguments)
+}
+fs.writeFileSync = hook491
+syncBuiltinESMExports()
+let outer491 = null
+let kept491 = false
+try {
+  outer491 = links.queuePendingEx('p491-a-a', 'p491-a-b', '', '', '')
+  kept491 = existsSync(lock491) && readFileSync(lock491, 'utf8') === 'C-owner-token'
+} finally {
+  fs.writeFileSync = realWrite491
+  syncBuiltinESMExports()
+  try { rmSync(lock491, { force: true }) } catch {}
+}
+ok(
+  fired491 && inner491?.ok === true && outer491?.ok === true && cReady491 && kept491,
+  'P491 旧持有者结束不能删掉新持有者的待补队列锁',
+  JSON.stringify({ fired491, inner491, outer491, cReady491, kept491 }),
 )
 eng2.close()
 eng.close()
