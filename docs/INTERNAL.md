@@ -1,3 +1,11 @@
+## P439 · 写入连线不再把已归档的完整 id 目标排进补连队列（2026-12-16）
+
+- P439 病：`lib/macro/linkflow.js` 的 `resolveIdDetail` 对长度 ≥36 的完整 id 在非 fresh 模式下直接回 `ok`，跳过状态检查；而 `applyLinks` 的当场连线分支（`resolveIdDetail(target.id, exec)`）与溢出/超时 `queueDeferred` 分支都没传 `fresh`。已归档的完整 id 目标因此被当成可用节点，调用 `nebula_link` 失败后以「星图还没建到它」排进补连队列，欠账永远连不上，回执也误导。
+- 改法：`applyLinks` 当场循环与 `queueDeferred` 的目标解析都改为 `{ fresh: true }`，与非 ready 写路径、手动 `memory_link` 的现有 fresh 口径一致；`resolveIdDetail` 的缓存/降级行为未改，`flushPending` 的批量缓存路径保持原样。
+- 判据：`tools/probe-fusion.mjs` 新增 P439a/P439b（完整 id 已归档目标在当场与溢出分支都不进队列，且回执说找不到、不说「星图还没建到」或「已排队」），共 4 条；同时修正 P4 的 `memory_read` 桩使其回显请求 id。红证 `.analysis/p439-red.log` 4 FAIL（P439a/b 队列均 1 条、文案为「星图还没建到它」），绿证 `.analysis/p439-green2.log` ALL PASS；相邻 `probe-arg-shape` 374/374、`probe-nebula` 160/160、`probe-fixdebt-real-flow` 14/14、`probe-debt-fix` 35/35、`probe-breadcrumb` 93/93。
+- 读数：单支基线 `.analysis/p439-baseline.log` 第 1 轮收敛，`probe-fusion` 857→861，全仓 **209 支 / 9,128 条断言**（0.71.0）。
+- 备份与校验：四树备份 `D:\备份\20261216-152002-sync-before-p439`（12 文件×4 树=48 份：repo-HEAD、repo-worktree、installed-vendor、installed-inst）；还原时用 repo-worktree 覆盖回仓库原路径、两棵实装树用对应 installed 备份覆盖，再跑 `node tools/skeleton.mjs`、`node tools/sync-trees.mjs --apply` 两轮并重跑 `verify` / `doctor`。校验：`node verify.mjs` ALL PASS（MT068 文档 9,128 / 实测 9,128，其它 7,089 + 本支 2,038 +1）；`skeleton.mjs --check` 同步；`sync-trees --apply` 两轮后三树 1,217 文件同名同大小、内容/时间差异 0（真机树多 11、装机树多 9）；`doctor.mjs` ALL PASS；`git diff --check` 无输出。
+
 ## P438 · 星图扩散的可见命中不再带出 private 来源（2026-12-16）
 
 - P438 病：`vendor/dsh-memory-nebula/lib/host/recall.js` 对扩散命中生成 `why` 时写入前一跳节点的 label/标题与 8 位 id（`经由「…」(id8)的…扩散而来`），`chain` 也带 `fromId/fromLabel`；`privacy.js` 的 `filterRecallResult` 只过滤命中的 `id`、`seeds` 与同题 `also`，没有处理可见命中的来源字段。别人 private 节点作为前一跳时，只要当前命中可见，就会在 `nebula_recall` 的「为什么」行及结构化 hit 里泄漏其标题与短 id。

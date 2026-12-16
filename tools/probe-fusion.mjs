@@ -2250,8 +2250,8 @@ try {
     // P4 写路径：刚写完就顺手连线、星图还没建到 → 必须排队，不能只回一句「找不到」
     {
       const bridge = {
-        async call(name) {
-          if (name === 'memory_read') return { entry: { name }, value: { found: true, id: 'f'.repeat(36) } }
+        async call(name, args) {
+          if (name === 'memory_read') return { entry: { name }, value: { found: true, id: String(args.id) } }
           if (name === 'nebula_inspect') return { entry: { name }, text: '# 某条记忆\n层级 fact · 连接 3' }
           return { entry: { name }, text: NOT_FOUND }
         },
@@ -2457,10 +2457,13 @@ try {
                 return { entry: { name }, value: { ambiguous: true, note: 'p418 撞了两条', candidates: 'p418aaaa / p418bbbb' } }
               }
               if (id === 'p418dead') return { entry: { name }, value: { found: false } }
+              if (id === FULL('z')) return { entry: { name }, value: { found: true, id, status: 'archived' } }
               return { entry: { name }, value: { found: true, id } }
             }
             if (name === 'nebula_inspect') return { entry: { name }, text: '# 某条记忆\n层级 fact · 连接 0' }
-            if (name === 'nebula_link') return { entry: { name }, text: '已固化连线：a ↔ b' }
+            if (name === 'nebula_link') {
+              return { entry: { name }, text: String(args.b) === FULL('z') ? '找不到这两条记忆：a / b' : '已固化连线：a ↔ b' }
+            }
             return { entry: { name }, text: '' }
           },
           async tryCall(name, args) {
@@ -2533,6 +2536,43 @@ try {
           JSON.stringify(links.readPending().map((e) => e.b)),
         )
         check('P418d 没轮到时坏目标也说找不到', said.includes(linkflow.LINK_MISSING_LINE), said.split('\n').slice(-2).join(' / ').slice(0, 100))
+
+        // P439: 完整 id 已归档时，当场/溢出分支都不能把它当「星图还没建到」排进补连队列
+        resetQueue()
+        said = await flowOf({ linksPerWrite: 12 }).applyLinks(
+          FULL('a'),
+          [{ id: FULL('z'), note: 'archived' }],
+          {},
+          '测试',
+        )
+        check(
+          'P439a 当场目标已归档（完整 id）时不进队列',
+          links.readPending().length === 0,
+          `${links.readPending().length} 条`,
+        )
+        check(
+          'P439a 当场目标已归档（完整 id）时如实说找不到',
+          said.includes(linkflow.LINK_MISSING_LINE) && !said.includes('已排队') && !said.includes('星图还没建到它'),
+          said.split('\n').slice(-2).join(' / ').slice(0, 120),
+        )
+
+        resetQueue()
+        said = await flowOf({ linksPerWrite: 1 }).applyLinks(
+          FULL('a'),
+          [{ id: FULL('b'), note: 'ok' }, { id: FULL('z'), note: 'archived' }],
+          {},
+          '测试',
+        )
+        check(
+          'P439b 溢出目标已归档（完整 id）时不进队列',
+          links.readPending().length === 0,
+          `${links.readPending().length} 条`,
+        )
+        check(
+          'P439b 溢出目标已归档（完整 id）时如实说找不到',
+          said.includes(linkflow.LINK_MISSING_LINE) && !said.includes('已排队'),
+          said.split('\n').slice(-2).join(' / ').slice(0, 120),
+        )
       }
     }
   }
