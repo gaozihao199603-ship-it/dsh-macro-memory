@@ -9,6 +9,9 @@
 > **三、影响面与回滚。** 改动集中在 `lib/core/`、`lib/macro/`、`vendor/meow-memory/lib/index.js`、`vendor/dsh-memory-nebula/lib/`、`bin/macro-memory.mjs`、`tools/` 与文档；不动 SQLite 表结构，不改召回打分公式。逐条备份保存在 `D:\备份\<时间戳>-sync-before-p<N>`，单条回滚按报告同名路径覆盖，整体回滚可用 `git revert` 对应提交。
 > **四、已知问题。** 无。
 
+> **发版后维护（2026-12-16，未发版）** · 导入跳过或丢弃的条目不再把星图连线带进来（P441）
+> `lib/macro/portability.js` 的 `importJsonl` 在提交后把解析出的全部 `entries` 交给 `restoreLinks`，而不是只交真正写入的条目；已有条目以 `overwrite:false` 跳过时，或同一文件里重复 id 的后一行被丢弃时，它们的 `links` 仍会写进星图，造成「没导入却改了图」；`byId` 还会取重复行最后一行的层级，把边挂到错误节点层上。现在导入循环在补齐 `row.id` 后把真正写入的条目收集到 `writtenEntries`，提交后只恢复这些条目的连线；`replaceNodes` 仍只记录被覆盖的旧条目，`levelsById` 仍包含库内已有条目，供新条目连向已有对端。`probe-import-links` 新增 P441a（已有条目跳过时 links 不进图）、P441b（同文件重复行被丢弃时不带边）、P441c（新条目连向已有条目仍成功），19→22；红证 `.analysis/p441-red.log` 2 FAIL（P441a `{"skipped":1,"links":1}`、P441b `{"inserted":1,"skipped":1,"links":1}`），绿证 `.analysis/p441-green.log` 22/22 ALL PASS；相邻 `probe-export`、`probe-import-coerce` 全 PASS。全仓 **209 支 / 9,137 条断言**（0.71.0）；未发版。
+
 > **发版后维护（2026-12-16，未发版）** · 未信任工作区的提示改为强制首条回复告知用户（P440）
 > 未信任工作区时，`vendor/meow-memory/lib/index.js` 只在首轮通过 `external-memory-notice` 插入一条模型可见提示，前端不显示为普通消息。旧三语文案结尾写「本提示只出现一次，无需回复」，模型收到后保持沉默，用户只看到「无需记忆/无需反思」，不知道要输入 `/meow-trust`。现在 `vendor/meow-memory/lib/prompts/{zh,en,pt-br}/external-memory-notice.md` 都改为【必须先告诉用户】：模型收到后的第一条回复必须用一句自然的话说明当前工作区自带未信任的外部记忆库（.dsh-meow/）、记忆已暂停；若这是用户自己的项目，在输入框发送 `/meow-trust` 即可恢复（无需重启），若不认识则保持停用；不要静默，也不要只回复「无需记忆/无需反思」。`probe-trust` 新增 T9/T9b、T10/T10b、T11/T11b 六条（三语正向要求 + 不再写无需回复），13→19；全仓 **209 支 / 9,134 条断言**（0.71.0）；未发版。同时把这条隐藏规则写到明面文档：README.md / README.en.md 新增「新工作区记忆暂停？发 `/meow-trust` 恢复」小节（触发条件、现象、`/meow-trust` 或 CLI trust 恢复、无需重启、数据不删除），并补 OPERATIONS 3.1、SECURITY 2、GLOSSARY 信任门、ONBOARDING 第 5 条与 docs/README 导航；校正旧文档里「未信任只影响写 / 只能读 / 撤销后读仍可用」的错误口径（DSH 未信任会暂停注入、检索、整理、读写与全部 `memory_*` 工具，CLI/MCP 引擎同样拒绝读写）。
 > **发版后维护（2026-12-16，未发版）** · 写入连线不再把已归档的完整 id 目标排进补连队列（P439）

@@ -87,6 +87,22 @@ ok(p413Link('p413cccc-0003', 'p413dddd-0004'), 'P413c 无关条目的星图连�
 const r413b = p413Overwrite([{ level: 'fact', id: 'p413bbbb-0002', content: 'P413 夹具乙：覆盖后的新正文，改连丙', links: ['p413cccc-0003'], keywords: k413, importance: 2 }])
 ok(!p413Link('p413aaaa-0001', 'p413bbbb-0002') && p413Link('p413bbbb-0002', 'p413cccc-0003') && p413Link('p413cccc-0003', 'p413dddd-0004') && r413b.links === 1, 'P413d 覆盖后按新文件重建连线，旧边不残留、新边写入、无关边保留', JSON.stringify({ links: r413b.links, removed: r413b.linkRemoved, rows: edgeRows().slice(-5) }))
 
+// P441 被跳过/丢弃的条目不该动星图连线
+const p441Import = (objs, opts = {}) => {
+  const text = objs.map(line).join('\n') + '\n'
+  const dry = P.importJsonl({ workspace: ws, text, dryRun: true })
+  return P.importJsonl({ workspace: ws, text, dryRun: false, apply: dry.stamp, ...opts })
+}
+const r441a = p441Import([{ level: 'fact', id: 'p121aaaa-0001', content: 'P441a 跳过已有条目，但带了连线', links: ['p121cccc-0003'], keywords: k413, importance: 2 }])
+ok(r441a.status === 'imported' && r441a.skipped === 1 && r441a.inserted === 0 && r441a.links === 0 && !p413Link('p121aaaa-0001', 'p121cccc-0003'), 'P441a 跳过已有条目时不写它的连线', JSON.stringify({ skipped: r441a.skipped, links: r441a.links }))
+const r441b = p441Import([
+  { level: 'fact', id: 'p441bbbb-0001', content: 'P441b 首行保留，不带连线', keywords: k413, importance: 2 },
+  { level: 'lesson', id: 'p441bbbb-0001', content: 'P441b 文件内重复行，带连线', links: ['p121cccc-0003'], keywords: k413, importance: 2 },
+])
+ok(r441b.status === 'imported' && r441b.inserted === 1 && r441b.skipped === 1 && r441b.links === 0 && !edgeRows().some((e) => e.a.includes('p441bbbb-0001') || e.b.includes('p441bbbb-0001')), 'P441b 文件内重复 id 的后来行被丢弃，它的连线也不写', JSON.stringify({ inserted: r441b.inserted, skipped: r441b.skipped, links: r441b.links }))
+const r441c = p441Import([{ level: 'fact', id: 'p441cccc-0001', content: 'P441c 新写入条目连向库内已有条目', links: ['p121cccc-0003'], keywords: k413, importance: 2 }])
+ok(r441c.status === 'imported' && r441c.links === 1 && p413Link('p441cccc-0001', 'p121cccc-0003'), 'P441c 新写入条目的连线仍然写进星图', JSON.stringify({ links: r441c.links }))
+
 // J6 sidecar 坏了：导入照旧成功，但要说清连线没写进去
 const boom = mkdtempSync(join(tmpdir(), 'probe-links-bad-'))
 writeFileSync(join(boom, 'memory-nebula-placeholder'), '', 'utf8')

@@ -1,3 +1,11 @@
+## P441 · 导入跳过或丢弃的条目不再写星图连线（2026-12-16）
+
+- P441 病：`lib/macro/portability.js` 的 `importJsonl` 在提交后把解析出的全部 `parsed.entries` 传给 `restoreLinks`，而非只传真正写入的条目；已有条目在 `overwrite:false` 时跳过、或同一 JSONL 里重复 id 的后一行被丢弃时，它们的 `links` 仍会写进星图；`byId` 取重复行最后一行，还可能按错误层级挂边。
+- 改法：导入循环在补好 `e.id` 后收集 `writtenEntries.push(e)`；提交后改为 `restoreLinks(writtenEntries, { workspace, levelsById, replace: replaceNodes })`。`replaceNodes` 仍只记录被覆盖的旧条目；`levelsById` 仍含库内已有条目，新条目继续可连向已有对端。
+- 判据：`tools/probe-import-links.mjs` 新增 P441a（已有条目跳过、带 links，要求 `skipped=1, inserted=0, links=0` 且无边）、P441b（同文件重复 id 丢弃后一行、要求 `inserted=1, skipped=1, links=0` 且无边）、P441c（新条目连向已有条目的阳性对照，`links=1` 且边存在），19→22；红证 `.analysis/p441-red.log` 2 FAIL（P441a `links=1`、P441b `links=1`，P441c PASS），绿证 `.analysis/p441-green.log` 22/22 ALL PASS；相邻 `probe-export`、`probe-import-coerce` ALL PASS。
+- 读数：单支基线 `.analysis/p441-baseline.log` 第 1 轮收敛，`probe-import-links` 19→22，全仓 **209 支 / 9,137 条断言**（0.71.0）。
+- 备份与校验：四树备份 `D:\备份\20261216-154455-sync-before-p441`（12 文件×4 树=48 份：repo-HEAD、repo-worktree、installed-vendor、installed-inst）；还原时用 repo-worktree 覆盖回仓库原路径、两棵实装树用对应 installed 备份覆盖，再跑 `node tools/skeleton.mjs`、`node tools/sync-trees.mjs --apply` 两轮并重跑 `verify` / `doctor`。校验：`node verify.mjs` ALL PASS（MT068 文档 9,137 / 实测 9,137，其它 7,098 + 本支 2,038 +1）；`skeleton.mjs --check` 同步；`sync-trees --apply` 两轮后三树 1,217 文件同名同大小、内容/时间差异 0（真机树多 11、装机树多 9）；`doctor.mjs` ALL PASS；`git diff --check` 无输出。
+
 ## P440 · 未信任工作区的提示必须让用户看见 /meow-trust（2026-12-16）
 
 - P440 病：未信任工作区时，`vendor/meow-memory/lib/index.js:17329-17356` 的 `preStepInject` 只在首轮插入一条 `external-memory-notice`（`form:"notice"`，模型可见、UI 不渲染为普通消息），文案结尾「本提示只出现一次，无需回复」；模型收到后保持沉默，用户只看到「无需记忆/无需反思」，不知道需要输入 `/meow-trust` 才能读写记忆库。
