@@ -2045,9 +2045,19 @@ function processFile(home, file, log) {
   const frames = [headerFrame];
   if (bodyText.length > 0) frames.push(compressFrame(Buffer.from(bodyText, "utf8")));
   const outBuf = Buffer.concat(frames);
-  const tmpOut = file + ".migrated.tmp.zst";
-  writeFileSync3(tmpOut, outBuf);
-  renameSync4(tmpOut, file);
+  // [local-patch 2026-12-17 P492] 并发迁移同一会话时不能共用固定临时文件。
+  const tmpOut = `${file}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}.migrated.tmp.zst`;
+  let moved = false;
+  try {
+    writeFileSync3(tmpOut, outBuf);
+    renameSync4(tmpOut, file);
+    moved = true;
+  } catch (err) {
+    if (!moved) {
+      try { unlinkSync(tmpOut); } catch {}
+    }
+    throw err;
+  }
   log(`migrated ${changed} line(s) in ${file}`);
   return { migrated: changed };
 }

@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P492 meow 旧会话迁移并发共用固定 .migrated.tmp.zst
+
+- P492 病：`vendor/meow-memory/lib/index.js:2016-2052` 的 `processFile()` 写固定 `const tmpOut = file + ".migrated.tmp.zst"`，写后 rename；两个并发迁移（`ensureV0SessionsMigrated()` 在 apply 后异步跑）会互踩临时文件，后者改名/覆盖使前者 `renameSync` 抛 `ENOENT`，该文件迁移失败并让状态不落。
+- 改法：`tmpOut` 改为 `` `${file}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}.migrated.tmp.zst` ``；rename 失败 catch 中只 unlink 自己的临时文件后重抛。
+- 判据：`tools/probe-fusion.mjs` 末尾 P492 块，A/B 两个子进程同时 `apply` 临时 `DSH_HOME` 下的旧格式 zstd 会话；A 挂在 rename 前等 B 完成。修前 P492a FAIL（A `errors=1` / failed），P492b 修正夹具断言后 pass；修后 `node tools/probe-fusion.mjs` ALL PASS（863 条，861→863），无 `.migrated.tmp.zst` 残留。相关 `probe-host`、`probe-trust` 21、`probe-dense` 55、`probe-snapshot` 64 全过；全仓 211 支 / 9,290 条断言。
+- 备份：改前 `D:\备份\20261217-044100-p492-migrate-tmp\`（`vendor/meow-memory/lib/index.js`、`tools/probe-fusion.mjs`）；`vendor/VENDOR.json` 已重记。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P491 待补连线锁被接管后旧持有者误删新锁
 
 - P491 病：`lib/macro/links.js:180-207` 的 `withPendingLock()` 锁文件无 owner token；慢持有者超过 `PENDING_LOCK_STALE_MS=10000` 被接管后，旧持有者 finally 无条件 `unlinkSync(lock)` 会删掉后来者的新锁，使第三个写者并发进入读改写队列。

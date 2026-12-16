@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · meow 旧会话迁移并发共用固定 .migrated.tmp.zst（P492）
+> **一、病与改法。** `vendor/meow-memory/lib/index.js` 的 `processFile()` 迁移旧会话文件时把临时文件固定写为 `${file}.migrated.tmp.zst`；两个进程同时 `migrate-v0` 会共用同一临时文件，后写或改名让前者 `renameSync` 报 `ENOENT`，迁移日志记 `errors=1`、文件失败且整体不置 `migrated: true`。现在临时名带进程号、时间与随机后缀，rename 失败时只清理自己的临时文件。
+> **二、判据与读数。** `tools/probe-fusion.mjs` 新增 P492a/b：用临时 `DSH_HOME` 和一条旧格式 zstd 会话日志，两个子进程同时 `apply` 触发迁移；A 用 monkeypatch 在 rename 前停住并等 B 完成后放行。修前 `P492a FAIL`（A `errors=1`，`1 file(s) failed`）、P492b 因夹具断言检查了错误字段而红；修正断言后复测，A/B 都 `errors=0`、`filesMigrated=1`、迁移后文件含插件标记且不含旧 `"memory":` 字段、状态已记、迁移目录无任何 `.migrated.tmp.zst` 残留。该支 861→863，全过；相关 `probe-host` ALL PASS、`probe-trust` 21、`probe-dense` 55、`probe-snapshot` 64/64；全仓 211 支 / 9,290 条断言。
+> **三、影响面与回滚。** 只改迁移临时文件名与失败清理；迁移条件、zstd 内容格式、状态文件和幂等口径不变。改前备份 `D:\备份\20261217-044100-p492-migrate-tmp\`（`vendor/meow-memory/lib/index.js`、`tools/probe-fusion.mjs`）；`vendor/VENDOR.json` 已重记（meow 47 文件 / 2,613,189 B / 38535fb8c920a9e8）。
+> **四、已知问题。** 迁移仍由 `apply()` 异步 fire-and-forget 触发，进程过早退出时迁移可能没跑完（既有行为）；本次只消除并发写同一临时文件导致的迁移失败。
+
 > **发版后维护（2026-12-17，未发版）** · 待补连线队列的陈旧锁接管后，旧持有者会误删新持有者的锁（P491）
 > **一、病与改法。** `lib/macro/links.js` 的 `withPendingLock()` 用 `wx` 锁文件串行读改写，但锁文件没有 owner token。慢持有者超过 10 秒后被别的进程当陈旧锁 `unlinkSync` 接管，旧持有者结束时 `finally` 又无条件 `unlinkSync(lock)`，把新持有者的锁删掉，第三个写者于是同时进入，可能互相用旧快照覆盖队列。现在取得锁时把 `pid:时间:随机` token 写进锁文件，释放前只读锁内容，等于自己的 token 才删除。
 > **二、判据与读数。** `tools/probe-link-pending.mjs` 新增 P491：monkeypatch `fs.writeFileSync` 在队列写临时文件时把当前锁改陈旧、递归让另一路接管，再模拟 C 建一把新锁；修前旧持有者退出后新锁消失（`kept491:false`，FAIL 1），修后新锁保留且探针 27 条全过（26→27）。相关 `probe-offline-queue` 14、`probe-relink-pass` 21、`probe-fixdebt-real-flow` 14、`probe-audit-hidden` 10、`probe-link-visibility` 10 全过；全仓 211 支 / 9,288 条断言。

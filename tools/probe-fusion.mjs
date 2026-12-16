@@ -10,9 +10,11 @@
  */
 import { root } from './_root.mjs'
 import { registerHooks } from 'node:module'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { zstdCompressSync, zstdDecompressSync } from 'node:zlib'
 import { pathToFileURL } from 'node:url'
 
 
@@ -8309,6 +8311,131 @@ check(
     real.rows.length === 1 && real.both === 1,
     `rows=${real.rows.length} both=${real.both}`,
   )
+}
+
+// [0.74.1 P492] 并发 migrate-v0：两个进程共用固定 .migrated.tmp.zst 时，后写/改名会让前者失败
+{
+  const migHome = mkdtempSync(join(tmpdir(), 'macro-fusion-mig-'))
+  const migDir = join(migHome, 'sessions', 'p', 's')
+  mkdirSync(migDir, { recursive: true })
+  const migFile = join(migDir, 'session.jsonl.zstd')
+  const legacyLine = JSON.stringify({ kind: 'plugin', plugin: 'meow-memory', form: 'notice', memory: 'legacy' }) + '\n'
+  writeFileSync(migFile, zstdCompressSync(Buffer.from(legacyLine, 'utf8')))
+  const sig = join(migHome, 'a.sig')
+  const ack = join(migHome, 'a.ack')
+  const childDir = mkdtempSync(join(tmpdir(), 'macro-fusion-mig-code-'))
+  const childFile = join(childDir, 'mig.mjs')
+  const childCode = String.raw`
+import fs, { mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+const [mode, home, sig, ack, root] = process.argv.slice(2)
+const logs = []
+if (mode === 'a') {
+  const orig = fs.renameSync
+  fs.renameSync = function(from, to) {
+    if (String(from).endsWith('.migrated.tmp.zst')) {
+      writeFileSync(sig, 'here')
+      const sab = new Int32Array(new SharedArrayBuffer(4))
+      const t0 = Date.now()
+      while (!existsSync(ack) && Date.now() - t0 < 10000) Atomics.wait(sab, 0, 0, 25)
+    }
+    return orig.apply(this, arguments)
+  }
+  syncBuiltinESMExports()
+}
+const noop = () => {}
+const tools = new Map()
+const base = {
+  webServer: { register: () => noop, registerRoutes: () => noop, route: () => noop },
+  connection: { on: () => noop },
+  settings: { get: () => undefined, set: noop, watch: () => noop },
+  configEditor: { register: () => noop },
+  reflect: { get: () => undefined },
+  session: null,
+  commands: { register: () => noop, list: () => [] },
+  sessionPersistence: { list: async () => [] },
+  tools: { register(def) { tools.set(def.name, def); return () => tools.delete(def.name) }, get: (n) => tools.get(n), list: () => [...tools.keys()] },
+  systemPrompt: { section: () => noop, context: () => noop, tools: noop },
+  logger: { warn: (m) => logs.push('W:' + m), info: (m) => logs.push('I:' + m), error: noop, debug: noop },
+}
+const ctx = new Proxy(base, { get(t, k) { return k in t ? t[k] : noop } })
+const mod = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
+const V = mod.default ?? mod
+await V.apply(ctx, { homeDir: home, promptLang: 'zh' })
+const deadline = Date.now() + 10000
+while (Date.now() < deadline) {
+  const done = logs.find((x) => x.includes('migrate-v0: done'))
+  const failed = logs.find((x) => x.includes('file(s) failed'))
+  if (done && (mode === 'b' || failed || done.includes('errors=0'))) break
+  await new Promise((r) => setTimeout(r, 25))
+}
+const done = logs.find((x) => x.includes('migrate-v0: done')) || ''
+const failed = logs.find((x) => x.includes('file(s) failed')) || ''
+console.log(JSON.stringify({ done, failed, logs: logs.filter((x) => x.includes('migrate-v0')) }))
+`
+  writeFileSync(childFile, childCode, 'utf8')
+  const runChild = (mode) => new Promise((resolve) => {
+    const cp = spawn(process.execPath, [childFile, mode, migHome, sig, ack, root], {
+      env: { ...process.env, DSH_HOME: migHome },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let out = ''
+    let err = ''
+    cp.stdout.on('data', (d) => { out += d })
+    cp.stderr.on('data', (d) => { err += d })
+    cp.on('close', (code) => {
+      let parsed = null
+      try {
+        parsed = JSON.parse(out.trim().split('\n').pop())
+      } catch {}
+      resolve({ code, out, err, parsed })
+    })
+  })
+  const waitFile = async (p, ms = 10000) => {
+    const t = Date.now()
+    while (Date.now() - t < ms) {
+      if (existsSync(p)) return true
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    return false
+  }
+  const aPromise = runChild('a')
+  const sigOk = await waitFile(sig)
+  const bRes = sigOk ? await runChild('b') : { code: -1, parsed: null, err: 'no-signal' }
+  if (sigOk) writeFileSync(ack, 'go')
+  const aRes = await aPromise
+  const aErr = /errors=(\d+)/.exec(aRes.parsed?.done || '')?.[1]
+  const bErr = /errors=(\d+)/.exec(bRes.parsed?.done || '')?.[1]
+  check(
+    'P492a 并发迁移两个进程都成功（不共用固定 .migrated.tmp.zst）',
+    aRes.code === 0 && bRes.code === 0 && aErr === '0' && bErr === '0',
+    JSON.stringify({ aCode: aRes.code, bCode: bRes.code, aDone: aRes.parsed?.done, aFail: aRes.parsed?.failed, bDone: bRes.parsed?.done, aErr: aRes.err.slice(-160) }),
+  )
+  let migText = ''
+  try {
+    migText = zstdDecompressSync(readFileSync(migFile)).toString('utf8')
+  } catch {}
+  let state = false
+  try {
+    state = JSON.parse(readFileSync(join(migHome, 'migrate-v0-state.json'), 'utf8')).migrated === true
+  } catch {}
+  let tmpLeft = true
+  try {
+    tmpLeft = readdirSync(migDir).some((n) => n.endsWith('.migrated.tmp.zst'))
+  } catch {}
+  check(
+    'P492b 迁移后的会话文件完整、状态已记、无临时文件残留',
+    migText.includes('"plugin":"meow-memory"') && !migText.includes('"memory":') && state && !tmpLeft,
+    JSON.stringify({ migText: migText.slice(0, 160), state, tmpLeft }),
+  )
+  try {
+    rmSync(migHome, { recursive: true, force: true })
+    rmSync(childDir, { recursive: true, force: true })
+  } catch {
+    /* ignore */
+  }
 }
 
 for (const d of disposers) {
