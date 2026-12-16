@@ -21,6 +21,11 @@
  */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const require = createRequire(import.meta.url)
 const ENGINE = new URL('../vendor/meow-memory/lib/index.js', import.meta.url).pathname
@@ -325,6 +330,127 @@ ok('D51 同 id/标题/正文，改关键词不改稠密向量键（kw 不进向�
 ok('D52 标题与正文仍进稠密文本：任一改动都会换键',
   Meow.denseKeyOf(denseBase) !== Meow.denseKeyOf({ ...denseBase, title: '备份路径' }) &&
   Meow.denseKeyOf(denseBase) !== Meow.denseKeyOf({ ...denseBase, content: '备份文件放在 F 盘。' }))
+
+// ── P486：denseSaveCache 并发保存不能共用固定 .tmp ───────────────────────────
+{
+  const dir = mkdtempSync(join(tmpdir(), 'dense-p486-'))
+  const modelDir = join(dir, 'model')
+  const fakeMod = join(dir, 'fake-transformers.mjs')
+  const fakeUrl = pathToFileURL(fakeMod).href
+  const cachePath = join(dir, 'dense-cache.json')
+  const sigFile = join(dir, 'a-signal')
+  const ackFile = join(dir, 'b-ack')
+  const modUrl = new URL('../vendor/meow-memory/lib/index.js', import.meta.url).href
+  mkdirSync(modelDir, { recursive: true })
+  writeFileSync(join(modelDir, 'config.json'), '{}')
+  writeFileSync(fakeMod, `export const env = {};
+export async function pipeline() {
+  const extractor = async (texts) => {
+    const data = new Float32Array(texts.length * 2);
+    for (let i = 0; i < texts.length; i++) { data[i * 2] = 1; data[i * 2 + 1] = 0.25; }
+    return { dims: [texts.length, 2], data };
+  };
+  extractor.model = { config: { hidden_size: 2 } };
+  return extractor;
+}
+`)
+  const runChild = (script, cfg) => new Promise((resolve) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script, JSON.stringify(cfg)], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let out = ''
+    let err = ''
+    let done = false
+    const finish = (r) => {
+      if (done) return
+      done = true
+      resolve(r)
+    }
+    const timer = setTimeout(() => {
+      try { child.kill() } catch {}
+      finish({ code: -2, out, err: err + '\n[timeout]' })
+    }, 15000)
+    child.stdout.on('data', (d) => { out += d })
+    child.stderr.on('data', (d) => { err += d })
+    child.on('error', (e) => {
+      clearTimeout(timer)
+      finish({ code: -1, out, err: err + String(e) })
+    })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      finish({ code, out, err })
+    })
+  })
+  const waitFile = async (file, ms = 8000) => {
+    const t0 = Date.now()
+    while (!existsSync(file) && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 10))
+    return existsSync(file)
+  }
+  const aScript = `
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const cfg = JSON.parse(process.argv[1]);
+const orig = fs.renameSync;
+fs.renameSync = function (from, to) {
+  if (String(to) === cfg.cachePath) {
+    fs.writeFileSync(cfg.sigFile, 'a');
+    const t0 = Date.now();
+    const buf = new Int32Array(new SharedArrayBuffer(4));
+    while (!fs.existsSync(cfg.ackFile) && Date.now() - t0 < 8000) Atomics.wait(buf, 0, 0, 10);
+  }
+  return orig.call(fs, from, to);
+};
+syncBuiltinESMExports();
+const Meow = await import(cfg.modUrl);
+try {
+  const res = await Meow.denseWarm([{ id: 'p486-doc', title: '', content: 'dense 并发缓存样本' }], { modelDir: cfg.modelDir, vecModule: cfg.fakeUrl, vecCachePath: cfg.cachePath });
+  const st = Meow.denseStatus();
+  console.log(JSON.stringify({ ok: st.state === 'ready' && st.cacheDirty === false, state: st.state, err: st.err, dirty: st.cacheDirty, embedded: res.embedded }));
+  if (!(st.state === 'ready' && st.cacheDirty === false)) process.exitCode = 2;
+} catch (err) {
+  console.log(JSON.stringify({ ok: false, err: String(err && err.message || err) }));
+  process.exitCode = 1;
+}
+`
+  const bScript = `
+import fs from 'node:fs';
+const cfg = JSON.parse(process.argv[1]);
+const Meow = await import(cfg.modUrl);
+try {
+  const res = await Meow.denseWarm([{ id: 'p486-doc', title: '', content: 'dense 并发缓存样本' }], { modelDir: cfg.modelDir, vecModule: cfg.fakeUrl, vecCachePath: cfg.cachePath });
+  const st = Meow.denseStatus();
+  fs.writeFileSync(cfg.ackFile, 'b');
+  console.log(JSON.stringify({ ok: st.state === 'ready' && st.cacheDirty === false, state: st.state, err: st.err, dirty: st.cacheDirty, embedded: res.embedded }));
+  if (!(st.state === 'ready' && st.cacheDirty === false)) process.exitCode = 2;
+} catch (err) {
+  fs.writeFileSync(cfg.ackFile, 'b-failed');
+  console.log(JSON.stringify({ ok: false, err: String(err && err.message || err) }));
+  process.exitCode = 1;
+}
+`
+  try {
+    const cfgBase = { modUrl, modelDir, fakeUrl, cachePath, sigFile, ackFile }
+    const pa = runChild(aScript, cfgBase)
+    const signaled = await waitFile(sigFile)
+    const pb = runChild(bScript, cfgBase)
+    const [ra, rb] = await Promise.all([pa, pb])
+    let aRes = null
+    let bRes = null
+    try { aRes = JSON.parse(ra.out.trim().split('\n').pop()) } catch {}
+    try { bRes = JSON.parse(rb.out.trim().split('\n').pop()) } catch {}
+    const leftovers = readdirSync(dir).filter((n) => n.endsWith('.tmp'))
+    let raw = null
+    try { raw = JSON.parse(readFileSync(cachePath, 'utf8')) } catch {}
+    ok('P486 denseSaveCache 并发写缓存不共用固定 .tmp，两个写者都成功',
+      signaled && ra.code === 0 && rb.code === 0 && aRes?.ok === true && bRes?.ok === true && leftovers.length === 0,
+      JSON.stringify({ signaled, aCode: ra.code, bCode: rb.code, aRes, bRes, leftovers, aErr: ra.err.slice(0, 120), bErr: rb.err.slice(0, 120) }))
+    ok('P486b 并发写后 dense-cache.json 仍是完整可读的一份',
+      Boolean(raw) && raw.dim === 2 && Object.keys(raw.items ?? {}).length === 1,
+      JSON.stringify({ dim: raw?.dim ?? null, items: Object.keys(raw?.items ?? {}).length }))
+  } finally {
+    try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }) } catch {}
+  }
+}
 
 console.log(`\n${pass} 通过 / ${fail} 失败`)
 process.exit(fail === 0 ? 0 : 1)

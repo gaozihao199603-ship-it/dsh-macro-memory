@@ -1,3 +1,12 @@
+## 发版后维护（2026-12-17，未发版） · P486 meow dense 向量缓存并发保存共用固定 .tmp
+
+- P486 病：`vendor/meow-memory/lib/index.js:18365-18367`（修前）的 `denseSaveCache()` 写固定 `const tmp = denseCacheMeta.path + ".tmp"`；两个进程同时保存同一份向量缓存时共用同一临时文件，后写覆盖或移走它，另一侧 `rename` 报 `ENOENT`、`denseSaveCache()` 静默返回 false 且 `cacheDirty` 保持为真。
+- 改法：临时名改为 `${denseCacheMeta.path}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}.tmp`；`tmp`/`fsMod` 提到 try 外，成功 rename 后清空 `tmp`，catch 只 unlink 本次临时文件再返回 false。
+- 判据：`tools/probe-dense.mjs` 新增 P486 两条，用临时假模型模块（`pipeline()` 返回 2 维向量）与 `opts.vecModule`/`modelDir`/`vecCachePath`，两个子进程用 barrier 让 A 停在 rename 前、B 保存完成后 A 再 rename；修前 A 侧 `dirty=true`/`aCode=2`、B 正常，修后 **55/55 PASS**、A/B 均 `cacheDirty=false`、无 `.tmp` 残留、缓存 JSON 可读。相关 `probe-dense-provision` 15/15、`probe-gold` ALL PASS；该支 53→55；全仓 211 支 / 9,275 条断言。
+- 备份：改前 `D:\备份\20261217-040737-p486-dense-tmp\`（`vendor/meow-memory/lib/index.js`、`tools/probe-dense.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
+
 ## 发版后维护（2026-12-17，未发版） · P485 vendor meow 的 backupMemoryDb 备份仍共用固定 .bak.tmp
 
 - P485 病：`vendor/meow-memory/lib/index.js:1625-1647` 的 `backupMemoryDb()` 写固定 `${bakPath}.tmp`，每次先无条件 `unlinkSync(tmp)`，两个并发备份互相删除临时文件，一侧 `renameSync` 报 `ENOENT` 并丢失这次备份。

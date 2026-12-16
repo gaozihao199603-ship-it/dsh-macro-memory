@@ -18346,8 +18346,10 @@ async function denseLoadCache(opts) {
 
 async function denseSaveCache() {
   if (!denseCacheMeta.dirty || denseCacheMeta.path === '') return false;
+  let tmp = '';
+  let fsMod = null;
   try {
-    const fs = await import('node:fs');
+    fsMod = await import('node:fs');
     // 先按水位线清一遍：超限时只留最近的 cap 条（这也是唯一会让缓存变小的时刻）。
     const drop = densePrunePlan(denseVecs, denseUsed, denseCacheMax());
     for (const k of drop) {
@@ -18362,13 +18364,21 @@ async function denseSaveCache() {
       if (typeof at === 'number' && at > 1) used[k] = Math.round(at / 1000);
     }
     const body = JSON.stringify({ model: denseRt.model, dim: denseRt.dim, used, items });
-    const tmp = denseCacheMeta.path + '.tmp';
-    fs.writeFileSync(tmp, body);
-    fs.renameSync(tmp, denseCacheMeta.path);
+    // [local-patch 2026-12-17 P486] 两个进程可能同时保存同一份 dense-cache.json：
+    // 固定 `.tmp` 会让后写覆盖/移走前者，导致其中一侧 rename ENOENT。临时名必须各自唯一。
+    tmp = `${denseCacheMeta.path}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}.tmp`;
+    fsMod.writeFileSync(tmp, body);
+    fsMod.renameSync(tmp, denseCacheMeta.path);
+    tmp = '';
     denseCacheMeta.dirty = false;
     denseCacheMeta.written = denseVecs.size;
     return true;
-  } catch { return false; }
+  } catch {
+    if (tmp !== '' && fsMod !== null) {
+      try { fsMod.unlinkSync(tmp); } catch { /* 已被别的写者/系统清掉就算了 */ }
+    }
+    return false;
+  }
 }
 
 // 加载顺序就是「容错顺序」：先看模型目录在不在（最常见的失败），再动态 import（第二常见）。

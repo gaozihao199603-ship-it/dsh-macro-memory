@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · meow dense 向量缓存并发保存共用固定 .tmp（P486）
+> **一、病与改法。** `vendor/meow-memory/lib/index.js` 的 `denseSaveCache()` 写固定 `denseCacheMeta.path + ".tmp"`；两个进程同时保存同一份向量缓存时会共用同一个临时文件，后写覆盖或移走它，使另一侧 `rename` 报 `ENOENT`、`denseSaveCache()` 静默返回 false 且 `cacheDirty` 保持为真。现在临时名带进程号、时间与随机后缀；失败 catch 只清理自己的临时文件。
+> **二、判据与读数。** `tools/probe-dense.mjs` 新增 P486 两条：用临时假模型模块（`pipeline()` 返回固定 2 维向量）加 `opts.vecModule`/`opts.modelDir`/`opts.vecCachePath`，两个子进程用 barrier 让 A 停在 rename 前、B 保存完成后 A 再 rename；修前 A 侧 `dirty=true`（`aCode=2`）、B 正常（`bCode=0`），修后 **55/55 PASS**、A/B 都 `cacheDirty=false`、无 `.tmp` 残留、缓存 JSON 可读。相关 `probe-dense-provision` 15/15、`probe-gold` ALL PASS；该支 53→55；全仓 211 支 / 9,275 条断言。
+> **三、影响面与回滚。** 只改 dense 缓存临时文件名与失败清理；缓存格式、指纹、裁剪水位线与读取逻辑不变。改前备份 `D:\备份\20261217-040737-p486-dense-tmp\`（`vendor/meow-memory/lib/index.js`、`tools/probe-dense.mjs`）；`vendor/VENDOR.json` 已随指纹重记。
+> **四、已知问题。** 并发保存仍以后完成者覆盖前者（两份缓存结构一致）；崩溃留下的 `.tmp` 文件不会自动清理。
+
 > **发版后维护（2026-12-17，未发版）** · vendor meow 的 backupMemoryDb 备份仍共用固定 .bak.tmp（P485）
 > **一、病与改法。** `vendor/meow-memory/lib/index.js` 的 `backupMemoryDb()` 备份时写固定 `${bakPath}.tmp`，每次先无条件 `unlinkSync(tmp)`，再 `VACUUM INTO tmp`、`renameSync(tmp,bakPath)`。两个并发备份会互相删掉同一临时文件，一侧 rename 报 `ENOENT` 并丢失这次备份。现在临时名带进程号、时间与随机后缀；失败 catch 里只清自己的临时文件，再按原逻辑发警告返回 false。
 > **二、判据与读数。** `tools/probe-snapshot.mjs` 新增 P485：monkeypatch `fs.renameSync` 并 `syncBuiltinESMExports()`，在外层 `Meow.backupMemoryDb()` 即将 rename 成 `.bak` 时同步重入一次内层备份；修前 `innerOk:true, outerOk:false`、出现 `ENOENT ... .bak.tmp -> .bak`（63 PASS / 1 FAIL），修后 **64/64 ALL PASS**，bakRows=1、无 `.tmp` 残留。相关 `probe-fusion` ALL PASS；该支 63→64；全仓 211 支 / 9,273 条断言。
