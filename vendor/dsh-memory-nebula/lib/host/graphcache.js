@@ -24,6 +24,8 @@ const brDecompress = promisify(brotliDecompress)
 const VERSION = 4
 const LEGACY_VERSION = 3
 const KEEP = 3 // 盘上最多留几份；旧的多半只是「万一要回滚看」
+// [local-patch 2026-12-17 P484] 临时名带 pid + 随机后缀；清理时只删明显过期（>10 分钟）的残留。
+const STALE_TMP_MS = 10 * 60 * 1000
 
 // 建图算法的指纹：只认「输出会变的那些源码」。
 //
@@ -259,9 +261,14 @@ export async function saveGraphCache(dir, signature, { nodes, ledgers, graph, im
   const blob = serialize(payload)
   const packed = await brCompress(blob, { params: { [zc.BROTLI_PARAM_QUALITY]: 5 } })
   const file = cacheFile(dir, signature)
-  const tmp = file + '.tmp'
-  writeFileSync(tmp, packed)
-  renameSync(tmp, file)
+  const tmp = `${file}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}.tmp`
+  try {
+    writeFileSync(tmp, packed)
+    renameSync(tmp, file)
+  } catch (err) {
+    dropQuietly(tmp)
+    throw err
+  }
   prune(dir, file)
   return { ms: Date.now() - t0, bytes: packed.length, raw: blob.length, enc: 'v8' }
 }
@@ -282,8 +289,17 @@ function prune(dir, keepFile) {
       .map((n) => ({ n, p: join(dir, n), t: statSync(join(dir, n)).mtimeMs }))
       .sort((a, b) => b.t - a.t)
     for (const item of all.slice(KEEP)) if (item.p !== keepFile) dropQuietly(item.p)
-    // 半截的 .tmp 也顺手清掉（进程被杀时留下的）
-    for (const n of readdirSync(dir)) if (n.endsWith('.tmp')) dropQuietly(join(dir, n))
+    // 只清明显过期的半截 .tmp（进程被杀时留下的）；新鲜的多半是别的写者正在用。
+    const now = Date.now()
+    for (const n of readdirSync(dir)) {
+      if (!n.endsWith('.tmp')) continue
+      const p = join(dir, n)
+      try {
+        if (now - statSync(p).mtimeMs > STALE_TMP_MS) dropQuietly(p)
+      } catch {
+        /* 已经被别的写者搬走或删掉 */
+      }
+    }
   } catch {
     /* 清理失败不影响主流程 */
   }

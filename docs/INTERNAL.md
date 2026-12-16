@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P484 星图缓存并发保存共用固定临时文件并误删活 .tmp
+
+- P484 病：`vendor/dsh-memory-nebula/lib/host/graphcache.js` 的 `saveGraphCache()` 写固定 `file + '.tmp'`，`prune()` 又删掉目录里所有 `.tmp`；两个进程并发保存同一签名缓存时共用同一临时文件，一侧 `rename` 会 `ENOENT`，且 `prune()` 可能删掉另一个正在写的 `.tmp`。
+- 改法：临时名改为 `${file}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}.tmp`；write/rename 包 try/catch，失败只清自己的临时文件并重抛；`prune()` 只清 mtime 超过 10 分钟的 `.tmp`。
+- 判据：`tools/probe-nebula.mjs` 新增 P484 两条，用两个子进程和信号文件制造「A 写到 tmp 后停在 rename、B 写入并 rename、A 再 rename」；修前 `aCode=1 ... ENOENT`（166/167 PASS），修后 **167/167 PASS**，无 `.tmp` 残留且 `loadGraphCache` 可读。相关 `probe-nebula-routes` 4/4、`probe-nebula-hidden` 13/13、`probe-graph` ALL PASS；该支 165→167；全仓 211 支 / 9,272 条断言。
+- 备份：改前 `D:\备份\20261217-035800-p484-graphcache-tmp\`（`graphcache.js`、`probe-nebula.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P483 vendor meow 的 writeMarker 仍共用临时文件
 
 - P483 病：`vendor/meow-memory/lib/index.js` 的 `writeMarker()` 仍用固定 `${target}.tmp`；并发调用 vendor `trustWorkspace()` 写同一工作区 marker 时共用临时文件，后写覆盖前写，一侧 rename 后另一侧 ENOENT 或丢更新。P482 只修了 `lib/core/trust.js` 的 `trustWorkspace()`，漏了 vendor 自带的 marker 写入。

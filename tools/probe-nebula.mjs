@@ -13,12 +13,15 @@
  * 面板是 iframe 里的静态文件，一个字节都不进请求前缀——所以这支探针也不启动 DSH、不碰真库。
  * 用法：node tools/probe-nebula.mjs
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import vm from 'node:vm'
 
 import { DEMO_MEMORIES } from '../vendor/dsh-memory-nebula/lib/host/demo.js'
+import { loadGraphCache } from '../vendor/dsh-memory-nebula/lib/host/graphcache.js'
 import { INGEST_MAX_BYTES, appendIngest, ingestDir, scan } from '../vendor/dsh-memory-nebula/lib/host/adapters/ingest.js'
 import { root } from './_root.mjs'
 
@@ -1234,6 +1237,107 @@ const forceJudge = (s) => {
     } catch {
       /* 临时目录清理失败不影响判据 */
     }
+  }
+}
+
+// ── P484：graphcache 并发保存不能共用固定 .tmp ──────────────────────────────
+{
+  const dir = mkdtempSync(join(tmpdir(), 'nebula-p484-'))
+  const sig = `p484-${Date.now()}`
+  const sigFile = join(dir, 'a-signal')
+  const ackFile = join(dir, 'b-ack')
+  const modUrl = pathToFileURL(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'host', 'graphcache.js')).href
+  const runChild = (script, cfg) => new Promise((resolve) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script, JSON.stringify(cfg)], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let out = ''
+    let err = ''
+    let done = false
+    const finish = (r) => {
+      if (done) return
+      done = true
+      resolve(r)
+    }
+    const timer = setTimeout(() => {
+      try { child.kill() } catch {}
+      finish({ code: -2, out, err: err + '\n[timeout]' })
+    }, 12000)
+    child.stdout.on('data', (d) => { out += d })
+    child.stderr.on('data', (d) => { err += d })
+    child.on('error', (e) => {
+      clearTimeout(timer)
+      finish({ code: -1, out, err: err + String(e) })
+    })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      finish({ code, out, err })
+    })
+  })
+  const waitFile = async (file, ms = 8000) => {
+    const t0 = Date.now()
+    while (!existsSync(file) && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 10))
+    return existsSync(file)
+  }
+  const aScript = `
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const cfg = JSON.parse(process.argv[1]);
+const orig = fs.renameSync;
+fs.renameSync = function (from, to) {
+  if (String(from).endsWith('.tmp')) {
+    fs.writeFileSync(cfg.sigFile, 'a');
+    const t0 = Date.now();
+    const buf = new Int32Array(new SharedArrayBuffer(4));
+    while (!fs.existsSync(cfg.ackFile) && Date.now() - t0 < 8000) Atomics.wait(buf, 0, 0, 10);
+  }
+  return orig.call(fs, from, to);
+};
+syncBuiltinESMExports();
+const { saveGraphCache } = await import(cfg.modUrl);
+try {
+  await saveGraphCache(cfg.dir, cfg.sig, { nodes: [{ id: cfg.label, content: cfg.label }], ledgers: {}, graph: { nodes: [], edges: [], stats: {}, clusters: [], sources: [], builtAt: 1 }, impl: '', srcs: cfg.label });
+  console.log(JSON.stringify({ ok: true }));
+} catch (err) {
+  console.log(JSON.stringify({ ok: false, code: err && err.code || '', msg: String(err && err.message || err) }));
+  process.exitCode = 1;
+}
+`
+  const bScript = `
+import fs from 'node:fs';
+const cfg = JSON.parse(process.argv[1]);
+const { saveGraphCache } = await import(cfg.modUrl);
+try {
+  await saveGraphCache(cfg.dir, cfg.sig, { nodes: [{ id: cfg.label, content: cfg.label }], ledgers: {}, graph: { nodes: [], edges: [], stats: {}, clusters: [], sources: [], builtAt: 2 }, impl: '', srcs: cfg.label });
+  fs.writeFileSync(cfg.ackFile, 'b');
+  console.log(JSON.stringify({ ok: true }));
+} catch (err) {
+  fs.writeFileSync(cfg.ackFile, 'b-failed');
+  console.log(JSON.stringify({ ok: false, code: err && err.code || '', msg: String(err && err.message || err) }));
+  process.exitCode = 1;
+}
+`
+  try {
+    const cfgBase = { modUrl, dir, sig, sigFile, ackFile, label: '' }
+    const pa = runChild(aScript, { ...cfgBase, label: 'from-a' })
+    const signaled = await waitFile(sigFile)
+    const pb = runChild(bScript, { ...cfgBase, label: 'from-b' })
+    const [ra, rb] = await Promise.all([pa, pb])
+    let aRes = null
+    let bRes = null
+    try { aRes = JSON.parse(ra.out.trim().split('\n').pop()) } catch {}
+    try { bRes = JSON.parse(rb.out.trim().split('\n').pop()) } catch {}
+    const leftovers = existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.tmp')) : []
+    let loaded = null
+    try { loaded = await loadGraphCache(dir, sig) } catch {}
+    check('P484 并发 saveGraphCache 不共用固定 .tmp，两个写者都成功且不误删对方临时文件',
+      signaled && ra.code === 0 && rb.code === 0 && aRes?.ok === true && bRes?.ok === true && leftovers.length === 0,
+      JSON.stringify({ signaled, aCode: ra.code, bCode: rb.code, aRes, bRes, leftovers, aErr: ra.err.slice(0, 120), bErr: rb.err.slice(0, 120) }))
+    check('P484 并发写后缓存仍能正常读出',
+      Boolean(loaded) && loaded.sig === sig && Array.isArray(loaded.nodes) && loaded.nodes.length === 1,
+      JSON.stringify({ loadedSig: loaded?.sig ?? null, nodes: loaded?.nodes?.length ?? null }))
+  } finally {
+    try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }) } catch {}
   }
 }
 

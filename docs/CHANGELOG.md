@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 星图缓存并发保存共用固定临时文件并误删活 .tmp（P484）
+> **一、病与改法。** `vendor/dsh-memory-nebula/lib/host/graphcache.js` 的 `saveGraphCache()` 写固定 `file + '.tmp'`，`prune()` 又会删掉目录里所有 `.tmp`；两个进程同时保存同一签名缓存时互踩同一临时文件，一侧 `rename` 会 `ENOENT`，且 `prune()` 可能删掉另一个正在写的临时文件。现在临时名带进程号、时间与随机后缀；write/rename 失败只清自己的临时文件；`prune()` 只清超过 10 分钟、明显是崩溃残留的 `.tmp`。
+> **二、判据与读数。** `tools/probe-nebula.mjs` 新增 P484 两条：两个子进程用 barrier 让 A 停在 rename 前、B 完成保存后 A 再 rename；修前 `aCode=1 ... ENOENT rename ...json.br.tmp -> ...json.br`（166/167 PASS），修后 **167/167 PASS**，两个写者都成功、无 `.tmp` 残留、`loadGraphCache` 能读出缓存。相关 `probe-nebula-routes` 4/4、`probe-nebula-hidden` 13/13、`probe-graph` ALL PASS；该支 165→167；全仓 211 支 / 9,272 条断言。
+> **三、影响面与回滚。** 只改星图缓存临时文件名、失败清理与 `prune()` 的残留判定；缓存格式、签名、读取和建图逻辑不变。改前备份 `D:\备份\20261217-035800-p484-graphcache-tmp\`（`graphcache.js`、`probe-nebula.mjs`）；`vendor/VENDOR.json` 已随指纹重记。
+> **四、已知问题。** 并发写同一签名仍是后完成者覆盖前者；进程崩溃超过 10 分钟的残留 `.tmp` 才会在下一次 `prune()` 被清掉。
+
 > **发版后维护（2026-12-17，未发版）** · vendor meow 信任 marker 的 writeMarker 仍共用临时文件（P483）
 > **一、病与改法。** `vendor/meow-memory/lib/index.js` 的 `writeMarker()` 仍用固定 `${target}.tmp` 写临时文件再 rename；两个写者并发对同一工作区调用 `trustWorkspace()` 时共用同一临时文件，后写覆盖前写，一侧 rename 后另一侧可能 ENOENT 或丢更新。现在临时名带进程号、时间与随机后缀，write/rename 失败只清理自己的临时文件并重抛。
 > **二、判据与读数。** `tools/probe-trust.mjs` 新增 T12：临时替换 `writeFileSync` 并在写 marker 临时文件时同步重入 vendor 的 `trustWorkspace()`；另开独立临时 home 与原版 marker hash 路径断言。修前 `FAIL T12 ... outerOk:false, source:inner-vendor-race`（20 PASS / 1 FAIL），修后 **21 项判据全部通过**，该支 20→21。相关 `probe-host`、`probe-fusion` ALL PASS；全仓 211 支 / 9,270 条断言。
