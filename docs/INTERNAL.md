@@ -1,3 +1,10 @@
+## P427 · 连接在响应结束前断开时 requestOnce 永不结算（2026-12-16）
+
+- P427 病：`lib/core/client.js` 的 `requestOnce()` 只监听 `res.on('data')`/`res.on('end')` 与 `req.on('error')`。服务端发完响应头和一部分正文后销毁 socket 时，`res` 收不到 `end`，`req` 也可能不报错；Promise 既不 resolve 也不 reject，`http.request` 的 `timeout` 不再触发，调用方（sharedCall/discover）永久挂起。
+- P427 改法（[local-patch 2026-12-16 P427]）：加 `settled` 守卫与 `ok`/`fail`；监听 `res` 的 `aborted`、`error`、`close`（`!res.complete` 即 `fail(new Error('响应中途断开'))`），`end` 经 `ok` 结算，`req.on('error', fail)` 保持。判据：`tools/probe-serve.mjs` 新增 V12（临时 HTTP 服务发 `200` 与半截 JSON 后 `res.destroy()`，`request(..., { timeout: 500 })` 竞速 1500ms 必须拒绝）；红证 `.analysis/p427-serve-red.log` EXIT=1、`PASS 30 / FAIL 1`（V12 `hung / 1514ms`）；绿证 `.analysis/p427-serve-green.log` EXIT=0、`31/31`（V12 `rejected:响应中途断开 / 24ms`）。
+- 相邻：`probe-mac` 29/29、`probe-core` 113 PASS / 0 FAIL、`probe-offline-queue` 13 passed / 0 failed、`probe-ui` 19 PASS / 0 FAIL、`probe-mcp` 12/12。
+- 读数：单支基线第 1 轮收敛（`.analysis/p427-baseline.log`），`probe-serve` 30→31，总 **209 支 / 9,089 条断言**（0.69.0 基线 8,239，+850）。
+
 ## P425 · memory_project 的 group schema 漏掉 done；P426 · 自由变量探测误伤解构局部变量（2026-12-16）
 
 - P425 病：`lib/macro/defs/project.js:417` 的 `group.enum` 写 `[...GROUP_ORDER, 'docs']`，漏了运行时白名单 `[...GROUP_ORDER, DONE_GROUP, 'docs']`、`:472` 错误提示、`:600` `pickGroups` 与 `:572` 校验都认的 `'done'`。客户端/模型看到的 schema 仍把已完结待办说成非法组。

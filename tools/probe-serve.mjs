@@ -358,6 +358,41 @@ check('V8b 端口不再接受连接', portDead, urlBefore)
   check('V11b 只有 --force 才删发现文件', forced.ok === true && !existsSync(cl.serveFilePath(ddir)), `ok=${forced.ok}`)
 }
 
+// V12 [local-patch 2026-12-16 P427] 响应发了一半连接被断开：request 必须拒绝，
+// 不能既不 resolve 也不 reject 把调用方永远挂着。
+{
+  const abortServer = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.write('{"partial":')
+    setTimeout(() => res.destroy(), 20)
+  })
+  await new Promise((resolve) => abortServer.listen(0, '127.0.0.1', resolve))
+  const abortPort = abortServer.address().port
+  const abortInfo = { token: 'abort-token-123', url: `http://127.0.0.1:${abortPort}` }
+  const started = Date.now()
+  let timer = null
+  let outcome = ''
+  try {
+    outcome = await Promise.race([
+      request(abortInfo, 'GET', '/stats', undefined, { timeout: 500 }).then(
+        () => 'resolved',
+        (err) => `rejected:${err?.code || err?.message || err}`,
+      ),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve('hung'), 1500)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+  check(
+    'V12 响应中途断开必须拒绝，不能挂着',
+    outcome.startsWith('rejected:') && Date.now() - started < 1200,
+    `${outcome} / ${Date.now() - started}ms`,
+  )
+  await new Promise((resolve) => abortServer.close(resolve))
+}
+
 await eng.close()
 try {
   rmSync(tmp, { recursive: true, force: true })

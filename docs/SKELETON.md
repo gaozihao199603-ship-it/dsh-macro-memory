@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 312.9 KB |
-| `lib/core` | 18 | 178.5 KB |
+| `lib/core` | 18 | 179.1 KB |
 | `lib/dense` | 1 | 5.5 KB |
 | `lib/macro` | 60 | 1241.2 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -39,7 +39,7 @@
 | `lib/client.js` | 260.3 | — |
 | `lib/core/agents-file.js` | 4.8 | `DEFAULT_TARGETS:15` `resolveTargets:18` `applyBlock:76` `removeBlock:99` `inspectBlock:114` |
 | `lib/core/breadcrumb.js` | 6.6 | `BREADCRUMB_REL:26` `BREADCRUMB_CAP:27` `HEARTBEAT_MS:28` `breadcrumbFile:37` `makeBreadcrumbs:56` |
-| `lib/core/client.js` | 21.7 | `SERVE_FILE:27` `PENDING_FILE:29` `DEDUP_WINDOW:35` `DEAD_FILE:39` `serveFilePath:46` `pendingFilePath:50` `readServeInfo:55` `writeServeInfo:68` `removeServeInfo:98` `makeRequestId:110` `request:147` `discover:181` `enqueuePending:216` `readPending:231` `rewritePending:240` `pendingCount:255` `deadLetterCount:263` `appendDeadLetter:279` `readOnlyOfflineText:293` `flushPending:311` `modeNote:374` `offlineText:379` `backlogText:393` `sharedCall:407` |
+| `lib/core/client.js` | 22.3 | `SERVE_FILE:27` `PENDING_FILE:29` `DEDUP_WINDOW:35` `DEAD_FILE:39` `serveFilePath:46` `pendingFilePath:50` `readServeInfo:55` `writeServeInfo:68` `removeServeInfo:98` `makeRequestId:110` `request:165` `discover:199` `enqueuePending:234` `readPending:249` `rewritePending:258` `pendingCount:273` `deadLetterCount:281` `appendDeadLetter:297` `readOnlyOfflineText:311` `flushPending:329` `modeNote:392` `offlineText:397` `backlogText:411` `sharedCall:425` |
 | `lib/core/config.js` | 8.2 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:133` `saveConfig:157` |
 | `lib/core/daemon.js` | 15.7 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:314` `daemonStatus:392` |
 | `lib/core/dbbroken.js` | 1.4 | `isDbBrokenError:11` `dbBrokenHelp:16` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 911.9 |
+| `docs/CHANGELOG.md` | 912.4 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 324.7 |
+| `docs/EVAL-CLAIMS.md` | 325.0 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2503.1 |
+| `docs/INTERNAL.md` | 2504.5 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |
