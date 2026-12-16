@@ -1,3 +1,12 @@
+## 发版后维护（2026-12-17，未发版） · P464 巩固/取代遇归属账读失败收手
+
+- P464 病：`lib/macro/defs/remember.js` 的 `consolidateAfterWrite`（:330 起）用 `store.ownersOf(ids)` 的 Map 判断 `anyPrivate`，归属表读失败时也是空 Map，含 private 材料的小标题会随巩固摘要按 `workspace` 落库；`markSuperseded`（:414 起）用 `ownerScopeOf(store,v.id)` 判旧条可见性，读失败返回 `''`，private 新条可能继续改可见性未知的旧条。
+- 改法：`consolidateAfterWrite` 取 `lookup = store && typeof store.ownerLookup==='function' ? store.ownerLookup(ids) : (store ? {ok:true,map:store.ownersOf(ids)} : {ok:true,map:new Map()})`；`!lookup.ok` 直接 `return \`${note}\n\n（归属账暂时读不出来，无法确认这批材料的可见范围，这次没有自动落巩固摘要；等归属账恢复后再试，或按上面的调用形状手动写一次。）\``。新增 `scopeInLookup(lookup,id)`（完整 id 或前缀匹配，遇 private 优先）与 `ownerScopeQuery(store,id)`（无 store 或 `ownerLookup` 不 ok 返回 `{ok:false,scope:''}`），`ownerScopeOf` 保留为 `.scope` 包装。`anyPrivate` 与公开旧条判断改用 lookup；`markSuperseded` 的 `newPrivate` 分支改用 `ownerScopeQuery`，`!oldOwner.ok` 时追加「…的归属账暂时读不出来，无法确认它是不是 private；这次新写的是 private，不能冒险改它——它还没动。」并 `continue`。
+- 判据：`tools/probe-consolidate-scope.mjs` 新增 P464a（先写一条公开旧条，再 `DROP TABLE mem_owner` + 建指向缺失表的 VIEW 让读失败；写 4 条 p464 材料后断言 memory 里没有新摘要、回执含「归属账暂时读不出来」与「没有自动落巩固摘要」）与 P464b（同故障下以 private + supersedes 写新条，断言旧条正文未变、回执含「归属账暂时读不出来」「还没动」），该支 11→13 条，单跑 `ALL PASS`。`probe-consolidate` 29 条、`probe-supersede` 48 条、`probe-update-private` 26 条、`probe-private` 全过。全仓 **211 支 / 9,228 条断言**。
+- 备注：`Meow.getDb` 返回的句柄没有 `exec`，夹具用 `db367.p('DROP TABLE IF EXISTS mem_owner').run()` / `db367.p('CREATE VIEW ...').run()`。
+- 改前备份：`D:\备份\20261217-022900-remember-owner-failure\`（`lib/macro/defs/remember.js`、`tools/probe-consolidate-scope.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、`probe-words`/`verify`，备份后同步两棵实装树并跑 `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P463 改 scope 先确认归属账可用
 
 - P463 病：`lib/macro/defs/update.js` 用 `store.ownersOf([fullId]).get(fullId) ?? null` 判断归属；`lib/core/owner.js` 的 `ownersOf()` 在查询抛错时直接返回空 Map，和「这条确实没有 owner」无法区分。瞬时读库失败会让别人的 private 被当成无主，允许改 scope；`commitScope()` 又忽略 `store.record()` 返回值，写归属失败仍回「已改成 workspace」并清隐私历史。

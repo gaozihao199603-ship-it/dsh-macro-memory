@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 归属账读不出来时巩固与取代都收手（P464）
+> **一、病与改法。** `lib/macro/defs/remember.js` 的 `consolidateAfterWrite` 用 `store.ownersOf(ids)` 判断材料里有没有 private；这个 Map 在归属表读失败时也是空的，于是含 private 的巩固摘要会按 `workspace` 落库。`markSuperseded` 的 `ownerScopeOf` 也把读失败折成 `''`，private 新条取代时可能把可见性未知的旧条当公开旧条继续改。现在巩固前改为严格 `ownerLookup()`：`!ok` 就直接返回「归属账暂时读不出来…这次没有自动落巩固摘要」，不写摘要；`markSuperseded` 改用 `ownerScopeQuery()`，旧条可见性读失败时回「…还没动」并跳过该条。`ownerScopeOf` 保留原返回值给其余调用方。
+> **二、判据与读数。** `tools/probe-consolidate-scope.mjs` 新增 P464a（彻底删掉 `mem_owner` 并用缺表 VIEW 让读失败；写含 private 材料后断言没有新摘要、回执说明没落）与 P464b（同故障下 private 新条点名取代公开旧条，断言旧条正文未变、回执含「归属账暂时读不出来」「还没动」），该支 11→13；单跑 `ALL PASS`，`probe-consolidate` 29 条、`probe-supersede` 48 条、`probe-update-private` 26 条、`probe-private` 全过。全仓 **211 支 / 9,228 条断言**。
+> **三、影响面与回滚。** 改 `lib/macro/defs/remember.js`、`tools/probe-consolidate-scope.mjs`、`tools/baselines.json` 与文档；只在归属账读失败的异常路径上改为拒绝写摘要/跳过旧条，正常巩固、取代与可见范围不变。改前备份 `D:\备份\20261217-022900-remember-owner-failure\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 归属账持续损坏时巩固与取代会明确拒绝，不产出摘要，也不替用户猜可见性；恢复归属账或等冷却重试成功后正常执行。
+
 > **发版后维护（2026-12-17，未发版）** · 改可见范围前先确认归属账真的可用（P463）
 > **一、病与改法。** `lib/macro/defs/update.js` 改 scope 时用 `store.ownersOf([fullId]).get(fullId) ?? null`；`lib/core/owner.js` 的 `ownersOf()` 把读库异常吞成空 Map，与「确实没有 owner 记录」无法区分。瞬时读库失败会把别的 agent 的 private 当成无主，允许改可见范围；同时 `commitScope()` 不检查 `store.record()` 的返回值，写归属失败仍回「已改成 workspace」并执行清隐私历史。现在 `owner.js` 新增严格 `ownerLookup(ids)` 返回 `{ ok, map }`（表不可读时 `ok:false`），`ownersOf()` 保留原接口给旧调用方；`update.js` 遇到 `!lookup.ok` 直接返回「归属账暂时读不出来」，`commitScope()` 检查 `record()` 结果，失败回「可见范围这次没有落盘」且不清理历史、不声称只改了范围。
 > **二、判据与读数。** `tools/probe-scope-change.mjs` 新增 P463a（触发器让 `mem_owner` 更新失败，回执必须是「可见范围这次没有落盘」且不出现「已改成 workspace」）、P463b（失败后 B 仍读不到）、P463c（`DROP TABLE` + 坏 VIEW 让归属查询失败，更新必须返回「归属账暂时读不出来」且不改 scope），该支 24→27 条；`probe-update-private` 26 条、`probe-private`、`probe-foreign-private` 18/18、`probe-revision-warn` 9 条全过。全仓 **211 支 / 9,226 条断言**。

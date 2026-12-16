@@ -211,7 +211,7 @@
     "tools/probe-timestamps.mjs": 6,
     "tools/probe-scope-change.mjs": 27,
     "tools/probe-library-count.mjs": 4,
-    "tools/probe-consolidate-scope.mjs": 11,
+    "tools/probe-consolidate-scope.mjs": 13,
     "tools/probe-anchors.mjs": 24,
     "tools/probe-ppr.mjs": 19
   },
@@ -424,7 +424,7 @@
     "tools/probe-timestamps.mjs": 1914,
     "tools/probe-scope-change.mjs": 5317,
     "tools/probe-library-count.mjs": 896,
-    "tools/probe-consolidate-scope.mjs": 1435,
+    "tools/probe-consolidate-scope.mjs": 1220,
     "tools/probe-anchors.mjs": 2667,
     "tools/probe-ppr.mjs": 90
   },

@@ -86,6 +86,29 @@ const bSearch367 = await call('memory_search', { query: '火龙果', status: 'al
 ok(!!summaryRow367 && !bSearch367.includes('已巩固进') && !bSearch367.includes(String(summaryRow367.id ?? '')), 'P367c 别人搜不到 private 摘要 id 与巩固句', bSearch367.slice(0, 320))
 ok(last367.includes('不能写进公开旧条'), 'P367d 回执说明公开旧条为什么没动', last367.slice(-400))
 
+// P464：归属表读不出来时，不能把「查不到 private」当成「材料全是公开」。
+await call('memory_remember', { content: 'P464 旧公共条目：菠萝港的灯塔维修记录', level: 'lesson', project: 'p464old', keywords: ['菠萝', '灯塔', '旧'], importance: 2, scope: 'workspace' }, A)
+const oldRow464 = db367.p("SELECT id, content FROM lesson WHERE project = 'p464old' AND content LIKE 'P464 旧公共条目%'").get()
+db367.p('DROP TABLE IF EXISTS mem_owner').run()
+db367.p('CREATE VIEW mem_owner AS SELECT * FROM __p464_missing_owner_source__').run()
+const kw464 = ['菠萝', '灯塔', '巩固']
+let last464 = ''
+for (const body of [
+  'P464 材料一：菠萝港灯塔的旧灯罩换了新螺丝',
+  'P464 材料二：菠萝港灯塔的值班表改成两班倒',
+  'P464 材料三：菠萝港灯塔的蓄电池下周送检',
+  'P464 材料四：菠萝港灯塔的备用钥匙放在值班室',
+]) {
+  last464 = await call('memory_remember', { content: body, level: 'lesson', project: 'p464', keywords: kw464, importance: 2, scope: 'workspace' }, A)
+}
+const summaries464 = db367.p("SELECT id FROM topic WHERE project = 'p464' AND content LIKE '%巩固（%'").all()
+ok(last464.includes('归属账暂时读不出来') && last464.includes('没有自动落巩固摘要') && summaries464.length === 0, 'P464a 归属账读不出来时不自动落巩固摘要（不把未知当公开）', last464.slice(-360))
+
+const oldBefore464 = db367.p('SELECT content FROM lesson WHERE id = ?').get(oldRow464?.id)?.content ?? ''
+const new464 = await call('memory_remember', { content: 'P464 新私密结论：菠萝港灯塔暂停开放', level: 'lesson', project: 'p464old', keywords: ['菠萝', '灯塔', '新'], importance: 2, scope: 'private', supersedes: [oldRow464?.id] }, A)
+const oldAfter464 = db367.p('SELECT content FROM lesson WHERE id = ?').get(oldRow464?.id)?.content ?? ''
+ok(!!oldBefore464 && oldBefore464 === oldAfter464 && new464.includes('归属账暂时读不出来') && new464.includes('还没动'), 'P464b 归属账读不出来时，private 新条不替旧条退位', new464.slice(-360))
+
 await eng.close()
 try { rmSync(home, { recursive: true, force: true }); rmSync(ws, { recursive: true, force: true }) } catch {}
 const passed = results.filter(Boolean).length
