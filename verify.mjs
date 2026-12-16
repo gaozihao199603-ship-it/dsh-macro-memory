@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { root } from './tools/_root.mjs'
+import * as criteriaGate from './tools/criteria.mjs'
 
 /**
  * [0.9.3] 跨插件措辞判据清单的条数。
@@ -674,9 +675,17 @@ function makeHostCtx() {
   if (existsSync(basePath)) {
     const base = JSON.parse(readFileSync(basePath, 'utf8'))
     const counts = base.counts ?? {}
-    check('基线: 版本与 package.json 一致', base.version === JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version, String(base.version))
     const listed = [...checkAll.matchAll(/^\s*\['([^']+\.mjs)'/gm)].map((m) => m[1])
-    const missing = listed.filter((f) => counts[f] === undefined)
+    const gate = criteriaGate.baselineGate({
+      listed,
+      counts,
+      budgets: base.budgetMs ?? {},
+      lastMs: base.ms ?? {},
+      version: base.version,
+      expectedVersion: JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version,
+    })
+    check('基线: 版本与 package.json 一致', gate.versionOk, String(base.version))
+    const missing = gate.missingCounts
     check('基线: 覆盖 check-all 的每一支', listed.length > 0 && missing.length === 0, missing.join(','))
     // 0.35.0：这条原来把「两支脚本记 0」当成通过条件，等于把漏账固化成判据。
     // 新的口径：整份账本里只许 check-yaml 一个是 0（它的条数随本机 profile 变），
@@ -687,7 +696,7 @@ function makeHostCtx() {
       zeroKeys.length === 1 && zeroKeys[0] === 'tools/check-yaml.mjs' && checkAll.includes('不记账'),
       zeroKeys.join(',') || '没有 0',
     )
-    check('基线: 条数都是非负整数', Object.values(counts).every((n) => Number.isInteger(n) && n >= 0))
+    check('基线: 条数都是非负整数', gate.badCounts.length === 0)
   }
   check('基线: doctor 有「自检基线」段', doctorSrc.includes('== 自检基线 =='))
   check('基线: doctor 反向核对覆盖', doctorSrc.includes('基线覆盖 check-all 里的每一支'))
@@ -709,17 +718,34 @@ function makeHostCtx() {
   if (existsSync(basePath)) {
     const base = JSON.parse(readFileSync(basePath, 'utf8'))
     const steps = [...checkAll.matchAll(/^\s*\['([^']+\.mjs)'/gm)].map((m) => m[1])
-    const noBudget = steps.filter((f) => !Number.isInteger(base.budgetMs?.[f]))
+    const gate = criteriaGate.baselineGate({
+      listed: steps,
+      counts: base.counts ?? {},
+      budgets: base.budgetMs ?? {},
+      lastMs: base.ms ?? {},
+      version: base.version,
+      expectedVersion: JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version,
+    })
+    const noBudget = gate.missingBudgets
     check('耗时: 基线里每一支都有预算', steps.length > 0 && noBudget.length === 0, noBudget.join(','))
-    const shallow = steps.filter((f) => !Number.isInteger(base.ms?.[f]))
+    const shallow = gate.missingMs
     check('耗时: 基线里每一支都有实测耗时', shallow.length === 0, shallow.join(','))
-    const tight = steps.filter((f) => Number.isInteger(base.budgetMs?.[f]) && base.budgetMs[f] < base.ms[f] * 2)
+    const tight = gate.tightBudgets
     check('耗时: 预算不少于实测两倍', tight.length === 0, tight.join(','))
-    const tooSmall = steps.filter((f) => base.budgetMs?.[f] < 30_000)
+    const tooSmall = gate.smallBudgets
     check('耗时: 预算下限 30s', tooSmall.length === 0, tooSmall.join(','))
   }
   const docSrc = readFileSync(join(root, 'tools', 'doctor.mjs'), 'utf8')
   check('耗时: doctor 核预算', docSrc.includes('每支都有耗时预算') && docSrc.includes('预算至少是上次实测的两倍'))
+  const verifySrc = readFileSync(join(root, 'verify.mjs'), 'utf8')
+  check(
+    '基线门禁: verify 与 doctor 共用 criteria.baselineGate（30s 地板与两倍宽裕同一份口径）',
+    verifySrc.includes('criteriaGate.baselineGate(') &&
+      docSrc.includes('criteria.baselineGate(') &&
+      criteriaGate.baselineGate({ listed: ['x'], counts: { x: 1 }, budgets: { x: 29_999 }, lastMs: { x: 1 } }).budgetProblems.includes('x') &&
+      criteriaGate.baselineGate({ listed: ['x'], counts: { x: 1 }, budgets: { x: 40_000 }, lastMs: { x: 20_001 } }).tightBudgets.includes('x') &&
+      criteriaGate.baselineGate({ listed: ['x'], counts: { x: 1 }, budgets: { x: 40_000 }, lastMs: { x: 10_000 } }).tightBudgets.length === 0,
+  )
   check('耗时: README 讲了', readFileSync(join(root, 'docs', 'INTERNAL.md'), 'utf8').includes('耗时预算'))
 }
 

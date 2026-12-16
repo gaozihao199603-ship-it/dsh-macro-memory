@@ -853,24 +853,40 @@ console.log('\n== 自检基线 ==')
   } else {
     const base = readJson(baselinesPath)
     const counts = base.counts ?? {}
-    line(base.version === pkg.version ? 'PASS' : 'FAIL', true, '基线版本与当前版本一致', `基线=${base.version} 当前=${pkg.version}`)
-    if (base.version !== pkg.version) console.log('      发版后忘了重记：node tools/check-all.mjs --update-baselines')
+    const budgets = base.budgetMs ?? {}
+    const lastMs = base.ms ?? {}
     // 反向核对：check-all 里列的每一支都得有计数，否则新加的脚本永远不被记账
     const listed = [...readFileSync(join(root, 'tools', 'check-all.mjs'), 'utf8').matchAll(/^\s*\['([^']+\.mjs)'/gm)].map((m) => m[1])
-    const missing = listed.filter((f) => counts[f] === undefined)
-    line(listed.length > 0 && missing.length === 0 ? 'PASS' : 'FAIL', true, '基线覆盖 check-all 里的每一支', missing.join(',') || `${listed.length} 支`)
-    const bad = Object.entries(counts).filter(([, n]) => !Number.isInteger(n) || n < 0)
+    const gate = criteria.baselineGate({
+      listed,
+      counts,
+      budgets,
+      lastMs,
+      version: base.version,
+      expectedVersion: pkg.version,
+    })
+    line(gate.versionOk ? 'PASS' : 'FAIL', true, '基线版本与当前版本一致', `基线=${base.version} 当前=${pkg.version}`)
+    if (!gate.versionOk) console.log('      发版后忘了重记：node tools/check-all.mjs --update-baselines')
+    const missing = gate.missingCounts
+    line(listed.length > 0 && missing.length === 0 ? 'PASS' : 'FAIL', true, '基线覆盖 check-all 里的每一支', missing.join(',') || `${gate.steps.length} 支`)
+    const bad = gate.badCounts
     line(bad.length === 0 ? 'PASS' : 'FAIL', true, '基线条数都是非负整数', bad.map(([f, n]) => `${f}=${n}`).join(',') || `${Object.keys(counts).length} 支`)
     const total = Object.values(counts).reduce((n, v) => n + (Number.isInteger(v) ? v : 0), 0)
     console.log(`      基线条数合计 ${total} 条（断言数掉了 check-all 会判红；多了会提醒重记）`)
 
-    // 耗时预算（0.2.19）：没有预算的脚本一旦卡死，整条验收命令就停在那里，
-    // 分不清「还在跑」和「已经挂了」。所以每一支都必须有预算，而且要大于上次实测。
-    const budgets = base.budgetMs ?? {}
-    const lastMs = base.ms ?? {}
-    const noBudget = listed.filter((f) => !Number.isInteger(budgets[f]) || budgets[f] <= 0)
-    line(noBudget.length === 0 ? 'PASS' : 'FAIL', true, '每支都有耗时预算', noBudget.join(',') || `${Object.keys(budgets).length} 支`)
-    const tooTight = listed.filter((f) => Number.isInteger(budgets[f]) && Number.isInteger(lastMs[f]) && budgets[f] < lastMs[f] * 2)
+    // 耗时预算（0.2.19 / P2-19）：没有预算的脚本一旦卡死，整条验收命令就停在那里，
+    // 分不清「还在跑」和「已经挂了」。下限 30s 与两倍宽裕都从 criteria 的唯一口径算，
+    // 不再让 verify 与 doctor 各写一份——以前 doctor 漏了 30s 地板。
+    const noBudget = gate.budgetProblems
+    line(
+      noBudget.length === 0 ? 'PASS' : 'FAIL',
+      true,
+      '每支都有耗时预算（不低于 30s）',
+      noBudget
+        .map((f) => (gate.missingBudgets.includes(f) ? `${f}=没有正预算` : `${f}=预算${Math.round(budgets[f] / 1000)}s<30s`))
+        .join(',') || `${Object.keys(budgets).length} 支`,
+    )
+    const tooTight = gate.tightBudgets
     line(
       tooTight.length === 0 ? 'PASS' : 'FAIL',
       true,

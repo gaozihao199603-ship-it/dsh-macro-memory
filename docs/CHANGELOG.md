@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 基线门禁收成一份口径（P2-19）
+> **一、病与改法。** `verify` 的 A16/A17 与 `doctor` 的「自检基线」段对同一份 `tools/baselines.json` 各写一遍覆盖、条数、耗时预算的判断，而且两边宽严不一：verify 要求预算 ≥ 上次实测两倍且 ≥ 30 秒，doctor 只检查预算非正，30 秒地板没有在体检里拦下来（AUDIT-2026-12-12 P2-19）。`tools/criteria.mjs` 新增 `BASELINE_BUDGET_FLOOR_MS = 30_000`、`BASELINE_BUDGET_FACTOR = 2` 与纯函数 `baselineGate({ listed, counts, budgets, lastMs, version, expectedVersion })`，统一算出版本一致、缺失计数、坏计数、缺失预算、缺失耗时、过紧预算、低于 30 秒的预算和合并后的 `budgetProblems`。`verify.mjs` 的 A16/A17 改读同一个函数（并新增一条判据确认两边都调用 `baselineGate`、30 秒地板与两倍宽裕能被打红）；`tools/doctor.mjs` 的「自检基线」段改读 `criteria.baselineGate()`，把 30 秒地板并入「每支都有耗时预算（不低于 30s）」，不再保留自己的一份手势判断。判定标签、输出行数与原有读数保持不变。
+> **二、判据与读数。** `verify.mjs` 的 A16/A17 不再手写 `missingCounts / bad / noBudget / tight / tooSmall`，改为 `criteriaGate.baselineGate(...)`；新增 1 条「verify 与 doctor 共用 criteria.baselineGate」判据（用 29,999ms / 40,000ms 对抗样本确认地板与两倍门槛真的会红）。全仓 **211 支 / 9,197 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+> **三、影响面与回滚。** 仅改 `tools/criteria.mjs`、`tools/doctor.mjs`、`verify.mjs` 及文档；仅影响自检基线门禁的判定口径，不改任何记忆数据或插件运行时。改前备份 `D:\备份\20261217-012600-p2-19-gate\`（三份原件）；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-17，未发版）** · AGENTS/CLAUDE 围栏目标不许指向系统目录（P452）
 > **一、病与改法。** `macro-memory init/refresh/uninstall --file` 的目标路径只做 `path.resolve()`，没有边界校验：传 `C:\Windows\AGENTS.md` 这类路径会在目标不存在时新建文件，`uninstall` 在文件只剩围栏块时还会 `unlink`（AUDIT-2026-12-12 P3-29，`--file` 可把系统文件当规矩文件改）。`lib/core/agents-file.js` 新增 `isProtectedTarget()`：拒绝盘符根/根目录文件、Windows 的 `SystemRoot`/`ProgramFiles`/`ProgramFiles(x86)`/`ProgramData`，以及 POSIX 的 `/etc`、`/usr`、`/bin`、`/sbin`、`/lib`、`/boot`、`/sys`、`/proc`、`/dev`、`/System`、`/Library`、`/private/etc`、`/private/var`；`resolveTargets()` 去重后逐个校验，`applyBlock`/`removeBlock`/`inspectBlock` 入口也各自校验，命中抛 `MACRO_TARGET_BLOCKED` 并给出中文原因。普通项目目录（`C:\Users\…`、`/home/…`）照常可用。
 > **二、判据与读数。** `tools/probe-fence.mjs` 新增 P452a–e 五条：Windows 系统目录与盘符根全拦、Linux 系统目录拦且用户项目放行、Windows 普通用户目录放行、`resolveTargets` 对宿主系统目录抛错并带原因、CLI `uninstall --file` 对系统目录非零退出并说明原因；27→32 条。全仓 **211 支 / 9,196 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。

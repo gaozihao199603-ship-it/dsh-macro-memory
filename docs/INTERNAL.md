@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P2-19 基线门禁收成一份口径
+
+- P2-19 病：`verify` 的 A16/A17 与 `doctor` 的「自检基线」段各写一遍 `baselines.json` 的覆盖、条数、耗时预算判断；verify 要求预算 ≥ 实测两倍且 ≥ 30s，doctor 只查预算非正，30s 地板在体检里漏掉（AUDIT-2026-12-12 P2-19）。
+- 改法：`tools/criteria.mjs` 新增 `BASELINE_BUDGET_FLOOR_MS = 30_000`、`BASELINE_BUDGET_FACTOR = 2`、`baselineGate({ listed, counts, budgets, lastMs, version, expectedVersion })`，返回 `versionOk / missingCounts / badCounts / missingBudgets / missingMs / tightBudgets / smallBudgets / budgetProblems`；`verify.mjs` A16/A17 与 `tools/doctor.mjs` 自检基线段都改为调用它。doctor 的「每支都有耗时预算（不低于 30s）」合并 `budgetProblems`；verify 新增 1 条「两边共用 criteria.baselineGate」判据（29,999ms 与 40,000ms 样本）。
+- 判据：`verify.mjs` 2039 条（其余旧断言原样），全仓 **211 支 / 9,197 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+- 改前备份：`D:\备份\20261217-012600-p2-19-gate\`（`tools/criteria.mjs`、`tools/doctor.mjs`、`verify.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新基线/文档、同步两棵实装树，复跑 `verify` / `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P452 AGENTS/CLAUDE 围栏目标路径边界
 
 - P452 病：`lib/core/agents-file.js` 的 `resolveTargets()` 只做 `path.resolve`，`applyBlock()` 会新建/改写目标，`removeBlock()` 在只剩围栏时还会 `unlink`；`macro-memory uninstall --file C:\Windows\AGENTS.md` 之类命令可能碰系统文件（AUDIT-2026-12-12 P3-29）。

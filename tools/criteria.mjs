@@ -1364,3 +1364,51 @@ export function selfTestChecklist() {
   }
   return { baseline, survived }
 }
+
+// ── 第三族：基线门禁（P2-19）────────────────────────────────────────────────────
+//
+// verify 的 A16/A17 与 doctor 的「自检基线」段曾经各写一遍：覆盖、非负整数、
+// 预算正数、预算 >= 实测两倍、预算 >= 30s。doctor 漏了 30s 地板，同一份基线
+// 会出现 verify 红、doctor 绿。这里把计算收成一份纯函数，两边只负责打印。
+
+export const BASELINE_BUDGET_FLOOR_MS = 30_000
+export const BASELINE_BUDGET_FACTOR = 2
+
+/**
+ * 基线门禁的唯一计算口径。
+ *
+ * @param {object} [input]
+ * @param {string[]} [input.listed] check-all STEPS 里列出的脚本
+ * @param {Record<string, number>} [input.counts]
+ * @param {Record<string, number>} [input.budgets]
+ * @param {Record<string, number>} [input.lastMs]
+ * @param {string} [input.version]
+ * @param {string} [input.expectedVersion]
+ * @returns {{ steps: string[], versionOk: boolean, missingCounts: string[], badCounts: [string, unknown][], missingBudgets: string[], missingMs: string[], tightBudgets: string[], smallBudgets: string[], budgetProblems: string[] }}
+ */
+export function baselineGate({ listed = [], counts = {}, budgets = {}, lastMs = {}, version = '', expectedVersion = '' } = {}) {
+  const steps = [...new Set(Array.isArray(listed) ? listed : [])]
+  const safeCounts = counts ?? {}
+  const safeBudgets = budgets ?? {}
+  const safeMs = lastMs ?? {}
+  const missingCounts = steps.filter((f) => safeCounts[f] === undefined)
+  const badCounts = Object.entries(safeCounts).filter(([, n]) => !Number.isInteger(n) || n < 0)
+  const missingBudgets = steps.filter((f) => !Number.isInteger(safeBudgets[f]) || safeBudgets[f] <= 0)
+  const missingMs = steps.filter((f) => !Number.isInteger(safeMs[f]))
+  const tightBudgets = steps.filter(
+    (f) => Number.isInteger(safeBudgets[f]) && Number.isInteger(safeMs[f]) && safeBudgets[f] < safeMs[f] * BASELINE_BUDGET_FACTOR,
+  )
+  const smallBudgets = steps.filter((f) => Number.isFinite(safeBudgets[f]) && safeBudgets[f] < BASELINE_BUDGET_FLOOR_MS)
+  const budgetProblems = [...new Set([...missingBudgets, ...smallBudgets])]
+  return {
+    steps,
+    versionOk: version === expectedVersion,
+    missingCounts,
+    badCounts,
+    missingBudgets,
+    missingMs,
+    tightBudgets,
+    smallBudgets,
+    budgetProblems,
+  }
+}
