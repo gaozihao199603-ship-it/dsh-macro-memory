@@ -382,6 +382,33 @@ check('E12 清除到期', String(u3).includes('清除') && !String(r6).includes(
   )
 }
 
+// [local-patch 2026-12-16 P406] memory_remember 的合并覆盖（overwrite:true）走 vendor 的
+// saveRevisionRow，是 memory_revisions 的第三个写者，同样要留到期快照并供 restore 恢复。
+{
+  const p406Kw = ['P406', 'merge', 'overwrite', 'expiry', '到期快照', '留底']
+  const p406Long = '部署之前一定先备份：把 DSH_HOME 整个目录复制到备份盘的「日期-任务名」子目录，确认字节数一致再动代码；备份没成功就不许上线，也不许只备份配置文件。'
+  const p406Short = p406Long.replace('，也不许只备份配置文件。', '。')
+  await run('memory_remember', { content: p406Long, project: '过期探针-p406', keywords: p406Kw, importance: 2, expires_hint: '2026-12-31' })
+  const p406Row = db.p('SELECT id FROM fact WHERE content = ?').get(p406Long)
+  const p406Before = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p406Row?.id ?? '' })
+  const p406Merge = await run('memory_remember', { content: p406Short, project: '过期探针-p406', keywords: p406Kw, importance: 2, overwrite: true })
+  const p406Rev = db.p('SELECT id, reason, content FROM memory_revisions WHERE memory_id = ? ORDER BY id DESC LIMIT 1').get(p406Row?.id ?? '')
+  const p406Snap = p406Rev?.id ? db.p('SELECT expires_at, hint, source FROM memory_revision_expiry WHERE revision_id = ?').get(p406Rev.id) : null
+  check(
+    'P406a 合并覆盖留底要写到期快照（旧版 2026-12-31）',
+    p406Before.expiry?.at === dayEnd(2026, 12, 31) && p406Rev?.content === p406Long && p406Snap?.expires_at === dayEnd(2026, 12, 31),
+    `before=${JSON.stringify(p406Before.expiry)} rev=${JSON.stringify(p406Rev)} snap=${JSON.stringify(p406Snap)} merge=${String(p406Merge).slice(0, 120)}`,
+  )
+  const p406Back = await run('memory_update', { id: p406Row?.id ?? '', restore: 1 })
+  const p406After = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p406Row?.id ?? '' })
+  const p406Now = db.p('SELECT content FROM fact WHERE id = ?').get(p406Row?.id ?? '')
+  check(
+    'P406b 合并覆盖留下的旧版 restore:1 能恢复正文与到期',
+    p406Now?.content === p406Long && p406After.expiry?.at === dayEnd(2026, 12, 31),
+    `${String(p406Back).slice(-180)} | content=${String(p406Now?.content ?? '').slice(0, 60)} expiry=${JSON.stringify(p406After.expiry)}`,
+  )
+}
+
 // ── F. 融合排序：过期压后但不消失 ────────────────────────────────────────────
 const hits = [
   { id: 'aaaaaaaa-1111', content: '旧', score: 9, updated_at: base },

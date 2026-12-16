@@ -1,3 +1,11 @@
+## P406 · 合并覆盖留底缺到期快照且轮转留孤儿（2026-12-16）
+
+- 病：`vendor/meow-memory/lib/index.js` 的 `saveRevisionRow` 是 `memory_revisions` 的第三个写者（`memory_remember` 合并覆盖 `overwrite:true` 时以 `reason=merge-overwrite` 调用）。它插入留底后没有写 `memory_revision_expiry`，轮转删旧版也不清快照表；后果：合并覆盖后用 `memory_update(restore:1)` 退回旧正文时，旧版当时挂着的到期（例如显式 2026-12-31）丢失，只剩「无快照旧留底」的路径。
+- 改法（[local-patch 2026-12-16 P406]）：`saveRevisionRow` 插入 `memory_revisions` 后取 `lastInsertRowid`，创建并确保 `memory_revision_expiry` 表/索引（与 P403/P405 同 schema），读取当前 `memory_expiry` 行（无表/无行也写 `expires_at=0` 快照）；轮转后按 `memory_id` 清掉 `revision_id` 不在 `memory_revisions` 中的孤儿快照。快照与清理异常都不拦主写入。
+- 判据：`tools/probe-expiry.mjs` 新增 P406：`memory_remember` 写入 LONG（显式 2026-12-31）→同项目 SHORT + `overwrite:true` 触发合并覆盖（reason=merge-overwrite）→断言最新 revision 落在 `memory_revision_expiry` 且 `expires_at=dayEnd(2026-12-31)`（P406a）；`memory_update({restore:1})` 后断言正文回到 LONG、到期回到 2026-12-31（P406b）。红证 `.analysis/p406-expiry-red.log`：EXIT=1，2 FAILURE（snap=undefined、restore 后到期为空）；绿证 `.analysis/p406-expiry-green.log`：EXIT=0，101 条全过。
+- 相邻：`probe-merge`、`probe-revision-rotate`（12 条）、`probe-revision-warn`（9 条）、`probe-update-guard`（16 条）、`probe-update-private`（13 条）、`probe-blueprint`（61 条）、`probe-export`、`probe-share`（69 PASS）全绿。
+- 读数：`node tools/check-all.mjs --only=probe-expiry --update-baselines` 第 1 轮收敛（`.analysis/p406-baseline.log`），`probe-expiry` 99→101；总 **209 支 / 9,013 条断言**（0.69.0 基线 8,239，+774）。备份、同步与提交在收尾时补记。
+
 ## P405 · 蓝图发布留底缺到期快照且轮转留孤儿（2026-12-16）
 
 - 病：`vendor/dsh-memory-nebula/lib/host/blueprint.js` 的 `savePublishRevision` 在蓝图发布覆盖正文前直接往 `memory_revisions` 留底（第二个写者），但没有像 `lib/macro/revisions.js` 的 `saveRevision` 那样把当时 `memory_expiry` 写进 `memory_revision_expiry`，轮转删旧版后也没清快照表。后果：蓝图发布产生的留底走 `restore:N` 时被当成「没有快照的旧留底」，旧版当时的到期不能恢复；轮转后快照可成孤儿。

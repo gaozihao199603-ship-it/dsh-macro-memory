@@ -11350,6 +11350,50 @@ function foldNearDupes(hits, byId) {
 // 二是留底失败绝不许挡住写入（留底是保险，不是前置条件）。
 const REVISION_TABLE = "memory_revisions";
 const REVISION_KEEP = 3;
+// [local-patch 2026-12-16 P406] 合并覆盖是 memory_revisions 的第三个写者（saveRevisionRow），
+// 留底时同样要快照当时的 memory_expiry，否则 restore:N 丢旧版到期。
+const REVISION_EXPIRY_TABLE = "memory_revision_expiry";
+function ensureRevisionExpiryTable(db) {
+  db.p(`CREATE TABLE IF NOT EXISTS ${REVISION_EXPIRY_TABLE} (
+  revision_id INTEGER PRIMARY KEY,
+  memory_id TEXT NOT NULL,
+  expires_at INTEGER NOT NULL DEFAULT 0,
+  hint TEXT,
+  source TEXT,
+  saved_at INTEGER NOT NULL DEFAULT 0
+)`).run();
+  db.p(`CREATE INDEX IF NOT EXISTS ${REVISION_EXPIRY_TABLE}_memory ON ${REVISION_EXPIRY_TABLE}(memory_id, revision_id DESC)`).run();
+}
+function snapshotRevisionExpiry(db, revisionId, memoryId) {
+  try {
+    ensureRevisionExpiryTable(db);
+    let exp = null;
+    try {
+      const there = db.p(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'memory_expiry'`).get()?.name;
+      if (there) exp = db.p(`SELECT expires_at, hint, source, saved_at FROM memory_expiry WHERE memory_id = ?`).get(memoryId);
+    } catch {}
+    db.p(
+      `INSERT OR REPLACE INTO ${REVISION_EXPIRY_TABLE} (revision_id, memory_id, expires_at, hint, source, saved_at) VALUES (?,?,?,?,?,?)`,
+    ).run(
+      revisionId,
+      memoryId,
+      Number(exp?.expires_at ?? 0),
+      String(exp?.hint ?? ""),
+      String(exp?.source ?? ""),
+      Number(exp?.saved_at ?? 0),
+    );
+  } catch {}
+}
+function pruneRevisionExpiry(db, memoryId) {
+  try {
+    const there = db.p(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`).get(REVISION_EXPIRY_TABLE)?.name;
+    if (there) {
+      db.p(
+        `DELETE FROM ${REVISION_EXPIRY_TABLE} WHERE memory_id = ? AND revision_id NOT IN (SELECT id FROM ${REVISION_TABLE} WHERE memory_id = ?)`,
+      ).run(memoryId, memoryId);
+    }
+  } catch {}
+}
 function ensureRevisionTable(db) {
   db.p(`CREATE TABLE IF NOT EXISTS ${REVISION_TABLE} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -11376,7 +11420,7 @@ function saveRevisionRow(db, row) {
     const same = db.p(`SELECT COUNT(*) AS n FROM ${REVISION_TABLE} WHERE memory_id = ?`).get(want);
     return Number(same?.n ?? 0);
   }
-  db.p(`INSERT INTO ${REVISION_TABLE} (memory_id, level, title, content, reason, saved_at) VALUES (?,?,?,?,?,?)`).run(
+  const inserted = db.p(`INSERT INTO ${REVISION_TABLE} (memory_id, level, title, content, reason, saved_at) VALUES (?,?,?,?,?,?)`).run(
     want,
     String(row?.level ?? ""),
     String(row?.title ?? ""),
@@ -11384,9 +11428,12 @@ function saveRevisionRow(db, row) {
     String(row?.reason ?? ""),
     Date.now(),
   );
+  const revisionId = Number(inserted?.lastInsertRowid ?? 0);
+  if (revisionId > 0) snapshotRevisionExpiry(db, revisionId, want);
   db.p(
     `DELETE FROM ${REVISION_TABLE} WHERE memory_id = ? AND id NOT IN (SELECT id FROM ${REVISION_TABLE} WHERE memory_id = ? ORDER BY id DESC LIMIT ${REVISION_KEEP})`,
   ).run(want, want);
+  pruneRevisionExpiry(db, want);
   const kept = db.p(`SELECT COUNT(*) AS n FROM ${REVISION_TABLE} WHERE memory_id = ?`).get(want);
   return Number(kept?.n ?? 0);
 }
