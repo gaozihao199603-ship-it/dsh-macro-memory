@@ -1,3 +1,11 @@
+## P417 · why 的 compare 短 id 多命中时静默取第一条（2026-12-16）
+
+- 病：`lib/macro/why.js` 的 `conflictRows` 解析 `compare` 时先 `scored.find((one) => String(one.row.id).startsWith(want))`，再 `db.findByIdAll(want).find(...)` 直接取第一条。短前缀撞两条时替人挑一条；`compare` 写回主条目自己时，主条目被列进「同题冲突」；`compare` 找不到时没有提示，回执看起来像没传过。
+- 改法（[local-patch 2026-12-16 P417]）：`buildWhy` 在拼同题冲突前统一解析 `compare`：`db.findByIdAll(compareWant)` 取全部命中，先 `isHiddenId` 过滤；可见 0 条时区分 private 与没找到；可见多于 1 条时列出各自唯一短前缀并拒绝替选；唯一命中且就是主条目时说明没有第二条；只有唯一且不是主条目才把行传给 `conflictRows`。`conflictRows` 不再自行按前缀查找，只按已确定的 `compareRow` 加 `forced: true`。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P417a–d——P417a `compare` 为共享前缀时列出全部 3 条且不替选；P417b `compare` 等于主条目时不把主条目列成冲突；P417c `compare` 不存在时明说没找到；P417d 完整 id 作为 `compare` 时仍并排摆出（正对照）。红证 `.analysis/p417-arg-shape-red.log` EXIT=1，3 FAIL；绿证 `.analysis/p417-arg-shape-green2.log` EXIT=0，371 passed。
+- 相邻：`probe-validity` 14 passed、`probe-share` 69/0、`probe-chain-hidden` 11 passed、`probe-update-private` 23 passed。
+- 读数：单支基线 `probe-arg-shape` 367→371，总 **209 支 / 9,059 条断言**（0.69.0 基线 8,239，+820）。备份、校验与提交在收尾时补记。
+
 ## P416 · 短 id 撞前缀时读前解析静默取第一条（2026-12-16）
 
 - 病：`lib/macro/revisions.js` 的 `currentRow` 用 `Meow.readRowsByIds` 取前缀命中后直接 `find(...) ?? rows[0]`，不报告多条匹配。融合层在调用上游 `memory_update` 之前执行 scope-only 与按句改前处理：`memory_update({id: 短前缀, scope})` 绕过上游歧义守卫，把归属写到先匹配的条目；`patch/append/restore` 先对先匹配的条目调用 `saveRevision`，随后上游因歧义拒绝，留下一次并未发生的更新留底。影响范围是短 id 前缀碰撞，完整 id 与唯一短前缀正常。

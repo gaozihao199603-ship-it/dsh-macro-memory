@@ -1734,6 +1734,42 @@ ok(
   p357c.text.slice(0, 260),
 )
 
+// [local-patch 2026-12-16 P417] compare 是 why 的额外对比项，以前走 scored.find / findByIdAll().find 直接取第一条：
+// 短前缀撞两条时替人挑一条、compare 写主条目自己时把自己列成冲突、compare 根本不存在时又一声不吭。
+const p417Base = 'P417 灯塔值守对比：每晚检查灯器和电池，雾天加测能见度，把故障写进值班簿。'
+const p417Main = `0mp417aa-${'1'.repeat(27)}`
+const p417A = `0mp417aa-${'2'.repeat(27)}`
+const p417B = `0mp417aa-${'3'.repeat(27)}`
+p284Db.insert({ id: p417Main, level: 'fact', content: `${p417Base} 主条目`, project: 'p417', importance: 2 })
+p284Db.insert({ id: p417A, level: 'fact', content: `${p417Base} 甲对比`, project: 'p417', importance: 2 })
+p284Db.insert({ id: p417B, level: 'fact', content: `${p417Base} 乙对比`, project: 'p417', importance: 2 })
+const p417a = await call('memory_admin', { action: 'why', id: p417Main, compare: '0mp417aa', limit: 20 })
+ok(
+  p417a.ok && p417a.text.includes('对比项「0mp417aa」命中了 3 条') &&
+    p417a.text.includes('fact 0mp417aa-1') && p417a.text.includes('fact 0mp417aa-2') && p417a.text.includes('fact 0mp417aa-3') &&
+    !p417a.text.includes('你点名要对比的这条'),
+  'P417a compare 短前缀命中三条时列出来而不替人挑一条',
+  p417a.text.slice(-520),
+)
+const p417b = await call('memory_admin', { action: 'why', id: p417Main, compare: p417Main, limit: 20 })
+ok(
+  p417b.ok && p417b.text.includes('对比项就是这条本身') && !p417b.text.includes(`- 0mp417aa-1「${p417Base} 主条目`),
+  'P417b compare 写主条目自己时不把同一条记忆列成冲突',
+  p417b.text.slice(-520),
+)
+const p417c = await call('memory_admin', { action: 'why', id: p417Main, compare: 'p417no-such-id', limit: 20 })
+ok(
+  p417c.ok && p417c.text.includes('对比项「p417no-such-id」没找到'),
+  'P417c compare 查不到时明说，不当作没传过',
+  p417c.text.slice(-520),
+)
+const p417d = await call('memory_admin', { action: 'why', id: p417Main, compare: p417B, limit: 20 })
+ok(
+  p417d.ok && p417d.text.includes('- 0mp417aa-3「'),
+  'P417d compare 给完整 id 时仍能把点名条目并排摆出（正对照）',
+  p417d.text.slice(-520),
+)
+
 // [local-patch 2026-12-15 P271] limitOf 曾把纯空白当 Number("   ")=0，回执还说「是你要求不列」。
 const { limitOf } = await import(pathToFileURL(at('lib', 'macro', 'panel.js')).href)
 const p271Blank = limitOf({ defaultLimit: 5 }, { limit: '   ' })
