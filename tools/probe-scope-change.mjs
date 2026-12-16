@@ -126,6 +126,23 @@ ok(scoped415.text.includes('P177 私密草稿'), 'P415d 改范围后按项目回
 const read415 = await call('memory_read', { id: id3, as_of: asOf415 }, B)
 ok(read415.text.includes('项目：p175s'), 'P415e 改范围后 as_of 读取仍显示项目', read415.text.slice(0, 260))
 
+// [local-patch 2026-12-17 P463] 归属账写失败也要如实说不落盘
+const w6 = await call('memory_remember', { content: 'P463 写入失败保护：私密原稿 463', project: 'p175s', keywords: ['P463写入'], importance: 3, scope: 'private' }, A)
+const id6 = /id=([0-9a-z-]+)/.exec(w6.text)?.[1] ?? ''
+sql(`CREATE TRIGGER p463_block_owner BEFORE UPDATE ON mem_owner WHEN OLD.id = '${id6}' AND NEW.scope <> OLD.scope BEGIN SELECT RAISE(ABORT, 'P463 owner write blocked'); END`)
+const fail6 = await call('memory_update', { id: id6, scope: 'workspace' }, A)
+ok(fail6.text.includes('可见范围这次没有落盘') && !fail6.text.includes('已改成 workspace'), 'P463a 归属账写失败时不许假装改了范围', fail6.text.slice(0, 260))
+const read6 = await call('memory_read', { id: id6 }, B)
+ok(read6.text.includes('不给你看'), 'P463b 写失败后仍是原来的 private 范围', read6.text.slice(0, 180))
+
+// [local-patch 2026-12-17 P463] 归属账读失败要在改范围前挡住（空 Map 不等于无主）
+const w7 = await call('memory_remember', { content: 'P463 读失败保护：私密原稿 463r', project: 'p175s', keywords: ['P463读取'], importance: 3, scope: 'private' }, A)
+const id7 = /id=([0-9a-z-]+)/.exec(w7.text)?.[1] ?? ''
+sql('DROP TABLE mem_owner')
+sql('CREATE VIEW mem_owner AS SELECT * FROM _p463_missing_owner')
+const fail7 = await call('memory_update', { id: id7, scope: 'workspace' }, A)
+ok(fail7.text.includes('归属账暂时读不出来') && !fail7.text.includes('已改成 workspace'), 'P463c 归属账读失败时不许把 private 当成无主', fail7.text.slice(0, 260))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 await eng.close()

@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P463 改 scope 先确认归属账可用
+
+- P463 病：`lib/macro/defs/update.js` 用 `store.ownersOf([fullId]).get(fullId) ?? null` 判断归属；`lib/core/owner.js` 的 `ownersOf()` 在查询抛错时直接返回空 Map，和「这条确实没有 owner」无法区分。瞬时读库失败会让别人的 private 被当成无主，允许改 scope；`commitScope()` 又忽略 `store.record()` 返回值，写归属失败仍回「已改成 workspace」并清隐私历史。
+- 改法：`owner.js` 抽出内部 `lookupOwners(ids)`，`!p || !ensureTable()` 或查询异常返回 `{ok:false,map}`，否则 `{ok:true,map}`；对象新增 `ownerLookup(ids)` 暴露严格结果，`ownersOf(ids)` 保留为 `.map` 的兼容包装。`update.js` 在拿到 `store` 后先判 `!store` / `!lookup.ok` 并给出「这次没改：归属账暂时读不出来…」；`commitScope()` 判断 `record()` 返回值，失败回「可见范围这次没有落盘…」并提前返回，`scopeOnly` 与 `sameStatus` 分支也不追加「只改了可见范围」。
+- 判据：`tools/probe-scope-change.mjs` 新增 P463a（`CREATE TRIGGER ... RAISE(ABORT)` 让 `record()` 失败，回执须含「可见范围这次没有落盘」且不含「已改成 workspace」）、P463b（失败后 B 仍读不到那条 private）、P463c（`DROP TABLE mem_owner` + 指向缺失表的 VIEW 让查询失败，更新须回「归属账暂时读不出来」且不改 scope）；该支 24→27 条，单跑 `ALL PASS`。`probe-update-private` 26 条、`probe-private`、`probe-foreign-private` 18/18、`probe-revision-warn` 9 条全过。全仓 **211 支 / 9,226 条断言**。
+- 改前备份：`D:\备份\20261217-022500-scope-owner-failure\`（`lib/core/owner.js`、`lib/macro/defs/update.js`、`tools/probe-scope-change.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、`probe-words`/`verify`，备份后同步两棵实装树并跑 `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P462 归属账失败冷却重试
 
 - P462 病：`lib/core/owner.js:66-116` 的 `createOwnerStore()` 一旦 `ensureTable()` 抛错就把 `broken` 写成错误串，开头 `if (broken) return false` 令该 wrapper 永不恢复；`lib/macro/visibility.js` 的 `storeCache` 又永久缓存 wrapper，于是瞬时锁库一次，本进程后续 `hiddenFor()` 都返回空集，可见性 fail-open（AUDIT-2026-12-12 P3-33 的可放大面）。

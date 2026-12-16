@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 改可见范围前先确认归属账真的可用（P463）
+> **一、病与改法。** `lib/macro/defs/update.js` 改 scope 时用 `store.ownersOf([fullId]).get(fullId) ?? null`；`lib/core/owner.js` 的 `ownersOf()` 把读库异常吞成空 Map，与「确实没有 owner 记录」无法区分。瞬时读库失败会把别的 agent 的 private 当成无主，允许改可见范围；同时 `commitScope()` 不检查 `store.record()` 的返回值，写归属失败仍回「已改成 workspace」并执行清隐私历史。现在 `owner.js` 新增严格 `ownerLookup(ids)` 返回 `{ ok, map }`（表不可读时 `ok:false`），`ownersOf()` 保留原接口给旧调用方；`update.js` 遇到 `!lookup.ok` 直接返回「归属账暂时读不出来」，`commitScope()` 检查 `record()` 结果，失败回「可见范围这次没有落盘」且不清理历史、不声称只改了范围。
+> **二、判据与读数。** `tools/probe-scope-change.mjs` 新增 P463a（触发器让 `mem_owner` 更新失败，回执必须是「可见范围这次没有落盘」且不出现「已改成 workspace」）、P463b（失败后 B 仍读不到）、P463c（`DROP TABLE` + 坏 VIEW 让归属查询失败，更新必须返回「归属账暂时读不出来」且不改 scope），该支 24→27 条；`probe-update-private` 26 条、`probe-private`、`probe-foreign-private` 18/18、`probe-revision-warn` 9 条全过。全仓 **211 支 / 9,226 条断言**。
+> **三、影响面与回滚。** 改 `lib/core/owner.js`、`lib/macro/defs/update.js`、`tools/probe-scope-change.mjs`、`tools/baselines.json` 与文档；只收紧改 scope 的失败路径，成功路径与表结构不变。改前备份 `D:\备份\20261217-022500-scope-owner-failure\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 归属账持久损坏时 `memory_read` / 搜索仍按既有 fail-open 口径走（P3-33 设计边界）；本轮保证的是此类情况下 `memory_update` 不会越权改 scope，也不会在写失败后清隐私历史。
+
 > **发版后维护（2026-12-17，未发版）** · 归属账建表失败可冷却重试（P462）
 > **一、病与改法。** `lib/core/owner.js` 的 `createOwnerStore()` 在 `ensureTable()` 第一次失败后把 `broken` 置成错误串，之后每次调用都直接返回 false；`lib/macro/visibility.js` 的 `storeCache` 又按库路径永久持有这个 wrapper，一次瞬时锁库会让该进程此后的 `hiddenFor()` 一直返回空集（可见性 fail-open，AUDIT P3-33）。现在 `createOwnerStore(db, { clock, retryMs = 2000 })` 给失败加 2 秒冷却：冷却期内直接返回 false，到期自动重试，成功后清空 `broken`/`retryAt`。
 > **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 E1（fake db 第一次 `CREATE TABLE` 抛 locked，冷却内不重试，2000ms 后重试成功，建表调用 2 次），该支 13→14 条；`probe-scope-change` 24/24、`probe-export` 与 `probe-private` 全过。全仓 **211 支 / 9,223 条断言**。
