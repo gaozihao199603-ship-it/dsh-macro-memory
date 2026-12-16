@@ -512,6 +512,40 @@ check(
   JSON.stringify({ err: p459Err, listCalls: p459ListCalls, dry: p459Dry && [p459Dry.wouldInsert, p459Dry.skipped], real: p459Real && [p459Real.inserted, p459Real.skipped] }),
 )
 
+// ---------- P470 导出隐藏、归属导出与覆盖清理都要认 P468 隔离归属账 ----------
+const wsP470 = join(home, 'ws-p470')
+const storeP470 = Meow.getDb(wsP470, '.dsh-meow')
+const p470PubId = storeP470.insert({ level: 'fact', content: 'P470 PUBLIC 公开条目', project: 'p470', importance: 2, keywords: ['P470', '公开', '导出', '隔离'] }).id
+const p470LostId = storeP470.insert({ level: 'fact', content: 'P470 LOST PRIVATE 鲸落坐标 88N', project: 'p470', importance: 2, keywords: ['P470', '私密', '导出', '隔离'] }).id
+const own470 = O.createOwnerStore(storeP470)
+void own470.available
+const now470 = Date.now()
+storeP470.db
+  .prepare('INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at) VALUES (?,?,?,?,?,?)')
+  .run(p470LostId, 'alice', 'private', 'fact', now470, now470)
+const p470Bob = P.exportMemories({ workspace: wsP470, format: 'jsonl', selfId: 'bob' })
+check(
+  'P470a 导出默认隐藏 mem_owner_lost 里别人的 private',
+  p470Bob.entries === 1 && p470Bob.hiddenCount === 1 && !p470Bob.text.includes('P470 LOST PRIVATE') && p470Bob.text.includes('P470 PUBLIC'),
+  JSON.stringify({ entries: p470Bob.entries, hiddenCount: p470Bob.hiddenCount }),
+)
+const p470Alice = P.exportMemories({ workspace: wsP470, format: 'jsonl', selfId: 'alice' })
+const p470AliceRows = p470Alice.text.split('\n').filter(Boolean).map((line) => JSON.parse(line))
+const p470LostRow = p470AliceRows.find((r) => r.id === p470LostId)
+check(
+  'P470b 导出保留隔离账的 owner/scope/visibility',
+  p470Alice.entries === 2 && p470Alice.hiddenCount === 0 && p470LostRow?.owner === 'alice' && p470LostRow?.scope === 'private' && p470LostRow?.visibility === 'private',
+  JSON.stringify(p470LostRow && { owner: p470LostRow.owner, scope: p470LostRow.scope, visibility: p470LostRow.visibility }),
+)
+const p470Bare = JSON.stringify({ id: p470LostId, level: 'fact', content: 'P470 覆盖后的公开条目', project: 'p470', importance: 2, keywords: ['P470', '覆盖', '清理', '隔离', '归属', '导出'] }) + '\n'
+const p470Done = P.importJsonl({ workspace: wsP470, text: p470Bare, overwrite: true, dryRun: false, apply: P.importStamp({ text: p470Bare, dbPath: P.portableDbPath({ workspace: wsP470 }) }) })
+const p470LostLeft = Number(storeP470.db.prepare('SELECT COUNT(*) AS n FROM mem_owner_lost WHERE id = ?').get(p470LostId)?.n ?? 0)
+check(
+  'P470c 覆盖导入清掉旧隔离归属行',
+  p470Done.replaced === 1 && p470LostLeft === 0,
+  JSON.stringify({ replaced: p470Done.replaced, lostLeft: p470LostLeft }),
+)
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}

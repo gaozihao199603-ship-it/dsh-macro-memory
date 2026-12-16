@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 导出与覆盖导入也要认隔离归属账（P470）
+> **一、病与改法。** `lib/macro/portability.js` 的 `readHiddenIds()` 只查 `mem_owner`，默认导出漏藏 `mem_owner_lost` 里别人的 private；`readOwnerRows()` 只从 `mem_owner` 取元数据，导出隔离 private 时会丢 `owner/scope/visibility`；`dropSidecarRows()` 覆盖导入只清 `mem_owner`，旧隔离行会残留并继续隐藏新条目。现在隐藏按两表并集（单表缺失不挡另一张）、归属合并隔离行、覆盖导入清理两张归属表。
+> **二、判据与读数。** `tools/probe-export.mjs` 新增 P470a（bob 视角默认导出隐藏 `mem_owner_lost` 中 alice 的 private，`hiddenCount===1`）、P470b（alice 导出带出隔离行的 `owner/scope/visibility`）与 P470c（覆盖导入后旧 `mem_owner_lost` 行为 0），该支 74→77；全仓 211 支合计 9,241→9,244。相关 `probe-import-coerce`、`probe-import-links`、`probe-redact` 60/60、`probe-foreign-private` 25 均通过。
+> **三、影响面与回滚。** 只改导出读侧与覆盖导入清理，不改正常写入；旧库缺少 `mem_owner_lost` 时单表查询失败被忽略，行为不变。改前备份 `D:\备份\20261217-025056-p470-portability-lost\`（`lib/macro/portability.js`、`tools/probe-export.mjs`）；回滚按同名路径覆盖或 `git revert`。
+> **四、已知问题。** 覆盖导入无归属字段时只清 id 对应的隔离行；外部直接删除或损坏隔离表的兜底仍依赖既有缓存策略。
+
 > **发版后维护（2026-12-17，未发版）** · 跨工作区隐藏 private 时也认隔离归属账（P469）
 > **一、病与改法。** `lib/core/foreign-private.js` 的 `readPrivateIds()` 只查 `mem_owner` 表，不读 P468 新增的 `mem_owner_lost` 隔离表；别的工作区归属写入失败、private 被记进隔离表的条目，跨工作区星图扩散与召回时不会被并进 hidden。现在用 `sqlite_master` 判断两张表是否存在，分别读取 `scope='private'` 的 id，用 Set 去重后返回数组。
 > **二、判据与读数。** `tools/probe-foreign-private.mjs` 末尾新增 P469 前置（`mem_owner` 挂 BEFORE INSERT 失败触发器，断言 `store.record()` 返回 false 且 `mem_owner_lost` 留有该条）、P469a（从别的工作区 `foreignPrivateIds()` 能读到隔离 id）与 P469b（`filterRecallResult` 将该节点隐藏且 `hiddenHits===1`），该支 22→25；全仓 211 支合计 9,238→9,241。相关 `probe-fresh-visibility` 16、`probe-share` 71、`probe-private` ALL PASS、`probe-p3-sec` 20 均通过。

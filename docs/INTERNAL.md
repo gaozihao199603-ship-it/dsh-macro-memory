@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P470 导出与覆盖导入也认隔离归属账
+
+- P470 病：`lib/macro/portability.js` 的 `readHiddenIds()` 只读 `mem_owner`，默认导出漏藏 `mem_owner_lost` 中别人的 private；`readOwnerRows()` 只读 `mem_owner`，导出隔离 private 丢 `owner/scope/visibility`；`dropSidecarRows()` 覆盖导入只清 `mem_owner`，旧隔离行残留。
+- 改法：`readHiddenIds()` 按 `mem_owner` 与 `mem_owner_lost` 并集读取（单表缺失不影响另一张）；`readOwnerRows()` 合并隔离行并补 `visibility=private`、`last_editor` 兜底；`dropSidecarRows()` 循环删除两张归属表。
+- 判据：`tools/probe-export.mjs` 新增 P470a/b/c（74→77），断言 bob 默认导出隐藏隔离 private、alice 导出保留归属字段、覆盖导入旧隔离行清零；`probe-import-coerce`、`probe-import-links`、`probe-redact` 60/60、`probe-foreign-private` 25 全过。
+- 改前备份：`D:\备份\20261217-025056-p470-portability-lost\`（`lib/macro/portability.js`、`tools/probe-export.mjs`）。
+- 收尾：全仓 211 支 / 9,244 条断言；版本仍 0.74.1 未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P469 跨工作区读取也认隔离归属账
 
 - P469 病：`lib/core/foreign-private.js` 的 `readPrivateIds()` 只读 `mem_owner WHERE scope='private'`，没读 P468 的 `mem_owner_lost`；别的工作区归属写入失败的 private 条不会进 hidden，跨工作区星图扩散/召回仍会漏出。
