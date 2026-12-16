@@ -1,6 +1,6 @@
 ## 0.71.0 · 全面审查 P280–P430（150 项）：多项目、短 id 与边界条件一次收口（2026-12-16）
 
-- **发版目标（2026-12-16）：** 版本 `0.71.0`；包含 0.70.0 之后 P280–P430（150 项）全部修复与文档；`docs/CHANGELOG.md` 已补 0.71.0 里程碑段；全量 **209 支 / 9,095 条断言**（0.70.0 基线 8,576，+519）。版本号已由 `bump-version` 落到 package.json、lib/index.js、tools/baselines.json、formula、README、EVAL-CLAIMS，并同步 README.en、docs/README、docs/GLOSSARY、docs/ONBOARDING 的当前版本文案。发版记录（提交、tag、Release、npm、formula、市场索引）在发版完成后补记。
+- **发版记录（2026-12-16）：** 版本 `0.71.0`；包含 0.70.0 之后 P280–P430（150 项）全部修复与文档；`docs/CHANGELOG.md` 已补 0.71.0 里程碑段；全量 **209 支 / 9,095 条断言**（0.70.0 基线 8,576，+519）。提交 `6e561b1cbb5dee4374a8c9006eb84fcdf2200f23`；tag `v0.71.0`；Release https://github.com/hanhan9999999999999999999/dsh-macro-memory/releases/tag/v0.71.0（id `484269998`，四份二进制与 `SHA256SUMS.txt` 均已上传）；npm `macro-memory@0.71.0` 与 `dsh-macro-memory@0.71.0` 均已为 `latest`（release.yml 自动发布，本机补发撞 E409 未重发）；formula 提交 `697188cddfe8a95bd1a36d581b7ed7c04d94bad4`（四平台 sha256 对齐 Release）；市场索引提交 `5444e0467d23b2dda28bafb8a07156467d4a9c2d`（0.71.0 条目钉发布提交 `6e561b1c…`）；验收：发版前 `check-all` 在 `MACRO_AWAIT_PUBLISH=1` 下 208/208 通过 + 1 支 `check-market` 按发版场景 SKIP · 9,040 条断言 · 927.9s（补发后 `check-market` ALL PASS 55 条，与基线 9,095 一致），`check-release` ALL PASS，`doctor` ALL PASS；已知问题：无。
 
 ## P430 · 打包判据仍把已公开的 EVAL-CLAIMS 当内部笔记（2026-12-16）
 
