@@ -1,3 +1,11 @@
+## P434 · 取代链 selfHits 按 8 位前缀计（2026-12-16）
+
+- P434 病：`lib/macro/chain.js` 的 `successionNote` 用 `selfHits > 1` 判断库里是否还有同 8 位前缀的兄弟条、并提醒按开头核对；P369 短 id 改造把 `selfHits` 从 `shortId(want)` 的 8 位前缀统计改成按完整 40 位 `targetId` 统计，`prefixState` 对完整 id 恒只命中 1 条，导致撞前缀提醒永远不出现。
+- P434 改法（[local-patch 2026-12-16 P434]）：`out.selfHits = prefixState(ids, shortId(targetId)).count;` 恢复按 8 位前缀计，其余链构造与取代回执不变。
+- 判据：`tools/probe-chain-hidden.mjs` 新增 P369g（3 条同前缀 id 夹具，确认 `selfHits=2` 且回执含「库里还有 1 条 id 前 8 位也是 0mp369aa」「按开头核对过」）；红证 `.analysis/p434-red.log` 11 pass / 1 fail（selfHits=1），绿证 `.analysis/p434-green.log` 12 pass / 0 fail；相邻 `probe-chain-asof` ALL PASS、`probe-fusion` ALL PASS、`probe-share` 69/0。
+- 读数：单支基线 `.analysis/p434-baseline.log` 第 1 轮收敛，`probe-chain-hidden` 11→12，全仓 **209 支 / 9,112 条断言**（0.71.0）。
+- 备份与还原：四树备份 `D:\备份\20261216-140137-sync-before-p434`（12 文件×4 树=48 份：repo-HEAD、repo-worktree、installed-vendor、installed-inst）；出问题用 repo-worktree 覆盖回原路径、两棵实装树用对应 installed 备份覆盖，再 `sync-trees --apply` 两轮并重跑 `verify` / `doctor`。
+- 校验：`node verify.mjs` ALL PASS（MT068 文档 9,112 / 实测 9,112，其它 7,073 + 本支 2,038 +1）；`skeleton.mjs --check` 同步；`sync-trees --apply` 两轮后三树 1,217 文件同名同大小、内容/时间差异 0（真机树多 11、装机树多 9）；`doctor.mjs` ALL PASS；`git diff --check` 无输出。
 ## 星图视觉：数据星云方向（2026-12-16，未发版）
 
 - 需求：用户希望把「宏记忆 · 星图」按参考「数据星云」优化；保留全部交互、筛选、标签与浅色纸感主题，只重做深色星云。

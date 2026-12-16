@@ -163,6 +163,13 @@ check(
     !note369A.includes('fact 0mp369dd（'),
   `${ch369A.killed.length}|${clip(note369A, 240)}`,
 )
+check(
+  'P369g 同前缀兄弟条的 selfHits 按前 8 位计，回执提示按开头核对',
+  ch369A.selfHits === 2 &&
+    note369A.includes('库里还有 1 条 id 前 8 位也是 0mp369aa') &&
+    note369A.includes('按开头核对过'),
+  `selfHits=${ch369A.selfHits}|${clip(note369A, 260)}`,
+)
 
 meow.closeAllDbs?.()
 console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILED'}  ${pass} passed, ${fail} failed`)
