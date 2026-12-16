@@ -12,7 +12,7 @@
  *   4. CRLF 仓库里塞进 LF 块，git diff 整文件翻红。
  */
 import { locateAll, renderBlock, spliceBlock, stripBlock, locate, looksEmpty, detectEol } from '../lib/core/fence.js'
-import { applyBlock, removeBlock } from '../lib/core/agents-file.js'
+import { applyBlock, removeBlock, resolveTargets, isProtectedTarget } from '../lib/core/agents-file.js'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -230,6 +230,54 @@ for (const [name, src] of [
   const s = stripBlock(src)
   check('P429b 摘块只删真块：行中示例与块内文字不被当块外残留',
     s.removed && s.text === '前文\n后文\n', JSON.stringify(s.text))
+}
+
+// ── P452 --file 不得指向系统目录或盘符根（2026-12-17 P3-29）────────
+{
+  const winEnv = {
+    SystemRoot: 'C:\\Windows',
+    ProgramFiles: 'C:\\Program Files',
+    'ProgramFiles(x86)': 'C:\\Program Files (x86)',
+    ProgramData: 'C:\\ProgramData',
+    SystemDrive: 'C:',
+  }
+  const winBlocked = [
+    'C:\\Windows\\AGENTS.md',
+    'C:/Program Files/App/AGENTS.md',
+    'C:\\Program Files (x86)\\App\\AGENTS.md',
+    'C:\\ProgramData\\tool\\AGENTS.md',
+    'C:\\AGENTS.md',
+  ]
+  check(
+    'P452a Windows 系统目录与盘符根一律拦下',
+    winBlocked.every((p) => isProtectedTarget(p, { platform: 'win32', env: winEnv })),
+    winBlocked.filter((p) => !isProtectedTarget(p, { platform: 'win32', env: winEnv })).join(', ') || 'all blocked',
+  )
+  check(
+    'P452b Linux 系统目录拦下，用户项目目录放行',
+    ['/etc/AGENTS.md', '/usr/local/AGENTS.md', '/AGENTS.md'].every((p) => isProtectedTarget(p, { platform: 'linux', env: {} })) &&
+      !isProtectedTarget('/home/t/proj/AGENTS.md', { platform: 'linux', env: {} }),
+  )
+  check(
+    'P452c 普通 Windows 用户项目目录仍可用',
+    !isProtectedTarget('C:\\Users\\t\\proj\\AGENTS.md', { platform: 'win32', env: winEnv }),
+  )
+  const bad = process.platform === 'win32'
+    ? path.join(process.env.SystemRoot || 'C:\\Windows', 'AGENTS.md')
+    : '/etc/AGENTS.md'
+  let threw = ''
+  try {
+    resolveTargets(os.tmpdir(), { files: [bad] })
+  } catch (err) {
+    threw = String(err?.message ?? err)
+  }
+  check('P452d resolveTargets 拒绝宿主系统目录并给出原因', /系统目录|盘符根目录/.test(threw), threw || '没抛')
+  const r = spawnSync(process.execPath, [BIN, 'uninstall', '--file', bad], { encoding: 'utf8' })
+  check(
+    'P452e CLI uninstall 对系统目录目标非零退出并说明原因',
+    r.status !== 0 && /系统目录|盘符根目录/.test(`${r.stdout ?? ''}\n${r.stderr ?? ''}`),
+    `exit=${r.status}`,
+  )
 }
 
 console.log(`\n${pass} PASS / ${fail} FAIL`)

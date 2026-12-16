@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P452 AGENTS/CLAUDE 围栏目标路径边界
+
+- P452 病：`lib/core/agents-file.js` 的 `resolveTargets()` 只做 `path.resolve`，`applyBlock()` 会新建/改写目标，`removeBlock()` 在只剩围栏时还会 `unlink`；`macro-memory uninstall --file C:\Windows\AGENTS.md` 之类命令可能碰系统文件（AUDIT-2026-12-12 P3-29）。
+- 改法：新增 `isProtectedTarget()`，拒绝盘符根/根目录文件、Windows 的 `SystemRoot`/`ProgramFiles`/`ProgramFiles(x86)`/`ProgramData` 与 POSIX 系统目录（`/etc`、`/usr`、`/bin`、`/sbin`、`/lib`、`/boot`、`/sys`、`/proc`、`/dev`、`/System`、`/Library`、`/private/etc`、`/private/var`）；`resolveTargets` 与 `applyBlock`/`removeBlock`/`inspectBlock` 都调用 `assertTargetAllowed()`，命中抛 `MACRO_TARGET_BLOCKED`，CLI 非零退出并说明原因。
+- 判据：`tools/probe-fence.mjs` 新增 P452a–e，覆盖 Windows/POSIX 系统目录拦截、普通用户目录放行、`resolveTargets` 抛错、CLI `uninstall` 拒绝；27→32 条。全仓 **211 支 / 9,196 条断言**。
+- 改前备份：`D:\备份\20261217-012000-p452-agents-target\`（`lib/core/agents-file.js`、`tools/probe-fence.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新基线与文档、同步两棵实装树，复跑 `verify` / `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P451 systemd Exec 行 `$` 转义
 
 - P451 病：`lib/core/daemon.js` 的 `systemdQuote()` 只把 `%` 写成 `%%`，但 systemd `ExecStart=` 还会展开 `$VAR` / `${VAR}`；Linux 数据目录、工作区或入口路径含 `$` 时服务无法启动（AUDIT-2026-12-12 P3-26）。

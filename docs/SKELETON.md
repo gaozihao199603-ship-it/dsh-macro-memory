@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 312.9 KB |
-| `lib/core` | 18 | 179.6 KB |
+| `lib/core` | 18 | 181.6 KB |
 | `lib/dense` | 1 | 5.5 KB |
 | `lib/macro` | 62 | 1261.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -37,7 +37,7 @@
 | 文件 | KB | 导出 |
 | --- | --- | --- |
 | `lib/client.js` | 260.3 | — |
-| `lib/core/agents-file.js` | 4.8 | `DEFAULT_TARGETS:15` `resolveTargets:18` `applyBlock:76` `removeBlock:99` `inspectBlock:114` |
+| `lib/core/agents-file.js` | 6.8 | `DEFAULT_TARGETS:15` `isProtectedTarget:22` `resolveTargets:53` `applyBlock:113` `removeBlock:137` `inspectBlock:153` |
 | `lib/core/breadcrumb.js` | 6.6 | `BREADCRUMB_REL:26` `BREADCRUMB_CAP:27` `HEARTBEAT_MS:28` `breadcrumbFile:37` `makeBreadcrumbs:56` |
 | `lib/core/client.js` | 22.3 | `SERVE_FILE:27` `PENDING_FILE:29` `DEDUP_WINDOW:35` `DEAD_FILE:39` `serveFilePath:46` `pendingFilePath:50` `readServeInfo:55` `writeServeInfo:68` `removeServeInfo:98` `makeRequestId:110` `request:165` `discover:199` `enqueuePending:234` `readPending:249` `rewritePending:258` `pendingCount:273` `deadLetterCount:281` `appendDeadLetter:297` `readOnlyOfflineText:311` `flushPending:329` `modeNote:392` `offlineText:397` `backlogText:411` `sharedCall:425` |
 | `lib/core/config.js` | 8.2 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:133` `saveConfig:157` |
@@ -205,14 +205,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 939.0 |
+| `docs/CHANGELOG.md` | 940.8 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 331.8 |
+| `docs/EVAL-CLAIMS.md` | 332.3 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2559.2 |
+| `docs/INTERNAL.md` | 2560.6 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

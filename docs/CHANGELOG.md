@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · AGENTS/CLAUDE 围栏目标不许指向系统目录（P452）
+> **一、病与改法。** `macro-memory init/refresh/uninstall --file` 的目标路径只做 `path.resolve()`，没有边界校验：传 `C:\Windows\AGENTS.md` 这类路径会在目标不存在时新建文件，`uninstall` 在文件只剩围栏块时还会 `unlink`（AUDIT-2026-12-12 P3-29，`--file` 可把系统文件当规矩文件改）。`lib/core/agents-file.js` 新增 `isProtectedTarget()`：拒绝盘符根/根目录文件、Windows 的 `SystemRoot`/`ProgramFiles`/`ProgramFiles(x86)`/`ProgramData`，以及 POSIX 的 `/etc`、`/usr`、`/bin`、`/sbin`、`/lib`、`/boot`、`/sys`、`/proc`、`/dev`、`/System`、`/Library`、`/private/etc`、`/private/var`；`resolveTargets()` 去重后逐个校验，`applyBlock`/`removeBlock`/`inspectBlock` 入口也各自校验，命中抛 `MACRO_TARGET_BLOCKED` 并给出中文原因。普通项目目录（`C:\Users\…`、`/home/…`）照常可用。
+> **二、判据与读数。** `tools/probe-fence.mjs` 新增 P452a–e 五条：Windows 系统目录与盘符根全拦、Linux 系统目录拦且用户项目放行、Windows 普通用户目录放行、`resolveTargets` 对宿主系统目录抛错并带原因、CLI `uninstall --file` 对系统目录非零退出并说明原因；27→32 条。全仓 **211 支 / 9,196 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+> **三、影响面与回滚。** 仅改 `lib/core/agents-file.js` 与 `tools/probe-fence.mjs`、文档/基线；只影响 `init/refresh/uninstall` 和 AGENTS/CLAUDE 围栏的显式文件目标，正常项目路径与已有文件行为不变。改前备份 `D:\备份\20261217-012000-p452-agents-target\`（源码与探针原件）；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-17，未发版）** · systemd Exec 行的字面 `$` 转义（P451）
 > **一、病与改法。** Linux 后台 daemon 的 systemd 单元里，`ExecStart=` 会对 `$VAR` / `${VAR}` 做环境变量展开，而 `systemdQuote` 只把 `%` 写成 `%%`；数据目录、工作区或入口脚本路径里含 `$` 时，systemd 会把它当变量名展开，服务起不来（AUDIT-2026-12-12 P3-26）。`lib/core/daemon.js` 把 Exec 参数的转义拆成 `systemdExecQuote()`：先把字面 `$` 写成 `$$`，再走原有 `systemdQuote()`（`%`→`%%`、必要时加引号）；`WorkingDirectory=` 不做环境变量展开，仍只用 `systemdQuote()`，避免路径被错误写成 `$$`。普通不含 `$` 的路径生成结果逐位不变。
 > **二、判据与读数。** `tools/probe-p3-sec.mjs` 新增 P451a–c 三条：ExecStart 的 `$`→`$$` / `%`→`%%`、WorkingDirectory 保留 `$`、普通 Linux 路径回归；17→20 条。全仓 **211 支 / 9,191 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
