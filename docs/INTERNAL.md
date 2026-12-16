@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P2-9 星图 ingest 推送文件上限与合并压缩
+
+- P2-9 病：`vendor/dsh-memory-nebula/lib/host/adapters/ingest.js` 的 `appendIngest` 对 `ingest/<provider>.jsonl` 只追加不设上限，长期推送文件无限增长，`scanSteps` 每次整份读入（AUDIT-2026-12-12 P2-9）。
+- 改法：新增 `INGEST_MAX_BYTES = 8 * 1024 * 1024`，`appendIngest(provider, items, opts)` 接受可选 `opts.maxBytes`；追加后会超限时走 `compactIngestFile`：按 uid 合并重复记录、同 uid 只留最新版，唯一记录仍超限才按最旧先淘汰（至少留一条），写临时文件后原子替换；未超限仍普通追加。回执新增 `compacted / evicted / bytes / limitBytes`；`nebula.ingest` 回执写入合并/淘汰数量。
+- 判据：`tools/probe-nebula.mjs` 新增 P2-9 四条（161→165），新探针用临时 `DSH_HOME`；`probe-nebula-routes`、`probe-fusion`、`probe-arg-shape` 均通过；全仓 **211 支 / 9,209 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+- 改前备份：`D:\备份\20261217-014000-p2-9-ingest-cap\`（`ingest.js`、`nebula.js`、`probe-nebula.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、同步两棵实装树，复跑 `verify` / `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P3-23 补连队列满时拒新条
 
 - P3-23 病：`lib/macro/links.js` 的待补连线队列上限 500，旧实现满员时 `shift()` 掉最老欠账给新条让位（AUDIT-2026-12-12 P3-23）；被挤掉的欠账无声消失，调用方还收到「已排队」式回执。

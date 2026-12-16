@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 星图 ingest 推送文件加上限，超限先合并不丢旧账（P2-9）
+> **一、病与改法。** `vendor/dsh-memory-nebula/lib/host/adapters/ingest.js` 的 `appendIngest` 对每个 provider 的 `ingest/<provider>.jsonl` 只追加不设上限，长期推送会把文件越写越大，每次 `scanSteps` 又整份读入解析（AUDIT-2026-12-12 P2-9）。现在新增 `INGEST_MAX_BYTES = 8 MiB` 与可选 `opts.maxBytes`；追加后会超限时先走 `compactIngestFile`：按 uid 合并重复记录、同 uid 只留最新版，只有唯一记录仍超历史上限时才按最旧先淘汰（至少留一条），临时文件写完后原子替换。未超限仍走普通追加。`appendIngest` 回执新增 `compacted / evicted / bytes / limitBytes`；`nebula.ingest` 把压缩与淘汰数量写进提示，不把丢旧账说成没发生。
+> **二、判据与读数。** `tools/probe-nebula.mjs` 新增 P2-9 四条：未超限普通追加并回执上限与字节数、超限按 uid 合并只留最新且不误报淘汰、唯一记录仍超限按最旧淘汰且文件不超上限、推送回执说明压缩与淘汰数量；新探针用临时 `DSH_HOME` 隔离。`probe-nebula` 161→165。全仓 **211 支 / 9,209 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+> **三、影响面与回滚。** 改 `vendor/dsh-memory-nebula/lib/host/adapters/ingest.js`、`vendor/dsh-memory-nebula/lib/host/nebula.js`、`tools/probe-nebula.mjs`、基线、VENDOR 账与文档；只影响星图 ingest 的 JSONL 推送文件，记忆库与已入库节点不变。改前备份 `D:\备份\20261217-014000-p2-9-ingest-cap\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-17，未发版）** · 待补连线队列满时不挤旧账、不谎报已排队（P3-23）
 > **一、病与改法。** `lib/macro/links.js` 的补连队列上限 500 条，旧写法满员时把最老的欠账 `shift()` 掉换新条（AUDIT-2026-12-12 P3-23）；新条挤掉还没补的旧账，用户看不见。现在满队列直接拒绝新条、保留最老的欠账，`PENDING_FULL_TEXT` 统一说「补连队列已满（500 条），这条没有排上」；同一条记忆对再次排队仍只刷新原条目。`linkflow.js` 与 `defs/link.js` 的每个排队分支都检查返回值，拒收时不冒充「已排队」；`pendingReport` 写明队列已满、以及过期的条数。
 > **二、判据与读数。** `tools/probe-link-pending.mjs` 新增 P323pre 与 P323a–g 共 8 条（14→22）：满队列拒新条且留最老欠账、同条刷新不增条、面板显示满队列、`memory_link` 与 `memory_update links` 失败不冒充已排队、拒收后旧账仍在、面板点明过期条目；探针同时把 `DSH_HOME` 隔离到临时家目录。全仓 **211 支 / 9,205 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。

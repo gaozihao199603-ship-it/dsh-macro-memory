@@ -13,11 +13,13 @@
  * 面板是 iframe 里的静态文件，一个字节都不进请求前缀——所以这支探针也不启动 DSH、不碰真库。
  * 用法：node tools/probe-nebula.mjs
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import vm from 'node:vm'
 
 import { DEMO_MEMORIES } from '../vendor/dsh-memory-nebula/lib/host/demo.js'
+import { INGEST_MAX_BYTES, appendIngest, ingestDir, scan } from '../vendor/dsh-memory-nebula/lib/host/adapters/ingest.js'
 import { root } from './_root.mjs'
 
 const WEB = join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'web')
@@ -1187,6 +1189,52 @@ const forceJudge = (s) => {
     brokenDense !== renderSrc && !judgeDenseFocus(brokenDense),
     brokenDense === renderSrc ? 'mutate-miss' : '',
   )
+}
+
+// ── 5.8 外部推送 JSONL 有界压缩（P2-9）────────────────────────────────────
+{
+  const prevHome = process.env.DSH_HOME
+  const home = mkdtempSync(join(tmpdir(), 'nebula-ingest-cap-'))
+  process.env.DSH_HOME = home
+  try {
+    const limit = 1000
+    const body = (tag) => `${tag} ` + '甲'.repeat(80)
+    const first = appendIngest('p2nine', [{ uid: 'same', title: '标题', content: body('第1版') }], { maxBytes: limit })
+    const file = join(ingestDir(), 'p2nine.jsonl')
+    check('P2-9 未超限仍走普通追加，并回执上限与当前字节数',
+      first.compacted === false && first.written === 1 && first.evicted === 0 &&
+      first.limitBytes === limit && existsSync(file) && statSync(file).size === first.bytes &&
+      INGEST_MAX_BYTES === 8 * 1024 * 1024)
+    let last = null
+    for (let i = 2; i <= 5; i += 1) {
+      last = appendIngest('p2nine', [{ uid: 'same', title: '标题', content: body(`第${i}版`) }], { maxBytes: limit })
+    }
+    const merged = readFileSync(file, 'utf8').split('\n').filter(Boolean)
+    const mergedScan = scan({ path: file, key: 'p2nine', title: 'p2nine', id: 'ingest:p2nine', provider: 'p2nine' })
+    check('P2-9 超限时按 uid 合并重复记录，只留最新版且不误报淘汰',
+      last.compacted === true && last.evicted === 0 && last.written === 1 &&
+      merged.length === 1 && mergedScan.nodes.length === 1 && mergedScan.nodes[0].content === body('第5版') &&
+      statSync(file).size <= limit)
+    const pushed = appendIngest('p2nine', [
+      { uid: 'u1', title: '标题', content: body('第一条') },
+      { uid: 'u2', title: '标题', content: body('第二条') },
+    ], { maxBytes: limit })
+    const capped = scan({ path: file, key: 'p2nine', title: 'p2nine', id: 'ingest:p2nine', provider: 'p2nine' })
+    const uids = capped.nodes.map((n) => n.uid)
+    check('P2-9 唯一记录仍超限时按最旧先淘汰，回执条数与实际一致且文件不超上限',
+      pushed.compacted === true && pushed.evicted >= 1 && pushed.bytes <= limit &&
+      statSync(file).size === pushed.bytes && uids.includes('u2') && !uids.includes('same') && uids.length <= 2)
+    check('P2-9 推送回执会说明压缩与淘汰数量，不把丢旧账说成没发生',
+      /res\.compacted/.test(nebulaSrc) && /淘汰 \$\{res\.evicted\} 条最旧记录/.test(nebulaSrc))
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    try {
+      rmSync(home, { recursive: true, force: true })
+    } catch {
+      /* 临时目录清理失败不影响判据 */
+    }
+  }
 }
 
 // ── 汇总 ───────────────────────────────────────────────────────────────────

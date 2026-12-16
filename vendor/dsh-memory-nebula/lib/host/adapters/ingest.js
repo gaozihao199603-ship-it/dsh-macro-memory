@@ -10,9 +10,12 @@
  *
  * 写的是星图自己的目录，从不碰别人的库；同 uid 后写覆盖，重复推送不会长重影。
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, appendFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, appendFileSync, renameSync, writeFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { nebulaHome, slugKey, toKeywordList, toMs, hashShort } from './util.js'
+
+/** 单个 provider 的 JSONL 上限；超过就按 uid 合并并淘汰最旧记录。 */
+export const INGEST_MAX_BYTES = 8 * 1024 * 1024
 
 export const meta = {
   id: 'ingest',
@@ -149,6 +152,71 @@ export function describeSkips(reasons = {}) {
 }
 
 /**
+ * 超过上限时整理成一个有界文件：按 uid 合并、保留最新一行；
+ * 仍超限就按最后出现顺序从最旧开始淘汰，至少保留一条最新记录。
+ */
+function compactIngestFile(file, incoming, maxBytes) {
+  const byUid = new Map()
+  let raw = ''
+  try {
+    raw = readFileSync(file, 'utf8')
+  } catch {
+    /* 首次写入 */
+  }
+  let seq = 0
+  for (const line of raw.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const s = line.trim()
+    if (!s || s.startsWith('#')) continue
+    let row
+    try {
+      row = JSON.parse(s)
+    } catch {
+      continue
+    }
+    if (!row || typeof row !== 'object') continue
+    const key = String(row.uid || row.id || hashShort(String(row.content || row.title || '') + seq))
+    seq += 1
+    if (byUid.has(key)) byUid.delete(key)
+    byUid.set(key, s)
+  }
+  for (const item of incoming) {
+    if (byUid.has(item.uid)) byUid.delete(item.uid)
+    byUid.set(item.uid, item.line)
+  }
+  const incomingUids = new Set(incoming.map((x) => x.uid))
+  const rows = [...byUid.entries()].map(([uid, line]) => ({
+    uid,
+    line,
+    bytes: Buffer.byteLength(line, 'utf8') + 1,
+  }))
+  let total = rows.reduce((n, x) => n + x.bytes, 0)
+  let evicted = 0
+  while (rows.length > 1 && total > maxBytes) {
+    const gone = rows.shift()
+    total -= gone.bytes
+    evicted += 1
+  }
+  const text = rows.map((x) => x.line).join('\n') + (rows.length ? '\n' : '')
+  const tmp = `${file}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2)}.tmp`
+  try {
+    writeFileSync(tmp, text, 'utf8')
+    renameSync(tmp, file)
+  } catch (err) {
+    try {
+      unlinkSync(tmp)
+    } catch {
+      /* ignore */
+    }
+    throw err
+  }
+  return {
+    bytes: Buffer.byteLength(text, 'utf8'),
+    evicted,
+    keptIncoming: rows.filter((x) => incomingUids.has(x.uid)).length,
+  }
+}
+
+/**
  * 追加推送。同 uid 后写覆盖（读取端按 uid 去重）。
  *
  * 1.11.68 起，返回值把「丢了几条、为什么丢、批内重复了几条」都说清楚：
@@ -160,12 +228,16 @@ export function describeSkips(reasons = {}) {
  *
  * @param {string} provider
  * @param {object[]} items
- * @returns {{written:number, skipped:number, duplicates:number, reasons:object, file:string}}
+ * @param {{maxBytes?:number}} [opts]
+ * @returns {{written:number, skipped:number, duplicates:number, reasons:object, file:string, compacted:boolean, evicted:number, bytes:number, limitBytes:number}}
  */
-export function appendIngest(provider, items) {
+export function appendIngest(provider, items, opts = {}) {
   const reasons = { notObject: 0, empty: 0 }
+  const limitBytes = Number.isFinite(Number(opts?.maxBytes)) && Number(opts.maxBytes) > 0
+    ? Math.floor(Number(opts.maxBytes))
+    : INGEST_MAX_BYTES
   if (!Array.isArray(items)) {
-    return { written: 0, skipped: 0, duplicates: 0, reasons: { notArray: 1 }, file: '', error: 'items 必须是数组' }
+    return { written: 0, skipped: 0, duplicates: 0, reasons: { notArray: 1 }, file: '', compacted: false, evicted: 0, bytes: 0, limitBytes, error: 'items 必须是数组' }
   }
   const name = slugKey(provider || 'external', 'external').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'external'
   const dir = ingestDir()
@@ -208,10 +280,27 @@ export function appendIngest(provider, items) {
       at: Date.now(),
     })
   }
-  const lines = []
-  for (const row of byUid.values()) lines.push(JSON.stringify(row))
-  if (lines.length > 0) appendFileSync(file, lines.join('\n') + '\n', 'utf8')
-  return { written: lines.length, skipped, duplicates, reasons, file }
+  const incoming = []
+  for (const row of byUid.values()) incoming.push({ uid: row.uid, line: JSON.stringify(row) })
+  let written = incoming.length
+  let compacted = false
+  let evicted = 0
+  let bytes = existsSync(file) ? statSync(file).size : 0
+  if (incoming.length > 0) {
+    const appendText = incoming.map((x) => x.line).join('\n') + '\n'
+    const appendBytes = Buffer.byteLength(appendText, 'utf8')
+    if (bytes + appendBytes <= limitBytes) {
+      appendFileSync(file, appendText, 'utf8')
+      bytes += appendBytes
+    } else {
+      const out = compactIngestFile(file, incoming, limitBytes)
+      compacted = true
+      evicted = out.evicted
+      written = out.keptIncoming
+      bytes = out.bytes
+    }
+  }
+  return { written, skipped, duplicates, reasons, file, compacted, evicted, bytes, limitBytes }
 }
 
 export function probe() {

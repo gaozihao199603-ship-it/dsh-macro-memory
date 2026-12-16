@@ -1637,6 +1637,12 @@ export class Nebula extends EventEmitter {
     const note = []
     if (res.skipped > 0) note.push(`跳过 ${res.skipped} 条：${why || '都缺 title 与 content'}`)
     if (res.duplicates > 0) note.push(`${res.duplicates} 条 uid 重复，按后写的覆盖`)
+    if (res.compacted) {
+      const mb = `${(res.limitBytes / 1024 / 1024).toFixed(1).replace(/\.0$/, '')} MiB`
+      note.push(res.evicted > 0
+        ? `推送文件超过 ${mb} 上限：已按 uid 合并，并淘汰 ${res.evicted} 条最旧记录`
+        : `推送文件已按 uid 合并压缩（上限 ${mb}）`)
+    }
     const extra = res.written === 0
       ? { error: why ? `这些条目里没有可写入的内容：${why}` : '这些条目里没有可写入的内容（都缺 title 与 content）' }
       : (note.length > 0 ? { note: note.join('；') } : {})
