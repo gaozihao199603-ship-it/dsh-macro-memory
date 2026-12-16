@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P481 共享补交队列等待应答时新入队的写被旧快照覆盖
+
+- P481 病：`lib/core/client.js` 的 `flushPending()` 先读 `pending.jsonl` 快照，等待服务对每条 `/call` 的应答后再 `rewritePending(dataDir, left)` 整份写回旧快照；等待网络期间别的进程 `enqueuePending()` 新排的写会被覆盖丢失。`enqueuePending()` 的查重-追加与 `rewritePending()` 也无锁，临时文件固定为 `${file}.tmp`。
+- 改法：新增 `withPendingQueueLock()`（`openSync(...,'wx')` + token 释放校验 + 10 秒陈旧锁接管 + 2 秒等待兜底）和 `writePendingFile()`（临时名带进程号与随机后缀）；`enqueuePending()`/公开 `rewritePending()` 走锁。`flushPending()` 记录本次成功/拒写/死信/失败条目的 requestId key，结束后在锁内重读当前队列，按 key 摘除或回填重试记录，保留期间新入队条目，并按 key 去重。
+- 判据：`tools/probe-offline-queue.mjs` 新增 G1（HTTP 服务拖延应答，补交期间再入队一条新写，断言 sent=1 且队列剩 during-1）；修前 `queue: []` FAIL，修后 14 passed / 0 failed；该支 13→14。相关 `probe-append-torn` 6/6、`probe-serve` 31/31 全过；全仓 211 支 / 9,268 条断言。
+- 备份：改前 `D:\备份\20261217-034415-p481-core-pending-queue\`（`client.js`、`probe-offline-queue.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P480 同一秒并发强制快照撞到同一文件
 
 - P480 病：`takeSnapshot()` 与 `archiveVersion()` 的临时路径固定为 `${file}.tmp`，目标名只靠一次 `existsSync` 选择，同一秒两个进程强制快照会共用临时文件并写到同一个目标文件，后写覆盖前写。

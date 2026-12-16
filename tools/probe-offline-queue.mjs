@@ -234,5 +234,58 @@ ok(
 )
 ok('F2 队列里的 requestId 是第一次那笔', client.readPending(dF)[0]?.requestId === rF1.requestId)
 
+// ── G 补交等待应答期间新排的写不能被旧快照覆盖 ─────────────────────────────
+const dG = newDir('flush-race')
+client.enqueuePending(dG, {
+  requestId: 'slow-1',
+  tool: 'memory_remember',
+  args: { content: '慢旧写' },
+  cwd: 'ws',
+})
+let releaseSlow = () => {}
+const slowGate = new Promise((resolve) => {
+  releaseSlow = resolve
+})
+let gotSlow = false
+const srvG = http.createServer((req, res) => {
+  let raw = ''
+  req.on('data', (c) => {
+    raw += c
+  })
+  req.on('end', () => {
+    let body = null
+    try {
+      body = raw ? JSON.parse(raw) : null
+    } catch {
+      body = null
+    }
+    if (body?.requestId === 'slow-1') {
+      gotSlow = true
+      slowGate.then(() => reply(res, { ok: true, text: 'SLOW-OK' }))
+    } else {
+      reply(res, { ok: true, text: 'NEW-OK' })
+    }
+  })
+})
+await new Promise((resolve) => srvG.listen(0, '127.0.0.1', resolve))
+const infoG = { url: `http://127.0.0.1:${srvG.address().port}`, token: 'probe-token-1234', pid: process.pid }
+const flushing = client.flushPending(dG, infoG)
+while (!gotSlow) await new Promise((resolve) => setTimeout(resolve, 5))
+client.enqueuePending(dG, {
+  requestId: 'during-1',
+  tool: 'memory_remember',
+  args: { content: '补交期间新写' },
+  cwd: 'ws',
+})
+releaseSlow()
+const resG = await flushing
+const qG = client.readPending(dG)
+ok(
+  'G1 补交等待应答期间新排的写仍在队列里',
+  resG.sent === 1 && qG.length === 1 && qG[0].requestId === 'during-1',
+  JSON.stringify({ sent: resG.sent, queue: qG.map((e) => e.requestId) }),
+)
+await new Promise((resolve) => srvG.close(resolve))
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail > 0) process.exitCode = 1
