@@ -557,4 +557,26 @@ await ok('10c 离线快照不发蓝图请求：api 入口与退出补发都拦�
   assert.ok(fetchAt > guardAt, '快照判断要在发起 fetch 之前')
 })
 
+await ok('10d 布局对父环不递归死循环：环节点与挂在环下的节点都有坐标', async () => {
+  const canvas = await import(pathToFileURL(join(WEB, 'blueprint-canvas.js')).href)
+  assert.equal(typeof canvas.layoutBlueprintNodes, 'function', '布局函数要能单独调用')
+  const normal = canvas.layoutBlueprintNodes([
+    { id: 'r', parentId: '', ord: 0, createdAt: 1 },
+    { id: 'c', parentId: 'r', ord: 0, createdAt: 2 },
+  ])
+  assert.ok(normal.get('c').x > normal.get('r').x, '正常父子仍按层向右排')
+  const cyclic = [
+    { id: 'a', parentId: 'b', ord: 0, createdAt: 1 },
+    { id: 'b', parentId: 'a', ord: 1, createdAt: 2 },
+    { id: 'c', parentId: 'a', ord: 2, createdAt: 3 },
+    { id: 'self', parentId: 'self', ord: 3, createdAt: 4 },
+  ]
+  const pos = canvas.layoutBlueprintNodes(cyclic)
+  assert.equal(pos.size, cyclic.length, '环里的每个节点都要落位')
+  for (const n of cyclic) {
+    const p = pos.get(n.id)
+    assert.ok(p && Number.isFinite(p.x) && Number.isFinite(p.y), `${n.id} 坐标必须是有限数字`)
+  }
+})
+
 console.log('PASS ' + passed)

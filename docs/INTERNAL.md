@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P455 蓝图画布布局遇父环终止
+
+- P455 病：`vendor/dsh-memory-nebula/lib/web/blueprint-canvas.js` 的 `layout()` 递归无访问标记；父引用成环（旧数据/损坏数据）时没有根节点，兜底 `walk()` 沿环无限递归直至栈溢出（AUDIT-2026-12-12 P3-19）。
+- 改法：抽出并导出 `layoutBlueprintNodes(nodes)`，`seen` 集合记录已访问节点，子节点展开前过滤已访问项；环上节点按叶子落位、环下子节点照常分配坐标；`createBlueprintCanvas` 的 `layout` 转调该函数，正常无环布局不变。
+- 判据：`tools/probe-blueprint-ui.mjs` 新增 10d 一条（31→32）：正常父子仍向右；`a↔b` 二环、环下 `c` 与自环 `self` 全部落位且坐标为有限数字。全仓 **211 支 / 9,210 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+- 改前备份：`D:\备份\20261217-014500-p455-canvas-cycle\`（`blueprint-canvas.js`、`probe-blueprint-ui.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、同步两棵实装树，复跑 `verify` / `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P2-9 星图 ingest 推送文件上限与合并压缩
 
 - P2-9 病：`vendor/dsh-memory-nebula/lib/host/adapters/ingest.js` 的 `appendIngest` 对 `ingest/<provider>.jsonl` 只追加不设上限，长期推送文件无限增长，`scanSteps` 每次整份读入（AUDIT-2026-12-12 P2-9）。

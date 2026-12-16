@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 蓝图画布布局遇父环不再无限递归（P455）
+> **一、病与改法。** `vendor/dsh-memory-nebula/lib/web/blueprint-canvas.js` 的 `layout()` 递归遍历 `children` 时没有访问标记；一旦蓝图节点数据出现父引用成环（旧数据或损坏数据，例如 `A.parentId=B` 且 `B.parentId=A`），根列表为空，兜底循环会沿 `walk()` 无限递归直至栈溢出，整张画布白屏（AUDIT-2026-12-12 P3-19）。现在把布局抽成导出的 `layoutBlueprintNodes(nodes)`，用 `seen` 记录已访问节点，展开子节点前跳过已访问项；环上的节点按叶子落位，环下的子节点仍有坐标，正常无环树的布局保持不变。`createBlueprintCanvas` 内的 `layout` 直接转调该函数。
+> **二、判据与读数。** `tools/probe-blueprint-ui.mjs` 新增 10d（31→32 条）：正常父子仍按层向右排；`a→b→a` 二环、挂在环下的 `c` 与自环 `self` 全部不抛错、坐标都是有限数字。全仓 **211 支 / 9,210 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+> **三、影响面与回滚。** 改 `vendor/dsh-memory-nebula/lib/web/blueprint-canvas.js`、`tools/probe-blueprint-ui.mjs`、基线与文档；只影响蓝图编辑页的画布布局，无环数据布局不变。改前备份 `D:\备份\20261217-014500-p455-canvas-cycle\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-17，未发版）** · 星图 ingest 推送文件加上限，超限先合并不丢旧账（P2-9）
 > **一、病与改法。** `vendor/dsh-memory-nebula/lib/host/adapters/ingest.js` 的 `appendIngest` 对每个 provider 的 `ingest/<provider>.jsonl` 只追加不设上限，长期推送会把文件越写越大，每次 `scanSteps` 又整份读入解析（AUDIT-2026-12-12 P2-9）。现在新增 `INGEST_MAX_BYTES = 8 MiB` 与可选 `opts.maxBytes`；追加后会超限时先走 `compactIngestFile`：按 uid 合并重复记录、同 uid 只留最新版，只有唯一记录仍超历史上限时才按最旧先淘汰（至少留一条），临时文件写完后原子替换。未超限仍走普通追加。`appendIngest` 回执新增 `compacted / evicted / bytes / limitBytes`；`nebula.ingest` 把压缩与淘汰数量写进提示，不把丢旧账说成没发生。
 > **二、判据与读数。** `tools/probe-nebula.mjs` 新增 P2-9 四条：未超限普通追加并回执上限与字节数、超限按 uid 合并只留最新且不误报淘汰、唯一记录仍超限按最旧淘汰且文件不超上限、推送回执说明压缩与淘汰数量；新探针用临时 `DSH_HOME` 隔离。`probe-nebula` 161→165。全仓 **211 支 / 9,209 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。

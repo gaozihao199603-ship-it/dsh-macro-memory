@@ -20,6 +20,48 @@ const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 /**
+ * 给节点算画布坐标。父引用成环（旧数据或损坏数据）时也要终止：
+ * 已经访问过的节点不再作为子节点展开，环上的节点按叶子排开。
+ */
+export function layoutBlueprintNodes(nodes) {
+  const list = Array.isArray(nodes) ? nodes.filter((n) => n && n.id != null) : []
+  const ids = new Set(list.map((n) => n.id))
+  const children = new Map()
+  const roots = []
+  for (const n of list) {
+    const parent = n.parentId && ids.has(n.parentId) ? n.parentId : null
+    if (!parent) roots.push(n)
+    else {
+      const siblings = children.get(parent) || []
+      siblings.push(n)
+      children.set(parent, siblings)
+    }
+  }
+  const order = (a, b) => a.ord - b.ord || a.createdAt - b.createdAt
+  roots.sort(order)
+  for (const siblings of children.values()) siblings.sort(order)
+
+  const pos = new Map()
+  const seen = new Set()
+  let row = 0
+  const walk = (node, depth) => {
+    seen.add(node.id)
+    const kids = (children.get(node.id) || []).filter((k) => !seen.has(k.id))
+    let y
+    if (kids.length === 0) y = row++
+    else {
+      const ys = kids.map((k) => walk(k, depth + 1))
+      y = (ys[0] + ys[ys.length - 1]) / 2
+    }
+    pos.set(node.id, { x: 40 + depth * 286, y: 40 + y * 100 })
+    return y
+  }
+  for (const rootNode of roots) if (!seen.has(rootNode.id)) walk(rootNode, 0)
+  for (const n of list) if (!pos.has(n.id)) walk(n, 0)
+  return pos
+}
+
+/**
  * @param {{
  *   root: HTMLElement,
  *   state: any,
@@ -48,38 +90,7 @@ export function createBlueprintCanvas({
   const changed = typeof onChange === 'function' ? onChange : () => {}
 
   function layout(nodes) {
-    const ids = new Set(nodes.map((n) => n.id))
-    const children = new Map()
-    const roots = []
-    for (const n of nodes) {
-      const parent = n.parentId && ids.has(n.parentId) ? n.parentId : null
-      if (!parent) roots.push(n)
-      else {
-        const list = children.get(parent) || []
-        list.push(n)
-        children.set(parent, list)
-      }
-    }
-    const order = (a, b) => a.ord - b.ord || a.createdAt - b.createdAt
-    roots.sort(order)
-    for (const list of children.values()) list.sort(order)
-
-    const pos = new Map()
-    let row = 0
-    const walk = (node, depth) => {
-      const kids = children.get(node.id) || []
-      let y
-      if (kids.length === 0) y = row++
-      else {
-        const ys = kids.map((k) => walk(k, depth + 1))
-        y = (ys[0] + ys[ys.length - 1]) / 2
-      }
-      pos.set(node.id, { x: 40 + depth * 286, y: 40 + y * 100 })
-      return y
-    }
-    for (const rootNode of roots) walk(rootNode, 0)
-    for (const n of nodes) if (!pos.has(n.id)) walk(n, 0)
-    return pos
+    return layoutBlueprintNodes(nodes)
   }
 
   function applyTransform() {
