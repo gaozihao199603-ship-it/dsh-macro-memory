@@ -160,6 +160,54 @@ check(
   `before=${p466ScopesBefore.size} after=${p466ScopesAfter.size}`,
 )
 
+// P477：建索引失败不能拖垮整张归属账；ensureTable 失败时 private 仍要尝试写隔离账。
+const dir477 = mkdtempSync(join(tmpdir(), 'p477-'))
+const db477 = new DatabaseSync(join(dir477, 'memory.db'))
+db477.exec('CREATE TABLE mem_owner_owner (x TEXT)')
+db477.exec('CREATE TABLE mem_owner (id TEXT PRIMARY KEY, owner TEXT, scope TEXT, visibility TEXT, level TEXT, last_editor TEXT, created_at INTEGER, updated_at INTEGER, private_since INTEGER)')
+const store477 = createOwnerStore(db477, { retryMs: 0 })
+const ready477 = store477.available
+const rec477 = store477.record('p477private1', { owner: 'A', level: 'fact', scope: 'private' })
+const hidden477 = store477.hiddenFor('B')
+const look477 = store477.ownerLookup(['p477private1'])
+check(
+  'P477a 索引名被旧对象占用时归属账仍可用，private 照常隐藏',
+  ready477 === true && rec477 === true && hidden477.has('p477private1') && look477.map.get('p477private1')?.scope === 'private',
+  `ready=${ready477} rec=${rec477} hidden=${hidden477.has('p477private1')} scope=${look477.map.get('p477private1')?.scope}`,
+)
+db477.close()
+
+let p477Exec = 0
+const p477LostRows = []
+const p477Db = {
+  exec(sql) {
+    if (/CREATE TABLE IF NOT EXISTS mem_owner\b/.test(String(sql))) {
+      p477Exec += 1
+      if (p477Exec === 1) throw new Error('database is locked')
+    }
+  },
+  p(sql) {
+    const s = String(sql)
+    return {
+      get() { return undefined },
+      all() { return [] },
+      run(...args) {
+        if (s.includes('INSERT INTO mem_owner_lost')) {
+          p477LostRows.push({ id: args[0], owner: args[1], scope: args[2], level: args[3], since: args[6] })
+        }
+        return { changes: 1 }
+      },
+    }
+  },
+}
+const store477b = createOwnerStore(p477Db, { clock: () => 1000, retryMs: 2000 })
+const rec477b = store477b.record('p477lost1', { owner: 'A', level: 'fact', scope: 'private' })
+check(
+  'P477b ensureTable 失败时仍尝试把 private 写进隔离账',
+  rec477b === false && p477LostRows.length === 1 && p477LostRows[0]?.scope === 'private',
+  `rec=${rec477b} lost=${p477LostRows.length}`,
+)
+
 // P476：主表优先——主表已有 workspace/global 行时，残留的隔离账 private 不能继续挡人。
 const dir476 = mkdtempSync(join(tmpdir(), 'p476-'))
 const db476 = new DatabaseSync(join(dir476, 'memory.db'))

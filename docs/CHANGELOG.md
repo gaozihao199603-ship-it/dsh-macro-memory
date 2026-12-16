@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 归属账建索引失败不能拖垮 private 隐藏（P477）
+> **一、病与改法。** `lib/core/owner.js` 的 `ensureTable()` 把可选索引 `CREATE INDEX IF NOT EXISTS mem_owner_owner` 失败当成整张归属账失败（旧同名表或视图占用索引名时 `hiddenFor()` 永远读不到 private）；`record()` 又在 `ensureTable()` 失败时提前 `return false`，绕过 P468 的 `mem_owner_lost` 隔离写入。现在索引创建失败只忽略，`record()` 在 `ensureTable()` 失败时仍尽力创建隔离表并写入 private 隔离行，主表写路径保持原样。
+> **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 P477a（真实 SQLite 预建同名 `mem_owner_owner` 冲突对象，归属账仍可用、private 仍隐藏）与 P477b（首次 `CREATE TABLE` 抛锁错误时仍写隔离账），该支 17→19；全仓 211 支 / 9,261 条断言。
+> **三、影响面与回滚。** 只影响归属账建表失败路径与索引初始化；`mem_owner` 主表写入、P468 隔离、P471/P472/P476 语义不变。改前备份 `D:\备份\20261217-032000-p477-record-early-return\`（`lib/core/owner.js`、`tools/probe-fresh-visibility.mjs`）。
+> **四、已知问题。** 数据库整体锁死时隔离表也可能写不进；`ensureTable()` 只会在冷却时间到后重试，期间 private 仍由 `memory_remember` 自动归档兜底，恢复后需重试设回 private。
+
 > **发版后维护（2026-12-17，未发版）** · 主表归属恢复后旧隔离行不能继续遮（P476）
 > **一、病与改法。** `hiddenFor()`、`portability.readHiddenIds()`、`foreign-private.readPrivateIds()` 只要在 `mem_owner_lost` 看到 private 行就隐藏，不看主表 `mem_owner` 是否已有同 id 且 scope 已恢复为 workspace/global；主表更新成功但删除旧隔离行失败（或两步之间崩溃）时，隔离行会永久把已公开的条目继续遮住，导出与跨工作区召回也被误挡。现在三处读侧对隔离表都加 `NOT EXISTS (SELECT 1 FROM mem_owner m WHERE m.id = ...)`（`readPrivateIds` 无主表时仍回落旧查询），主表优先于残留隔离行，`hiddenFor/scopeMapFor/ownerLookup/agents/census` 口径一致。
 > **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 P476a（`hiddenFor/scopeMapFor/ownerLookup` 均以主表 workspace 为准），该支 16→17；`probe-foreign-private.mjs` 新增 P476b（跨工作区不隐藏主表为 workspace 的同 id），25→26；`probe-export.mjs` 新增 P476c（bob 导出不隐藏，alice 导出 scope/visibility 为 workspace），78→79。修前三条均 FAIL，修后全绿；全仓 211 支 / 9,259 条断言。

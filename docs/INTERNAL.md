@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P477 归属账建索引失败与 early return 加固
+
+- P477 病：`lib/core/owner.js` 的 `ensureTable()` 把可选索引 `CREATE INDEX IF NOT EXISTS mem_owner_owner` 失败当成整张归属账失败（旧同名表/视图占用索引名时 `hiddenFor()` 永远读不到 private）；`record()` 在 `ensureTable()` 失败时提前 `return false`，绕过 P468 的 `mem_owner_lost` 隔离写入。
+- 改法：`ensureTable()` 把 `CREATE_IDX` 包入独立 `try/catch`，索引失败不阻断建表；`record()` 先计算 `now/own/askedScope/askedVisibility/priorScope/priorSince`，`tableOk=false` 时仍进入原 catch，尽力执行 `CREATE_LOST_SQL` 并写入 private 隔离行，再返回 false。
+- 判据：`probe-fresh-visibility` 新增 P477a（真实 SQLite 预建 `mem_owner_owner` 冲突对象，`available/record/hiddenFor/ownerLookup` 均正常）与 P477b（fake db 首次 `CREATE TABLE` 抛锁错误，仍写 1 条 failed-lost 行），该支 17→19；相关 `probe-scope-change` 35、`probe-foreign-private` 26、`probe-consolidate-scope` 16 全过；全仓 211 支 / 9,261 条断言。
+- 备份：改前 `D:\备份\20261217-032000-p477-record-early-return\`（`owner.js`、`probe-fresh-visibility.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P476 残留隔离行不能盖过主表归属
 
 - P476 病：`lib/core/owner.js` 的 `hiddenFor()`、`lib/core/foreign-private.js` 的 `readPrivateIds()`、`lib/macro/portability.js` 的 `readHiddenIds()` 对 `mem_owner_lost` 的 private 行无条件隐藏，不看主表 `mem_owner` 是否已有同 id 且 scope 已恢复为 workspace/global；主表更新后 old 隔离行残留会导致永久过隐藏、导出和跨工作区召回被误挡。
