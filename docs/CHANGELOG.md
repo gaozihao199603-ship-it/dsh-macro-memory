@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 隔离账不记最后编辑者，touch 对空行也报成功（P503）
+> **一、病与改法。** `lib/core/owner.js` 的隔离账 `mem_owner_lost` 原先没有 `last_editor` 列，`lookupOwners()` 的隔离分支把 `last_editor` 硬填成 owner；`record()` 写隔离行时也不保存编辑者。`touch()` 只更新主账 `mem_owner`，更新 0 行仍返回 true。现在隔离账建表/老库迁移都带 `last_editor` 并回填 owner，`record()` 写入真实 `editor ?? own`，`lookupOwners()` 优先读 `last_editor`，`touch()` 同时更新主表与隔离账，只有真的改到行才返回 true。
+> **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 P503a/b：真实 SQLite 建无 `last_editor` 的老隔离账（owner A），`createOwnerStore()` 迁移后 `touch(id,{editor:'B'})` 应把隔离行的 `last_editor` 改成 B、`ownerLookup` 也返回 B；再对不存在的 id 调 `touch` 应返回 false。修前 `ready=true touched=true editor=A row=undefined`、P503b `touched=true` 两条 FAIL，修后 **21/21 ALL PASS**。相关 `probe-consolidate-scope` 16/16、`probe-export` ALL PASS、`probe-foreign-private` 28/28；该支 19→21，全仓 211 支 / 9,313 条断言。
+> **三、影响面与回滚。** 只改隔离账表结构与读/写/touch 口径；主账、可见性、归属判断不变。改前备份 `D:\备份\20261217-053955-p503-lost-last-editor\`（`owner.js`、`probe-fresh-visibility.mjs`）。
+> **四、已知问题。** 老隔离账补列失败时仍按 owner 兜底展示；`touch()` 同时更新两账在极端锁库下可能只成功一边，但返回是否至少命中一行。
+
 > **发版后维护（2026-12-17，未发版）** · 导入无主 private 条目会让别人可见（P502）
 > **一、病与改法。** `lib/macro/portability.js` 的 `parseJsonl()` 只校验 owner/scope/visibility 类型，不要求 private 条目必须有 owner；`importJsonl()` 会把 `scope:'private', owner:null` 写进 `mem_owner`，而 `hiddenFor()` 只隐藏 owner 非空的 private 行，导入后其他 agent 反而能看见。现在校验生效范围为 private（`scope:'private'`，或 scope 缺省且 `visibility:'private'`）时必须带非空 owner，否则该行判 invalid、整批不写；带合法 owner 的 private 仍照常导入。
 > **二、判据与读数。** `tools/probe-import-coerce.mjs` 新增 P502a/b：两条无 owner 的 private（scope 写与只写 visibility 各一条）修前 `status:'dry-run', invalid:[]`，修后 `status:'invalid', invalid:2` 且都点名 owner；带 owner 的正对照仍为 `dry-run`、1 条可导入。该支 14→16；相关 `probe-import-links`、`probe-export`、`probe-redact` 60/60 全过；全仓 211 支 / 9,311 条断言。

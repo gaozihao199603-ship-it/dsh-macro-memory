@@ -229,6 +229,32 @@ check(
 )
 db476.close()
 
+// P503：隔离账也要记真正的 last_editor，touch 不能对不存在/只在隔离账的行假装成功
+const dir503 = mkdtempSync(join(tmpdir(), 'p503-'))
+const db503 = new DatabaseSync(join(dir503, 'memory.db'))
+db503.exec('CREATE TABLE mem_owner_lost (id TEXT PRIMARY KEY, owner TEXT, scope TEXT, level TEXT, created_at INTEGER, updated_at INTEGER, private_since INTEGER)')
+db503.exec("INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at, private_since) VALUES ('p503lost1','A','private','fact',1,1,1)")
+const store503 = createOwnerStore(db503)
+const ready503 = store503.available
+const touched503 = store503.touch('p503lost1', { editor: 'B' })
+const look503 = store503.ownerLookup(['p503lost1'])
+let row503 = null
+try {
+  row503 = db503.prepare('SELECT last_editor, updated_at FROM mem_owner_lost WHERE id = ?').get('p503lost1')
+} catch { /* 修前老隔离账还没有 last_editor 列 */ }
+check(
+  'P503a 隔离账老表补 last_editor 列并回填 owner；touch 更新真正最后编辑者',
+  ready503 === true && touched503 === true && look503.map.get('p503lost1')?.last_editor === 'B' && row503?.last_editor === 'B',
+  `ready=${ready503} touched=${touched503} editor=${look503.map.get('p503lost1')?.last_editor} row=${row503?.last_editor}`,
+)
+const touchedMissing503 = store503.touch('p503nope', { editor: 'B' })
+check(
+  'P503b touch 找不到归属行时返回 false，不假装记下',
+  touchedMissing503 === false,
+  `touched=${touchedMissing503}`,
+)
+db503.close()
+
 const failed = results.filter((one) => !one.ok)
 console.log(`\n${failed.length === 0 ? 'ALL PASS' : 'FAILURES'} — ${results.length - failed.length} passed, ${failed.length} failed`)
 process.exit(failed.length === 0 ? 0 : 1)

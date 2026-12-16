@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P503 隔离账不记最后编辑者，touch 空更新仍报成功
+
+- P503 病：`lib/core/owner.js:45-53` 的 `CREATE_LOST_SQL` 没有 `last_editor`；`lookupOwners()` 的 lost 分支只能填 `last_editor: row.owner`；`touch()` 只 `UPDATE mem_owner` 并无条件返回 true，只在隔离账里的 private 行既记不到真正最后编辑者，空更新也报成功。
+- 改法：`CREATE_LOST_SQL` 加 `last_editor TEXT`；`ensureTable()` 对老隔离账 `ALTER TABLE` 补列并 `UPDATE ... SET last_editor = owner WHERE last_editor IS NULL`；`record()` 的隔离写带 `editor ?? own`；`lookupOwners()` lost 查询返回 `last_editor` 并优先使用；`touch()` 同时更新主表与隔离账，返回实际 `changes > 0`。
+- 判据：`tools/probe-fresh-visibility.mjs` 新增 P503a/b（旧表迁移后 touch 把 A 的隔离行编辑者改成 B；不存在的 id touch 返回 false）；修前 19 PASS / 2 FAIL，修后 **21/21 ALL PASS**；相关 `probe-consolidate-scope` 16/16、`probe-export`、`probe-foreign-private` 28/28；该支 19→21，全仓 211 支 / 9,313 条断言。
+- 备份：改前 `D:\备份\20261217-053955-p503-lost-last-editor\`（`owner.js`、`probe-fresh-visibility.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P502 无主 private 导入后可见
 
 - P502 病：`lib/macro/portability.js:651-669` 的 `parseJsonl()` 接受 `scope:'private'` 但 `owner:null`；`importJsonl()` 写入 `mem_owner` 的 owner 为空，而 `lib/core/owner.js` 的 `hiddenFor()` 只藏 owner 非空的 private，导致别的 agent 能看到这条“私密”记忆。
