@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.9 KB |
 | `lib/core` | 18 | 196.8 KB |
 | `lib/dense` | 1 | 5.6 KB |
-| `lib/macro` | 62 | 1287.7 KB |
+| `lib/macro` | 62 | 1288.6 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.7 KB |
 | `lib/ui` | 2 | 30.6 KB |
@@ -67,7 +67,7 @@
 | `lib/macro/cost.js` | 10.1 | `recordCall:54` `costScope:103` `readCost:135` `costReport:230` `withCost:235` |
 | `lib/macro/dreamledger.js` | 83.6 | `workspaceOfExec:20` `supersedeCommandOf:742` `readDreamPanel:1229` |
 | `lib/macro/evidence.js` | 4.3 | `evidenceOn:17` `degreesOf:25` `degreeFor:48` `fetchDegrees:71` |
-| `lib/macro/expiry.js` | 21.0 | `expiryOn:23` `parseExpiryHint:157` `inferExpiry:218` `expiryOf:240` `expiryClockOf:253` `expiryStateOf:270` `expiryDateOf:284` `expiryNote:295` `saveExpiry:322` `clearExpiry:340` `readExpiry:355` `readExpiries:402` `expiryNoteFor:437` `restoreExpirySnapshot:447` `expiryAfterWrite:470` |
+| `lib/macro/expiry.js` | 21.8 | `expiryOn:23` `parseExpiryHint:157` `inferExpiry:218` `expiryOf:240` `expiryClockOf:253` `expiryStateOf:270` `expiryDateOf:284` `expiryNote:295` `saveExpiry:322` `clearExpiry:340` `readExpiry:355` `readExpiries:402` `expiryNoteFor:437` `restoreExpirySnapshot:447` `expiryAfterWrite:474` |
 | `lib/macro/facade.js` | 4.2 | `createFacade:15` `wrapPlugin:127` |
 | `lib/macro/fakesites.js` | 4.9 | `EMPTY_DB_WAL_BYTES:15` `judgeEmptyDb:22` `judgeVersionDrift:45` `judgeConfigStale:65` `judgeMcpWorkspace:85` |
 | `lib/macro/fusion.js` | 10.1 | `RRF_K:10` `graphNodesOf:29` `uidOf:65` `fuseRanked:85` `routeOf:156` `fusedText:173` |
@@ -205,14 +205,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1025.6 |
+| `docs/CHANGELOG.md` | 1027.1 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 357.2 |
+| `docs/EVAL-CLAIMS.md` | 357.8 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2631.4 |
+| `docs/INTERNAL.md` | 2632.6 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

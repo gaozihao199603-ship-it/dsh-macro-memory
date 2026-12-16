@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P501 到期旁表写失败仍报成功
+
+- P501 病：`lib/macro/expiry.js` 的 `expiryAfterWrite()` 在 `saveExpiry()` 返回 false 时直接返回空串，`clearExpiry()` 返回 false 时仍输出「已清除」；`expiryAfterRestore()` 同样忽略失败。
+- 改法：两函数的 save/clear 分支都检查返回值；保存失败提示 `⚠️ 到期时间这次没记上：到期表写不进去；正文照常写入，但不会按这个时间提醒。`，清除失败提示 `⚠️ 这次没清掉到期提醒：到期表写不进去，旧提醒仍然生效。`；restore 与无日期清理分支也改成警告句。
+- 判据：`tools/probe-expiry.mjs` 新增 P501a/b（坏 `memory_expiry` 视图下显式保存/清除）；修前 2 FAIL（保存回执空、清除仍报成功），修后 **ALL PASS**；`probe-expiry-only` 7/7、`probe-export` ALL PASS；该支 110→112，全仓 211 支 / 9,309 条断言。
+- 备份：改前 `D:\备份\20261217-052956-p501-expiry-write-report\`（`expiry.js`、`probe-expiry.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P500 private_since 二读归零清掉公开历史
 
 - P500 病：`lib/core/owner.js` 的 `lookupOwners()` 主表 SELECT 漏 `private_since`，`lib/macro/defs/update.js` 的 `commitScope()` 另调 `store.privateSinceOf()`；该读取失败返回 0 时，private→公开的 `dropPrivateEraHistory({since:0})` 会清掉全部旧版，包括 private 之前的公开历史。

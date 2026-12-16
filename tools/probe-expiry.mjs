@@ -639,6 +639,30 @@ check('F3 过期条仍在榜上', demoted.rows.length === 2 && demoted.rows[1]?.
   engine384.close?.()
 }
 
+// ── P501：到期旁表写不进 / 清不掉时，回执要说真话 ───────────────────────────
+{
+  const ws501 = mkdtempSync(join(tmpdir(), 'macro-expiry-p501-'))
+  const db501 = Meow.getDb(ws501, '.dsh-meow')
+  db501.db.exec("DROP TABLE IF EXISTS memory_expiry; CREATE VIEW memory_expiry AS SELECT 'x' AS memory_id")
+  const saved501 = expiry.expiryAfterWrite({
+    workspace: ws501, dir: '.dsh-meow', id: 'p501a', content: 'P501 截止 2026-12-31', explicit: '2026-12-31',
+  })
+  check(
+    'P501a 到期表写不进去时不报「记下到期时间」，要明说没记上',
+    /没记上|没写进去/.test(saved501) && !/记下到期时间/.test(saved501),
+    saved501,
+  )
+  const cleared501 = expiry.expiryAfterWrite({
+    workspace: ws501, dir: '.dsh-meow', id: 'p501a', content: 'P501 没有截止', explicit: 'none',
+  })
+  check(
+    'P501b 到期表清不掉时不报「已清除」，要明说没清掉',
+    /没清掉|没写进去/.test(cleared501) && !/已清除/.test(cleared501),
+    cleared501,
+  )
+  try { rmSync(ws501, { recursive: true, force: true }) } catch {}
+}
+
 console.log('---')
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILURE(S)`)
 console.log(`临时 DSH_HOME：${home}`)

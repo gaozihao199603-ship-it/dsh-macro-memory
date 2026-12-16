@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 到期旁表写不进/清不掉时回执仍报成功（P501）
+> **一、病与改法。** `lib/macro/expiry.js` 的 `expiryAfterWrite()` 忽略 `saveExpiry()` / `clearExpiry()` 的 `false` 返回值：显式过期时间写不进旁表时回执为空，清除失败时仍说「已清除这条的到期提醒」；`expiryAfterRestore()` 在恢复过期提醒失败时也返回成功句。现在所有保存/清理分支都检查返回值，失败时明确说「到期时间这次没记上」「这次没清掉到期提醒」「到期表写不进去」，不再谎报成功。
+> **二、判据与读数。** `tools/probe-expiry.mjs` 末尾新增 P501a/b：临时工作区把 `memory_expiry` 换成坏视图，`expiryAfterWrite` 显式保存与显式清除各测一次；修前 P501a 回执为空、P501b 仍说 `⏳ 已清除这条的到期提醒。`（2 FAIL），修后两者都给出失败警告并 **ALL PASS**。相关 `probe-expiry-only` 7/7、`probe-export` ALL PASS；该支 110→112，全仓 211 支 / 9,309 条断言。
+> **三、影响面与回滚。** 只改到期旁表写入/清除失败时的回执与分支判断；到期时间解析、推断、保存/清除成功文案、检索提醒与导出逻辑不变。改前备份 `D:\备份\20261217-052956-p501-expiry-write-report\`（`expiry.js`、`probe-expiry.mjs`）。
+> **四、已知问题。** 到期表损坏时正文照常写入，但到期提醒无法保存或清除；需要在修好旁表后重做过期设置。
+
 > **发版后维护（2026-12-17，未发版）** · private_since 第二次读取返回 0 会把公开历史一起清掉（P500）
 > **一、病与改法。** `lib/core/owner.js` 的 `lookupOwners()` 主表查询漏带 `private_since`，`lib/macro/defs/update.js` 的 `commitScope()` 只能再调一次 `privateSinceOf()`；该次读取失败返回 0 时，`dropPrivateEraHistory({since:0})` 会把 private 之前的公开历史也全部删掉。现在主查询带回 `private_since`，`commitScope()` 优先复用 `own.private_since`，缺失时才回退读取。
 > **二、判据与读数。** `tools/probe-scope-change.mjs` 新增 P500a/b：先造公开旧稿→改 private→写私密草稿，断言 `ownerLookup` 已返回 `private_since>0`；再把 `privateSinceOf` 模拟成返回 0 后改回 workspace，B 的历史仍能看到 `BASE500` 且看不到私密草稿。修前 `FAIL P500b since500:0`、`FAIL P500a`（公开历史被清空），修后 **40/40 PASS**（38→40）；相关 `probe-private`、`probe-update-private` 26/26、`probe-consolidate-scope` 16/16、`probe-fresh-visibility` 19/19 全过；全仓 211 支 / 9,307 条断言。
