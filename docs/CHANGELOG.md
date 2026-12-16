@@ -9,6 +9,9 @@
 > **三、影响面与回滚。** 改动集中在 `lib/core/`、`lib/macro/`、`vendor/meow-memory/lib/index.js`、`vendor/dsh-memory-nebula/lib/`、`bin/macro-memory.mjs`、`tools/` 与文档；不动 SQLite 表结构，不改召回打分公式。逐条备份保存在 `D:\备份\<时间戳>-sync-before-p<N>`，单条回滚按报告同名路径覆盖，整体回滚可用 `git revert` 对应提交。
 > **四、已知问题。** 无。
 
+> **发版后维护（2026-12-16，未发版）** · 星图深空背景收束为极简版
+> 星图背景先试过照搬参考图的旋臂粒子（1440px、约 9000 旋臂星点 + 3600 散星、4 层 CSS 星点），又收回成低透明云气版，但用户仍觉得大块紫雾和重复纹理太抢眼。最终把背景降到近乎干净的深空：`html[data-theme='dark'] body` 只保留两层极淡的冷色径向渐变（alpha .14/.11）与深靛线性底（#090918→#060612→#04040b），删掉所有平铺星点、锥形渐变和中心亮斑；`render.js` 的 `nebulaSprite()` 从完整旋臂/核球/细尘精灵简化为 4 团大范围低透明色晕（alpha .030/.026/.020/.018），无亮核、无旋臂、无粒子纹理，`paintNebula` globalAlpha=.5；`#vignette` 只留四周压暗。节点、标签、凹包、连线、筛选、2D 缓存、3D/时间模式与浅色纸感主题均未改。`probe-nebula` 158/158、`probe-hull` 21/21、`probe-regions` 45/45、`probe-client-ui`、`probe-nebula-routes` 4/4、`probe-ui` 19/19、`probe-blueprint-ui`、`check-client-bundle` 全 PASS；断言数仍 **209 支 / 9,112 条**；未发版。
+
 > **发版后维护（2026-12-16，未发版）** · 取代链撞前缀提醒计数修复（P434）
 > `lib/macro/chain.js` 的 `successionNote` 用 `selfHits > 1` 判断「库里还有同 8 位前缀的兄弟条」并提醒按开头核对；上一版改短 id 解析时把 `selfHits` 从按 8 位前缀 `shortId(want)` 统计改成按完整 40 位 `targetId` 统计，`prefixState` 对完整 id 恒只命中 1 条，导致撞前缀提醒不出现。现在恢复按 `shortId(targetId)` 计 8 位前缀；`tools/probe-chain-hidden.mjs` 新增 P369g（撞前缀 `selfHits=2` 且回执含「库里还有 1 条 id 前 8 位也是 0mp369aa」「按开头核对过」），11→12，全仓 **209 支 / 9,112 条断言**；未发版。
 

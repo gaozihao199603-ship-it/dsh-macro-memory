@@ -145,6 +145,8 @@
   // 旋臂、云气和细尘都用固定种子，刷新页面不会变成另一片星系。
   const NEBULA_SPRITE_SIZE = 1152
   let NEBULA_SPRITE = null
+  // 极轻的深空色雾：只有几层大范围低透明色晕，没有亮核、旋臂或星点纹理。
+  // 它跟着世界原点移动，但不该成为画面主体；节点与连线才是。
   function nebulaSprite() {
     if (NEBULA_SPRITE) return NEBULA_SPRITE
     const S = NEBULA_SPRITE_SIZE
@@ -162,142 +164,32 @@
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       return seed / 4294967296
     }
-    const blob = (x, y, rad, stops, comp) => {
-      g.globalCompositeOperation = comp || 'lighter'
+    const wash = (x, y, rad, rgb, alpha) => {
       const gr = g.createRadialGradient(x, y, 0, x, y, rad)
-      for (const pair of stops) gr.addColorStop(pair[0], pair[1])
+      gr.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`)
+      gr.addColorStop(0.55, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha * 0.45})`)
+      gr.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`)
       g.fillStyle = gr
       g.beginPath()
       g.arc(x, y, rad, 0, 6.2832)
       g.fill()
     }
-    const ARM_PHASE = 0.25
-    const armColors = [
-      [255, 242, 255],
-      [216, 186, 255],
-      [151, 122, 255],
-      [92, 146, 255],
-      [70, 184, 255],
-      [232, 116, 255],
-    ]
-    const colorAt = (t, k) => {
-      const u = (t * 0.78 + k * 0.14 + rnd() * 0.2) % 1
-      if (u < 0.16) return armColors[0]
-      if (u < 0.36) return armColors[1]
-      if (u < 0.55) return armColors[2]
-      if (u < 0.72) return armColors[3]
-      if (u < 0.86) return armColors[4]
-      return armColors[5]
-    }
-    // 弥散底云：不沿旋臂的大团低透明度色雾，填掉三条臂之间的空白
-    for (let i = 0; i < 80; i++) {
-      const ang = rnd() * 6.2832
-      const rr = Math.pow(rnd(), 0.65) * c * 0.62
-      const x = c + Math.cos(ang) * rr * 1.05
-      const y = c + Math.sin(ang) * rr * 0.7
-      const col = i % 3 === 0 ? [120, 98, 255] : i % 3 === 1 ? [74, 128, 255] : [178, 92, 255]
-      const rad = 90 + Math.pow(rnd(), 1.4) * 170
-      const alpha = 0.012 + rnd() * 0.012
-      blob(x, y, rad, [
-        [0, `rgba(${col[0]},${col[1]},${col[2]},${alpha})`],
-        [0.55, `rgba(${col[0]},${col[1]},${col[2]},${alpha * 0.45})`],
-        [1, `rgba(${col[0]},${col[1]},${col[2]},0)`],
-      ])
-    }
-    // 外层云气：三条旋臂，内圈偏暖紫白，外圈过渡到电蓝与洋红
-    for (let arm = 0; arm < 3; arm++) {
-      const phase = ARM_PHASE + arm * (2.0944)
-      for (let i = 0; i < 116; i++) {
-        const t = i / 115
-        const ang = phase + t * 4.55 + Math.sin(t * 7 + arm) * 0.09
-        const rr = 18 + Math.pow(t, 0.86) * c * 0.82
-        const jitter = (rnd() - 0.5) * (14 + t * 26)
-        const x = c + Math.cos(ang) * rr * 1.06 + jitter
-        const y = c + Math.sin(ang) * rr * 0.70 + jitter * 0.7
-        const col = colorAt(t, arm)
-        const rad = 22 + Math.pow(rnd(), 1.55) * 76 * (0.42 + t)
-        const alpha = (0.022 + rnd() * 0.022) * (1 - t * 0.35)
-        blob(x, y, rad, [
-          [0, `rgba(${col[0]},${col[1]},${col[2]},${alpha})`],
-          [0.48, `rgba(${col[0]},${col[1]},${col[2]},${alpha * 0.42})`],
-          [1, `rgba(${col[0]},${col[1]},${col[2]},0)`],
-        ])
-      }
-    }
-    // 中心核球：多层叠出亮核与柔和的紫白过渡
-    blob(c, c, c * 0.27, [
-      [0, 'rgba(255, 250, 255, 0.34)'],
-      [0.16, 'rgba(225, 206, 255, 0.20)'],
-      [0.46, 'rgba(149, 113, 255, 0.13)'],
-      [1, 'rgba(86, 61, 220, 0)'],
-    ])
-    blob(c, c, c * 0.072, [
-      [0, 'rgba(255, 254, 255, 0.80)'],
-      [0.24, 'rgba(240, 224, 255, 0.42)'],
-      [0.62, 'rgba(174, 142, 255, 0.13)'],
-      [1, 'rgba(120, 92, 255, 0)'],
-    ])
-    // 核球两侧的短星芒：很低调，只负责让中心像一颗发光的天体
-    g.save()
-    g.translate(c, c)
-    g.rotate(0.22)
-    g.scale(1, 0.045)
-    blob(0, 0, c * 0.22, [
-      [0, 'rgba(255, 248, 255, 0.18)'],
-      [0.5, 'rgba(205, 180, 255, 0.07)'],
-      [1, 'rgba(160, 130, 255, 0)'],
-    ])
-    g.restore()
-    // 暗尘带：在旋臂之间压出一点点层次，否则整团只剩一片亮
-    for (let arm = 0; arm < 3; arm++) {
-      const phase = ARM_PHASE + arm * 2.0944 + 0.56
-      for (let i = 0; i < 26; i++) {
-        const t = 0.12 + (i / 25) * 0.78
-        const ang = phase + t * 4.5
-        const rr = 24 + t * c * 0.76
-        const x = c + Math.cos(ang) * rr * 1.06
-        const y = c + Math.sin(ang) * rr * 0.70
-        blob(x, y, 16 + t * 44, [
-          [0, 'rgba(5, 2, 16, 0.14)'],
-          [0.6, 'rgba(5, 2, 16, 0.06)'],
-          [1, 'rgba(5, 2, 16, 0)'],
-        ], 'source-over')
-      }
-    }
-    // 细尘与星屑：沿旋臂撒开，外加一圈近核的密星
     g.globalCompositeOperation = 'lighter'
-    for (let i = 0; i < 1500; i++) {
-      const arm = i % 3
-      const t = Math.pow(rnd(), 0.82)
-      const phase = ARM_PHASE + arm * 2.0944
-      const ang = phase + t * 4.55 + (rnd() - 0.5) * (0.16 + t * 0.3)
-      const rr = 14 + t * c * 0.86
-      const x = c + Math.cos(ang) * rr * 1.06 + (rnd() - 0.5) * 16
-      const y = c + Math.sin(ang) * rr * 0.70 + (rnd() - 0.5) * 14
-      const col = colorAt(t, arm)
-      const s = 0.35 + Math.pow(rnd(), 2.4) * 1.3
-      const a = (0.12 + rnd() * 0.44) * (1 - t * 0.32)
-      g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${a})`
-      g.beginPath()
-      g.arc(x, y, s, 0, 6.2832)
-      g.fill()
-    }
-    for (let i = 0; i < 220; i++) {
-      const a = rnd() * 6.2832
-      const rr = Math.pow(rnd(), 0.7) * c * 0.2
-      const x = c + Math.cos(a) * rr
-      const y = c + Math.sin(a) * rr * 0.74
-      const s = 0.32 + Math.pow(rnd(), 2.2) * 1.05
-      g.fillStyle = `rgba(255, 246, 255, ${0.16 + rnd() * 0.44})`
-      g.beginPath()
-      g.arc(x, y, s, 0, 6.2832)
-      g.fill()
+    const washes = [
+      [0.34, 0.34, 0.86, [44, 56, 142], 0.030],
+      [0.66, 0.40, 0.78, [70, 44, 122], 0.026],
+      [0.50, 0.66, 0.72, [28, 78, 124], 0.020],
+      [0.24, 0.72, 0.62, [48, 48, 122], 0.018],
+    ]
+    for (const [fx, fy, fr, rgb, alpha] of washes) {
+      const jx = (rnd() - 0.5) * 24
+      const jy = (rnd() - 0.5) * 24
+      wash(c * fx + jx, c * fy + jy, c * fr, rgb, alpha)
     }
     g.globalCompositeOperation = 'source-over'
     NEBULA_SPRITE = cv
     return cv
   }
-
   N.stage = function createStage(canvas, opts) {
     const state = {
       graph: null,
@@ -1160,7 +1052,7 @@
       g.save()
       g.translate(cx, cy)
       g.rotate(-0.62)
-      g.globalAlpha = 0.76
+      g.globalAlpha = 0.5
       g.drawImage(sprite, -size / 2, -size / 2, size, size)
       g.restore()
     }
