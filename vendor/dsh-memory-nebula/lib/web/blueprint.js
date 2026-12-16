@@ -17,6 +17,17 @@ import {
 import { confirmDialog, openModal, toast as uiToast } from './ui.js'
 
 const PREFIX = '/api/memory-nebula'
+
+function isOfflineSnapshot() {
+  const snap = typeof window !== 'undefined' ? window.__NEBULA_SNAPSHOT__ : null
+  return Boolean(snap && snap.graph && Array.isArray(snap.graph.nodes))
+}
+
+function offlineSnapshotError(what) {
+  const err = new Error(`这是一份离线快照，「${what}」不可用；回到 DSH 里打开实时星图即可`)
+  err.snapshot = true
+  return err
+}
 const LEVEL_ZH = {
   soul: '灵魂',
   user: '用户',
@@ -145,6 +156,7 @@ function ensureWritable() {
 }
 
 async function api(path, options = {}) {
+  if (isOfflineSnapshot()) throw offlineSnapshotError('蓝图')
   const res = await fetch(PREFIX + path, {
     credentials: 'same-origin',
     headers: options.body ? { 'content-type': 'application/json' } : undefined,
@@ -839,6 +851,7 @@ function setExitMark(mark, key, body) {
 }
 
 function postExitJson(url, payload, mark, key = '') {
+  if (isOfflineSnapshot()) return false
   const body = JSON.stringify(payload)
   if (!body || body === exitMark(mark, key)) return true
   try {

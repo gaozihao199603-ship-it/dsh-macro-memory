@@ -3377,6 +3377,12 @@
     body.insertBefore(box, body.firstChild)
     box.scrollIntoView({ block: 'nearest' })
 
+    if (API.snapshot) {
+      list.innerHTML = ''
+      msg.textContent = T('这是一份离线快照，蓝图不可用；回到 DSH 里打开实时星图即可')
+      return
+    }
+
     let bps = []
     try {
       const res = await fetch(API.base + '/blueprints', { headers: { accept: 'application/json' } })
@@ -3405,6 +3411,7 @@
       b.onclick = async () => {
         b.disabled = true
         try {
+          if (API.snapshot) throw new Error(T('这是一份离线快照，蓝图不可用；回到 DSH 里打开实时星图即可'))
           const res = await fetch(API.base + '/blueprint/adopt', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },

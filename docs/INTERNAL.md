@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-16，未发版） · P450 离线快照蓝图入口拦截
+
+- P450 病：离线快照页约定不发请求，但 `vendor/dsh-memory-nebula/lib/web/blueprint.js` 的 `api()`/`postExitJson()` 和 `app.js` 的 `openAdoptPicker()` 直接 `fetch`（AUDIT-2026-12-12 P3-16）。
+- 改法：`blueprint.js` 新增 `isOfflineSnapshot()`（看 `window.__NEBULA_SNAPSHOT__.graph.nodes`）与 `offlineSnapshotError()`；`api()` 入口快照时抛错、`postExitJson()` 直接返回 false；`app.js` 挂载面板在读取蓝图的 `fetch` 前判断 `API.snapshot`，点击挂载时再兜一次。
+- 判据：`tools/probe-blueprint-ui.mjs` 新增 10c 静态契约（探测、两处拦截、`API.snapshot` 在 `fetch` 之前），30→31 条；全仓 **211 支 / 9,188 条断言**。
+- 改前备份 `D:\备份\20261216-234400-P450-snapshot-guard\`（`blueprint.js`、`app.js`、`probe-blueprint-ui.mjs`）。
+- 收尾待办：重生成骨架/vendor 账本、同步实装树、verify/doctor，提交推送；未发版。
+
 ## 发版后维护（2026-12-16，未发版） · P449 预览透传 dirName 与发布历史瘦身
 
 - P449 病：`/blueprint/preview` 只取 `id` 不传 `dirName`，预览会看默认目录而不是自定义记忆目录（P3-9）；`listPublishes` 把每次发布的 `detail`（before/after 全文与备份行）全量返回，界面时间线只用摘要字段（P3-10）。

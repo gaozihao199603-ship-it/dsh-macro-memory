@@ -532,4 +532,29 @@ await ok('10b app.js 的 bp 只在 for 循环体内被引用（挂进蓝图面�
   assert.match(code.slice(loopAt), /page\.href\s*=/, '「去蓝图页」的 href 要在挑中蓝图之后才赋值')
 })
 
+await ok('10c 离线快照不发蓝图请求：api 入口与退出补发都拦截，app 挂载入口提前返回', () => {
+  const bp = read('blueprint.js')
+  assert.match(bp, /function isOfflineSnapshot\(\)[\s\S]{0,200}__NEBULA_SNAPSHOT__/, '蓝图侧缺少快照探测')
+  assert.match(bp, /async function api\(path, options = \{\}\) \{\s*if \(isOfflineSnapshot\(\)\) throw offlineSnapshotError\('蓝图'\)/, 'api() 入口没有拦截快照')
+  assert.match(bp, /function postExitJson\(url, payload, mark, key = ''\) \{\s*if \(isOfflineSnapshot\(\)\) return false/, '退出补发没有拦截快照')
+  const app = read('app.js')
+  const fnAt = app.indexOf('async function openAdoptPicker')
+  assert.ok(fnAt > 0, 'openAdoptPicker 不在了')
+  let depth = 0
+  let end = -1
+  for (let i = app.indexOf('{', fnAt); i < app.length; i += 1) {
+    if (app[i] === '{') depth += 1
+    else if (app[i] === '}') {
+      depth -= 1
+      if (depth === 0) { end = i; break }
+    }
+  }
+  assert.ok(end > 0, '取不出 openAdoptPicker 整段')
+  const body = app.slice(fnAt, end + 1)
+  const guardAt = body.indexOf('if (API.snapshot)')
+  const fetchAt = body.indexOf("fetch(API.base + '/blueprints'")
+  assert.ok(guardAt > 0, '挂载面板入口没有快照判断')
+  assert.ok(fetchAt > guardAt, '快照判断要在发起 fetch 之前')
+})
+
 console.log('PASS ' + passed)

@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-16，未发版）** · 离线快照里蓝图界面不再发网络请求（P450）
+> **一、病与改法。** 快照页的约定是“没有后端、不发请求”，星图写操作都走 `snapshotNo()`；但蓝图编辑器 `blueprint.js` 自带的 `api()`、退出补发的 `postExitJson()` 和星图详情面板 `openAdoptPicker()` 直接 `fetch`，离线快照里点蓝图/挂载仍会打接口（AUDIT-2026-12-12 P3-16）。现在 `blueprint.js` 加 `isOfflineSnapshot()` 探测，`api()` 入口直接抛可读错误（`err.snapshot=true`），`postExitJson()` 直接返回 false；`app.js` 的挂载面板在发请求前判断 `API.snapshot` 并显示“离线快照不可用”。
+> **二、判据与读数。** `tools/probe-blueprint-ui.mjs` 新增第 10c 条静态契约：`blueprint.js` 有快照探测、`api()` 与 `postExitJson()` 都拦截、`openAdoptPicker()` 的 `API.snapshot` 判断在 `fetch` 之前；30→31 条。全仓 **211 支 / 9,188 条断言**。
+> **三、影响面与回滚。** 只改 `vendor/dsh-memory-nebula/lib/web/blueprint.js`、`app.js` 与 `tools/probe-blueprint-ui.mjs`；正常在线模式路径不变（`isOfflineSnapshot()` 为 false）。改前备份 `D:\备份\20261216-234400-P450-snapshot-guard\`（两份 web 源文件与探针），按同名路径覆盖还原。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-16，未发版）** · 蓝图预览透传 dirName、发布历史默认不带全文备份（P449）
 > **一、病与改法。** 预览接口 `/blueprint/preview` 只取 `id`，丢掉了查询参数 `dirName`，而发布与候选接口都接受它——自定义记忆目录时预览会看错库（AUDIT-2026-12-12 P3-9）；`listPublishes` 每次把最多 20 次发布的 `detail`（含每次写入的 before/after 全文与备份行）全量返回，界面时间线只用摘要字段（P3-10）。现在预览把 `dirName` 传给 `previewPublish(id, { dirName })`；`listPublishes(blueprintId, limit, opts)` 默认不再返回 `detail`，HTTP 只有 `includeDetail=1` 时才带，前端时间线无需改动。
 > **二、判据与读数。** `tools/probe-regions.mjs` 新增两条静态接线判据（预览透传 `dirName`、发布历史 `includeDetail` 开关）45→47→49 条；`tools/probe-blueprint.mjs` 把明细判据改为先断言默认无 `detail` 字段、再断言 `{ includeDetail: true }` 时明细长度为 2。全仓 **211 支 / 9,187 条断言**。
