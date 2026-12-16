@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P472 隔离归属账记 private 起点
+
+- P472 病：`mem_owner_lost` 没有 `private_since`，`privateSinceOf()` 也只查 `mem_owner`。归属写入失败进入隔离账的 private 条目，改成 workspace 时起点读成 0，`dropPrivateEraHistory()` 会清掉全部历史，包括 private 之前的公开版本。
+- 改法：`owner.js` 的隔离表新增 `private_since`（老库 `ALTER TABLE` 补列并按 `created_at`/`updated_at` 回填）；`record()` 写隔离行保存或延续起点；`lookupOwners()` 带出该字段；`privateSinceOf()` 主表无记录时读隔离表。
+- 判据：`tools/probe-scope-change.mjs` 新增 P472a-d（27→31）：模拟隔离 private 改回 workspace，断言公开历史仍在、私密草稿不进可退旧版、回执点明清 private 段；触发器让归属插入失败，断言隔离行仍记下 `private_since`。相邻 `probe-consolidate-scope` 16、`probe-export` 77、`probe-update-private` 26、`probe-fresh-visibility` 16、`probe-foreign-private` 25 全过。
+- 改前备份：`D:\备份\20261217-030300-p472-lost-private-since\`（`lib/core/owner.js`、`tools/probe-scope-change.mjs`）。
+- 收尾：全仓 211 支 / 9,249 条断言；版本仍 0.74.1 未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P471 归属查询合并隔离归属账
 
 - P471 病：`lib/core/owner.js` 的 `lookupOwners()` 只查 `mem_owner`；P468 把写入失败的 private 记进 `mem_owner_lost` 后，`ownerLookup()`/`ownersOf()` 仍看不到隔离行。`consolidateAfterWrite()` 的 `anyPrivate` 于是算成 false，含 private 材料的巩固摘要按 `workspace` 落库并可被其他 agent 搜到。

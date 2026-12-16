@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 隔离归属账也记 private 起点，改范围不再误清公开历史（P472）
+> **一、病与改法。** `mem_owner_lost` 建表时没有 `private_since`，`privateSinceOf()` 又只查 `mem_owner`。P468 把归属写入失败的 private 放进隔离账后，`memory_update` 改范围时读到的起点是 0，`dropPrivateEraHistory()` 会按 `since=0` 把这条记忆在 private 之前的公开历史也一并清掉。现在隔离表新增并在老库补列 `private_since`（缺值按 `created_at`/`updated_at` 回填），`record()` 写隔离行时保存/延续起点，`lookupOwners()` 带出该字段，`privateSinceOf()` 在主表无记录时读隔离表。
+> **二、判据与读数。** `tools/probe-scope-change.mjs` 新增 P472a-d（27→31）：把一条已有公开历史的 private 行模拟进隔离账后改回 workspace，断言更早的公开版本仍在、private 草稿不进可退旧版、回执点明清的是 private 那段；再用触发器让归属插入失败，断言隔离行仍写入 `private_since`。全仓 211 支 / 9,249 条断言。
+> **三、影响面与回滚。** 只改归属旁表结构与查询；无隔离账或旧隔离表缺列的库由 `ensureTable()` 自动补列并回填，读失败按既有策略保守清历史或返回 0。改前备份 `D:\备份\20261217-030300-p472-lost-private-since\`（`lib/core/owner.js`、`tools/probe-scope-change.mjs`）。
+> **四、已知问题。** 隔离行若在补列前已丢失原始起点，回填只能取该行创建/更新时间；无法确定精确私密起点时仍按更保守的全清方向处理。
+
 > **发版后维护（2026-12-17，未发版）** · 归属查询合并隔离账，private 巩固摘要不再按公开落库（P471）
 > **一、病与改法。** `lib/core/owner.js` 的 `lookupOwners()` 只查 `mem_owner`，P468 把写入失败的 private 记进 `mem_owner_lost` 后，`ownerLookup()/ownersOf()` 仍把隔离账里的条目当成「没有归属」；`consolidateAfterWrite` 的 `anyPrivate` 因此算成 false，把含私密材料的巩固摘要按 `workspace` 落库、带进工作区。现在 `lookupOwners()` 合并两张表：主表优先，隔离行补成 `{scope:'private', visibility:'private', last_editor: owner}`；`ownerLookup()` 失败关闭语义保持不变。
 > **二、判据与读数。** `tools/probe-consolidate-scope.mjs` 新增 P471（15→16）：手工把一条 private 材料记进 `mem_owner_lost`（不写 `mem_owner`），再触发巩固摘要，断言摘要已落且其他 agent 的 `memory_search` 看不到私密正文和摘要；P468a 同步改为断言隔离行被读成 private。全仓 211 支 / 9,245 条断言。

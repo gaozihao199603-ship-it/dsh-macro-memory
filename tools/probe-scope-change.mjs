@@ -135,6 +135,38 @@ ok(fail6.text.includes('可见范围这次没有落盘') && !fail6.text.includes
 const read6 = await call('memory_read', { id: id6 }, B)
 ok(read6.text.includes('不给你看'), 'P463b 写失败后仍是原来的 private 范围', read6.text.slice(0, 180))
 
+// [local-patch 2026-12-17 P472] 隔离账里的 private 也要有 private_since：
+// 改范围时只清 private 时期历史，不能因为读不到起点就把更早的公开历史一起删掉。
+const w8 = await call('memory_remember', { content: 'P472 公开第一版', project: 'p175s', keywords: ['P472历史'], importance: 2 }, A)
+const id8 = /id=([0-9a-z-]+)/.exec(w8.text)?.[1] ?? ''
+await call('memory_update', { id: id8, content: 'P472 公开第二版' }, A)
+await call('memory_update', { id: id8, scope: 'private' }, A)
+await call('memory_update', { id: id8, content: 'P472 私密草稿' }, A)
+const { DatabaseSync: Db472 } = await import('node:sqlite')
+const db472 = new Db472(dbFile)
+const lostCols472 = db472.prepare('PRAGMA table_info(mem_owner_lost)').all().map((one) => one.name)
+const sinceCol472 = lostCols472.includes('private_since') ? ', private_since' : ''
+const sinceVal472 = lostCols472.includes('private_since') ? ', private_since' : ''
+sql(`INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at${sinceCol472}) SELECT id, owner, scope, level, created_at, updated_at${sinceVal472} FROM mem_owner WHERE id = '${id8}'`)
+sql(`DELETE FROM mem_owner WHERE id = '${id8}'`)
+const back8 = await call('memory_update', { id: id8, scope: 'workspace' }, A)
+const hist8 = await call('memory_read', { id: id8, history: true }, B)
+const restorePart8 = hist8.text.split('可 restore 的旧版')[1] ?? ''
+ok(hist8.text.includes('P472 公开第一版'), 'P472a 隔离账里的 private 改范围时保留更早的公开历史', hist8.text.slice(0, 260))
+ok(!restorePart8.includes('P472 私密草稿'), 'P472b 隔离账里的 private 草稿仍进不了可退旧版', hist8.text.slice(0, 260))
+ok(back8.text.includes('private 时期留下的旧版正文已清掉'), 'P472c 回执说明只清 private 那一段', back8.text.slice(0, 240))
+sql("CREATE TRIGGER p472_block_owner BEFORE INSERT ON mem_owner WHEN NEW.id = 'p472lost0001' BEGIN SELECT RAISE(ABORT, 'P472 owner write blocked'); END")
+const store472 = createOwnerStore(db472)
+const ready472 = store472.available === true
+const ok472 = store472.record('p472lost0001', { owner: 'A', scope: 'private', level: 'fact' })
+let lostSince472 = 0
+try {
+  lostSince472 = Number(db472.prepare('SELECT private_since FROM mem_owner_lost WHERE id = ?').get('p472lost0001')?.private_since ?? 0) || 0
+} catch {}
+db472.close()
+sql('DROP TRIGGER p472_block_owner')
+ok(ready472 && ok472 === false && lostSince472 > 0, 'P472d 归属写入失败进隔离账时也记下 private_since', String(lostSince472))
+
 // [local-patch 2026-12-17 P463] 归属账读失败要在改范围前挡住（空 Map 不等于无主）
 const w7 = await call('memory_remember', { content: 'P463 读失败保护：私密原稿 463r', project: 'p175s', keywords: ['P463读取'], importance: 3, scope: 'private' }, A)
 const id7 = /id=([0-9a-z-]+)/.exec(w7.text)?.[1] ?? ''
