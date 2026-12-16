@@ -260,6 +260,56 @@ check('S12 改到切不出来 → 槽位行被删掉（不许留旧解读）', s
 const r12 = text(await run('memory_read', { id: idA, neighbors: 0 }))
 check('S12b 读出来也不再带槽位', lineOfSlots(r12) === '', lineOfSlots(r12))
 
+// ── P408 合并拒换时槽位必须描述库里旧正文，不许拿没入库的新文重算 ──────────
+{
+  const p408Old = '小王 昨天 把 A 项目的构建脚本从 npm 换成了 pnpm，因为锁文件总是冲突'
+  const p408Short = '小王 昨天 把 A 项目的构建脚本换成了 pnpm，因为锁文件总是冲突'
+  const p408Kw = ['P408', '合并', '槽位', '旧正文', 'overwrite', 'memory_slots', 'memory_remember']
+  const p408OldSlots = slots.slotsOf(p408Old)
+  const p408ShortSlots = slots.slotsOf(p408Short)
+  await run('memory_remember', { content: p408Old, project: '槽位探针-p408', keywords: p408Kw, importance: 2 })
+  const p408Row = q('SELECT id FROM fact WHERE content = ?', p408Old)[0] ?? {}
+  const p408Merge = text(
+    await run('memory_remember', { content: p408Short, project: '槽位探针-p408', keywords: p408Kw, importance: 2 }),
+  )
+  const p408After = q('SELECT content FROM fact WHERE id = ?', p408Row.id)[0] ?? {}
+  const p408Slots = slotRows().filter((r) => r.memory_id === p408Row.id)
+  const p408Read = text(await run('memory_read', { id: p408Row.id, neighbors: 0 }))
+  check(
+    'P408a 短文案触发合并但没替掉旧正文（拿得到拒换现场）',
+    String(p408After.content ?? '') === p408Old && p408Merge.includes('内容没换') &&
+      p408OldSlots !== null && p408ShortSlots !== null && p408OldSlots.event !== p408ShortSlots.event,
+    `stored=${String(p408After.content ?? '').slice(0, 50)} merge=${p408Merge.slice(0, 120)}`,
+  )
+  check(
+    'P408b 合并拒换后槽位仍描述库里旧正文',
+    p408Slots.length === 1 && p408Slots[0].event === p408OldSlots.event && lineOfSlots(p408Read).includes(p408OldSlots.event),
+    `slots=${JSON.stringify(p408Slots[0] ?? null)} oldEvent=${p408OldSlots?.event} read=${lineOfSlots(p408Read)}`,
+  )
+  check(
+    'P408c 合并拒换的回执不许印新文槽位',
+    !lineOfSlots(p408Merge).includes(p408ShortSlots.event),
+    `receipt=${lineOfSlots(p408Merge)} shortEvent=${p408ShortSlots?.event}`,
+  )
+  const p408OverText = text(
+    await run('memory_remember', {
+      content: p408Short,
+      project: '槽位探针-p408',
+      keywords: p408Kw,
+      importance: 2,
+      overwrite: true,
+    }),
+  )
+  const p408After2 = q('SELECT content FROM fact WHERE id = ?', p408Row.id)[0] ?? {}
+  const p408Slots2 = slotRows().filter((r) => r.memory_id === p408Row.id)
+  check(
+    'P408d 真替换时槽位跟着库里新正文（阳性对照）',
+    String(p408After2.content ?? '') === p408Short && p408Slots2.length === 1 &&
+      p408Slots2[0].event === p408ShortSlots.event && lineOfSlots(p408OverText).includes(p408ShortSlots.event),
+    `stored=${String(p408After2.content ?? '').slice(0, 50)} slot=${JSON.stringify(p408Slots2[0] ?? null)}`,
+  )
+}
+
 // ── S10 切分纯函数面 ────────────────────────────────────────
 const sA = slots.slotsOf(A)
 const sB = slots.slotsOf('天是蓝的')

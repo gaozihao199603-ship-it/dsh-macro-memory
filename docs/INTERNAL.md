@@ -1,3 +1,11 @@
+## P408 · 记忆合并拒换时槽位与到期仍按未入库入参重算（2026-12-16）
+
+- 病：`lib/macro/defs/remember.js` 在 `memory_remember` 上游返回后，直接拿 `args.content` 调 `expiryAfterWrite` 与 `slotsAfterWrite`。相似度 ≥0.8 的合并遇到更短的改写且未带 `overwrite:true` 时，vendor `applyMerge` 拒换正文（库里仍是旧版，只并关键词），回执却按新文重算：`memory_slots` 与写入回执写成新文槽位，`memory_read` 读到与正文不符的槽位；旧到期被新文里的截止句覆盖成推断值（如「明天要上线」），显式旧到期丢失。
+- 改法（[local-patch 2026-12-16 P408]）：写后以 `currentRow` 重读库中该 id 的真实正文与层级，计算 `contentKept = storedContent !== args.content.trim()`；`expiryAfterWrite` 仅在正文真变或同次显式给 `expires_hint` 时运行；`slotsAfterWrite` 仅在正文真变时运行，并用库里真实 `level` 与 `storedContent`。`overwrite:true` 的真替换照常重算。
+- 判据：`tools/probe-slots.mjs` 新增 P408a–d（拒换后旧正文/旧槽位/回执不印新槽位，真替换阳性对照），`tools/probe-expiry.mjs` 新增 P408e–g（拒换保留旧显式到期、同次显式到期优先、真替换按新文推断）。红证 `.analysis/p408-slots-red.log` EXIT=1 两处失败（P408b/c），`.analysis/p408-expiry-red.log` EXIT=1 P408e 实测到期被改成推断值；绿证 `.analysis/p408-slots-green.log` ALL PASS 35/35、`.analysis/p408-expiry-green.log` ALL PASS。
+- 相邻：`probe-core` 113/0、`probe-arg-shape` 367、`probe-share` 69/0、`probe-update-private` 13、`probe-update-guard` 16、`probe-arg-owners` 7、`probe-gold` ALL PASS、`probe-read-history` 10/10 全绿。
+- 读数：单支基线 `probe-slots` 31→35、`probe-expiry` 101→104，总 **209 支 / 9,022 条断言**（0.69.0 基线 8,239，+783）。备份、校验与提交在收尾时补记。
+
 ## P407 · 蓝图回滚缺版本留底与有效期账（2026-12-16）
 
 - 病：`vendor/dsh-memory-nebula/lib/host/blueprint.js` 的 `rollbackPublish` 直接对七层主表 UPDATE 恢复正文、UPDATE 归档新建行，但不把被回滚掉的当前正文写进 `memory_revisions`，因此没有 `memory_revision_expiry` 到期快照；也不写 `memory_validity`。结果：回滚后用 `memory_update(restore:N)` 找不到被回滚掉的已发布版本；`as_of` 在回滚后仍返回被回滚的版本；新建行归档后 `as_of` 仍显示 active。

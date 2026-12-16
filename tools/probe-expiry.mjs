@@ -409,6 +409,69 @@ check('E12 清除到期', String(u3).includes('清除') && !String(r6).includes(
   )
 }
 
+// [local-patch 2026-12-16 P408] memory_remember 合并拒换时，正文仍是旧版：
+// 到期旁表必须保持旧值，不许拿没入库的新文推断日期；显式 expires_hint 仍照常生效。
+{
+  const p408Kw = ['P408', '合并', '拒换', '旧正文', '到期', 'expires_hint']
+  const p408OldE =
+    '部署之前一定先备份：把 DSH_HOME 整个目录复制到备份盘的日期任务名子目录，确认文件字节数完全一致以后再开始改代码，确认配置文件和数据库文件都复制完整，确认每一步操作都可以回退，确认回执里写清楚原目录与备份目录，确认没有遗漏任何隐藏文件，确认所有临时文件都清理干净，确认操作记录留在团队文档里，备份没有成功就不许上线，也不许只备份配置文件，更不许跳过校验直接发布到正式环境，这条规矩对测试环境和生产环境一样适用，任何人都不例外，每次发布前都要重新检查一遍。'
+  const p408ShortE =
+    p408OldE.replace('确认所有临时文件都清理干净，确认操作记录留在团队文档里，', '') + '明天要上线。'
+  await run('memory_remember', {
+    content: p408OldE,
+    project: '过期探针-p408',
+    keywords: p408Kw,
+    importance: 2,
+    expires_hint: '2026-12-31',
+  })
+  const p408RowE = db.p('SELECT id FROM fact WHERE content = ?').get(p408OldE)
+  const p408BeforeE = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p408RowE?.id ?? '' })
+  const p408MergeE = await run('memory_remember', {
+    content: p408ShortE,
+    project: '过期探针-p408',
+    keywords: p408Kw,
+    importance: 2,
+  })
+  const p408StoredE = db.p('SELECT content FROM fact WHERE id = ?').get(p408RowE?.id ?? '')
+  const p408AfterE = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p408RowE?.id ?? '' })
+  check(
+    'P408e 合并拒换时旧正文与旧到期都保持不动（不许拿没入库的新文推断到期）',
+    p408StoredE?.content === p408OldE && String(p408MergeE).includes('内容没换') &&
+      p408BeforeE.expiry?.at === dayEnd(2026, 12, 31) && p408AfterE.expiry?.at === dayEnd(2026, 12, 31) &&
+      p408AfterE.expiry?.source === 'explicit',
+    `stored=${String(p408StoredE?.content ?? '').slice(0, 50)} before=${JSON.stringify(p408BeforeE.expiry)} after=${JSON.stringify(p408AfterE.expiry)} merge=${String(p408MergeE).slice(0, 100)}`,
+  )
+  await run('memory_remember', {
+    content: p408ShortE,
+    project: '过期探针-p408',
+    keywords: p408Kw,
+    importance: 2,
+    expires_hint: '2026-12-25',
+  })
+  const p408ForcedE = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p408RowE?.id ?? '' })
+  check(
+    'P408f 合并拒换但同次显式给 expires_hint 时以显式到期为准',
+    p408ForcedE.expiry?.at === dayEnd(2026, 12, 25) && p408ForcedE.expiry?.source === 'explicit',
+    JSON.stringify(p408ForcedE.expiry),
+  )
+  await run('memory_remember', {
+    content: p408ShortE,
+    project: '过期探针-p408',
+    keywords: p408Kw,
+    importance: 2,
+    overwrite: true,
+  })
+  const p408StoredE2 = db.p('SELECT content FROM fact WHERE id = ?').get(p408RowE?.id ?? '')
+  const p408AfterE2 = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p408RowE?.id ?? '' })
+  const p408WantE = expiry.inferExpiry(p408ShortE)
+  check(
+    'P408g 真替换正文时到期跟着库里新正文推断（阳性对照）',
+    p408StoredE2?.content === p408ShortE && p408WantE !== null && p408AfterE2.expiry?.at === p408WantE &&
+      p408AfterE2.expiry?.source === 'inferred',
+    `stored=${String(p408StoredE2?.content ?? '').slice(0, 50)} want=${JSON.stringify(p408WantE)} after=${JSON.stringify(p408AfterE2.expiry)}`,
+  )
+}
+
 // ── F. 融合排序：过期压后但不消失 ────────────────────────────────────────────
 const hits = [
   { id: 'aaaaaaaa-1111', content: '旧', score: 9, updated_at: base },
