@@ -1,3 +1,11 @@
+## P421 · snapshot apply 只挪 *.json 普通文件，空清单不建目录（2026-12-16）
+
+- 病：`lib/macro/reclaim.js:9-16` 自带三条约束——只碰 `<root>/*.json`，别的扩展名、子目录、符号链接一个都不动；`planSessionPrune` 却用跟随符号链接的 `statSync`，`applySessionPrune` 也只挡 `/`、`\`、`.`、`..`，不看后缀、不看文件类型，循环前先 `mkdirSync(archiveRoot)`。名字清单由调用方（`lib/macro/defs/admin.js` snapshot apply）传入；一旦清单里混入 `.txt`、名为 `.json` 的目录或 junction，就会被 rename 进归档。
+- 改法（[local-patch 2026-12-16 P421]）：`planSessionPrune` 改用 `lstatSync`（符号链接不算普通文件）；`applySessionPrune` 增加名字后缀校验（`.json`，大小写不敏感）与 `lstatSync(from).isFile()` 校验，不合格记 `bad-name:` / `not-file:` 并跳过；`mkdirSync(archiveRoot)` 改成 `archiveReady` 懒建，只有真正遇到可挪的普通文件才建目录；重名后缀与错误处理不变。
+- 判据：`tools/probe-sessions.mjs` 新增 P421a–c——P421a 用 `.txt`、`.json` 目录、指到目录的 junction 调 `applySessionPrune`，断言 `moved===0`、`errors.length===3`、源对象都在、归档无文件；P421b 断言 `errors.length===3` 且不创建空归档目录；P421c 正对照普通 `UPPER.JSON` 仍被挪走。红证 `.analysis/p421-sessions-red.log` EXIT=1（23 pass / 2 fail，P421a `moved=3`，P421b `archiveExists=true`）；绿证 `.analysis/p421-sessions-green.log` EXIT=0（25/25）。
+- 相邻：`probe-arg-shape` 374 passed、`probe-snapshot` 62/62，两支 EXIT=0。
+- 读数：单支基线 `probe-sessions` 22→25（`.analysis/p421-baseline.log` 第 1 轮收敛），总 **209 支 / 9,075 条断言**（0.69.0 基线 8,239，+836）。
+
 ## P420 · snapshot 先存快照再校验 apply，坏参数也会写库（2026-12-16）
 
 - 病：`lib/macro/defs/admin.js` 的 `snapshot(args, exec)` 先调 `takeSnapshot`、`readSnapshotPanel`、`planSessionPrune`，直到后面才调 `boolArg('memory_admin', 'apply', args.apply, false)`。传 `apply:'maybe'` 时虽然最终回形状错误，但快照已经写出，`pruneSnapshots` 还可能轮转旧份，违背「含糊值不猜、错误不产生副作用」。

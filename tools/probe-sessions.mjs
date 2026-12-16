@@ -14,7 +14,7 @@
  * 另有两处接线断言（S11/S12）：面板真的把这段话说出来，且「没说 apply」时一个文件都没动。
  */
 import { root } from './_root.mjs'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -253,6 +253,50 @@ function seed(dir, name, { size = 40, ago = 0 } = {}) {
     'S18 默认保留口径写死在面板里：14 天 / 500 个',
     R.SESSIONS_KEEP_DAYS === 14 && R.SESSIONS_MAX_FILES === 500,
     `${R.SESSIONS_KEEP_DAYS} / ${R.SESSIONS_MAX_FILES}`,
+  )
+}
+
+// ── [local-patch 2026-12-16 P421] apply 也必须守住「只碰 *.json 普通文件」 ──
+{
+  const { ws, dir } = wsWithSessions()
+  const archive = join(ws, '.dsh-meow', 'sessions-archive', 'p421')
+  writeFileSync(join(dir, 'notes.txt'), 'not a session', 'utf8')
+  mkdirSync(join(dir, 'folder.json'), { recursive: true })
+  const target = join(ws, 'link-target')
+  mkdirSync(target, { recursive: true })
+  writeFileSync(join(target, 'inside.txt'), 'keep', 'utf8')
+  symlinkSync(target, join(dir, 'link.json'), 'junction')
+  const applied = R.applySessionPrune({
+    root: dir,
+    archiveRoot: archive,
+    names: ['notes.txt', 'folder.json', 'link.json'],
+  })
+  ok(
+    'P421a applySessionPrune 只挪 *.json 普通文件：.txt、.json 目录、目录符号链接一个都不动',
+    applied.moved === 0 &&
+      applied.errors.length === 3 &&
+      existsSync(join(dir, 'notes.txt')) &&
+      existsSync(join(dir, 'folder.json')) &&
+      existsSync(join(dir, 'link.json')) &&
+      existsSync(join(target, 'inside.txt')) &&
+      (!existsSync(archive) || readdirSync(archive).length === 0),
+    `moved=${applied.moved} errors=${applied.errors.join('；')}`,
+  )
+  ok(
+    'P421b 三个名字都被拒：没有一份进了归档，也不先建空归档目录',
+    applied.errors.length === 3 && !existsSync(archive),
+    `archiveExists=${existsSync(archive)} errors=${applied.errors.length}`,
+  )
+  const upper = wsWithSessions()
+  const upperArchive = join(upper.ws, '.dsh-meow', 'sessions-archive', 'p421')
+  seed(upper.dir, 'UPPER.JSON', { ago: 1000 })
+  const appliedUpper = R.applySessionPrune({ root: upper.dir, archiveRoot: upperArchive, names: ['UPPER.JSON'] })
+  ok(
+    'P421c 正对照：普通 .JSON 文件仍会被挪走（大小写与 plan 口径一致）',
+    appliedUpper.moved === 1 &&
+      !existsSync(join(upper.dir, 'UPPER.JSON')) &&
+      existsSync(join(upperArchive, 'UPPER.JSON')),
+    `moved=${appliedUpper.moved} errors=${appliedUpper.errors.join('；')}`,
   )
 }
 
