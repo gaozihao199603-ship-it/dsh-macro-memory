@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P479 待补连线的路径写法变体不能拆成两个工作区
+
+- P479 病：`lib/macro/links.js` 的 `normWorkspace()` 只做 `trim()`；`belongsToWorkspace()`、`queuePendingEx()` 去重与 `dropPending()` 按区摘除都以原始字符串比较，同一工作区的 `E:\ws`、`e:/ws/`、`E:/ws/./` 互不相等，待补连线会分给别区、重复入队或摘不掉。
+- 改法：`store.js` 导出 `normalizePathText()`，`links.js` 的 `normWorkspace()` 复用它折叠斜杠/盘符/`.`/`..`/尾斜杠；对盘符与 UNC 路径比较时再转小写（POSIX 路径保留大小写）。入队存储保留调用方原文，比较与去重统一走归一化值。
+- 判据：`tools/probe-link-pending.mjs` 新增 P479a（不同写法入队只留一条并刷新备注）、P479b（换写法能摘掉本区欠账）、P479c（归属判断同区）；修前 3 条 FAIL，修后 26 条 ALL PASS；该支 23→26。相关 `probe-offline-queue` 13、`probe-relink-pass` 21、`probe-debt-fix` 35、`probe-p3-sec` 22、`probe-snapshot` 62 全过；全仓 211 支 / 9,266 条断言。
+- 备份：改前 `D:\备份\20261217-033600-p479-link-ws-path\`（`links.js`、`store.js`、`probe-link-pending.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P478 自己工作区的路径变体不能把自己的 private 藏给本人
 
 - P478 病：`lib/core/foreign-private.js` 的 `normDir()` 只去掉尾斜杠并转小写，未统一 `\`/`/`、`./`/`..` 与重复分隔符；注册表路径与 exec cwd 写法不同时，自己的库误判为别的工作区，自己的 private 也被并进 hidden。

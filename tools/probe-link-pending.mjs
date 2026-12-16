@@ -75,10 +75,10 @@ const r1 = await links.flushPending({
 })
 ok(r1.tried === 1 && r1.linked === 1 && calls1 === 1 && !pendAB(), 'P401e A 工作区自己能补掉自己的欠账', JSON.stringify(r1))
 await say('memory_link', { action: 'link', a, b })
-ok(pendOf(a, b)?.ws === ws, 'P401a A 工作区排队的欠账记住自己的工作区', JSON.stringify(pendOf(a, b) ?? null))
+ok(links.belongsToWorkspace(pendOf(a, b), ws) && String(pendOf(a, b)?.ws ?? '') !== '', 'P401a A 工作区排队的欠账记住自己的工作区', JSON.stringify(pendOf(a, b) ?? null))
 links.dropPending(a, b, ws)
 await eng.call('memory_link', { action: 'link', a: c, b: d }, exec2)
-ok(pendOf(c, d)?.ws === ws2, 'P401f B 工作区排队也带自己的归属', JSON.stringify(pendOf(c, d) ?? null))
+ok(links.belongsToWorkspace(pendOf(c, d), ws2) && String(pendOf(c, d)?.ws ?? '') !== '', 'P401f B 工作区排队也带自己的归属', JSON.stringify(pendOf(c, d) ?? null))
 let calls3 = 0
 const r3 = await links.flushPending({
   tryCall: async () => { calls3 += 1; return { entry: {}, text: links.LINKED_MARK } },
@@ -150,6 +150,28 @@ ok(
   JSON.stringify(failResult) + ' / ' + failText,
 )
 
+// P479：工作区路径写法不同（盘符大小写、分隔符、尾斜杠、. 段）仍是同一个区；
+// 待补队列的去重、归属判断、按区摘除必须走同一套归一。
+const p479a = 'p479-q-a'
+const p479b = 'p479-q-b'
+const q479one = links.queuePendingEx(p479a, p479b, 'v1', '', 'E:\\p479\\ws')
+const q479two = links.queuePendingEx(p479a, p479b, 'v2', '', 'e:/p479/ws/')
+const rows479 = links.readPending().filter((e) => e.a === p479a && e.b === p479b)
+ok(
+  q479one.ok === true && q479two.ok === true && rows479.length === 1 && rows479[0].note === 'v2',
+  'P479a 同一工作区的不同路径写法在待补队列里只算一条',
+  JSON.stringify(rows479),
+)
+const drop479 = links.dropPending(p479a, p479b, 'E:/p479/./ws//')
+ok(
+  drop479 === true && !links.readPending().some((e) => e.a === p479a && e.b === p479b),
+  'P479b 按另一种路径写法也能摘掉本区欠账',
+  `drop=${drop479} rows=${JSON.stringify(links.readPending().filter((e) => e.a === p479a))}`,
+)
+ok(
+  links.belongsToWorkspace({ a: 'p479-x', b: 'p479-y', ws: 'E:\\P479\\ws' }, 'e:/p479/other/../ws/') === true,
+  'P479c 归属判断认同一工作区的不同路径写法',
+)
 eng2.close()
 eng.close()
 try { rmSync(home, { recursive: true, force: true }) } catch {}
