@@ -211,5 +211,26 @@ for (const [name, src] of [
   check('F17b 解析时把 sep 夹回 0–2', one?.sep === 2, `sep=${one?.sep}`)
 }
 
+// ── P429 行内 end 不算块尾：只认行首的 end（2026-12-16）────────────
+{
+  const src = [
+    '前文',
+    '<!-- macro-memory:begin sep="0" v="1" -->',
+    '块内说明 <!-- macro-memory:end --> 不应结束',
+    '真正的尾行',
+    '<!-- macro-memory:end -->',
+    '后文',
+    '',
+  ].join('\n')
+  const blocks = locateAll(src)
+  const head = blocks[0] ? src.slice(blocks[0].start, blocks[0].end) : ''
+  check('P429a 行中 end 不截断块：块尾必须落到行首的真 end',
+    blocks.length === 1 && head.includes('真正的尾行') && head.includes('不应结束') && src.slice(blocks[0].end) === '\n后文\n',
+    `blocks=${blocks.length} tail=${JSON.stringify(src.slice(blocks[0]?.end ?? 0))}`)
+  const s = stripBlock(src)
+  check('P429b 摘块只删真块：行中示例与块内文字不被当块外残留',
+    s.removed && s.text === '前文\n后文\n', JSON.stringify(s.text))
+}
+
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 process.exit(fail === 0 ? 0 : 1)

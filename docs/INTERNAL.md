@@ -1,3 +1,11 @@
+## P429 · 围栏块尾未限定行首，行中 end 会提前截断块（2026-12-16）
+
+- P429 病：`lib/core/fence.js:73` 的 `locateAll` 用 `new RegExp(END_AT_LINE).exec(inner)` 找块尾，没有 `^` 也没有 `m`；`END_AT_LINE` 本身只含标记文本，所以行中的 `<!-- macro-memory:end -->` 也会被当块尾。`begin` 已有行首锚点（P1-3），`end` 却漏了。块内出现行中结束标记时，`spliceBlock` 只替换到行中标记、把剩余块内容当外部正文留着；`stripBlock` 摘块后留下半截标记和中间文字。
+- P429 改法（[local-patch 2026-12-16 P429]）：`lib/core/fence.js` 的 `locateAll` 改用同文件已定义的行首锚点 `END_RE`（`^<!--\s*macro-memory:end\s*-->` + `m` 标志），只认独占行首的 end。
+- 判据：`tools/probe-fence.mjs` 新增 P429a–b，构造含行中 end 示例和行首真 end 的块：要求 `locateAll` 块尾落在行首、尾部只剩 `\n后文\n`，且 `stripBlock` 精确还原 `前文\n后文\n`。红证 `.analysis/p429-fence-red.log`：25 PASS / 2 FAIL；绿证 `.analysis/p429-fence-green.log`：27 PASS / 0 FAIL。
+- 相邻：`probe-core` 113 PASS / 0 FAIL、`probe-cli-flags` 49/49、`probe-cli-surface` 5/5 ALL PASS、`probe-arg-shape` 374 passed。
+- 读数：单支基线第 1 轮收敛（`.analysis/p429-baseline.log`），`probe-fence` 25→27，总 **209 支 / 9,095 条断言**（0.69.0 基线 8,239，+856）。
+
 ## P428 · 合并拒换后误扫未入库正文报入库检测（2026-12-16）
 
 - P428 病：`lib/macro/defs/remember.js` 在拿到 `newId`（可能是新 id，也可能合并到已有条目）后调 `secretNote`，传入的是本次 `args.content`。同一 project 的内容重复度 ≥80%、新正文更短且 `overwrite:false` 时，`applyMerge` 的 `holdContent` 会保留旧正文、回执写「内容没换」，但入库检测仍扫描并记录了没入库的新正文，误报「⚠ 入库检测」并给旧 id 写 `secret-hits.jsonl`。`memory_update` 的 sidecar 检测用的是实际更新后的正文且有失败守卫，同病不存在。
