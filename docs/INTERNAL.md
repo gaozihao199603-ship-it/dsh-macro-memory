@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P482 信任 marker 并发写入共用临时文件
+
+- P482 病：`lib/core/trust.js` 的 `trustWorkspace()` 用固定 `${file}.tmp` 写临时文件再 rename；两个写者并发写同一工作区 marker 时共用临时文件，后写覆盖前写，可能出现 rename ENOENT 或丢更新。
+- 改法：临时名改为 `${file}.${process.pid}.${Date.now().toString(36)}.${crypto.randomBytes(4).toString('hex')}.tmp`；write/rename 包 try/catch，失败只删除自己的临时文件并重抛。顺带修正 `tools/probe-fusion.mjs` 的 CD 夹具：`runCD` 传入临时真实工作区 `cwd` 与 `agentId`，避免空 exec 导致 P467 归属提示误触 CD5 的过时等值断言。
+- 判据：`tools/probe-trust.mjs` 新增 T7b，重入写同一 marker；修前 `FAIL T7b ... outerOk:false, outerErr:ENOENT` 19 PASS/1 FAIL，修后 **20 项判据全部通过**，该支 19→20；`node tools/probe-fusion.mjs` ALL PASS；全仓 211 支 / 9,269 条断言。
+- 备份：改前 `D:\备份\20261217-034900-p482-trust-tmp\`（`lib/core/trust.js`、`tools/probe-trust.mjs`、`probe-fusion.orig.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P481 共享补交队列等待应答时新入队的写被旧快照覆盖
 
 - P481 病：`lib/core/client.js` 的 `flushPending()` 先读 `pending.jsonl` 快照，等待服务对每条 `/call` 的应答后再 `rewritePending(dataDir, left)` 整份写回旧快照；等待网络期间别的进程 `enqueuePending()` 新排的写会被覆盖丢失。`enqueuePending()` 的查重-追加与 `rewritePending()` 也无锁，临时文件固定为 `${file}.tmp`。

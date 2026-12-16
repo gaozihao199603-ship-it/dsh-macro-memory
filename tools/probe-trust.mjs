@@ -87,6 +87,43 @@ try {
   trust.trustWorkspace(e, { homeDir: home })
   ok('T7 路径归一只有一份信任', trust.markerPathOf(e, home) === trust.markerPathOf(e.replace(/\\/g, '/') + '/./', home))
 
+  // [local-patch 2026-12-17 P482] 同一工作区并发 trustWorkspace 不能共用同一个 .tmp：
+  // 在首次写临时文件时同步重入第二次 trustWorkspace，复现两个写者检查后互相踩文件。
+  {
+    const fsDefault = (await import('node:fs')).default
+    const origWrite = fsDefault.writeFileSync
+    let active = false
+    let innerOk = false
+    const raceWs = ws('trust-race')
+    fsDefault.writeFileSync = function (file, data, opts) {
+      const r = origWrite.call(fsDefault, file, data, opts)
+      if (!active && String(file).includes('.json.') && String(file).endsWith('.tmp')) {
+        active = true
+        try {
+          innerOk = trust.trustWorkspace(raceWs, { homeDir: home, source: 'inner-race' })
+        } finally {
+          active = false
+        }
+      }
+      return r
+    }
+    let outerOk = false
+    let outerErr = ''
+    try {
+      outerOk = trust.trustWorkspace(raceWs, { homeDir: home, source: 'outer-race' })
+    } catch (err) {
+      outerErr = String(err?.code ?? err?.message ?? err)
+    } finally {
+      fsDefault.writeFileSync = origWrite
+    }
+    const marker = trust.readTrustMarker(raceWs, home)
+    ok(
+      'T7b 并发 trustWorkspace 不撞同一个临时文件',
+      innerOk === true && outerOk === true && marker?.trustedSource === 'outer-race',
+      JSON.stringify({ innerOk, outerOk, outerErr, source: marker?.trustedSource ?? null }),
+    )
+  }
+
   // T8：引擎集成——库文件已存在时写入被拒，正文说清为什么
   // 用独立目录：T3 已经把 b 显式信任过了，拿它测不出自动信任的边界。
   const f = ws('cloned-engine')

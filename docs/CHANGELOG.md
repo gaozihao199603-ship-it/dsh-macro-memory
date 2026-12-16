@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 信任 marker 并发写入共用临时文件（P482）
+> **一、病与改法。** `lib/core/trust.js` 的 `trustWorkspace()` 用固定 `${file}.tmp` 写临时文件再 rename；两个调用方同时写同一工作区 marker 时会共用同一临时文件，后写者覆盖前写者，一侧 rename 后另一侧 rename 可能 ENOENT 或丢更新。现在临时名带进程号、时间与随机后缀，write/rename 失败只清理自己的临时文件并重抛。
+> **二、判据与读数。** `tools/probe-trust.mjs` 新增 T7b：临时替换 `writeFileSync` 在首次写 `.json.*.tmp` 时同步重入 `trustWorkspace()` 写同一 marker；修前 outerOk=false/ENOENT FAIL，修后 20 项判据全部通过，该支 19→20。相关 `probe-host` ALL PASS；顺带修正 `tools/probe-fusion.mjs` CD 夹具的 `exec` 为空导致 P467 归属提示误触 CD5，修后 `probe-fusion` ALL PASS。全仓 211 支 / 9,269 条断言。
+> **三、影响面与回滚。** 只改 trust marker 写入临时路径与失败清理；trust 判定口径、marker 内容与目录保护不变。改前备份 `D:\备份\20261217-034900-p482-trust-tmp\`（`lib/core/trust.js`、`tools/probe-trust.mjs`、`probe-fusion.orig.mjs`）。
+> **四、已知问题。** 临时文件使用进程号+时间+随机数避免同名；进程崩溃可能留下孤立的 `.tmp` marker 文件（不影响信任判断，后续可按前缀清理）。
+
 > **发版后维护（2026-12-17，未发版）** · 共享补交队列等待应答时新入队的写不能被旧快照覆盖（P481）
 > **一、病与改法。** `lib/core/client.js` 的共享模式补交队列在 `flushPending()` 先整份读 `pending.jsonl`，等每个网络应答后再用旧快照 `rewritePending()` 整份写回；等待期间别的进程新排入的写会被覆盖丢失。同时 `enqueuePending()` 的去重-追加与 `rewritePending()` 的读改写无锁，临时文件固定为 `${file}.tmp`。现在用带 token 的 `withPendingQueueLock()` 串行化入队与改写，临时名带进程号与随机后缀；补交结束按 requestId 只摘掉成功/已转死信件并回填失败重试记录，期间新入队的条目原样保留。
 > **二、判据与读数。** `tools/probe-offline-queue.mjs` 新增 G1：本地 HTTP 服务故意拖延 `/call` 应答，补交等待时再入队一条新写，断言旧条被摘掉、新条仍在队列；修前 FAIL（`queue: []`），修后 14 passed / 0 failed。该支 13→14；相关 `probe-append-torn` 6/6、`probe-serve` 31/31 全过；全仓 211 支 / 9,268 条断言。

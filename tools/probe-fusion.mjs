@@ -5291,7 +5291,7 @@ check(
   }
   const runCD = async (reply, args) => {
     const tools = createUnifiedTools({ bridge: stubCD(reply).bridge, config: { toolWaitMs: 10, linkWaitMs: 10, flushThrottleMs: 0 } })
-    const out = await tools.find((t) => t.name === 'memory_remember').execute({ content: '正文-CD', project: '探针', keywords: ['a'], importance: 1, ...args }, {})
+    const out = await tools.find((t) => t.name === 'memory_remember').execute({ content: '正文-CD', project: '探针', keywords: ['a'], importance: 1, ...args }, { cwd: workspace, agentId: 'probe-cd' })
     return String(out)
   }
   const written = { id: 'mem-cd-w1', text: '✅ 记忆已写入（fact，id=mem-cd-w1）' }
