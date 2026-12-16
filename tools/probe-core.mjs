@@ -19,7 +19,7 @@
  *
  * 用法：node tools/probe-core.mjs
  */
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -586,6 +586,78 @@ check('C9 close 之后不再静默成功（抛错或明说不可用）', healthy
     'C14f 绝对路径的 projectDir 写不进去（库目录只能是工作区内的相对路径）',
     absErr !== null && /相对路径/.test(String(absErr.message)) && !existsSync(join(absDir, 'config.json')),
     absErr ? String(absErr.message).slice(0, 60) : '居然写了',
+  )
+
+  // [2026-12-17 P495] 读→合并→写必须整段互斥；只比一次 mtime/size 挡不住比对后才写进来的别人更新
+  const raceDir = join(tmp, 'c14race')
+  mkdirSync(raceDir, { recursive: true })
+  cfg.writeConfigFile({ dir: raceDir }, { projectDir: '.dsh-meow', macro: { base: 1 } })
+  const raceFile = join(raceDir, 'config.json')
+  const sig = join(raceDir, 'a.sig')
+  const ack = join(raceDir, 'a.ack')
+  const bStart = join(raceDir, 'b.start')
+  const bDone = join(raceDir, 'b.done')
+  const childFile = join(raceDir, 'race.mjs')
+  writeFileSync(childFile, String.raw`
+import fs from 'node:fs'
+import { join } from 'node:path'
+import { syncBuiltinESMExports } from 'node:module'
+const [mode, dir, sig, ack, bStart, bDone, url] = process.argv.slice(2)
+if (mode === 'a') {
+  const orig = fs.renameSync
+  fs.renameSync = function(from, to) {
+    if (String(to) === join(dir, 'config.json') && String(from).endsWith('.tmp')) {
+      fs.writeFileSync(sig, 'here')
+      const sab = new Int32Array(new SharedArrayBuffer(4))
+      const t0 = Date.now()
+      while (!fs.existsSync(ack) && Date.now() - t0 < 10000) Atomics.wait(sab, 0, 0, 25)
+    }
+    return orig.apply(this, arguments)
+  }
+  syncBuiltinESMExports()
+}
+const { saveConfig } = await import(url)
+if (mode === 'b') fs.writeFileSync(bStart, 'start')
+saveConfig({ dir }, { macro: mode === 'a' ? { fromA: 1 } : { fromB: 2 } })
+fs.writeFileSync(mode === 'a' ? join(dir, 'a.done') : bDone, 'done')
+`, 'utf8')
+  const cfgUrl = pathToFileURL(join(root, 'lib', 'core', 'config.js')).href
+  const runRaceChild = (mode) => new Promise((resolve) => {
+    const cp = spawn(process.execPath, [childFile, mode, raceDir, sig, ack, bStart, bDone, cfgUrl], {
+      env: { ...process.env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let out = ''
+    let err = ''
+    cp.stdout.on('data', (d) => { out += d })
+    cp.stderr.on('data', (d) => { err += d })
+    cp.on('close', (code) => resolve({ code, out, err }))
+  })
+  const waitFile = async (p, ms) => {
+    const t = Date.now()
+    while (Date.now() - t < ms) {
+      if (existsSync(p)) return true
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    return false
+  }
+  const aPromise = runRaceChild('a')
+  const sigOk = await waitFile(sig, 10000)
+  const bPromise = sigOk ? runRaceChild('b') : null
+  const startOk = bPromise ? await waitFile(bStart, 5000) : false
+  if (startOk) await waitFile(bDone, 300)
+  writeFileSync(ack, 'go')
+  const aRes = await aPromise
+  const bRes = bPromise ? await bPromise : { code: -1, out: '', err: 'no-signal' }
+  let finalCfg = null
+  try {
+    finalCfg = JSON.parse(readFileSync(raceFile, 'utf8'))
+  } catch {}
+  check(
+    'P495 saveConfig 并发写不丢更新（锁覆盖读改写全程）',
+    sigOk && startOk && aRes.code === 0 && bRes.code === 0
+      && finalCfg?.macro?.fromA === 1 && finalCfg?.macro?.fromB === 2,
+    JSON.stringify({ sigOk, startOk, aCode: aRes.code, bCode: bRes.code, macro: finalCfg?.macro, aErr: aRes.err.slice(-120), bErr: bRes.err.slice(-120) }),
   )
 }
 

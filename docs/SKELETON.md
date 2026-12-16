@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 312.9 KB |
-| `lib/core` | 18 | 193.8 KB |
+| `lib/core` | 18 | 195.6 KB |
 | `lib/dense` | 1 | 5.6 KB |
 | `lib/macro` | 62 | 1283.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -40,7 +40,7 @@
 | `lib/core/agents-file.js` | 6.8 | `DEFAULT_TARGETS:15` `isProtectedTarget:22` `resolveTargets:53` `applyBlock:113` `removeBlock:137` `inspectBlock:153` |
 | `lib/core/breadcrumb.js` | 6.6 | `BREADCRUMB_REL:26` `BREADCRUMB_CAP:27` `HEARTBEAT_MS:28` `breadcrumbFile:37` `makeBreadcrumbs:56` |
 | `lib/core/client.js` | 25.3 | `SERVE_FILE:27` `PENDING_FILE:29` `DEDUP_WINDOW:35` `DEAD_FILE:39` `serveFilePath:46` `pendingFilePath:50` `readServeInfo:124` `writeServeInfo:137` `removeServeInfo:167` `makeRequestId:179` `request:234` `discover:268` `enqueuePending:303` `readPending:319` `rewritePending:328` `pendingCount:336` `deadLetterCount:344` `appendDeadLetter:360` `readOnlyOfflineText:374` `flushPending:392` `modeNote:487` `offlineText:492` `backlogText:506` `sharedCall:520` |
-| `lib/core/config.js` | 8.2 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:133` `saveConfig:157` |
+| `lib/core/config.js` | 9.9 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:201` `saveConfig:211` |
 | `lib/core/daemon.js` | 16.1 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:147` `installDaemon:262` `uninstallDaemon:321` `daemonStatus:400` |
 | `lib/core/dbbroken.js` | 1.4 | `isDbBrokenError:11` `dbBrokenHelp:16` |
 | `lib/core/engine.js` | 32.2 | `DEFAULT_TOOL_WAIT_MS:38` `CORE_NAME:41` `makeExec:50` `createMacroEngine:115` |
@@ -205,14 +205,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1015.3 |
+| `docs/CHANGELOG.md` | 1017.0 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 353.7 |
+| `docs/EVAL-CLAIMS.md` | 354.2 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2624.1 |
+| `docs/INTERNAL.md` | 2625.2 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

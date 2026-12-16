@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P495 saveConfig 并发写丢更新
+
+- P495 病：`lib/core/config.js:156-167` 的 `saveConfig()` 只在 `loadConfig()` 后立即比一次 before/after 的 `mtime/size`；比对通过到 `writeConfigFile()` rename 之间另一个进程写入的更新，会被旧快照覆盖。
+- 改法：新增跨进程 `config.json.lock`（`openSync(lock,'wx')` + token，等锁 5s，10s 陈旧锁接管，释放核对 token）；`saveConfig()` 在锁内完成读→合并→复核→写，`writeConfigFile()` 同锁；写盘逻辑抽为 `writeConfigFileUnlocked()`。
+- 判据：`tools/probe-core.mjs` C14 新增 P495 双进程夹具（A 在 rename 前停住，B 写完 fromB 后等 300ms 释放 A），修前 113 PASS / 1 FAIL，修后 114 PASS；`probe-cli-flags` 53/53、`probe-settings` 38/38；该支 113→114，全仓 211 支 / 9,299 条断言。
+- 备份：改前 `D:\备份\20261217-045915-p495-config-save-race\`（`config.js`、`probe-core.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P494 模型下载器并发共用固定 .part
 
 - P494 病：`lib/dense/provision.js` 与 `lib/rerank/download.js` 的 `fetchTo()` 都把临时文件写成固定 `${dest}.part`；并发下载同一文件时互相截断/覆盖，先完成者 rename 后另一侧 stat/rename 报 ENOENT，或模型被写坏。

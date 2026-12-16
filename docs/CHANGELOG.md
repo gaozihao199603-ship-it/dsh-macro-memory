@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · saveConfig 读改写只检查一次 mtime，并发写仍会丢更新（P495）
+> **一、病与改法。** `lib/core/config.js` 的 `saveConfig()` 先 `loadConfig()`、记 before 的 `mtime/size`、合并 patch、再记 after 并比较；但比对完到 `writeConfigFile()` 的 rename 之间仍有窗口，另一个进程此时写入的配置会被旧快照覆盖，造成更新丢失。现在新增跨进程配置锁（`${file}.lock`，`openSync(...,'wx')` 独占创建 + token，等锁最多 5 秒，10 秒陈旧锁接管，释放前核对 token 只删自己的锁）；`saveConfig()` 在锁覆盖的整个读改写区间运行，`writeConfigFile()` 也走同一把锁，写文件抽成内部无锁函数。
+> **二、判据与读数。** `tools/probe-core.mjs` 的 C14 块新增 P495：临时配置目录里子进程 A 在 rename `config.json` 前停住等 ack，父进程启动 B 写 `macro.fromB`，等 300ms 后释放 A，要求最终配置同时保留 `fromA` 与 `fromB`；修前 **113 PASS / 1 FAIL**（只留下 fromA），修后 **114 PASS / 0 FAIL**。相关 `probe-cli-flags` 53/53、`probe-settings` 38/38 全过；该支 113→114，全仓 211 支 / 9,299 条断言。
+> **三、影响面与回滚。** 只改 `lib/core/config.js` 的配置读写锁与内部写盘拆分；配置格式、合并语义、键排序、临时文件命名与 CLI 输出不变。改前备份 `D:\备份\20261217-045915-p495-config-save-race\`（`config.js`、`probe-core.mjs`）。
+> **四、已知问题。** 若外部程序绕过本模块直接改 `config.json`，仍不受这把锁约束；锁文件在进程崩溃后最多 10 秒会被下一次写入接管。
+
 > **发版后维护（2026-12-17，未发版）** · 中文稠密/重排模型并发下载共用固定 .part（P494）
 > **一、病与改法。** `lib/dense/provision.js` 的 `fetchTo()` 与 `lib/rerank/download.js` 的 `fetchTo()` 都把下载临时文件固定为 `` `${dest}.part` ``。两个并发调用下载同一模型文件时会共用同一个临时文件：后开者截断/覆盖，或先完成者 rename 后另一侧 stat/rename 报 ENOENT，可能留下损坏的模型或让下载失败。现在两处临时名都带进程号、时间与随机后缀；`download.js` 的写入/重命名包进 try/catch，失败只清理本次临时文件。
 > **二、判据与读数。** `tools/probe-dense-provision.mjs` 新增 P494a/b（mock fetch 的 race barrier 并发 `provisionDense({dir,force:true})`）：修前 15/17（P494a/b FAIL，一侧报 empty body 或 rename ENOENT），修后 17/17 ALL PASS、无 `.part` 残留。`tools/probe-rerank.mjs` 新增 P494c/d（第一路写 1000 字节后挂起、第二路写满并 rename，再放行第一路）：修前 69/70（P494c a 侧 stat ENOENT），修后 70/70 ALL PASS、文件 4096 字节且无 `.part` 残留。相关 `probe-dense` 55/55；该两支共 +4 条；全仓 211 支 / 9,298 条断言。
