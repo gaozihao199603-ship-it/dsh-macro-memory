@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-16，未发版） · P444 扩散不经过 private 节点
+
+- P444 病：`nebula_recall` 的召回先扩散、之后才由 `filterRecallResult` 过滤 private 命中；别人的 private 节点仍可在 `recall()` 中当种子或一跳/多跳桥梁，旧 max 扩散分数与 PPR 多路流量都会被污染（`chain` 只能在事后删单条链路，管不住多路径累加）。
+- 改法：`recall()` 新增 `opts.isHidden` 可选判定，`pprSpread` 种子与子图 BFS、旧传播的 `from`/`to` 都跳过隐藏节点；`nebula_recall` 传 `isHidden: hidden ? (id) => isHiddenId(hidden, id) : undefined`。默认不传时逐字节不变。
+- 判据：`tools/probe-ppr.mjs` 16→19，新增 P17（隐藏节点不进 PPR 子图且不经它扩散）、P18（关闭 PPR 时旧扩散同样阻断 + 不隐藏阳性对照）、P19（工具层接线源码判据）；`probe-entity` 34、`probe-recall-fold` 8 通过。
+- 读数：全仓 **211 支 / 9,180 条断言**（P443 的 9,177 + 3）；改前备份 `D:\备份\20261216-230100-ppr-privacy\`。
+- 收尾待办：重生成骨架与 vendor 账本、备份并同步两棵实装树、复跑 verify/doctor 与全量 check-all、提交推送；未发版。
+
 ## 发版后维护（2026-12-16，未发版） · P443 星图 PPR 多路径扩散
 
 - P443 病：`nebula_recall` 的图扩散只取每条路径的最大增益（max 传播），一个节点即使被多条中等强度路径共同指向，也会被单条强边压过去；旧口径门槛以下的弱连接候选永远浮不上来。

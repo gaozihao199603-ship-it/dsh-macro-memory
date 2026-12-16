@@ -283,6 +283,7 @@ export function apply(ctx) {
           entityLayer: entityOn,
           dynamicHops: dynamicOn,
           ppr: pprOn,
+          isHidden: hidden ? (id) => isHiddenId(hidden, id) : undefined,
         })
         const res = filterRecallResult(raw, hidden)
         let base = formatHits(res, ids.length ? `种子来自你给的 ${ids.length} 条记忆 id` : '')

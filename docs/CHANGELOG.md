@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-16，未发版）** · 星图扩散不经过别人的 private 节点（P444）
+> **一、病与改法。** `nebula_recall` 先完成扩散、之后才由 `filterRecallResult` 删除 private 命中，但别人的 private 节点仍能当种子或一跳/多跳桥梁：旧 max 扩散会让可见条目经由私有节点获得能量（虽有 chain 后置过滤，分数与排序已被污染），PPR 多路累加更会在单链之外汇集私有节点的流量。`vendor/dsh-memory-nebula/lib/host/recall.js` 的 `recall()` 新增可选 `opts.isHidden` 判定，种子列表、旧扩散的 `from`/`to` 与 `pprSpread` 的子图 BFS 统一跳过隐藏节点；`vendor/dsh-memory-nebula/lib/index.js` 的 `nebula_recall` 把 `exec.visibility.hidden` 包装成判定传进去。不传该判定（库内默认）时回执逐字节不变，工具 schema 不加参数。
+> **二、判据与读数。** `tools/probe-ppr.mjs` 16→19：P17 隐藏节点不进 PPR 子图且不经它扩散给可见条、P18 关闭 PPR 时旧扩散同样被阻断（阳性对照不隐藏则可达）、P19 工具层接线源码判据；相关 `probe-entity` 34 条、`probe-recall-fold` 8 条、`probe-toolsize` 全绿。全仓 **211 支 / 9,180 条断言**（0.73.0 的 210 支 / 9,161 + `probe-ppr` 19）。
+> **三、影响面与回滚。** 改动集中在 `vendor/dsh-memory-nebula/lib/host/recall.js`、`vendor/dsh-memory-nebula/lib/index.js` 与 `tools/probe-ppr.mjs`；不改表结构、不加工具参数。改前备份 `D:\备份\20261216-230100-ppr-privacy\`（原 `recall.js`、`index.js`、`probe-ppr.mjs`），按同名路径覆盖即可还原。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-16，未发版）** · 星图召回接入个性化 PageRank（PPR）多路径扩散（P443）
 > **一、病与改法。** 星图召回 `nebula_recall` 原本每条路径取最大增益（max 传播），多跳多路证据不会叠加：一个节点即使有多条中等强度路径指向它，得分仍低于单条强边，弱连接候选会被门槛漏掉。借鉴 `spatial-memory-engine` 的个性化 PageRank：`vendor/dsh-memory-nebula/lib/host/recall.js` 新增 `pprSpread`（damping 0.85、最多 20 轮、容差 1e-6、子图封顶 500 节点；种子按 seedE 归一为个性化向量，边权按 `w × fromDamp × toDamp`，Power Iteration 到稳定后按峰值归一化）。默认 `ppr:false` 时 `recall()` 回执逐字节不变；`nebula_recall` 工具默认开启（`pprOn = process.env.NEBULA_PPR !== '0'`，传 `NEBULA_PPR=0` 可回滚），直中节点得分保持原样，非直中节点用 `max(旧传播, 0.9×PPR)` 参与合成；旧口径不达标的 PPR-only 候选最多占 `max(1, floor(limit/5))` 个保留位（limit=1 不占）。只要 PPR 支撑压过旧单路扩散，回执 `why` 就改写成「多条关联共同支撑（PPR）」，不再只报单条来路。
 > **二、判据与读数。** 新增 `tools/probe-ppr.mjs` 16 条断言——默认 / `ppr:false` / 非布尔值都不激活、PPR 参数账、四种子图里多路 b（0.558）反超单路 a（0.240）、旧口径漏掉的 c（0.080）被捞回、b 与 c 的 why 都写明「多条关联共同支撑（PPR）」、limit=1 不留保留位 / limit=5 给一条、dynamicHops 第二跳拦截与阴性对照、`crossWorkspace:false` 不跨区、500 节点封顶、`NEBULA_PPR` 源码开关。相关探针全绿：`probe-entity` 34、`probe-recall-fold` 8、`probe-toolsize`（schema 30,060 B 未增）；全量 **211 支 / 9,177 条断言**（0.73.0 的 210 支 / 9,161 +16）。

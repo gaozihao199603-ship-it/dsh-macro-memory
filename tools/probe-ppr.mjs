@@ -143,5 +143,35 @@ const idx = readFileSync(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'index
 ok('P16 工具层默认开 PPR、NEBULA_PPR=0 可回滚',
   /process\.env\.NEBULA_PPR/.test(idx) && /const pprOn\s*=/.test(idx) && /ppr:\s*pprOn/.test(idx))
 
+// —— private 过滤：隐藏节点不能当多路径的桥 ——
+const gHid = fixIdx({
+  nodes: [
+    mk('s1', 'alpha beta 一', 'alpha beta'),
+    mk('s2', 'alpha beta 二', 'alpha beta'),
+    mk('s3', 'alpha beta 三', 'alpha beta'),
+    mk('s4', 'alpha beta 四', 'alpha beta'),
+    mk('h', '别人的私事', 'secret bridge'),
+    mk('b', '经私事才够到的可见条', 'visible target'),
+  ],
+  edges: [
+    ...([0, 1, 2, 3].map((s) => ({ s, t: 4, w: 1, type: 'explicit' }))),
+    { s: 4, t: 5, w: 1, type: 'explicit' },
+  ],
+})
+const hideH = (id) => id === 'h'
+const hidNo = recall(gHid, 'alpha beta', { limit: 10, hops: 2, ppr: true })
+const hidOn = recall(gHid, 'alpha beta', { limit: 10, hops: 2, ppr: true, isHidden: hideH })
+const hidOff = recall(gHid, 'alpha beta', { limit: 10, hops: 2, ppr: false, isHidden: hideH })
+ok('P17 isHidden 时隐藏节点不进 PPR 子图，也不经它扩散给可见条',
+  idsOf(hidNo).includes('b') && hidNo.ppr.nodes === 6 &&
+  hidOn.ppr.nodes === 4 && hidOn.ppr.edges === 0 && !idsOf(hidOn).includes('b') && !idsOf(hidOn).includes('h'),
+  `no=${idsOf(hidNo).join(',')}/${hidNo.ppr?.nodes} on=${idsOf(hidOn).join(',')}/nodes=${hidOn.ppr?.nodes}/edges=${hidOn.ppr?.edges}`)
+ok('P18 关闭 PPR 时 isHidden 同样阻断旧扩散（阴性对照：不隐藏则可达）',
+  idsOf(recall(gHid, 'alpha beta', { limit: 10, hops: 2 })).includes('b') &&
+  !idsOf(hidOff).includes('b') && !idsOf(hidOff).includes('h'),
+  `plain=${idsOf(recall(gHid, 'alpha beta', { limit: 10, hops: 2 })).join(',')} hiddenOff=${idsOf(hidOff).join(',')}`)
+ok('P19 工具层把 exec.visibility.hidden 传进 recall（源码接线）',
+  /isHidden:\s*hidden\s*\?/.test(idx) && /isHiddenId\(hidden, id\)/.test(idx))
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) { for (const b of bad) console.log('FAIL ' + b); process.exit(1) }

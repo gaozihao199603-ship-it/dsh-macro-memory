@@ -172,7 +172,7 @@ function pprSpread(nodes, adj, seedE, ctx) {
   const n = nodes.length
   const outScores = new Float64Array(n)
   const seedList = []
-  for (let i = 0; i < n; i++) if (seedE[i] > 0) seedList.push(i)
+  for (let i = 0; i < n; i++) if (seedE[i] > 0 && !(ctx.isHidden && ctx.isHidden(nodes[i].id))) seedList.push(i)
   if (seedList.length === 0) return { scores: outScores, iterations: 0, nodes: 0, edges: 0 }
   seedList.sort((a, b) => seedE[b] - seedE[a])
   const seeds = seedList.slice(0, PPR_NODE_CAP)
@@ -195,6 +195,7 @@ function pprSpread(nodes, adj, seedE, ctx) {
     for (const link of adj[from]) {
       if (order.length >= PPR_NODE_CAP) break
       const to = link.to
+      if (ctx.isHidden && ctx.isHidden(nodes[to].id)) continue
       if (!ctx.crossWorkspace && nodes[to].ws !== ws) continue
       if (ctx.dynamicHops && d >= 1 && !HARD_EDGE.has(link.type) && ctx.matchOf(to) < DYNAMIC_MIN_MATCH) continue
       if (!active.has(to)) enqueue(to, d + 1)
@@ -274,6 +275,7 @@ export function recall(graph, query, opts = {}) {
   const hops = Math.max(0, Math.min(3, opts.hops ?? MAX_HOPS))
   const crossWorkspace = opts.crossWorkspace !== false
   const exclude = new Set(opts.exclude || [])
+  const isHidden = typeof opts.isHidden === 'function' ? opts.isHidden : null
   // [macro-fusion 0.2.9] 归档/删除的记忆不该再作为检索结果出现。
   // 与 bridge.js 的 statusFactor（active 1 / stale 0.7 / archived 0）同一条口径：
   // 归档等于「用户说这条不用了」，但它仍然可以被 hygiene、nebula_inspect 按 id 看到，
@@ -457,6 +459,7 @@ export function recall(graph, query, opts = {}) {
     const next = new Map()
     for (const from of frontier) {
       const src = nodes[from]
+      if (isHidden && isHidden(src.id)) continue
       // [macro-fusion 0.4.0 · P4] 第一跳用种子能量，第二跳起用上一跳给它的那份能量。
       // 原来这里一律读 energy[]，而 energy[] 只在种子里写过——于是第二跳每个节点的 e0 都是 0，
       // 被下面那道 `< 0.06` 直接跳过，next 恒空、循环立刻 break。
@@ -468,6 +471,7 @@ export function recall(graph, query, opts = {}) {
       const fromDamp = src.level === 'source' ? 0.5 : 1
       for (const link of adj[from]) {
         const target = nodes[link.to]
+        if (isHidden && isHidden(target.id)) continue
         if (!crossWorkspace && target.ws !== src.ws) continue
         const damp = target.level === 'source' ? 0.55 : 1
         let gain = e0 * link.w * HOP_DECAY * fromDamp * damp
@@ -499,7 +503,7 @@ export function recall(graph, query, opts = {}) {
   }
 
   const usePpr = opts.ppr === true
-  const ppr = usePpr ? pprSpread(nodes, adj, seedE, { hops, crossWorkspace, dynamicHops, matchOf }) : null
+  const ppr = usePpr ? pprSpread(nodes, adj, seedE, { hops, crossWorkspace, dynamicHops, matchOf, isHidden }) : null
 
   // ---------- 5. 合成 ----------
   // 跨工作区的桥：同一个项目在不同工作区的记忆，正是「检索 A 连带读出 B」要的东西，
