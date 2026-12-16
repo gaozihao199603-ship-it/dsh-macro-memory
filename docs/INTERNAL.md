@@ -1,3 +1,9 @@
+## 0.74.0 · 星图多路扩散（PPR）与安全收口（P443–P450）（2026-12-16）
+
+- 本版合并 P443–P450，详见 `docs/CHANGELOG.md` 的 0.74.0 里程碑：星图召回默认接入个性化 PageRank 多路径扩散（`NEBULA_PPR=0` 可关闭），星图扩散跳过他人 private 节点，Markdown 导出转义管道符与换行，蓝图回滚跳过缺失记忆的悬空树边，发布 journal 缺库隔离，HTTP 500 不回内部错误原文，蓝图预览透传 `dirName` 且发布历史默认瘦身，离线快照拦截蓝图与挂载入口请求。
+- 读数：全仓 **211 支 / 9,188 条断言**；`probe-ppr` 19、`probe-regions` 49、`probe-blueprint` 66、`probe-blueprint-ui` 31、`probe-nebula` 161、`probe-entity` 34；`verify`、`doctor`、`skeleton --check` 全绿。
+- 发版记录：待 0.74.0 发布后补全（提交 / tag / Release / npm / 市场索引 / 总验收）。
+
 ## 发版后维护（2026-12-16，未发版） · P450 离线快照蓝图入口拦截
 
 - P450 病：离线快照页约定不发请求，但 `vendor/dsh-memory-nebula/lib/web/blueprint.js` 的 `api()`/`postExitJson()` 和 `app.js` 的 `openAdoptPicker()` 直接 `fetch`（AUDIT-2026-12-12 P3-16）。

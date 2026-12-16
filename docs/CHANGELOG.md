@@ -3,52 +3,10 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
-> **发版后维护（2026-12-16，未发版）** · 离线快照里蓝图界面不再发网络请求（P450）
-> **一、病与改法。** 快照页的约定是“没有后端、不发请求”，星图写操作都走 `snapshotNo()`；但蓝图编辑器 `blueprint.js` 自带的 `api()`、退出补发的 `postExitJson()` 和星图详情面板 `openAdoptPicker()` 直接 `fetch`，离线快照里点蓝图/挂载仍会打接口（AUDIT-2026-12-12 P3-16）。现在 `blueprint.js` 加 `isOfflineSnapshot()` 探测，`api()` 入口直接抛可读错误（`err.snapshot=true`），`postExitJson()` 直接返回 false；`app.js` 的挂载面板在发请求前判断 `API.snapshot` 并显示“离线快照不可用”。
-> **二、判据与读数。** `tools/probe-blueprint-ui.mjs` 新增第 10c 条静态契约：`blueprint.js` 有快照探测、`api()` 与 `postExitJson()` 都拦截、`openAdoptPicker()` 的 `API.snapshot` 判断在 `fetch` 之前；30→31 条。全仓 **211 支 / 9,188 条断言**。
-> **三、影响面与回滚。** 只改 `vendor/dsh-memory-nebula/lib/web/blueprint.js`、`app.js` 与 `tools/probe-blueprint-ui.mjs`；正常在线模式路径不变（`isOfflineSnapshot()` 为 false）。改前备份 `D:\备份\20261216-234400-P450-snapshot-guard\`（两份 web 源文件与探针），按同名路径覆盖还原。
-> **四、已知问题。** 无。
-
-> **发版后维护（2026-12-16，未发版）** · 蓝图预览透传 dirName、发布历史默认不带全文备份（P449）
-> **一、病与改法。** 预览接口 `/blueprint/preview` 只取 `id`，丢掉了查询参数 `dirName`，而发布与候选接口都接受它——自定义记忆目录时预览会看错库（AUDIT-2026-12-12 P3-9）；`listPublishes` 每次把最多 20 次发布的 `detail`（含每次写入的 before/after 全文与备份行）全量返回，界面时间线只用摘要字段（P3-10）。现在预览把 `dirName` 传给 `previewPublish(id, { dirName })`；`listPublishes(blueprintId, limit, opts)` 默认不再返回 `detail`，HTTP 只有 `includeDetail=1` 时才带，前端时间线无需改动。
-> **二、判据与读数。** `tools/probe-regions.mjs` 新增两条静态接线判据（预览透传 `dirName`、发布历史 `includeDetail` 开关）45→47→49 条；`tools/probe-blueprint.mjs` 把明细判据改为先断言默认无 `detail` 字段、再断言 `{ includeDetail: true }` 时明细长度为 2。全仓 **211 支 / 9,187 条断言**。
-> **三、影响面与回滚。** 只改 `vendor/dsh-memory-nebula/lib/host/http.js`、`.../blueprint.js` 与两支探针；回滚、导出、发布等内部路径仍读全量 `detail`，`canRollback` 字段保持不变。改前备份 `D:\备份\20261216-234100-P449-preview-history\`（`http.js`、`blueprint.js`、`VENDOR.json`、`probe-blueprint.mjs`、`probe-regions.mjs`），按同名路径覆盖还原。
-> **四、已知问题。** 无。
-
-> **发版后维护（2026-12-16，未发版）** · HTTP 500 不再把内部错误原文返回给界面（P448）
-> **一、病与改法。** `http.js` 的 catch 对所有错误都把 `err.message` 原样放进响应；500 的原始异常常带绝对路径、SQLite 表名/列名或内部对象，`/node`、`/blueprint/candidates` 等可被当探测原语（AUDIT-2026-12-12 P3-4）。现在 `status >= 500` 且 `err.expose !== true` 时只记服务端日志，回 `{error:'服务内部错误，细节已记入日志'}`；4xx 与显式 `err.expose` 仍返回可读文案与 code/current/revision，不改正常交互。
-> **二、判据与读数。** `tools/probe-regions.mjs` 新增两条真 HTTP 请求：`GET /overview` 在路由 stub 缺引擎时 500 只回统一文案（不出现 `Cannot read`/null）、`POST /blueprint/publish {}` 仍 400「需要 id」；45→47 条。全仓 **211 支 / 9,185 条断言**。
-> **三、影响面与回滚。** 只改 `vendor/dsh-memory-nebula/lib/host/http.js` 的统一 catch 与 `tools/probe-regions.mjs` 判据；不改 4xx 约定、结构化冲突字段与日志。改前备份 `D:\备份\20261216-233844-P448-http-error\`（`http.js`、`probe-regions.mjs`、`vendor/VENDOR.json`），按同名路径覆盖还原。
-> **四、已知问题。** 无。
-
-> **发版后维护（2026-12-16，未发版）** · 蓝图发布 journal 不会因目标记忆库消失而堵死后续发布（P447）
-> **一、病与改法。** `recoverPublishJournal()` 遇到 journal 指向的记忆库不存在时直接抛 409、不隔离也不清理；`publishBlueprint()` 每次先调用恢复，于是旧 journal 会让所有后续发布永久 409。现在 `vendor/dsh-memory-nebula/lib/host/blueprint.js` 在该分支先提交 sidecar 事务，再把 journal 改名为 `.orphan-*` 留证，返回 `quarantined: true` 与 `reason: '目标记忆库不存在'`，后续发布不再被挡。
-> **二、判据与读数。** `tools/probe-blueprint.mjs` 新增 P447：写一份 `dbPath` 指向已删除库的 journal，确认恢复不抛错、返回 quarantined/reason/orphan 文件、原 journal 已移走，随后当场发布成功且 orphan 仍在；65→66 条。全仓 **211 支 / 9,183 条断言**（0.73.0 基线 9,161 + `probe-ppr` 19 + P445 1 + P446 1 + P447 1）。
-> **三、影响面与回滚。** 仅改 `recoverPublishJournal()` 的缺库分支与返回形状（新增 quarantined 场景），不改 journal 格式、其它 409 分支与目标库数据；改前备份 `D:\备份\20261216-233203-blueprint-journal-missing-db\`（原 `blueprint.js`、`probe-blueprint.mjs`），按同名路径覆盖还原。
-> **四、已知问题。** 无。
-
-> **发版后维护（2026-12-16，未发版）** · 蓝图回滚不重建指向缺失记忆的树边（P446）
-> **一、病与改法。** 蓝图回滚按发布快照重建 `memory_tree` 时，把每条历史边无条件写回：发布之后被删掉的记忆会留下 child_id 或 parent_id 指向空节点的悬空边，读树时还会被当作真实父子关系。现在 `vendor/dsh-memory-nebula/lib/host/blueprint.js` 的 `rollbackPublish` 在重建边之前先收集七层记忆表仍在的 id，只写回 child 存在且 parent 为空或也存在的边，其余计入回执新增的 `skippedEdges`。
-> **二、判据与读数。** `tools/probe-blueprint.mjs` 新增 P446：三层树两次发布后删掉中间记忆再回滚，验证 `restoredEdges=1`、`skippedEdges=2`、目标库只剩有效根边、`treeOf` 不会把缺失的子当成真实子节点；64→65 条。全仓 **211 支 / 9,182 条断言**（0.73.0 基线 9,161 + `probe-ppr` 19 + P445 1 + P446 1）。
-> **三、影响面与回滚。** 只改 `rollbackPublish` 的树边重建与返回值（新增 `skippedEdges`），不改目标库旧数据、发布快照格式与读取逻辑；改前备份 `D:\备份\20261216-232600-rollback-edges\`（原 `blueprint.js`、`probe-blueprint.mjs`），按同名路径覆盖还原。
-> **四、已知问题。** 无。
-
-> **发版后维护（2026-12-16，未发版）** · 星图 Markdown 导出不被管道符和换行拆表（P445）
-> **一、病与改法。** 星图 `exportReport({format:'md'})` 的工作区/层级表格直接把名字塞进单元格，标题/说明也只做截断不处理换行——名字里带 `|` 会拆列、带换行会伪造行，列表标题换行会把一条拆成多条。现在 `vendor/dsh-memory-nebula/lib/host/nebula.js` 的导出用 `mdCell`（换行→空格、`|`→`\|`）写表格，用 `mdInline`（换行→空格）写标题、边说明、范围名和列表项。
-> **二、判据与读数。** `tools/probe-nebula.mjs` 新增 P332e：工作区名 `ws|a\nb` 必须输出为 `| ws\|a b | 1 |`，列表标题 `标题|x\ny` 不能保留原始换行；160→161 条。全仓 **211 支 / 9,181 条断言**（0.73.0 基线 9,161 + `probe-ppr` 19 + P445 1）。
-> **三、影响面与回滚。** 只改导出字符串的 Markdown 渲染，JSON 导出与数据库不动；改前备份 `D:\备份\20261216-231900-md-export-escape\`（原 `nebula.js`、`probe-nebula.mjs`），按同名路径覆盖还原。
-> **四、已知问题。** 无。
-
-> **发版后维护（2026-12-16，未发版）** · 星图扩散不经过别人的 private 节点（P444）
-> **一、病与改法。** `nebula_recall` 先完成扩散、之后才由 `filterRecallResult` 删除 private 命中，但别人的 private 节点仍能当种子或一跳/多跳桥梁：旧 max 扩散会让可见条目经由私有节点获得能量（虽有 chain 后置过滤，分数与排序已被污染），PPR 多路累加更会在单链之外汇集私有节点的流量。`vendor/dsh-memory-nebula/lib/host/recall.js` 的 `recall()` 新增可选 `opts.isHidden` 判定，种子列表、旧扩散的 `from`/`to` 与 `pprSpread` 的子图 BFS 统一跳过隐藏节点；`vendor/dsh-memory-nebula/lib/index.js` 的 `nebula_recall` 把 `exec.visibility.hidden` 包装成判定传进去。不传该判定（库内默认）时回执逐字节不变，工具 schema 不加参数。
-> **二、判据与读数。** `tools/probe-ppr.mjs` 16→19：P17 隐藏节点不进 PPR 子图且不经它扩散给可见条、P18 关闭 PPR 时旧扩散同样被阻断（阳性对照不隐藏则可达）、P19 工具层接线源码判据；相关 `probe-entity` 34 条、`probe-recall-fold` 8 条、`probe-toolsize` 全绿。全仓 **211 支 / 9,180 条断言**（0.73.0 的 210 支 / 9,161 + `probe-ppr` 19）。
-> **三、影响面与回滚。** 改动集中在 `vendor/dsh-memory-nebula/lib/host/recall.js`、`vendor/dsh-memory-nebula/lib/index.js` 与 `tools/probe-ppr.mjs`；不改表结构、不加工具参数。改前备份 `D:\备份\20261216-230100-ppr-privacy\`（原 `recall.js`、`index.js`、`probe-ppr.mjs`），按同名路径覆盖即可还原。
-> **四、已知问题。** 无。
-
-> **发版后维护（2026-12-16，未发版）** · 星图召回接入个性化 PageRank（PPR）多路径扩散（P443）
-> **一、病与改法。** 星图召回 `nebula_recall` 原本每条路径取最大增益（max 传播），多跳多路证据不会叠加：一个节点即使有多条中等强度路径指向它，得分仍低于单条强边，弱连接候选会被门槛漏掉。借鉴 `spatial-memory-engine` 的个性化 PageRank：`vendor/dsh-memory-nebula/lib/host/recall.js` 新增 `pprSpread`（damping 0.85、最多 20 轮、容差 1e-6、子图封顶 500 节点；种子按 seedE 归一为个性化向量，边权按 `w × fromDamp × toDamp`，Power Iteration 到稳定后按峰值归一化）。默认 `ppr:false` 时 `recall()` 回执逐字节不变；`nebula_recall` 工具默认开启（`pprOn = process.env.NEBULA_PPR !== '0'`，传 `NEBULA_PPR=0` 可回滚），直中节点得分保持原样，非直中节点用 `max(旧传播, 0.9×PPR)` 参与合成；旧口径不达标的 PPR-only 候选最多占 `max(1, floor(limit/5))` 个保留位（limit=1 不占）。只要 PPR 支撑压过旧单路扩散，回执 `why` 就改写成「多条关联共同支撑（PPR）」，不再只报单条来路。
-> **二、判据与读数。** 新增 `tools/probe-ppr.mjs` 16 条断言——默认 / `ppr:false` / 非布尔值都不激活、PPR 参数账、四种子图里多路 b（0.558）反超单路 a（0.240）、旧口径漏掉的 c（0.080）被捞回、b 与 c 的 why 都写明「多条关联共同支撑（PPR）」、limit=1 不留保留位 / limit=5 给一条、dynamicHops 第二跳拦截与阴性对照、`crossWorkspace:false` 不跨区、500 节点封顶、`NEBULA_PPR` 源码开关。相关探针全绿：`probe-entity` 34、`probe-recall-fold` 8、`probe-toolsize`（schema 30,060 B 未增）；全量 **211 支 / 9,177 条断言**（0.73.0 的 210 支 / 9,161 +16）。
-> **三、影响面与回滚。** 改动集中在 `vendor/dsh-memory-nebula/lib/host/recall.js` 与 `vendor/dsh-memory-nebula/lib/index.js`；不改表结构、不加工具参数。改前备份 `D:\备份\20261216-223500-ppr\`（原 `recall.js`、`index.js`），按同名路径覆盖即可还原。
+> **0.74.0 里程碑** · 星图多路扩散（PPR）与安全收口（P443–P450）
+> **一、病与改法。** 借鉴 spatial-memory-engine 的个性化 PageRank，星图召回此前每条路径取最大增益、多路中等强度证据不会叠加；`nebula_recall` 现默认开启 PPR 多路径扩散（damping 0.85、最多 20 轮、子图封顶 500 节点；`NEBULA_PPR=0` 可回滚），直中得分不变，非直中按新旧支撑取大并保留少量 PPR-only 槽位，回执增加 `ppr` 统计与「多条关联共同支撑（PPR）」说明。同步完成七项安全收口：星图扩散不经过别人的 private 节点（P444）、Markdown 导出转义管道符与换行（P445）、蓝图回滚不重建指向缺失记忆的悬空树边（P446）、发布 journal 在目标库消失时隔离留证（P447）、HTTP 500 不回内部错误细节（P448）、蓝图预览透传 `dirName` 且发布历史默认不带全文备份（P449）、离线快照拦截蓝图与挂载入口的全部网络请求（P450）。
+> **二、判据与读数。** 全仓 **211 支 / 9,188 条断言**；新增 `tools/probe-ppr.mjs` 19 条（默认/非法参数/多路反超/PPR-only 保留位/词面闸/跨工作区/500 节点封顶/开关源码/私有节点隔离）；`probe-regions` 49、`probe-blueprint` 66、`probe-blueprint-ui` 31、`probe-nebula` 161、`probe-entity` 34；统一工具 schema 合计 30,060 B 未增。`verify`、`doctor`、`skeleton --check` 全绿。
+> **三、影响面与回滚。** 改动集中在 `vendor/dsh-memory-nebula`（recall.js、index.js、host/http.js、host/blueprint.js、host/nebula.js、web/blueprint.js、web/app.js）、探针与文档；不改表结构、不加工具 schema 参数，正常在线路径不变。回滚 PPR 可设 `NEBULA_PPR=0`，其余按各 P443–P450 记录中的备份路径覆盖或 `git revert` 对应提交。
 > **四、已知问题。** 无。
 
 > **0.73.0 里程碑** · 原文锚点与正文指纹：每条记忆都能回答「当时读到的是哪一句」（P442）
