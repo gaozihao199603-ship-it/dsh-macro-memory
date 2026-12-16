@@ -1285,7 +1285,7 @@ export function registerRoutes(webServer, nebula, log = () => {}, info = {}) {
       if (method === 'GET' && route === '/blueprint/preview') {
         const id = url.searchParams.get('id')
         if (!id) return sendJson(req, res, 400, { error: '需要 id' })
-        return sendJson(req, res, 200, blueprint.previewPublish(id))
+        return sendJson(req, res, 200, blueprint.previewPublish(id, { dirName: url.searchParams.get('dirName') || '' }))
       }
 
       if (method === 'GET' && route === '/blueprint/export') {
@@ -1345,7 +1345,8 @@ export function registerRoutes(webServer, nebula, log = () => {}, info = {}) {
         const id = url.searchParams.get('id') || ''
         if (!id) return sendJson(req, res, 400, { error: '需要 id' })
         const limit = Number(url.searchParams.get('limit') || 20)
-        return sendJson(req, res, 200, blueprint.listPublishes(id, limit))
+        const includeDetail = url.searchParams.get('includeDetail') === '1'
+        return sendJson(req, res, 200, blueprint.listPublishes(id, limit, { includeDetail }))
       }
 
       if (method === 'POST' && route === '/blueprint/rollback') {

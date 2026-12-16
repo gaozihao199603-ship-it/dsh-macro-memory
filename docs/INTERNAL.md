@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-16，未发版） · P449 预览透传 dirName 与发布历史瘦身
+
+- P449 病：`/blueprint/preview` 只取 `id` 不传 `dirName`，预览会看默认目录而不是自定义记忆目录（P3-9）；`listPublishes` 把每次发布的 `detail`（before/after 全文与备份行）全量返回，界面时间线只用摘要字段（P3-10）。
+- 改法：预览路由调 `blueprint.previewPublish(id, { dirName: url.searchParams.get('dirName') || '' })`；`listPublishes(blueprintId, limit = 20, opts = {})` 只有 `opts.includeDetail === true` 才加 `detail` 字段；HTTP 发布历史用 `includeDetail=1` 开关，前端不传因此不带明细。
+- 判据：`tools/probe-regions.mjs` 新增 2 条静态接线判据（49 条）；`tools/probe-blueprint.mjs` 明细判据改为默认无 `detail`、`includeDetail: true` 时明细长度 2。全仓 **211 支 / 9,187 条断言**。
+- 回滚/导出内部路径不受影响；改前备份 `D:\备份\20261216-234100-P449-preview-history\`（`http.js`、`blueprint.js`、`VENDOR.json`、两支探针）。
+- 收尾待办：重生成骨架与 vendor 账本、更新基线、备份并同步两棵实装树、复跑 verify/doctor，提交推送；未发版。
+
 ## 发版后维护（2026-12-16，未发版） · P448 HTTP 500 不回内部错误原文
 
 - P448 病：`vendor/dsh-memory-nebula/lib/host/http.js` 的统一 catch 对所有错误都把 `err.message` 原样放进响应；500 原始异常常带绝对路径、SQLite 表名/列名或内部对象（AUDIT-2026-12-12 P3-4）。

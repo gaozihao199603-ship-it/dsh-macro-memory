@@ -2355,7 +2355,8 @@ export function rollbackPublish(blueprintId, publishId) {
 }
 
 /** 发布历史：这份蓝图每次发布一行，新→旧。 */
-export function listPublishes(blueprintId, limit = 20) {
+export function listPublishes(blueprintId, limit = 20, opts = {}) {
+  const includeDetail = opts?.includeDetail === true
   const db = openStore()
   const rows = db
     .prepare('SELECT * FROM blueprint_publishes WHERE blueprint_id = ? ORDER BY published_at DESC LIMIT ?')
@@ -2365,16 +2366,17 @@ export function listPublishes(blueprintId, limit = 20) {
       const parsed = parseJson(r.detail, [])
       const backup = parsed && !Array.isArray(parsed) ? parsed.backup : null
       const detail = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.written) ? parsed.written : []
-      return {
+      const item = {
         id: String(r.id),
         publishedAt: Number(r.published_at) || 0,
         written: Number(r.written) || 0,
         created: Number(r.created) || 0,
         updated: Number(r.updated) || 0,
         linked: Number(r.linked) || 0,
-        detail,
         canRollback: Boolean(backup && Array.isArray(backup.edges) && Array.isArray(backup.rows)),
       }
+      if (includeDetail) item.detail = detail
+      return item
     }),
   }
 }

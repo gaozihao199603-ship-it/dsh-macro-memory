@@ -133,6 +133,8 @@ r = await call('GET', '/overview')
 ok('500 不泄露内部错误原文', r.status === 500 && r.json?.error === '服务内部错误，细节已记入日志', r)
 r = await call('POST', '/blueprint/publish', {})
 ok('4xx 仍带可读错误文案', r.status === 400 && r.json?.error === '需要 id', r)
+ok('发布预览把 dirName 透传给 previewPublish（与发布/候选接口一致）', /route === '\/blueprint\/preview'[\s\S]{0,260}previewPublish\(id,\s*\{\s*dirName:\s*url\.searchParams\.get\('dirName'\)/.test(httpSrc))
+ok('发布历史默认不带 detail，只有 includeDetail=1 才带', /listPublishes\(id,\s*limit,\s*\{\s*includeDetail\s*\}\)/.test(httpSrc) && /url\.searchParams\.get\('includeDetail'\) === '1'/.test(httpSrc))
 r = await call('DELETE', '/star/regions?workspace=ws-a')
 ok('DELETE 缺 project 400', r.status === 400, r)
 

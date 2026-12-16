@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-16，未发版）** · 蓝图预览透传 dirName、发布历史默认不带全文备份（P449）
+> **一、病与改法。** 预览接口 `/blueprint/preview` 只取 `id`，丢掉了查询参数 `dirName`，而发布与候选接口都接受它——自定义记忆目录时预览会看错库（AUDIT-2026-12-12 P3-9）；`listPublishes` 每次把最多 20 次发布的 `detail`（含每次写入的 before/after 全文与备份行）全量返回，界面时间线只用摘要字段（P3-10）。现在预览把 `dirName` 传给 `previewPublish(id, { dirName })`；`listPublishes(blueprintId, limit, opts)` 默认不再返回 `detail`，HTTP 只有 `includeDetail=1` 时才带，前端时间线无需改动。
+> **二、判据与读数。** `tools/probe-regions.mjs` 新增两条静态接线判据（预览透传 `dirName`、发布历史 `includeDetail` 开关）45→47→49 条；`tools/probe-blueprint.mjs` 把明细判据改为先断言默认无 `detail` 字段、再断言 `{ includeDetail: true }` 时明细长度为 2。全仓 **211 支 / 9,187 条断言**。
+> **三、影响面与回滚。** 只改 `vendor/dsh-memory-nebula/lib/host/http.js`、`.../blueprint.js` 与两支探针；回滚、导出、发布等内部路径仍读全量 `detail`，`canRollback` 字段保持不变。改前备份 `D:\备份\20261216-234100-P449-preview-history\`（`http.js`、`blueprint.js`、`VENDOR.json`、`probe-blueprint.mjs`、`probe-regions.mjs`），按同名路径覆盖还原。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-16，未发版）** · HTTP 500 不再把内部错误原文返回给界面（P448）
 > **一、病与改法。** `http.js` 的 catch 对所有错误都把 `err.message` 原样放进响应；500 的原始异常常带绝对路径、SQLite 表名/列名或内部对象，`/node`、`/blueprint/candidates` 等可被当探测原语（AUDIT-2026-12-12 P3-4）。现在 `status >= 500` 且 `err.expose !== true` 时只记服务端日志，回 `{error:'服务内部错误，细节已记入日志'}`；4xx 与显式 `err.expose` 仍返回可读文案与 code/current/revision，不改正常交互。
 > **二、判据与读数。** `tools/probe-regions.mjs` 新增两条真 HTTP 请求：`GET /overview` 在路由 stub 缺引擎时 500 只回统一文案（不出现 `Cannot read`/null）、`POST /blueprint/publish {}` 仍 400「需要 id」；45→47 条。全仓 **211 支 / 9,185 条断言**。

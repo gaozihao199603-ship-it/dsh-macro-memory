@@ -411,7 +411,10 @@ ok('发布历史记下每次是新建还是更新', () => {
   assert.equal(latest.created, 0, '第二次发布不该有新建')
   const oldest = hist.publishes[hist.publishes.length - 1]
   assert.equal(oldest.created, 2, '第一次发布是两条新建')
-  assert.equal(oldest.detail.length, 2, '明细应当记下两条节点')
+  assert.equal('detail' in oldest, false, '默认列表不带明细（避免把每次发布的全文备份都塞进响应）')
+  assert.equal(oldest.detail, undefined, '默认列表不带明细字段')
+  const detailed = blueprint.listPublishes(bpId, 20, { includeDetail: true })
+  assert.equal(detailed.publishes[detailed.publishes.length - 1].detail.length, 2, '要明细时才记下两条节点')
   assert.ok(latest.publishedAt >= oldest.publishedAt, '历史应当新在前')
 })
 
