@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 归属账建表失败可冷却重试（P462）
+> **一、病与改法。** `lib/core/owner.js` 的 `createOwnerStore()` 在 `ensureTable()` 第一次失败后把 `broken` 置成错误串，之后每次调用都直接返回 false；`lib/macro/visibility.js` 的 `storeCache` 又按库路径永久持有这个 wrapper，一次瞬时锁库会让该进程此后的 `hiddenFor()` 一直返回空集（可见性 fail-open，AUDIT P3-33）。现在 `createOwnerStore(db, { clock, retryMs = 2000 })` 给失败加 2 秒冷却：冷却期内直接返回 false，到期自动重试，成功后清空 `broken`/`retryAt`。
+> **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 E1（fake db 第一次 `CREATE TABLE` 抛 locked，冷却内不重试，2000ms 后重试成功，建表调用 2 次），该支 13→14 条；`probe-scope-change` 24/24、`probe-export` 与 `probe-private` 全过。全仓 **211 支 / 9,223 条断言**。
+> **三、影响面与回滚。** 改 `lib/core/owner.js`、`tools/probe-fresh-visibility.mjs`、`tools/baselines.json` 与文档；只影响归属账建表失败后的重试节奏，成功路径、表结构与可见性口径不变。改前备份 `D:\备份\20261217-022000-owner-retry\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 查表失败仍是显式 fail-open（返回空集），本轮只治“瞬时失败被永久放大”；持久损坏的库仍需修库或恢复备份。
+
 > **发版后维护（2026-12-17，未发版）** · 本区没有库时也挡别处 private（P461）
 > **一、病与改法。** `lib/macro/visibility.js` 的 `visibilityFor()` 在本工作区还没有 `memory.db`（或归属账打不开）时直接 `if (!store) return exec`，没有去算 `foreignPrivateIds()`；星图默认跨工作区扩散，新工作区第一次召回会把别的工作区 private 条目漏出来。现在无论本地 `store` 是否存在都先算别处的 private：`store` 为空且别处也没有 private 时才原样返回 `exec`；否则用 `buildVisibility(null, self, foreign)` 建一份隐藏集，并与调用方已有的 `visibility.hidden` 做并集、保留原 `scopes`。本地库存在时的旧路径不变。
 > **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 D1（本区无库时 `visibilityFor` 的 hidden 含别处 private）与 D2（已有 hidden/scopes 做并集、不丢），该支 11→13 条；单跑 `ALL PASS`，`probe-foreign-private` 18/18、`probe-private` 全过、`probe-p3-sec` 20 PASS / 0 FAIL。全仓 **211 支 / 9,222 条断言**。

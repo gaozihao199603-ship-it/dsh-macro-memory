@@ -24,7 +24,7 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || detail === '' ? '' : ` — ${detail}`}`)
 }
 
-const { buildVisibility } = await import(pathToFileURL(at('lib', 'core', 'owner.js')).href)
+const { buildVisibility, createOwnerStore } = await import(pathToFileURL(at('lib', 'core', 'owner.js')).href)
 const { foreignPrivateIds, clearForeignPrivateCache } = await import(pathToFileURL(at('lib', 'core', 'foreign-private.js')).href)
 const { visibilityFor } = await import(pathToFileURL(at('lib', 'macro', 'visibility.js')).href)
 
@@ -88,6 +88,30 @@ try {
   noThrow = false
 }
 check('C3 注册表坏了退回空名单，不抛错', noThrow)
+
+let createCalls = 0
+const flakyDb = {
+  exec(sql) {
+    if (String(sql).startsWith('CREATE TABLE')) {
+      createCalls += 1
+      if (createCalls === 1) throw new Error('database is locked')
+    }
+  },
+  p() {
+    return () => ({ get: () => undefined, all: () => [], run: () => ({ changes: 0 }) })
+  },
+}
+let fakeNow = 1000
+const flakyStore = createOwnerStore(flakyDb, { clock: () => fakeNow, retryMs: 2000 })
+const firstOk = flakyStore.available
+const earlyOk = flakyStore.available
+fakeNow += 2000
+const laterOk = flakyStore.available
+check(
+  'E1 归属账建表失败只冷却重试，不永久失效',
+  firstOk === false && earlyOk === false && laterOk === true && createCalls === 2,
+  `first=${firstOk} early=${earlyOk} later=${laterOk} calls=${createCalls}`,
+)
 
 const failed = results.filter((one) => !one.ok)
 console.log(`\n${failed.length === 0 ? 'ALL PASS' : 'FAILURES'} — ${results.length - failed.length} passed, ${failed.length} failed`)

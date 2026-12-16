@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P462 归属账失败冷却重试
+
+- P462 病：`lib/core/owner.js:66-116` 的 `createOwnerStore()` 一旦 `ensureTable()` 抛错就把 `broken` 写成错误串，开头 `if (broken) return false` 令该 wrapper 永不恢复；`lib/macro/visibility.js` 的 `storeCache` 又永久缓存 wrapper，于是瞬时锁库一次，本进程后续 `hiddenFor()` 都返回空集，可见性 fail-open（AUDIT-2026-12-12 P3-33 的可放大面）。
+- 改法：`createOwnerStore(db, { clock = Date.now, retryMs = OWNER_RETRY_MS } = {})`，常量 `OWNER_RETRY_MS = 2000`；`ensureTable()` 在 `broken` 且未到 `retryAt` 时直接 false，到点重试，成功后清空 `broken`/`retryAt`，失败则写 `retryAt = clock() + waitMs`。未改成功路径、表结构与 fail-open 口径。
+- 判据：`tools/probe-fresh-visibility.mjs` 新增 E1（fake db 首次 `CREATE TABLE` 抛 `database is locked`，冷却内不重试、2000ms 后重试成功且建表调用 2 次），该支 13→14 条；`probe-scope-change` 24/24、`probe-export`、`probe-private` 全过。全仓 **211 支 / 9,223 条断言**。
+- 改前备份：`D:\备份\20261217-022000-owner-retry\`（`lib/core/owner.js`、`tools/probe-fresh-visibility.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、`probe-words`/`verify`、备份后同步两棵实装树并跑 `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P461 本区无库也挡别处 private
 
 - P461 病：`lib/macro/visibility.js` 的 `visibilityFor()` 以 `if (!store) return exec` 结束，本工作区没有 `memory.db`（或归属账读不出来）时不会调用 `foreignPrivateIds()`；星图默认跨工作区扩散，于是新工作区第一次召回会带上别的工作区 private 条目（P169 之前只修了 core 引擎，插件这一层漏了）。
