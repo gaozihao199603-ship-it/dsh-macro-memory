@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 导出时某层表读失败被静默当空（P488）
+> **一、病与改法。** `lib/macro/portability.js` 的 `collectEntries()` 对 `store.list(level)` 的异常用 `rows = []` 静默吞掉；某层表存在但读失败（坏视图/缺列/SQLite 错误）时，导出仍成功但整层记忆悄悄消失，回执条目数少一层。现在先查 `sqlite_master` 判断该层表是否存在：老库确实缺层表仍跳过，表存在但读取失败则抛「<层> 层读不出来，导出暂停：…」。
+> **二、判据与读数。** `tools/probe-export.mjs` 新增 P488a/b：真实 SQLite 把 `lesson` 表替换成引用缺失表的同名坏视图，修前导出成功、`threw:false`（FAIL 1/84），修后 `threw:true` 且报 `lesson 层读不出来`；另测缺层表老库仍能正常导出其余层。该支 83→85；相关 `probe-import-coerce`、`probe-import-links`、`probe-redact` 60/60 全过；全仓 211 支 / 9,281 条断言。
+> **三、影响面与回滚。** 只改导出收集层数据的错误分支；不改变正常导出、导入、敏感扫描行为。改前备份 `D:\备份\20261217-041947-p488-level-read\`（`portability.js`、`probe-export.mjs`）。
+> **四、已知问题。** `readExpiries()` 的同类静默失败（到期时间可能从导出里消失）尚未改，作为后续候选。
+
 > **发版后维护（2026-12-17，未发版）** · meow dense 向量缓存并发保存共用固定 .tmp（P486）
 > **一、病与改法。** `vendor/meow-memory/lib/index.js` 的 `denseSaveCache()` 写固定 `denseCacheMeta.path + ".tmp"`；两个进程同时保存同一份向量缓存时会共用同一个临时文件，后写覆盖或移走它，使另一侧 `rename` 报 `ENOENT`、`denseSaveCache()` 静默返回 false 且 `cacheDirty` 保持为真。现在临时名带进程号、时间与随机后缀；失败 catch 只清理自己的临时文件。
 > **二、判据与读数。** `tools/probe-dense.mjs` 新增 P486 两条：用临时假模型模块（`pipeline()` 返回固定 2 维向量）加 `opts.vecModule`/`opts.modelDir`/`opts.vecCachePath`，两个子进程用 barrier 让 A 停在 rename 前、B 保存完成后 A 再 rename；修前 A 侧 `dirty=true`（`aCode=2`）、B 正常（`bCode=0`），修后 **55/55 PASS**、A/B 都 `cacheDirty=false`、无 `.tmp` 残留、缓存 JSON 可读。相关 `probe-dense-provision` 15/15、`probe-gold` ALL PASS；该支 53→55；全仓 211 支 / 9,275 条断言。

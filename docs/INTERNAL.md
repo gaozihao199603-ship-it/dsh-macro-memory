@@ -1,3 +1,12 @@
+## 发版后维护（2026-12-17，未发版） · P488 导出时某层表读失败被静默当空
+
+- P488 病：`lib/macro/portability.js` 的 `collectEntries()` 在 `store.list(level, …)` 抛错时仍 `rows = []`，某层表存在但读不出来（同名坏视图/缺列等）时导出成功但整层条目静默消失。
+- 改法：用 `ownerTableExists(store, level, `${level} 层`)` 先查 `sqlite_master`；老库缺层表照旧跳过，表存在但 `store.list` 抛错则抛「`<层> 层读不出来，导出暂停：…`」。
+- 判据：`tools/probe-export.mjs` 新增 P488a/b：真实 SQLite 把 `lesson` 替换为引用缺失表的坏视图，修前 `threw:false`（FAIL 1/84），修后报 `lesson 层读不出来，导出暂停：no such table: main.__p488_missing__`；缺层表老库仍能导出 `fact`。该支 83→85；`probe-import-coerce`、`probe-import-links`、`probe-redact` 60/60 全过；全仓 211 支 / 9,281 条断言。
+- 备份：改前 `D:\备份\20261217-041947-p488-level-read\`（`portability.js`、`probe-export.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
+
 ## 发版后维护（2026-12-17，未发版） · P486 meow dense 向量缓存并发保存共用固定 .tmp
 
 - P486 病：`vendor/meow-memory/lib/index.js:18365-18367`（修前）的 `denseSaveCache()` 写固定 `const tmp = denseCacheMeta.path + ".tmp"`；两个进程同时保存同一份向量缓存时共用同一临时文件，后写覆盖或移走它，另一侧 `rename` 报 `ENOENT`、`denseSaveCache()` 静默返回 false 且 `cacheDirty` 保持为真。
@@ -5,7 +14,6 @@
 - 判据：`tools/probe-dense.mjs` 新增 P486 两条，用临时假模型模块（`pipeline()` 返回 2 维向量）与 `opts.vecModule`/`modelDir`/`vecCachePath`，两个子进程用 barrier 让 A 停在 rename 前、B 保存完成后 A 再 rename；修前 A 侧 `dirty=true`/`aCode=2`、B 正常，修后 **55/55 PASS**、A/B 均 `cacheDirty=false`、无 `.tmp` 残留、缓存 JSON 可读。相关 `probe-dense-provision` 15/15、`probe-gold` ALL PASS；该支 53→55；全仓 211 支 / 9,275 条断言。
 - 备份：改前 `D:\备份\20261217-040737-p486-dense-tmp\`（`vendor/meow-memory/lib/index.js`、`tools/probe-dense.mjs`）。
 - 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
-
 
 ## 发版后维护（2026-12-17，未发版） · P485 vendor meow 的 backupMemoryDb 备份仍共用固定 .bak.tmp
 
@@ -740,7 +748,6 @@
 
 # 内部日志（INTERNAL）
 
-
 ## P400 · memory_read 用短前缀读时星图邻居丢失（2026-12-16）
 - 病：`memory_read` 支持最短唯一前缀（检索与来源回执默认给出的短 id），meow 端会解析成完整行并在 `main.value.id` 返回；但 `lib/macro/defs/read.js` 在 `withNeighbors` 中仍把原始 `args.id` 原样传给 `nebula_inspect`。星图 `vendor/dsh-memory-nebula/lib/host/nebula.js:1367-1371 detail(id)` 只按 `byId`（完整 node id）、`byUid`（完整 id 冒号后段）与 `graph.js:1453-1455 findNode`（精确 `x.id === id`）查；短前缀查不到，正文与来源行正常，但邻居段缺失，回执多出「星图这次没查到这条记忆」提示。
 - 改法（[local-patch 2026-12-16 P400]）：`found` 检查后取 `const readId = String(main.value?.id ?? args.id)`；后续 `successionNote`/`provenanceNote`/`slotsNote`/`expiryNoteFor`/`treeNote` 以及 `withNeighbors` 的 `nebula_inspect({ id: readId, neighbors: count })` 统一使用解析后的完整 id。`tools/criteria.mjs` 的静态契约同步从 `{ id: args.id, neighbors: count }` 改为 `{ id: readId, neighbors: count }`。不修改星图跨工作区前缀匹配语义。
@@ -1026,13 +1033,11 @@
 - 判据：`tools/probe-project.mjs` 末尾新增 P354 块，临时引擎 + `db.insert` 在同一篇文档写三条 fact：`0mp354aa-…`（最新）、`0mp354bb-…`（次新）、`0mp354aa-…`（最旧、不展示）；P354a 要求文档视图含 `[0mp354aa-a] fact P354 展示行一` 且不含 `[0mp354aa] fact`；P354b 要求无碰撞的展示行仍为 `[0mp354bb] fact P354 展示行二`。修前 `.analysis/p354-project-red.log` 1 FAIL、P354b PASS；修后 `.analysis/p354-project-green.log` ALL PASS（264 条）。相邻 `probe-project-scope` 13 passed、`probe-project-alias` 17 passed、`probe-core` 113 PASS / 0 FAIL、`probe-arg-shape` 362 passed、`probe-fusion` ALL PASS。
 - 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛，`probe-project` 262→264；总 **209 支 / 8,842 条断言**（0.69.0 基线 8,239，+603）。备份、同步与提交在收尾时补记。
 
-
 ## P353 · 星图过滤把混合项目里的全局标记当项目成员（2026-12-16）
 - 病：`lib/macro/graphfilter.js` 的 `projectCoversAny(field, names)` 在整串全局早退后把 `raw` 按英文逗号拆成 `own`，没有过滤 `Meow.isGlobalProject`；查 `project:"全局"`（或 `global` / promptLang 自定义标记）时，`alpha,全局` / `alpha,全齐` 这类只属于 alpha 的混合条目也会被星图 / 补邻居项目过滤放行，与 P345 后的 `projectList` 和 P347 后的本地列表口径相反。
 - 改法（[local-patch 2026-12-16 P353]）：`own` 的过滤条件改为 `one !== '' && !isGlobalProject(one)`。整串即全局标记的条目仍早退对所有项目可见；混合字段只按真实项目成员匹配，混合里只有全局标记时 `own` 为空、不命中。
 - 判据：`tools/probe-graphfilter.mjs` 末尾新增 P353 块：a 纯函数断言 `projectCoversAny('alpha,全局', ['全局'])`、`('alpha,global', ['global'])`、`('alpha,<自定义标记>', [marker])` 均为 false，`('alpha,<自定义标记>', ['alpha'])` 与纯标记对 alpha 仍为 true；b 在 P323 的自定义 `全齐` 语言包下，星图含纯 `全齐`、`alpha,全局`、`alpha,全齐` 三节点，query `project:"全齐"` 只留纯全局节点且报「保留 1 / 3」。修前 `.analysis/p353-graphfilter-red.log` 10 PASS / 2 FAIL；修后 `.analysis/p353-graphfilter-green.log` 12 PASS / 0 FAIL。相邻 `probe-fusion` ALL PASS；`probe-arg-shape` 362 passed；`probe-core` 113 PASS / 0 FAIL。
 - 读数：`node tools/check-all.mjs --only=probe-graphfilter --update-baselines` 收敛，`probe-graphfilter` 10→12；总 **209 支 / 8,840 条断言**（0.69.0 基线 8,239，+601）。备份、同步与提交在收尾时补记。
-
 
 ## P352 · why 的同题冲突把混合项目里的全局标记当共享项目（2026-12-16）
 - 病：`lib/macro/why.js` 的 `sameProject(a, b)` 在 P344 修完全局别名后仍用 `left.some((name) => right.includes(name))`，而 `left/right = splitProjectNames(...)` 未滤掉全局标记。`Alpha,全局` 与 `Beta,全局` 没有共享真实项目，却因共有的 `全局` 被当成同项目；`Alpha,global`/`Beta,global` 和自定义 `全齐` 的混合字段同样受害。`conflictRows` 用它筛同层 active 候选，于是 `memory_admin(why)` 给出跨项目「同题冲突」。
@@ -1040,13 +1045,11 @@
 - 判据：`tools/probe-arg-shape.mjs` 在 P344d 后新增 P352a–d：夹具 fact rows `p352a001 Alpha,全局`/`p352a002 Beta,全局`、`p352b001 Alpha,global`/`p352b002 Beta,global`、`p352c001 Gamma,全局`/`p352c002 Gamma,global`；a/b 要求能连到共享 Alpha 的条目、不连 Beta 同名全局；c 要求 Gamma 两种全局别名仍互认；d 临时语言包自定义 `全齐`，`Delta,全齐` 不连 `Beta,全齐`。修前 `.analysis/p352-arg-shape-red.log` 4 FAILURES；修后 `.analysis/p352-arg-shape-green.log` ALL PASS（362 条）。相邻 `probe-validity` 14 passed、0 failed；`probe-share` 50 PASS / 0 FAIL；`probe-fusion` ALL PASS；`probe-supersede` 37 passed。
 - 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛，`probe-arg-shape` 358→362；总 **209 支 / 8,838 条断言**（0.69.0 基线 8,239，+599）。备份、同步与提交在收尾时补记。
 
-
 ## P351 · 文档视图的全局查询不跨全局别名、还误收混合项目（2026-12-16）
 - 病：`lib/macro/defs/project.js` 的 `docsOf` 与 `rowsOf` 本地回退用 `projectList(r.project).some((name) => keys === null ? name === project : keys.has(projectVariantKey(name)))` 匹配项目。`resolveQuery` 对全局查询时 `projectIndex`/`projectGroups` 都不收全局标记，`keys` 只剩目标自身变体键；`projectVariantKey("global")`、`projectVariantKey("全局")`、自定义 `project.global` 标记互不相等，所以 `memory_project({project:"global", group:"docs"})` 看不到项目字段为 `全局` 的同一批文档。且 `projectList("Alpha,全局")` 会拆出 `全局`，查询 `全局` 时命中 `keys`，又把混合项目长文误收进全局视图。
 - 改法（[local-patch 2026-12-16 P351]）：新增 `matchesProjectField(rawProject, project, keys)`：查询目标 `Meow.isGlobalProject(project)` 时，只匹配空归属或整串 `Meow.isGlobalProject(raw)`（`Alpha,全局` 不算全局）；普通项目仍按 `projectList(rawProject)` + `keys.has(projectVariantKey(name))` 匹配。`rowsOf` 与 `docsOf` 的 `mine` 统一改用该函数，与引擎 P350 的 `projectViewIncludes` 同口径。
 - 判据：`tools/probe-project.mjs` 在 P350 块后新增 P351a–d：临时 labels 把 `project.global` 改成 `全齐`，写 `p351-doc`（project `全局` 的 fact 与 `global` 的 lesson）、`p351-custom`（`全齐`）、`p351-mix`（`Alpha,全局`）；a `project:"global", group:"docs"` 要 `2 篇 / 3 条`、含全局与自定义标题且不含混合标题；b `project:"全局"` 同口径；c `project:"全齐"` 也认全部全局别名；d `project:"Alpha"` 只认混合长文（正对照）。修前 `.analysis/p351-project-red.log` 3 FAIL（a 1 篇/1 条、b 2 篇/2 条且混入混合长文、c 1 篇/1 条；d 绿）；修后 `.analysis/p351-project-green7.log` ALL PASS（262 条）。相邻 `probe-project-scope` 13 passed、`probe-project-alias` 17 passed、`probe-core` 113 PASS / 0 FAIL、`probe-arg-shape` 358 passed、`probe-fusion` ALL PASS。
 - 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛，`probe-project` 258→262；总 **209 支 / 8,834 条断言**（0.69.0 基线 8,239，+595）。备份、同步与提交在收尾时补记。
-
 
 ## P350 · 全局项目视图把合法全局标记误报成查无此名（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `buildProjectSection`、`buildCompilerProjectSection` 和 `projectTool` 空回执统计都用 `projectList(r.project).includes(project)` 找项目行。P345 把 `projectList` 改成逐成员拆名并过滤全局标记后，纯 `全局`/`global`（以及 promptLang 自定义全局标记）返回空数组；`memory_project({project:"全局"})` 在只有 fact/lesson/topic 时于是得到「这个名字在库里一条都对不上、库里现在一个项目名都没有」的假结论；有 project/rules 行时则靠融合层 `rowsOf` 回退才显示，且多出「引擎没找到」提示。
@@ -1054,13 +1057,11 @@
 - 判据：`tools/probe-project.mjs` 在 P348 块后新增 P350a–e：a 只有全局 fact+lesson 时 `project:"全局"` 报「别的层还有 2 条记忆（fact 1 / lesson 1）」；b 英文 `global` 同口径；c 插入 `Alpha,全局` 后全局回执仍只计 2 条；d 普通项目 `Alpha` 仍认该混合归属为 1 条正对照；e 全局 project/rules 行直接列出且无回退提示。修前 `.analysis/p350-project-red.log` 4 FAIL（a/b/c/e，d 绿）；修后 `.analysis/p350-project-green.log` 258 PASS。相邻 `probe-core` 113 PASS / 0 FAIL、`probe-inject-compiler` 19 pass、`probe-inject` 17/17、`probe-arg-shape` 358 passed、`probe-fusion` ALL PASS、`probe-project-scope` 13、`probe-project-alias` 17。
 - 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛，`probe-project` 253→258；总 **209 支 / 8,830 条断言**（0.69.0 基线 8,239，+591）。备份、同步与提交在收尾时补记。
 
-
 ## P349 · 空结果荐词漏掉全局条目、又把全局过滤当成没筛（2026-12-16）
 - 病：`lib/macro/vocab.js` 的 `vocabIndex` 用 `projectNamesOf(project)` 决定项目范围，而 `projectNamesOf` 会按 `Meow.isGlobalProject` 滤掉全局标记。查 `project:"全局"`（或自定义全局标记）时 `wantedProjects = []`，`vocabIndex` 把空数组当成「不筛项目」，返回其他普通项目的词，用户照着再查仍是零命中；查普通项目时又只匹配包含该项目的字段，漏掉 `project:null` 与纯全局条目，可检索实际通过引擎 `projectCovers` 把这些条目的词视为对所有项目可见。
 - 改法（[local-patch 2026-12-16 P349]）：先按原始 `project` 拆出查询成员（`*`、空串仍视为不筛），逐行判断可见性：`project == null` 或整串全局的条目对所有项目可见；任何普通项目查询都可看到它们；全局标记查询只匹配这类全局/无主条目，普通项目只匹配其实项目成员（`projectNamesOf` 已拆并过滤全局标记）。词表收集关键词/项目词/短标题与截断不变。
 - 判据：`tools/probe-vocab.mjs` P324d 的旧口径「自定义全局标记过滤等同不筛项目」改写为 P349a（标记查询只含全局词，不混普通词），P324 块后新增独立 P349 夹具（全局 / null / Alpha / Beta / `Alpha,全局`，各带唯一关键词）与 P349b–e：全局只含全局+无主；Alpha 含 Alpha、混合、全局与无主且排除 Beta；不存在项目只含全局+无主；不筛时五词全收。修前 `.analysis/p349-vocab-red.log` 29/33（P349a–d 红，e 绿）；修后 `.analysis/p349-vocab-green.log` 33/33。相邻 `probe-fusion` ALL PASS、`probe-arg-shape` 358 passed、`probe-core` 113 PASS / 0 FAIL、`probe-project` 253 PASS。
 - 读数：`node tools/check-all.mjs --only=probe-vocab --update-baselines` 收敛，`probe-vocab` 29→33；总 **209 支 / 8,825 条断言**（0.69.0 基线 8,239，+586）。备份、同步与提交在收尾时补记。
-
 
 ## P348 · 项目索引哨兵误入文档视图（2026-12-16）
 - 病：`lib/macro/defs/project.js` 的 `execute` 先判 `want === 'docs'`，后判 `project === '' || project === '*'`（注释写明 `project="*"` 或空串是只读项目索引）。`resolveQuery` 对 `project:"*"` / `""` 保留哨兵 name 且 `keys = null`，`docsOf` 的 `mine` 用 `keys === null ? name === project : …` 拿 `*` / 空串去匹配真实项目名，必得 0 篇，却提前返回 `【*】文档视图（0 篇 / 0 条）…这个项目还没有挂到文档的条目。` / `【】…`，既误报空项目，也丢掉「这些参数这次没参与：group」说明。
@@ -1068,13 +1069,11 @@
 - 判据：`tools/probe-project.mjs` 250→253（新增 P348a–c：P348a `project:"*"` + `group:"docs"`、P348b `project:""` + `group:"docs"` 都要回项目索引且说明 group 未参与、不得出现文档视图/空项目提示；P348c 真实项目 docs 正对照要含 `文档视图（1 篇 / 1 条）` 与文档标题）。修前 `.analysis/p348-project-red.log` 2 FAILURES（P348a/b，P348c 绿）；修后 `.analysis/p348-project-green.log` 253 PASS / 0 FAIL。相邻 `probe-project-scope` 13 passed、`probe-project-alias` 17 passed、`probe-core` 113 PASS / 0 FAIL、`probe-arg-shape` 358 passed、`probe-fusion` ALL PASS。
 - 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛，`probe-project` 250→253；总 **209 支 / 8,821 条断言**（0.69.0 基线 8,239，+582）。备份、同步与提交在收尾时补记。
 
-
 ## P347 · 列表查询全局标记时误收混合普通项目（2026-12-16）
 - 病：`lib/macro/list.js` 的 `projectMatches` 在 P326 与引擎对齐「NULL 与整串全局对任意项目可见」之后，对其余 project 字段仍用 `tokensOf(raw)` 原样匹配，没有剔除多项目字段里夹带的全局标记。`memory_search({mode:"list", project:"全局"})` 或查询 promptLang 自定义全局标记（如「全齐」）时，`gamma,全局` / `gamma,全齐` 这些只属于 gamma 的条目会被误收进来；普通检索走 P345 后的 `projectList`（逐项过滤全局）与 `projectCovers`，同一过滤不会命中它们。修前夹具实得 project=全局 5 条（含 gamma,全局）、project=全齐 5 条（含 gamma,全齐）。
 - 改法（[local-patch 2026-12-16 P347]）：`projectMatches` 在递归排除 `raw === null` 与整串 `Meow.isGlobalProject(raw)` 后，改为 `const have = tokensOf(raw).filter((one) => !Meow.isGlobalProject(one))` 再按 `wanted.some((one) => have.includes(one))` 匹配。纯全局 / NULL 归属继续按 P326 对任意过滤可见；查询真实项目 gamma 仍能命中 `gamma,全局` / `gamma,全齐`；`*` 与未给 project 不变。
 - 判据：`tools/probe-list.mjs` 58→61（新增 P347a–c：P347a 查询全局只列纯全局 / 自定义全局 / 空归属，排除 gamma,全局；P347b 查询自定义标记「全齐」不把 gamma,全齐 当全局条目；P347c 查询 gamma 仍命中两条混合字段并排除 beta）。修前 `.analysis/p347-list-red.log` 59 PASS / 2 FAIL（P347a/b，P347c 正对照绿）；修后 `.analysis/p347-list-green.log` 61/61。相邻 `probe-arg-shape` 358 passed、`probe-project` ALL PASS、`probe-fusion` ALL PASS、`probe-core` 113 PASS / 0 FAIL。
 - 读数：`node tools/check-all.mjs --only=probe-list --update-baselines` 收敛，`probe-list` 58→61；总 **209 支 / 8,818 条断言**（0.69.0 基线 8,239，+579）。备份、同步与提交在收尾时补记。
-
 
 ## P346 · 主题页把全局标记当成项目边界（2026-12-16）
 - 病：`lib/macro/topicpages.js` 的局部 `projectList(raw)` 只把 project 按逗号拆开、trim 并去空，没有过滤 `Meow.isGlobalProject`。`buildTopicPages` 的项目粗分桶因此把纯全局条目（`全局` / `global` / promptLang 自定义 `project.global`，如「全齐」）聚成伪全局页；`Alpha,全局` / `Alpha,global` / `Alpha,全齐` 这类多项目字段还会同时进入 Alpha 桶和全局桶，把不同项目的记忆串进全局页并改变 orphans 计数。修前夹具实测：内置标记场景页为 `全局:4` + `Alpha:3`、孤儿 1；自定义 `全齐` 场景为 `Alpha:4` + `全齐:5`、孤儿 0。
@@ -1082,13 +1081,11 @@
 - 判据：`tools/probe-topic-pages.mjs` 46→49（新增 P346a–c：P346a 混合内置 全局/global 与纯全局只生成 Alpha:3、孤儿 4；P346b 临时 labels 把 `project.global` 设为 `全齐` 并切 active home 后验证只生成 Alpha:4、孤儿 2；P346c 正对照 Beta,Gamma 仍各成一页）。修前 `.analysis/p346-topic-pages-red.log` 47 PASS / 2 FAIL（P346a/b）；修后 `.analysis/p346-topic-pages-green.log` 49/49。相邻 `probe-fusion` ALL PASS、`probe-inject` 17/17、`probe-arg-shape` 358 passed、`probe-core` 113 PASS / 0 FAIL。
 - 读数：`node tools/check-all.mjs --only=probe-topic-pages --update-baselines` 收敛，`probe-topic-pages` 46→49；总 **209 支 / 8,815 条断言**（0.69.0 基线 8,239，+576）。备份、同步与提交在收尾时补记。
 
-
 ## P345 · projectList 把混合字段里的全局标记当项目名（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `projectList(field)` 只用 `isGlobalProject(field)` 判断整串，`project="Alpha,全局"`、`"Gamma,global"`、promptLang 自定义全局标记混入多项目字段时仍会原样拆出全局成员。`db.listProjectNames()` 的注释写明「全局标记不是项目，projectList 已排除」，但混合行仍把 `全局`、`global`、`全齐` 列进项目目录；`projectLabel` 印出 `Alpha/全局`、`projectCovers` 把「全局」当可筛项目、`visibleProjectNames`/`groupByProject`/dream project-summary 等项目清单消费方也随之带入全局标记。
 - 改法（[local-patch 2026-12-16 P345]）：`projectList` 保留空值与纯全局返回 `[]`，逗号拆分后逐项 trim 并过滤 `isGlobalProject(s)`，只返回真实项目名；其余调用方沿用统一的 `projectList` 口径。`projectLabel` 对纯全局仍返回全局标记，对混合字段只印真实项目。
 - 判据：`tools/probe-arg-shape.mjs` 354→358（新增 P345a–d：`projectList("Alpha, 全局, global, GLOBAL, 全齐, , Beta, 全局,Gamma")` 只留 `Alpha/Beta/Gamma`、`projectLabel` 混合字段只印 `Alpha` 且纯全局仍印 `全齐`、`projectCovers` 混合字段不把全局标记当可筛项目、临时库 `listProjectNames` 不列全局标记且保留 Alpha/Beta/Delta/Gamma）。修前 `.analysis/p345-arg-shape-red.log` 4 FAIL（P345a–d）；修后 `.analysis/p345-arg-shape-green.log` 358 passed。相邻 `probe-fusion`、`probe-project`、`probe-project-scope`（13）、`probe-project-alias`（17）、`probe-list`（58/0）、`probe-stats-cli`（26/26）、`probe-ruler`、`probe-ambient`（87/87）、`probe-topic-pages`（46/46）、`probe-export`、`probe-inject-compiler`（19/0）、`probe-dream-panel`、`probe-core`（113/0）、`probe-supersede`（37）均通过。
 - 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛，`probe-arg-shape` 354→358；总 **209 支 / 8,812 条断言**（0.69.0 基线 8,239，+573）。备份、同步与提交在收尾时补记。
-
 
 ## P344 · why 同题冲突的全局标记互不相认（2026-12-16）
 - 病：`lib/macro/why.js` 的 `sameProject(a,b)` 用 `splitProjectNames` 拆名后只做字面成员比较与空数组等长判断；`project="global"` 与 `project="全局"`（或 promptLang 自定义 `project.global`，如「全齐」）虽同属引擎 `projectScopesMeet` 的全局口径，却互不相认，`memory_admin({action:"why"})` 的同题冲突列表会漏掉另一写法的同题条目。
@@ -1096,13 +1093,11 @@
 - 判据：`tools/probe-arg-shape.mjs` 350→354（新增 P344a–d：global↔全局 双向、纯全局不混夹带 Alpha 的多项目、自定义 `全齐` 与 global/全局 同口径、Alpha 阴性对照）。修前 `.analysis/p344-arg-shape-red.log` 3 FAIL（P344a/b/d；P344c 通过）；修后 `.analysis/p344-arg-shape-green.log` 354 passed。相邻 `probe-fusion` ALL PASS、`probe-supersede` 37 passed、`probe-core` 113 PASS / 0 FAIL。
 - 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛，`probe-arg-shape` 350→354；总 **209 支 / 8,808 条断言**（0.69.0 基线 8,239，+569）。备份、同步与提交在收尾时补记。
 
-
 ## P343 · 三维画布项目筛选仍拿原始 project 串（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/web/space3d.js` 的 `visible()` 写 `if (f.projects && !f.projects.has(n.project || '')) return false`；左栏项目轨和 2D `render.js` 都按 `projectPrimary` 归组，选 `Alpha` 时，原始项目 `Alpha,Gamma`、主项目 `Alpha` 的节点在 2D 可见、在 3D 消失。
 - 改法（[local-patch 2026-12-16 P343]）：新增纯函数 `projectMatchesFilter(node, projects)`，与 2D `projectLabelOf()` 同键：`projectPrimary` 非 `null` 用它，旧图回退原始 `project`；`visible()` 改调该函数并从 `window.NebulaSpace` 导出。
 - 判据：`tools/probe-nebula.mjs` 152→154（P343a 多项目节点按主项目命中、不再按原始串命中、旧图仍回退；P343b `visible()` 接线）。修前 `.analysis/p343-nebula-red.log` 152/154（两项均失败）；修后 `.analysis/p343-nebula-green.log` 154/154。`node build.mjs` 重跑、`check-client-bundle` ALL PASS（`lib/client.js` 归一化后内容与改动前相同，仓库 blob 未变）；`probe-hull` 21/21、`probe-nebula-routes` 4/4。
 - 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛，`probe-nebula` 152→154；总 **209 支 / 8,804 条断言**（0.69.0 基线 8,239，+565）。vendor 清单重记：`dsh-memory-nebula@1.11.79` 67 文件 / 1,540,336 B / `60d231f30f9aa07a`；`meow-memory@0.33.0` 47 文件 / 2,604,317 B / `0129b1e1041b0580`。备份、同步与提交在收尾时补记。
-
 
 ## P342 · 单一真源看板拿整串项目名当组名（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `truthSources()` 用 `n.project && !this.isGlobalProject(n.project) ? n.project : n.wsTitle || n.ws` 分组，多项目记忆 `Alpha,Gamma` 被看板显示成一个叫 `Alpha,Gamma` 的项目，`Alpha,全齐` 留下全局标记，单一真源的“项目组数”也随之虚高。
@@ -1110,13 +1105,11 @@
 - 判据：`tools/probe-nebula.mjs` 151→152（新增 P342a，节点 `Alpha,Gamma`、`Alpha,全齐`、`Beta`、纯全局 `全齐` 应分成 `Alpha` 2 条、`Beta` 1 条、工作区 `甲区` 1 条）。修前 `.analysis/p342-nebula-red.log` 151/152（P342a 红，组名含整串）；修后 `.analysis/p342-nebula-green.log` 152/152。相邻 `probe-graph` ALL PASS、`probe-graphfilter` 10/0、`probe-core` 113/0、`probe-arg-shape` 350 passed。
 - 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛，`probe-nebula` 151→152；总 **209 支 / 8,802 条断言**（0.69.0 基线 8,239，+563）。vendor 清单重记：`dsh-memory-nebula@1.11.79` 67 文件 / 1,540,087 B / `0304a55ba2a7e083`；`meow-memory@0.33.0` 47 文件 / 2,604,317 B / `0129b1e1041b0580`。备份、同步与提交在收尾时补记。
 
-
 ## P341 · 项目实体把多项目串和全局标记当实体名（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/entities.js` 的 `entitiesOfNode` 直接 `put("project", node.project)`，`Alpha,Gamma` 变成单个实体 `project|alpha,gamma`；单项目 `Gamma` 的实体组收不到这些多项目记忆，`Alpha,AllGlobal` 还会生成全局标记实体。
 - 改法（[local-patch 2026-12-16 P341]）：`entitiesOfNode(node, opts)` 按英文逗号拆项目名，逐段跳过空名与 `opts.isGlobalProject`（缺省仍认 `全局` / `global`）；`collectEntities` 把 `opts` 传给 `entitiesOfNode`；`graph.js` 的实体层调用传入当前 `isGlobalProject`。
 - 判据：`tools/probe-entity.mjs` 31→34，新增 P341a（`Alpha,Gamma`×2 + `Gamma`×1，Alpha 2 人、Gamma 3 人，不得出现 `alpha,gamma`）、P341b（自定义全局 `AllGlobal` 与 `Alpha` 混合，不得出现 `allglobal` 或整串实体）、P341c（经 `buildGraph({isGlobalProject})` 验证传参接线）。修前 `.analysis/p341-entity-red.log` 31 passed / 3 failed；修后 `.analysis/p341-entity-green.log` 34 passed / 0 failed。相邻 `probe-nebula` 151/151、`probe-graph` ALL PASS、`probe-graphfilter` 10/0、`probe-core` 113/0、`probe-arg-shape` 350 passed。
 - 读数：`node tools/check-all.mjs --only=probe-entity --update-baselines` 收敛，`probe-entity` 31→34；总 **209 支 / 8,801 条断言**（0.69.0 基线 8,239，+562）。vendor 清单重记：`dsh-memory-nebula@1.11.79` 67 文件 / 1,539,873 B / `a7e7cac38cc78d40`；`meow-memory@0.33.0` 47 文件 / 2,604,317 B / `0129b1e1041b0580`。备份、同步与提交在收尾时补记。
-
 
 ## P340 · 卡片项目列表把多项目串/全局标记当成项目名（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `cards()` 组装 `projects` 时用 `list.map((n) => n.project).filter((p) => p && !this.isGlobalProject(p))`，没有按逗号拆成员。节点 `project:"Alpha,Gamma"` 在健康卡片里显示成一个项目名；`Alpha,全齐` / `Beta,global` 仍把全局标记留在项目列表里。P331 项目画像、P336 快照切片已按成员拆，卡片口径不一致。
@@ -1124,13 +1117,11 @@
 - 判据：`tools/probe-nebula.mjs` 150→151，新增 P340a：自定义 promptLang 标记 `全齐` 下夹具 `Alpha,Gamma`、`Alpha`、`Alpha,全齐`、`Beta,global`、`全齐`、`Gamma`，要求卡片项目恰为 `["Alpha","Gamma","Beta"]`。修前 `.analysis/p340-nebula-red.log` 150/151（实得 `["Alpha,Gamma","Alpha","Alpha,全齐","Beta,global"]`）；修后 `.analysis/p340-nebula-green2.log` 151/151（夹具谓词 `customGlobal` 最初只认 `全齐` 导致 `global` 漏滤，补齐三种写法后转绿）。相邻 `probe-graph` ALL PASS、`probe-graphfilter` 10/0、`probe-share` 50/0、`probe-breadcrumb` 93/93、`probe-core` 113/0、`probe-arg-shape` 350 passed。
 - 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛，`probe-nebula` 150→151；总 **209 支 / 8,798 条断言**（0.69.0 基线 8,239，+559）。vendor 清单重记：`dsh-memory-nebula@1.11.79` 67 文件 / 1,539,505 B / `9ec10afe82abbef7`；`meow-memory@0.33.0` 47 文件 / 2,604,317 B / `0129b1e1041b0580`。备份、同步与提交在收尾时补记。
 
-
 ## P339 · 同题换代把多项目/全局别名当成不同项目（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `containmentUpgrade` 用 `projOld !== projNext` 直接比较项目原始字符串；`Alpha` 与 `Alpha,Gamma`、`global` 与 `全局` 或自定义全局标记语义上同项目，但字符串不等，整段包含时不会就地换代，而是新开一条重复记忆。
 - 改法（[local-patch 2026-12-16 P339]）：`containmentUpgrade` 改用 `projectScopesMeet(projOld, projNext)`；版本沿革、冲突候选的既有口径不变。
 - 判据：`tools/probe-merge.mjs` 67→69，新增 P339a（`P339甲` + `P339甲,P339乙` 整段包含应 merged=true 且同 id）、P339b（`global` + `全局` 同样换代，rules 层）。夹具短版去掉空白后须 ≥60 字（`CONTAIN_MIN`），最初 58/57 字被长度门槛挡住，补长后得到真实红证：撤修复 `.analysis/p339-merge-red.log` 2 FAILURE；带修复 `.analysis/p339-merge-green.log` ALL PASS。相邻 `probe-similar`、`probe-similar-hidden`、`probe-arg-shape` 全过。
 - 读数：`node tools/check-all.mjs --only=probe-merge --update-baselines` 收敛，`probe-merge` 67→69；总 **209 支 / 8,797 条断言**（0.69.0 基线 8,239，+558）。vendor 清单重记：`meow-memory@0.33.0` 47 文件 / 2,604,317 B / `0129b1e1041b0580`。备份、同步与提交在收尾时补记。
-
 
 ## P338 · 现状快照的项目分布把全局标记当成项目（2026-12-16）
 - 病：`lib/macro/ambient.js` 的 `buildAmbient` 在统计 project 层项目分布时，只 `splitProjectNames(row?.project)` + 同项去重，未过滤 `Meow.isGlobalProject(name)`；每轮注入的现状行把 `全局` / `global` / promptLang 自定义全局标记（如「全齐」）放进「项目：…」，并把它算进「共 N 个项目」。混合字段 `Alpha,global` / `Alpha,全齐` 也留下全局标记。
@@ -1138,13 +1129,11 @@
 - 判据：`tools/probe-ambient.mjs` 83→87，新增 P338a–d：P338a 夹具 `全局`、`global`、`Alpha,global`、`Alpha` → projects 只有 `Alpha` 2；P338b 项目行 `项目：Alpha 2` 且无全局标记；P338c 临时 home 语言包 `project.global: 全齐`，夹具 `全齐`、`Alpha,全齐`、`Alpha` → 只有 `Alpha` 2；P338d 只有 `全局` + `全齐` 时不出现「项目：」行。修前 `.analysis/p338-ambient-red.log` 83/87 PASS（4 FAIL）；修后 `.analysis/p338-ambient-green.log` 87/87 PASS。相邻 `probe-inject` 17/17、`probe-project` 250 条 ALL PASS、`probe-arg-shape` 350 passed。
 - 读数：`node tools/check-all.mjs --only=probe-ambient --update-baselines` 收敛，`probe-ambient` 83→87、`probe-ambient-view` 6，合计 93；总 **209 支 / 8,795 条断言**（0.69.0 基线 8,239，+556）。备份、同步与提交在收尾时补记。
 
-
 ## P337 · 项目索引把全局标记当成项目名（2026-12-16）
 - 病：`lib/macro/projects.js:162` 的 `projectIndex` 对 `splitProjectNames(row?.project)` 直接写入 map，未跳过 `Meow.isGlobalProject(name)`；`projectIndexText` 于是把 `全局` / `global` / promptLang 自定义全局标记（如「全齐」）当成项目名，`memory_project(project="*")` 的「共 N 个项目名、M 条归属」与建议候选都把它们算进去。P324/P327/P328 已确定「全局不是项目名」。
 - 改法（[local-patch 2026-12-16 P337]）：`projects.js` 的 projectIndex 在拆分后过滤 `!Meow.isGlobalProject(name)`；未改计数、层级、样本与多项目每个真实项目各计一次的逻辑。
 - 判据：`tools/probe-project.mjs` 248→250，新增 P337a/b（临时 home 语言包把 `project.global` 设为「全齐」；夹具 `global`、`全齐`、`Alpha,全局`、`Alpha`、`Alpha,Gamma`）：P337a 要求索引名字只 `Alpha,Gamma`；P337b 要求文本「共 2 个项目名、4 条归属」且不含 `全局`/`global`/`全齐`，Alpha=3、Gamma=1。修前 `.analysis/p337-project-red.log` 2 FAIL（5 个项目名、7 条归属）；修后 `.analysis/p337-project-green.log` ALL PASS。相邻 `probe-project-scope` 13 passed、`probe-arg-shape` 350 passed、`probe-stats-cli` 26/26。
 - 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛，`probe-project` 248→250，总 **209 支 / 8,791 条断言**（0.69.0 基线 8,239，+552）。备份、同步与提交在收尾时补记。
-
 
 ## P336 · 快照切片与 hide 按整串比较 project，漏掉多项目与全局别名（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/share.js` 的 `hidesNode` 用 `String(node.project || '') === rule.value`，`buildShareSlice` 的项目范围也用 `String(n.project || '') === scope.value` 整串相等。多项目字段 `Alpha,Gamma`、夹带全局标记 `Alpha,global` / `Alpha,全齐` 会被项目范围漏掉；`hide=project:Alpha` 因此漏藏共享 Alpha 的条目（隐私边界漏）；`global`、`全局` 与 promptLang 自定义全局标记也互不相认。
@@ -1152,13 +1141,11 @@
 - 判据：`tools/probe-nebula.mjs` 145→150，新增 P336a–e：夹具 `s1=Alpha`、`s2=Alpha,Gamma`、`s3=global`、`s4=Alpha,全齐`、`s5=Beta`、`s6=全齐`，fake nebula 的 `isGlobalProject` 认 `global`/`全局`/`全齐`；a 范围 `Alpha` 取 `s1,s2,s4`；b 范围 `全齐` 取 `s3,s4,s6`；c `hide=project:Alpha` 留 `s3,s5,s6`；d `hide=project:全齐` 留 `s1,s2,s5`；e 阴性范围 `Beta` 只 `s5`。修前 `.analysis/p336-nebula-red.log` 146/150（a–d 红，e 绿）；修后 `.analysis/p336-nebula-green.log` 150/150。相邻 `probe-share` 50 PASS / 0 FAIL、`probe-nebula-routes` 4/4、`probe-arg-shape` 350 passed、`probe-core` 113 PASS / 0 FAIL。
 - 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛基线，`probe-nebula` 145→150，总 **209 支 / 8,789 条断言**（0.69.0 基线 8,239，+550）；`node tools/make-vendor-manifest.mjs` 重记 vendor（dsh-memory-nebula@1.11.79 67 文件 / 1539451 B / a96dc146fb5ffba5；meow-memory 不变）。备份、同步与提交在收尾时补记。
 
-
 ## P335 · 全局标记的多种写法在 projectScopesMeet 里互不相认，版本沿革与冲突候选被切断（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `projectScopesMeet(a, b)`（P303 补的多项目交接口径）在字符串不同后写 `if (isGlobalProject(left) || isGlobalProject(right)) return false`。同一全局项目的两种写法（`global` 与 `全局`，或 promptLang 自定义标记与前两种）本应同口径，却被判为不重叠：读一条 `project=global` 的旧版本时看不见 `project=全局` 的新版本；写前冲突候选同理，查 `project=全局` 看不到 `project=global` 的旧说法。
 - 改法（[local-patch 2026-12-16 P335]）：该分支改为 `return isGlobalProject(left) && isGlobalProject(right)`——两边都是全局才算相遇，全局与普通项目仍不相遇；空项目通配和共享真实项目成员逻辑不变。
 - 判据：`tools/probe-merge.mjs` 65→67，新增 P335a/b：先以 `project=global` 写 `全局沿革 8.1.0…`、再以 `project=全局` 写 `全局沿革 8.2.0…`，两边 `memory_read` 的版本沿革都要同时列出 8.1.0 与 8.2.0；`conflictCandidates` 以查询 `project=全局` 对比 `project=global` 的旧说法要命中，同时不把 `project=Alpha` 的条目拉进来。修前 `.analysis/p335-merge-red.log` 2 FAILURE(S)（P335a 中 global 侧无沿革、P335b 返回 `[]`）；修后 `.analysis/p335-merge-green.log` ALL PASS。相邻 `probe-supersede` 37 passed、`probe-private` ALL PASS、`probe-hygiene` 36/36。
 - 读数：`node tools/check-all.mjs --only=probe-merge --update-baselines` 收敛基线，总 **209 支 / 8,784 条断言**（0.69.0 基线 8,239，+545）；`node tools/make-vendor-manifest.mjs` 重记 vendor（meow-memory@0.33.0 47 文件 / 2604163 B / 0016e7ef929ee884；dsh-memory-nebula 不变）。备份、同步与提交在收尾时补记。
-
 
 ## P334 · 同题旧账的同项目判定整串比较，多项目/全局别名被误标「跨项目」（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/graph.js` 的 `auditHygieneSteps` 在 contain 结果上写 `p.same = String(p.s.project || '') === String(p.l.project || '')`。`Alpha,Gamma` 的短条与 `Gamma` 的长条实际共享项目，`global` 与 `全局` 同属全局，却都因整串不同被判 `why=project`（面板提示「跨项目，当初刻意分开」）；自定义 promptLang 全局标记也未传进体检。
@@ -1166,13 +1153,11 @@
 - 判据：`tools/probe-hygiene.mjs` 的 `audit()` 支持第三参数 `isGlobalProject`，新增 P334a–d：`Alpha,Gamma` 对 `Gamma` 应 mergeable、`global` 对 `全局` 应 mergeable、`Alpha` 对 `Beta` 仍 project、自定义全局（全齐 对 global）应 mergeable。修前 `.analysis/p334-hygiene-red.log` 3 FAILED / 33 passed（a/b/d 红，c 绿）；修后 `.analysis/p334-hygiene-green.log` 36/36。相邻 `probe-nebula` 145/145、`probe-breadcrumb` 93/93、`probe-graph` ALL PASS、`probe-share` 50 PASS / 0 FAIL。
 - 读数：`node tools/check-all.mjs --only=probe-hygiene --update-baselines` 收敛基线，总 **209 支 / 8,782 条断言**（0.69.0 基线 8,239，+543）；`node tools/make-vendor-manifest.mjs` 重记 vendor（dsh-memory-nebula@1.11.79 67 文件 / 1538566 B / d0fffa8e82a05dbf；meow-memory 不变）。备份、同步与提交在收尾时补记。
 
-
 ## P333 · 跨工作区同项目桥用整串项目等值比较，漏掉多项目共享的边（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/graph.js` 的 `scorePair` 在跨工作区时用 `A.project && A.project === B.project && !isGlobalProject(A.project)` 判定同项目桥。`project="Alpha,Gamma"` 与 `"Alpha"`（或夹带全局标记的 `"Alpha,global"`）实际共享 Alpha，却因整串不相等不连桥，图的边和项目证据都少了；只共享全局标记的（`Alpha,global` 对 `Beta,global`）本来就不该连。
 - 改法（[local-patch 2026-12-16 P333]）：新增 `sharedProjectNames(a, b, isGlobalProject)`，按 `splitProjects` 拆成员、过滤全局标记、按小写比较求共享的真实项目；`scorePair` 在 `A.ws !== B.ws` 时调用它，有共享项目才给 `projW = 0.52`，并把共享项目名（多个用「、」连接）放进 `跨工作区同项目：…` 的理由，不再打印整串 `A.project`。
 - 判据：`tools/probe-nebula.mjs` 141→145（新增 P333a–d：`Alpha,Gamma` 对 `Alpha` 连桥；`Alpha,global` 对 `Alpha` 连桥；`Alpha,global` 对 `Beta,global` 不连；自定义全局 `全齐` 下 `Alpha,全齐` 对 `Alpha` 连桥且纯 `全齐` 不连）。修前 `.analysis/p333-nebula-red.log` 142/145（P333a/b/d 红，P333c 绿）；修后 `.analysis/p333-nebula-green.log` 145/145；相邻 `probe-graph` ALL PASS、`probe-graphfilter` 10/10、`probe-breadcrumb` 93/93、`probe-core` 113 PASS / 0 FAIL。
 - 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛基线，总 **209 支 / 8,778 条断言**（0.69.0 基线 8,239，+539）；`node tools/make-vendor-manifest.mjs` 重记 vendor（dsh-memory-nebula@1.11.79 67 文件 / 1537471 B / ff498aa2a1d26c8b；meow-memory 不变）。备份、同步与提交在收尾时补记。
-
 
 ## P332 · 项目范围导出用整串项目等值比较，漏掉共享该项目的多项目记忆（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `exportReport(opts)` 处理 `scope="project:<名字>"` 时，用 `String(n.project || "").toLowerCase() === want` 判断节点是否属于该项目。项目字段允许英文逗号多项目（`Alpha,Gamma`）或夹带全局标记（`Alpha,global`），这些节点属于 Alpha，却会被范围导出漏掉，导出的节点、边与统计都少算。
@@ -1180,13 +1165,11 @@
 - 判据：`tools/probe-nebula.mjs` 137→141（新增 P332a–d：`project:alpha` 收 pe1/pe2/pe5，`project:gamma` 收 pe1/pe3，`project:beta` 只收 pe4，不存在项目仍报「这个范围里没有记忆」）。修前 `.analysis/p332-nebula-red.log` 139/141（P332a/b 红，P332c/d 绿）；修后 `.analysis/p332-nebula-green.log` 141/141；相邻 `probe-graph` ALL PASS、`probe-graphfilter` 10/10、`probe-breadcrumb` 93/93、`probe-core` 113 PASS / 0 FAIL。
 - 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛基线，总 **209 支 / 8,774 条断言**（0.69.0 基线 8,239，+535）；`node tools/make-vendor-manifest.mjs` 重记 vendor（dsh-memory-nebula@1.11.79 67 文件 / 1536996 B / 1a1992aa3ab4fd35；meow-memory 不变）。备份、同步与提交在收尾时补记。
 
-
 ## P331 · 单项目画像用整串项目等值筛选，漏掉共享该项目的多项目记忆（2026-12-16）
 - 病：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `projectProfile(name)` 用 `String(n.project || "").trim() === project` 过滤 active 节点。项目字段允许英文逗号多项目（`Alpha,Gamma`）或夹带全局标记（`Alpha,global` / 自定义 `Alpha,全齐`）；这些条目属于 Alpha，却因整串不等于 `Alpha` 被画像漏掉，前端点开项目画像时看到的条目数与正文不完整。
 - 改法（[local-patch 2026-12-16 P331]）：从 `graph.js` 导入 `splitProjects`，画像筛选改成 `splitProjects(n.project, this.isGlobalProject).includes(project)`；与图里的项目归属、星图过滤一样按项目成员判断。`isGlobalProject` 仍用构造函数归一后的判断器，自定义 promptLang 全局标记同样生效。
 - 判据：`tools/probe-nebula.mjs` 133→137（新增 P331a–d：Alpha 同时收 `Alpha,Gamma` 与 `Alpha,global`，Gamma 收 `Alpha,Gamma`，Beta 阴性对照不收，自定义 `Alpha,全齐` 仍归 Alpha）。修前 `.analysis/p331-nebula-red.log` 134/137（P331a、P331b、P331d 红，P331c 绿）；修后 `.analysis/p331-nebula-green.log` 137/137；相邻 `probe-graph` ALL PASS、`probe-graphfilter` 10/10、`probe-breadcrumb` 93/93、`probe-core` 113 PASS / 0 FAIL。
 - 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛基线，总 **209 支 / 8,770 条断言**（0.69.0 基线 8,239，+531）；`node tools/make-vendor-manifest.mjs` 重记 vendor（dsh-memory-nebula@1.11.79 67 文件 / 1536945 B / e351239e383b10ae；meow-memory 不变）。备份、同步与提交在收尾时补记。
-
 
 ## P330 · 共现自学习的项目层把多项目字段与全局标记整串当项目名（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `buildCoocSyn` 在 byProject 阶段用 `String(docs[i].project ?? "全局")` 整串作键，不按英文逗号拆项目，也不识别 `isGlobalProject`。于是 `project="Alpha"` 与 `project="Alpha,Gamma"` 共享 Alpha 却被分到两个项目层组，学不到跨文档共现；`global`、`全局`、promptLang 自定义 `project.global` 标记各自成桶；`Beta,全局` 整串成键。项目层的本意是「同一 project 的跨文档 +1」，多项目口径以 `projectList` / `projectCovers` / `isGlobalProject` 为准（`projectCovers` 把 null / 纯全局视为对所有项目可见）。
@@ -1194,13 +1177,11 @@
 - 判据：`tools/probe-cooc.mjs` 28→32（新增 P330a–d：`Alpha` + `Alpha,Gamma` 经共同 Alpha 相连；`null` + `global` + `全局` 共用一个全局桶；`Beta` + `Beta,全局` 只按 Beta 归组；Alpha 与 Gamma 阴性对照）。修前 `.analysis/p330-cooc-red.log` 29 passed / 3 failed（P330a–c 红、P330d 绿）；修后 `.analysis/p330-cooc-green.log` 32 passed / 0 failed；相邻 `probe-fusion` ALL PASS、`probe-arg-shape` 350 passed、`probe-private` ALL PASS。
 - 读数：`node tools/check-all.mjs --only=probe-cooc --update-baselines` 收敛基线，总 **209 支 / 8,766 条断言**（0.69.0 基线 8,239，+527）；`node tools/make-vendor-manifest.mjs` 重记 vendor（meow-memory@0.33.0 47 文件 / 2604050 B / 739ac9034556931f）。备份、同步与提交在收尾时补记。
 
-
 ## P329 · 整理账项目走向没按逗号拆多项目（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `dreamStoreProjects` 用 `SELECT project AS name, COUNT(*) AS n ... GROUP BY project` 的结果直接写 `byProject[name]`。但 meow 的 `project` 字段支持英文逗号多项目，`projectList` / `projectCovers` 按逗号拆成员；于是一条 `project="Alpha,Gamma"` 在项目走向里会成为名为 `Alpha,Gamma` 的项目，`project="Beta,全局"` 会把全局标记一起写进项目名，整理账无法按真实项目汇总。
 - 改法（[local-patch 2026-12-16 P329]）：`dreamStoreProjects` 在原有空串 / 全局整串跳过之后，把 `name` 按英文逗号拆开、每段 trim，跳过空段与 `isGlobalProject` 标记，再分别累加到 `byProject[project]`；普通项目名与 `active` / `byLevel` 不变。
 - 判据：`tools/probe-ruler.mjs` 109→110（新增 P329：fact 的 `project="Alpha,Gamma"`、lesson 的 `project="Beta,全局"`，要求 byProject 恰为 `Alpha:1 / Gamma:1 / Beta:1`，不含 `Alpha,Gamma` 与 `Beta,全局`）。修前 `.analysis/p329-ruler-red.log` 1 FAILED（`byProject={"Alpha,Gamma":1,"Beta,全局":1}`）；修后 `.analysis/p329-ruler-green.log` ALL PASS；相邻 `probe-fusion` ALL PASS、`probe-cooc` 28 passed、`probe-arg-shape` 350 passed、`probe-core` 113 PASS 全过。
 - 读数：`node tools/check-all.mjs --only=probe-ruler --update-baselines` 收敛基线，总 **209 支 / 8,762 条断言**（0.69.0 基线 8,239，+523）；`node tools/make-vendor-manifest.mjs` 重记 vendor。备份、同步与提交在收尾时补记。
-
 
 ## P328 · 整理账的项目走向把全局标记算成了项目（2026-12-16）
 - 病：`vendor/meow-memory/lib/index.js` 的 `dreamStoreProjects(db)` 为整理账项目走向统计五层 active 条数时，`const name = String(row?.name ?? "").trim()` 之后只 `if (name === "" || n <= 0) continue`，没有排除 `isGlobalProject(name)`。因此 `project=全局`、`project=global`、`project=GLOBAL` 以及 promptLang 自定义 `project.global` 标记都会在 `dreamStoreScale().byProject` 里占一个键，整理账（`dreamledger.js` 的 `projectTrendLine`）会把「全局」当项目显示、甚至报成涨得最多的项目。注释自己也写着「NULL 与空串不是一个项目（全局条目不占名字）」。
@@ -1208,13 +1189,11 @@
 - 判据：`tools/probe-ruler.mjs` 104→109（新增 P328a–e：`project=全局` 的全全局库省略 `byProject`；`global`、`GLOBAL`、自定义 labels 的「全齐」都不进 `byProject`；普通项目 `Alpha` 仍保留且只有 `Alpha:1`）。修前 `.analysis/p328-ruler-red.log` 5 FAILED（P328a–e 全红）；修后 `.analysis/p328-ruler-green.log` ALL PASS；相邻 `probe-fusion` ALL PASS、`probe-cooc` 28 passed、`probe-arg-shape` 350 passed、`probe-core` 113 PASS 全过。
 - 读数：`node tools/check-all.mjs --only=probe-ruler --update-baselines` 收敛基线，总 **209 支 / 8,761 条断言**（0.69.0 基线 8,239，+522）；`node tools/make-vendor-manifest.mjs` 重记 vendor。备份、同步与提交在收尾时补记。
 
-
 ## P327 · 库概况统计把全局标记算成了项目（2026-12-16）
 - 病：`bin/macro-memory.mjs` 的 `cmdStats` 把 `libraryCounts` 的 `projects` 显示为「项目」、把 `projectAliases` 显示为项目名大小写合并账；但 `lib/macro/list.js` 的 `libraryCounts` 在 `for (const one of rawProject.split(','))` 里只跳过空串，没有排除全局标记。结果 `stats` 的项目分布会列出 `全局`、`global`、`GLOBAL` 与 promptLang 自定义 `project.global` 标记，`GLOBAL` 与 `global` 还会被报成一条大小写合并别名。引擎 `projectList` 对全局返回空数组，`lib/macro/project-registry.js` 也把全局标记排除在项目注册表与别名表之外（P324）。
 - 改法（[local-patch 2026-12-16 P327]）：`libraryCounts` 拆分 `rawProject` 后，循环内 `if (name === '' || Meow.isGlobalProject(name)) continue`，不再把全局标记塞进 `projects` / `projectAliases`；`total`、`levels`、`status` 仍对所有 active/stale/archived 条数照计。普通项目名与逗号多项目不变。
 - 判据：`tools/probe-stats-cli.mjs` 21→26（新增 P327a–e：CLI 项目分布只留 `p327-case`，不列 `全局` / `global`，合并账只报 `P327-CASE → p327-case`，总条数仍为 6；自定义 labels `project.global: 全齐` 下也不列「全齐」，总条数 2）。修前 `.analysis/p327-stats-red2.log` 22/26（P327a/b/d/e 红，P327c 绿）；修后 `.analysis/p327-stats-green.log` 26/26；相邻 `probe-list` 58 passed、`probe-ambient` 83/83、`probe-project` ALL PASS、`probe-core` 113 PASS 全过。
 - 读数：`node tools/check-all.mjs --only=probe-stats-cli --update-baselines` 收敛基线，总 **209 支 / 8,756 条断言**（0.69.0 基线 8,239，+517）。备份、同步与提交在收尾时补记。
-
 
 ## P326 · list 模式的项目过滤漏掉全局 / 无归属条目（2026-12-16）
 - 病：`lib/macro/list.js` 的 `projectMatches(row, wanted)` 把 `row.project` 按逗号拆词后只做精确比较；`project=alpha` 时 `project=全局` / `global` / 自定义全局标记以及 `NULL` 的条目全被排除。引擎 `filterSearchable` 走 `projectCovers(field, name)`，对 `field === null || isGlobalProject(field)` 返回 true；`lib/macro/graphfilter.js` 也把全局 / 空归属对任意项目放行。于是同一项目在普通检索里能看到的全局规则 / 事实，切到 `mode="list"` 按项目浏览时消失，文档与口径（`docs/INTERNAL.md` 0.51.4 段）也写明全局对所有项目可见。
@@ -1222,13 +1201,11 @@
 - 判据：`tools/probe-list.mjs` 51→58（新增 P326a–g：自定义 promptLang 标签「全齐」生效；`project=gamma` 保留 gamma 且不混入 beta；分别列出 `全局`、`global`、`全齐` 与 `NULL` 条目；`project="*"` 正对照仍列全六条）。修前 `.analysis/p326-list-red.log` 54 passed / 4 failed（P326c–f 红）；修后 `.analysis/p326-list-green.log` 58/58；相邻 `probe-arg-shape` 350 passed、`probe-fusion` ALL PASS、`probe-graphfilter` 10 PASS、`probe-stats-cli` 21/21、`probe-core` 113 PASS 全过。
 - 读数：`node tools/check-all.mjs --only=probe-list --update-baselines` 收敛基线，总 **209 支 / 8,751 条断言**（0.69.0 基线 8,239，+512）。备份、同步与提交在收尾时补记。
 
-
 ## P325 · 星图宿主只认字面「全局」，不认 global 与自定义全局标签（2026-12-15）
 - 病：`vendor/dsh-memory-nebula/lib/host/graph.js` 的 `projectRank`、`primaryByNode` 与跨工作区项目桥只判断 `name === '全局'`，`nebula.js` 的卡片项目列表与单一真源分组也写死 `!== '全局'`；`graph.js` 的默认口径不认 meow 的 `global` 别名，也没有入口接收 promptLang 自定义 `project.global` 标签。把标记设为「全齐」或直接用 `global` 时，全局项目会被当具体项目：压过复合项目里的真实项目、跨工作区生成项目桥，卡片与单一真源也按全局标签分组。
 - 改法（[local-patch 2026-12-15 P325]）：`graph.js` 新增 `defaultIsGlobalProject`（认「全局」/`global`）与可选判断器参数，`projectRank`、`splitProjects`、`clusterProjectLabel`、`buildGraphSteps` 全部透传；`buildGraphSteps` 顶部归一 `input.isGlobalProject` 并在项目桥、项目计数、主项目与簇标签使用。`nebula.js` 构造函数保存归一后的 `this.isGlobalProject`（异常回退默认），传给 `buildGraphAsync`，卡片项目过滤与 `truthSources` 分组同步改用。热载副本禁止跨包 import，所以由非热入口 `vendor/dsh-memory-nebula/lib/index.js` 从 `../../meow-memory/lib/index.js` 引入 `isGlobalProject`，注入 `LiveEngine`，`live.js` 再传给 `new mod.Nebula({ isGlobalProject })`。
 - 判据：`tools/probe-nebula.mjs` 128→133（新增 P325a–e：自定义标签不压具体项目且单项目全局保留；全局跨工作区不当项目桥而普通项目仍当桥；默认 `global` 同样生效；卡片与真源分组排除自定义标签；非热入口接线断言）。修前 `.analysis/p325-nebula-red.log` 128/133 PASS（P325a–e 全红）；修后 `.analysis/p325-nebula-green.log` 133/133 PASS；相邻 `probe-graph`、`probe-graphfilter`（10 PASS）、`probe-breadcrumb`（93/93）、`probe-core`（113 PASS / 0 FAIL）、`probe-inject`（17/17）全过。
 - 读数：`node tools/check-all.mjs --only=probe-nebula --update-baselines` 收敛基线，总 **209 支 / 8,744 条断言**（0.69.0 基线 8,239，+505）。备份、同步与提交在收尾时补记。
-
 
 ## P324 · 自定义全局项目标记在项目注册表 / 近名提示 / 词表里仍被当普通项目（2026-12-15）
 - 病：引擎 `isGlobalProject` 认 promptLang 自定义 labels 的 `project.global`，但 `lib/macro/project-registry.js` 的 `isGlobalProjectName`、`lib/macro/projects.js` 的 `projectAliasNote` / `projectSearchMissText`、`lib/macro/vocab.js` 的 `projectNamesOf` 都只写死「全局」/「global」。自定义语言包把标记设为「全齐」后：别名注册表接受「全齐」并让项目修复/写入归一改到普通项目；检索零命中时报「全齐」近名项目；`vocabIndex({project:"全齐"})` 只筛该标记行而不是等同不筛，且把标记本身收进词表。
@@ -1236,13 +1213,11 @@
 - 判据：`tools/probe-project.mjs` 245→248（新增 P324a–c：自定义标记识别、别名/修复不能改写全局、近名与检索候选不提示），`tools/probe-vocab.mjs` 27→29（新增 P324d/e：按自定义标记过滤等同不筛项目、标记本身不进词表）。修前 `.analysis/p324-project-red2.log` FAILURES:3、`.analysis/p324-vocab-red2.log` 27/29 FAILED（P324a–e 全红）；修后 `.analysis/p324-project-green.log` ALL PASS、`.analysis/p324-vocab-green.log` 29/29 ALL PASS；相邻 `probe-graphfilter`（10 PASS）、`probe-arg-shape`（350 passed）、`probe-fusion`（ALL PASS）、`probe-private`（ALL PASS）全过。
 - 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 与 `--only=probe-vocab --update-baselines` 收敛两支基线，总 **209 支 / 8,739 条断言**（0.69.0 基线 8,239，+500）。备份、同步与提交在收尾时补记。
 
-
 ## P323 · 自定义全局项目标记在星图过滤里被当成普通项目（2026-12-15）
 - 病：`lib/macro/graphfilter.js` 用 `GLOBAL_NAMES = new Set(['全局', 'global'])` 判断全局项目；vendor `isGlobalProject` 还接受 promptLang 自定义 labels 里 `project.global` 的标记（实例覆盖可放 homedir/.dsh-meow/prompts/<lang>/labels.md）。用户自定义全局标记后，引擎 `projectCovers` 认为它全局可见，星图过滤却把它当普通项目，带 project 过滤时节点被丢入「属别的项目」。
 - 改法（[local-patch 2026-12-15 P323]）：删掉静态 `GLOBAL_NAMES`，导入 vendor 导出的 `isGlobalProject`，`projectCoversAny` 改为 `raw === '' || isGlobalProject(raw)` 即视为全局可见；多项目与空归属口径不变。
 - 判据：`tools/probe-graphfilter.mjs` 9→10（新增 P323，临时语言包把 `project.global` 改成「全齐」，验证纯函数和带 project 的星图检索都保留自定义全局节点）。修前 `.analysis/p323-graphfilter-red.log` 9 PASS / 1 FAIL（P323 红：`covers=false`、保留 1/2），修后 `.analysis/p323-graphfilter-green.log` 10 PASS / 0 FAIL；相邻 `probe-arg-shape`（350 passed）、`probe-fusion`、`probe-private` 全过。
 - 读数：`node tools/check-all.mjs --only=probe-graphfilter --update-baselines` 收敛 `probe-graphfilter` 9→10，总 **209 支 / 8,734 条断言**（0.69.0 基线 8,239，+495）。备份、同步与提交在收尾时补记。
-
 
 ## P322 · 导入重复 id 明细超过 5 条静默截断（2026-12-15）
 - 病：`bin/macro-memory.mjs` 的 `importRewriteNote` 对 `r.duplicates` 只循环 `dup.slice(0, 5)` 打印 `第 N 行：id`，第 6 条起直接丢掉，没有「另有 N 条没逐条列出」；抬头只说总重复条数，用户照明细排查时会漏掉后面的行。
@@ -1250,13 +1225,11 @@
 - 判据：`tools/probe-import-coerce.mjs` 12→14，新增 P322a/b：8 条同 id 预览必须列出前 5 条并报「另有 2 条没逐条列出」；5 条同 id 正对照全部列出且不出现该提示。修前 `.analysis/p322-import-coerce-red.log` 13/14（P322a 红、P322b 绿），修后 `.analysis/p322-import-coerce-green.log` 14/14 ALL PASS；撤修复红证 `.analysis/p322-import-coerce-red2.log` 同红。
 - 读数：`node tools/check-all.mjs --only=probe-import-coerce --update-baselines` 收敛 `probe-import-coerce` 12→14，总 **209 支 / 8,733 条断言**（0.69.0 基线 8,239，+494）。备份、同步与提交在收尾时补记。
 
-
 ## P321 · 布尔开关的等号值被存成字符串而静默失效（2026-12-15）
 - 病：`parseArgv` 的 `--key=value` 分支对 `BOOLEAN` 里的键也把值原样存成字符串；消费端大量使用 `args['dry-run'] === true` / `args.agents === true` / `args.json === true`，字符串 `"true"` 被当成 false。实测 `import --apply=<印> --dry-run=true` 退出 0 并打印「导入完成：写进 1 条」（明确要求 dry-run 却写盘），`init --agents=true` 不写 AGENTS.md，`stats --json=true` 仍输出纯文本。`agents` / `dry-run` / `force` / `open` / `profile` / `install-agent` / `uninstall-agent` 也不在 `BOOLEAN` 里，放在命令或位置参数前还会把后一个 token 吃成值。
 - 改法（[local-patch 2026-12-15 P321]）：把这 7 个开关补进 `BOOLEAN`；`parseArgv` 的等号分支遇到 `BOOLEAN.has(key)` 时按 true/1/yes/on 与 false/0/no/off 归一成布尔，其它值输出 `--<key> 只认 true / false（或直接用 --no-<key>）` 并退 1；非布尔键行为不变。
 - 判据：`tools/probe-cli-flags.mjs` 新增第 14 块 P321a–f：夹具确认导出与预览给出 8 位印；`import --apply=<印> --dry-run=true` 必须只预览且库里没有多出 `P321EXTRA`；`init --agents=true` 必须写 `AGENTS.md` 围栏；`stats --json=true` 必须输出 JSON；正对照裸 `--json` 输出 JSON。修前 `.analysis/p321-cli-flags-red.log` 45/49（P321b/c/d/e 红，a/f 绿），修后 `.analysis/p321-cli-flags-green.log` 49/49；相邻 9 支 CLI/导出/快照/stats/serve 探针全绿。
 - 读数：`node tools/check-all.mjs --only=probe-cli-flags --update-baselines` 收敛 `probe-cli-flags` 43→49，总 **209 支 / 8,731 条断言**（0.69.0 基线 8,239，+492）。备份、同步与提交在收尾时补记。
-
 
 ## P320 · 空值路径参数静默退回默认（2026-12-15）
 - 病：P319 的 `checkValueFlags` 只拦截解析成 `true` 的缺值长参数；显式 `--cwd=` / `--project-dir=` / `--data-dir=` / `--home-dir=` / `--file=` 得到空串，`cwdOf` 会 `path.resolve('')` 退回 `process.cwd()`，`engineOptions` / `cmdStats` / `writeAgentsFiles` 等又用 `trim() !== ''` 或 `length > 0` 把空值当没给：`--project-dir=` 退回 `.dsh-meow`，`--data-dir=`/`--home-dir=` 退回配置或默认目录，`--file=` 退回默认 `AGENTS.md`——用户以为指了别处，实际读写的是默认位置。
@@ -1264,13 +1237,11 @@
 - 判据：`tools/probe-cli-flags.mjs` 在 P319 块后新增第 13 块 P320a–g：`stats --no-nebula --cwd=`、`--project-dir=`、`--data-dir=`、`--home-dir=` 与 `uninstall --no-nebula --file=` 都要求退 1 且输出含参数名与「缺值」；`stats --no-nebula --cwd=   ` 纯空白同样退 1；正对照 `stats --no-nebula --cwd=<真实工作区>` 退 0 且含「宏记忆 · 库概况」。修前 `.analysis/p320-cli-flags-red.log` 37/43（a–f 红为 code=0，g 绿）；修后 `.analysis/p320-cli-flags-green.log` 43/43；相邻 8 支 CLI/导出/快照探针全绿。
 - 读数：`node tools/check-all.mjs --only=probe-cli-flags --update-baselines` 收敛 `probe-cli-flags` 36→43，总 **209 支 / 8,725 条断言**（0.69.0 基线 8,239，+486）。备份、同步与提交在收尾时补记。
 
-
 ## P319 · 缺值参数静默退回默认（2026-12-15）
 - 病：`bin/macro-memory.mjs` 的 `parseArgv`（:336-396）把缺值长参数记成 `true`；`cwdOf`（:423-432）只在 `typeof args.cwd === "string"` 时采用它，否则退回 `MACRO_MEMORY_WORKSPACE`/`process.cwd()`；`engineOptions`（:398-421）对 `--data-dir`/`--project-dir`/`--home-dir`/`--agent` 同样只认字符串，缺值退回配置或默认值（agent 默认 `cli`）；`cmdRemember` 的 `--level` 缺值默认 `fact`；`cmdUpdate` 的 `--content`/`--append`/`--status`/`--goal`/`--keywords`/`--project`/`--expires` 缺值被忽略，配合其它合法字段时会静默漏改。
 - 改法（[local-patch 2026-12-15 P319]）：`KNOWN` 后新增 `BARE_OK`（布尔开关与本来就可裸写的命令位：`agents`/`profile`/`force`/`dry-run`/`apply`/`open`/`install-agent`/`uninstall-agent`）与 `NUMERIC_ARGS`（数字参数缺值留给 `cliNumber` 回「需要数字」；`to` 在 export 走 `textArg`、在 migrate 走 `cliNumber`）；`checkValueFlags(args)` 遇到任何值为 `true` 且不在两表里的参数，就输出 `--${key} 缺值：后面要跟一个值，这次什么都没做。` 并退 1；`main()` 在未知命令检查后、`switch (cmd)` 前调用它。
 - 判据：`tools/probe-cli-flags.mjs` 顶部新增 `runAt(ctx, argv)`（不注入 `--cwd`，在临时工作区里真跑，只带临时 `DSH_HOME`），P317 块后新增第 12 块 P319a–e：`stats --no-nebula --cwd`、`--project-dir`、`--agent`、`--level` 都要求退 1 且输出含参数名与「缺值」；正对照 `stats --no-nebula` 要求退 0 且含「宏记忆 · 库概况」。修前 `.analysis/p319-cli-flags-red.log` 32/36（a–d 红 code=0，e 绿），修后 `.analysis/p319-cli-flags-green.log` 36/36；相邻 8 支 CLI 探针（numbers/exit/help/surface/export/update-cli/snapshot-cli/stats-cli）全绿。
 - 读数：`node tools/check-all.mjs --only=probe-cli-flags --update-baselines` 收敛 `probe-cli-flags` 31→36，总 **209 支 / 8,718 条断言**（0.69.0 基线 8,239，+479）。备份、同步与提交在收尾时补记。
-
 
 ## P318 · export 的过滤/输出参数缺值时静默退回全部或屏幕（2026-12-15）
 - 病：`parseArgv`（`bin/macro-memory.mjs:367-380`）遇到缺值的长参数（后面没 token 或下一个是开关）会把值记成 `true`；`cmdExport` 却用 `typeof args.project === "string"`、`typeof args.level === "string"`、`typeof args.to === "string"` 判断是否出现。于是 `export --project`、`export --project --level fact`、`export --project=` 都把项目过滤静默丢掉，导出整个库；`export --level` 缺值丢层过滤导出全部，`export --level=` 导出 0 条却退 0；`export --to` 缺值保持默认把正文打到屏幕。
@@ -1278,13 +1249,11 @@
 - 判据：`tools/probe-export.mjs` 53→61（新增 E16/P318a–h）：a `--project` 结尾缺值、b `--project` 后跟 `--level fact`、c `--project=`、d `--level` 缺值、e `--level=`、h `--to` 缺值全部要求退 1、点名参数与缺点值、且不输出任何条目；f/g 为合法 `--project P318甲` 与 `--level fact` 正对照，确认只导对应条目。修前 `.analysis/p318-export-red.log` 6/60 不成立（a/b/c/d/e/h 红，f/g 绿），修后 `.analysis/p318-export-green.log` 全绿。
 - 读数：`node tools/check-all.mjs --only=probe-export --update-baselines` 收敛 `probe-export` 53→61，总 **209 支 / 8,713 条断言**（0.69.0 基线 8,239，+474）。备份、同步与提交在收尾时补记。
 
-
 ## P317 · 布尔开关的 --no-* 否定写法不在参数白名单（2026-12-15）
 - 病：`bin/macro-memory.mjs` 的 `cliBool`（:736-745）承诺 `--name / --name=false / --no-name` 三种写法，但 `BOOLEAN`（:305-310）与据此生成的 `KNOWN`（:314-324）只登记了 `no-expand`、`no-dedupe`、`no-rrf`、`no-band-keep`、`no-profile`，漏了 `no-pack`、`no-explain`、`no-rewrite`、`no-allow-shrink`、`no-stale`。`parseArgv` 对未登记的长参数直接退 2 报「不认识的参数」，而 `CHANGELOG.md:674` 明确宣传过 `--no-pack`，连报错提示都会反过来建议用没登记的 `--no-name`。
 - 改法（[local-patch 2026-12-15 P317]）：把五个否定名补进 `BOOLEAN`（`KNOWN` 自动包含），并在 HELP 的 `--pack`、`--explain`、`--stale`、`--allow-shrink`、`--rewrite` 行补「（`--no-*` 关）」文案，`probe-cli-surface` S4 要求 KNOWN 每键都在帮助里出现。
 - 判据：`tools/probe-cli-flags.mjs` 25→31（P317a–f）：a/b `search --no-pack/--no-explain` 必须退 0 且不报未知参数；c/d `update --no-rewrite/--no-allow-shrink` 与 e `forget --no-stale` 只要不被判未知即可；f 正对照 `--pack=false` 仍退 0。修前 `.analysis/p317-cli-flags-red.log` 26/31（P317a–e FAIL 全为 code=2、P317f PASS），修后 `.analysis/p317-cli-flags-green.log` 31/31，`probe-cli-surface` 5/5（73 个已知参数、72 个帮助宣传全部对齐）。
 - 读数：`node tools/check-all.mjs --only=probe-cli-flags --update-baselines` 收敛 `probe-cli-flags` 25→31，总 **209 支 / 8,705 条断言**（0.69.0 基线 8,239，+466）。备份、同步与提交在收尾时补记。
-
 
 ## P316 · memory_search 的 project 多项目数组被拒绝（2026-12-15）
 - 病：`lib/macro/defs/search.js` 的 `normalizeFilterArgs` 把 `project: ["圆","方"]` 当成错误直接抛「project 只认一个项目名……要跨项目看就分别查」，但同一段代码对单元素数组按字符串归一，工具 schema 写明「逗号多选」，vendor 的 `projectList`/`projectCovers` 也支持逗号串；调用方按 schema 用数组表达多选反而得到与能力相反的假提示。
@@ -1292,13 +1261,11 @@
 - 判据：`tools/probe-round-args.mjs` 13→15（R9b 改为断言项目并集与说明，新增 R9c 逗号串正对照与 P316a `mode:"list"` 多项目数组并集；并加第三项目阴性对照）。修前 `.analysis/p316-round-red.log` 2 FAILURES（R9b/P316a 红、R9c 绿），修后 `.analysis/p316-round-green.log` 15/15 ALL PASS。
 - 读数：`node tools/check-all.mjs --only=probe-round-args --update-baselines` 收敛 `probe-round-args` 13→15，总 **209 支 / 8,699 条断言**（0.69.0 基线 8,239，+460）。备份、同步与提交在收尾时补记。
 
-
 ## P315 · expires_hint 的非法日期时间被顺延（2026-12-15）
 - 病：`lib/macro/expiry.js` 的 `isoDateTime` 直接 `new Date(y, mo-1, d, h, mi, 0, 0)`，不校验分量；`parseExpiryHint('2026-02-30 10:00')` 落到 3 月 2 日，`'2026-12-05 25:00'` 落到次日 01:00，`'2026-12-05 10:60'` 落到 11:00，违反「认不出返回 null，不猜」。修分量校验后，返回 null 的非法时间又继续落到 `isoDate`，把 `2026-12-05 25:00` 退成 `2026-12-05` 当天结束。
 - 改法（[local-patch 2026-12-15 P315]）：`isoDateTime` 无匹配时返回 `undefined`、日期时间存在但分量越界/日期不存在返回 `null`、合法才返回毫秒；`parseExpiryHint` 改为 `if (exact !== undefined) return exact`，带日期时间形状的输入不再回退 `isoDate`。纯日期与其它相对日期解析不变。
 - 判据：`tools/probe-expiry.mjs` 在 A18 后新增 P315a–d（79→83）：`2026-02-30 10:00`、`2026-12-05 25:00`、`2026-12-05 10:60` 必须返回 null；合法 `2026-12-05 10:30` 须等于 `new Date(2026,11,5,10,30,0,0).getTime()`。修前 `.analysis/p315-expiry-red.log` 3 FAILURE(S)（a/b/c 红、d 绿），修后 `.analysis/p315-expiry-green.log` 83/83 ALL PASS。
 - 读数：`node tools/check-all.mjs --only=probe-expiry --update-baselines` 收敛 `probe-expiry` 79→83，总 **209 支 / 8,697 条断言**（0.69.0 基线 8,239，+458）。
-
 
 ## P314 · mute 批量失败清单里单跳原话被静默截断（2026-12-15）
 - 病：`lib/macro/defs/link.js` 的 `muteVerdict` 在识别星图失败后返回 `why: t.split('\n')[0].slice(0, 70)`，超长原话没有省略号与总长；批量 `runMuteBatch` 把该 why 直接列进失败清单。
@@ -1306,13 +1273,11 @@
 - 判据：`tools/probe-arg-shape.mjs` 新增 P314a/b（348→350）：用两对 pairs 触发批量，假星图返回超长 `nebula_link 没做成：…`，要求回执含前 70 字与 `…（共 N 字）`；短原话正对照原样引用且不加说明。修前 `.analysis/p314-argshape-red.log` FAILURES: 1（P314a 红、P314b 绿），修后 `.analysis/p314-argshape-green.log` 350 passed。
 - 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛 `probe-arg-shape` 348→350，总 **209 支 / 8,693 条断言**。
 
-
 ## P313 · 重排引擎报错放进降级说明时被静默截断（2026-12-15）
 - 病：`lib/macro/defs/search.js` 的 `rerankDegradeNote` 在 `engineError` 非空时用 `slice(0, 160)` 截断后直接拼进回执，没有省略号与总长，长报错被切成半截读者看不出来。
 - 改法（[local-patch 2026-12-15 P313]）：超长写成 `${err.slice(0, 160)}…（共 ${err.length} 字）`，未超长原样引用。
 - 判据：`tools/probe-rerank.mjs` 新增 P313a/b（66→68）：超长引擎报错须含前 160 字与 `…（共 N 字）`，短报错正对照原样引用不加省略；修前 `.analysis/p313-rerank-red.log` 67/68（P313a 红、P313b 绿），修后 `.analysis/p313-rerank-green.log` 68/68 ALL PASS。
 - 读数：`node tools/check-all.mjs --only=probe-rerank --update-baselines` 收敛 `probe-rerank` 66→68，总 **209 支 / 8,691 条断言**。
-
 
 ## P312 · 查读失败原因放进 note 时被静默截断（2026-12-15）
 - 病：`lib/macro/linkflow.js` 的 `resolveIdDetail` 在 `memory_read` 没给出对象回执时，把 `r.text` 去掉「未完成：」前缀后 `slice(0, 120)` 放进 `why`；这段 note 会进入 memory_link 的 unavailable / degraded 回执，超长时没有省略号与总长。
@@ -1320,13 +1285,11 @@
 - 判据：`tools/probe-arg-shape.mjs` 新增 P312a/b（346→348）：直调 `createLinkFlow` 的 `resolveIdDetail`，用超长 `memory_read` 失败文案分别覆盖短 id（`unavailable`）与完整 id 的 fresh 查询（`degraded`），要求 `note` 含 `…（共 N 字）`；修前 `.analysis/p312-argshape-red.log` FAILURES: 2，修后 `.analysis/p312-argshape-green.log` 348 passed。
 - 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛 `probe-arg-shape` 346→348，总 **209 支 / 8,689 条断言**。
 
-
 ## P311 · 连线失败转述星图原话被静默截断（2026-12-15）
 - 病：`lib/macro/defs/link.js` 自己连自己时 `why.slice(0, 200)`、其它失败时 `why.slice(0, 120)` 直接拼进回执，星图原话更长时没有省略号与总长。
 - 改法（[local-patch 2026-12-15 P311]）：新增 `clipWhy(raw, max)`，超长写 `${full.slice(0, max)}…（共 ${full.length} 字）`，两处改走它；未超长文案不变。
 - 判据：`tools/probe-arg-shape.mjs` 新增 P311a/b（344→346）：分别用超长自连文案与普通失败文案构造假星图，要求回执含 `…（共 N 字）` 且不再出现被截断的后续原文；修前 `.analysis/p311-argshape-red.log` FAILURES: 2，修后 `.analysis/p311-argshape-green.log` 346 passed。
 - 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛 `probe-arg-shape` 344→346，总 **209 支 / 8,687 条断言**。
-
 
 ## P310 · 留底/轮转失败警告截断底层错误原文却不说明（2026-12-15）
 - 病：`lib/macro/defs/update.js` 在 `saved.saved !== true` 时把 `saved.why` 截到 180 字、在 `rotateFailed` 时截到 160 字，直接拼进括号；原文更长时读者看到的是半截错误，没有省略号也没有总长。
@@ -1334,13 +1297,11 @@
 - 判据：`tools/probe-revision-rotate.mjs` 新增 P310a/b（10→12）：用超长 SQLite 触发器错误分别触发留底失败与轮转清理失败，要求回执含 `…（共 N 字）`；修前 `.analysis/p310-rotate-red.log` 10 passed / 2 failed，修后 `.analysis/p310-rotate-green.log` 12 passed。
 - 读数：`node tools/check-all.mjs --only=probe-revision-rotate --update-baselines` 收敛 `probe-revision-rotate` 10→12，总 **209 支 / 8,685 条断言**。
 
-
 ## P309 · patch 失败回执引用超长 find 被静默截到 40 字（2026-12-15）
 - 病：`lib/macro/revisions.js` 的 `applyPatches` 在「这一版正文里找不到」与「出现了 N 次」两条错误里都写 `「${find.slice(0, 40)}」`；超过 40 字的 find 被切掉却没有省略号/总长，用户看到的引文像完整 find。
 - 改法（[local-patch 2026-12-15 P309]）：新增 `findLabel(find)`，超过 40 字写成 `${full.slice(0, 40)}…（共 ${full.length} 字）`，否则原样；两条错误引用都改走它。
 - 判据：`tools/probe-revision-warn.mjs` 新增 P309a–c（6→9）：a 找不到时 60 字 find 要含 `…（共 60 字）`；b 出现多次时 50 字 find 要含 `…（共 50 字）` 与 `出现了 2 次`；c 正对照恰好 40 字不截断不加说明。修前 `.analysis/p309-revision-red.log` 2 failed / 7 passed（a/b 红、c 绿），修后 `.analysis/p309-revision-green.log` 9 passed。
 - 读数：`node tools/check-all.mjs --only=probe-revision-warn --update-baselines` 收敛 `probe-revision-warn` 6→9，总 **209 支 / 8,683 条断言**。
-
 
 ## P308 · memory_project 名字写错时的近似候选截到 5 个却不报余量（2026-12-15）
 - 病：`lib/macro/projects.js` 的 `suggestProjects` 只返回前 limit 个（默认 5）候选，`projectSuggestionText` 只拿到截短的数组，7 个近似名时后 2 个被静默丢掉。
@@ -1348,13 +1309,11 @@
 - 判据：`tools/probe-project.mjs` 新增 P308a–c（242→245）：a 7 个近似项目名 limit=5 要报还有 2 个没列且不列 `projTest6`；b 正对照 limit=7 列全 7 个且不报余量；c limit=2 要报还有 5 个没列、只列前 2 个。修前 `.analysis/p308-project-red.log` 2 FAILED（a/c 红、b 绿），修后 `.analysis/p308-project-green.log` ALL PASS。
 - 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛 `probe-project` 242→245，总 **209 支 / 8,680 条断言**。
 
-
 ## P307 · 多个写错项目名的近似候选被截断且不报余量（2026-12-15）
 - 病：`lib/macro/projects.js` 的 `projectSearchMissText` 对每个缺失项目名调用 `suggestProjects(name, index, limit)` 先各自截候选，再合并排序后 `slice(0, cap)`；超过上限没余量说明，前一个名字的高分候选还能把后一个名字的候选全挤掉。
 - 改法（[local-patch 2026-12-15 P307]）：每个 miss 名按 `Math.max(index.length, 1)` 取全量候选，合并去重排序后统一截到 `cap`；有隐藏候选时在列表尾部补 `；还有 N 个近似项目名没列；limit=${cap}`，未截断时输出不变。
 - 判据：`tools/probe-project.mjs` 新增 P307a–c（239→242）：a 8 个近似名 limit=5 要报还有 3 个没列且不列 `projBeta1`；b 正对照 limit=8 列全 8 个且不报余量；c limit=3 要报还有 5 个没列（按全量 8 个而非每名预截后的 6 个），前 3 条只列 `projAlpha1..3`。修前 `.analysis/p307-project-red.log` 2 FAILED（a/c 红、b 绿），修后 `.analysis/p307-project-green.log` ALL PASS。
 - 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛 `probe-project` 239→242，总 **209 支 / 8,677 条断言**。
-
 
 ## P306 · 项目名提示最多列 2 个，其余近名被静默吞掉（2026-12-15）
 - 病：`lib/macro/projects.js` 的 `projectAliasNote` 在 `lines.length >= cap` 时直接 `break`；写入 `project` 用英文逗号挂了 3 个以上近名时，默认 `limit=2` 只提示前 2 个，第 3 个起既不列也不说明，用户会以为其余名称没有近名可归并。
@@ -1362,13 +1321,11 @@
 - 判据：`tools/probe-project.mjs` 新增 P306a–c（236→239）：a 3 个近名默认只出前 2 条并报还有 1 个没提示、点名第 3 个且不出现它的正式提示行；b 2 个近名正对照不出现「没提示」；c limit=1 时余下 2 个名称都点名，并注明上限 1。修前 `.analysis/p306-project-red.log` 2 FAILED（a/c 红、b 绿）；修后 `.analysis/p306-project-green.log` ALL PASS。
 - 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛 `probe-project` 236→239，总 **209 支 / 8,674 条断言**。
 
-
 ## P305 · 自动取代只列/只处理前 3 条候选却不说明还有多少（2026-12-15）
 - 病：`lib/macro/supersede.js` 的 `conflictCandidatesOf` 与 `duplicateCandidatesOf` 默认 `max = SUPERSEDE_MAX`（3），`supersedeAdvice` 只拿到截断后的列表，不回传候选总数；`supersedeSuggestNote`/`supersedeApplyLead` 于是让「5 条冲突只列 3 条」「apply 只自动取代 3 条」看起来像全部，剩余候选没被列也没被提示。
 - 改法（[local-patch 2026-12-15 P305]）：`supersedeAdvice` 先用 `max: Math.max(hits.length, 1)` 取全量 `allConflicts`/`allDups`，展示与自动处理仍各取前 `SUPERSEDE_MAX` 条；用 `new Set([...allConflicts ids, ...allDups ids]).size - shown.length` 算出去重余量，并在返回数组上挂不可枚举 `candMeta = { hidden, conflictTotal, duplicateTotal }`。`supersedeSuggestNote` 与 `supersedeApplyLead` 在 `hidden > 0` 时补「- …还有 N 条同类候选没列（冲突候选共 C 条、重复候选共 D 条，这次只列了前 K 条）。」；suggest 另说其余没列条目这次没动，apply 另说它们没被自动取代。未截断时文案保持原样。
 - 判据：`tools/probe-supersede.mjs` 新增 P305a–d（33→37）：a 5 条冲突 suggest 须报还有 2 条没列且冲突总数 5；b 5 条冲突 apply 只更新 3 条且须说明还有 2 条未列、没被自动取代；c 2 条正对照全部列出且不出现「没列」；d 4 条冲突 + 4 条重复混合时去重后共 8 条、只列 6 条并报余量 2。修前 `.analysis/p305-supersede-red.log` 3 FAILED / 34 passed（a/b/d 红、c 绿）；修后 `.analysis/p305-supersede-green.log` 37 passed。
 - 读数：`node tools/check-all.mjs --only=probe-supersede --update-baselines` 收敛 `probe-supersede` 33→37，总 **209 支 / 8,671 条断言**。
-
 
 ## P304 · 现状串截断规矩/项目/待办后不说明还有多少没列（2026-12-15）
 - 病：`lib/macro/ambient.js` 的 `buildAmbient` 把规矩（默认 3 条、宽预算 6 条）、项目（默认 3 个、宽预算 5 个）和待办（默认 2 条、宽预算 4 条）按 caps 截断后，头部只报各层总数，不说明展示行省了多少条/个项目；注入的现状串会被误当成全部。
@@ -1376,13 +1333,11 @@
 - 判据：`tools/probe-ambient.mjs` 新增 P304a–e（78→83）：a 4 条规矩截 3 条说明总数与余量，b 5 个项目截 3 个说明总项目数与余量，c 4 条待办截 2 条说明未列条数，d 小库正对照不出现未列提示，e 宽预算档同样报余量。修前 `.analysis/p304-ambient-red.log` 79/83 PASS（P304a/b/c/e 红，d 绿），修后 `.analysis/p304-ambient-green.log` 83/83 PASS。
 - 读数：`node tools/check-all.mjs --only=probe-ambient --update-baselines` 收敛 `probe-ambient` 78→83，总 **209 支 / 8,667 条断言**。
 
-
 ## P303 · 多项目条目在冲突提醒与版本沿革里被当成不同项目（2026-12-15）
 - 病：`vendor/meow-memory/lib/index.js` 的 `conflictCandidates` 第 11174 行原为 `rowProj !== proj`，`versionSiblings` 第 11154 行原为 `String(r.project ?? "").trim() !== project`，都拿项目归属整串做等值比较；`project="多项目甲,多项目乙"` 与 `project="多项目甲"` / `"多项目乙"` 实际共享项目，却被跳过：写入新版本时看不到「另一种说法」冲突提醒，读一条多项目版本时版本沿革断链。此前 P300/P301 修过导出与 why 的同类整串比较，本次补 vendor 记忆库内的两处。
 - 改法（[local-patch 2026-12-15 P303]）：新增 `projectScopesMeet(a, b)`：空串/非字符串仍按通配，原样相等直接命中，`isGlobalProject` 命中的全局标记只与同一全局标记相等，其余用 `projectList` 按英文逗号拆开求项目名交集；`versionSiblings` 与 `conflictCandidates` 两处都改用该函数。
 - 判据：`tools/probe-fusion.mjs` 新增 P303a–d（840→844）：单项目读多项目、多项目读多项目、无交集阴性对照，以及真 `memory_remember` 写入多项目新版本时回执出现「另一种说法」并带旧版本号；`tools/probe-merge.mjs` 新增 M19/M19b/M19c（62→65）：多项目版本链串起共享任一项目的 9.1.0→9.2.0→9.3.0、单项目读多项目成员只串相邻共享链、另一单项目不拉入无交集项目。修前 `.analysis/p303-fusion-red.log` 3 FAILURE(S)（P303a/b/d 红、c 绿）、`.analysis/p303-merge-red.log` 3 FAILURE(S)（M19/M19b/M19c 红）；修后 `.analysis/p303-fusion-green.log` 与 `.analysis/p303-merge-green.log` 均 ALL PASS。
 - 读数：`node tools/check-all.mjs --only=probe-fusion --update-baselines` 收敛 `probe-fusion` 840→844，`--only=probe-merge --update-baselines` 收敛 `probe-merge` 62→65，总 **209 支 / 8,662 条断言**。
-
 
 ## P302 · 骨架生成依赖目录顺序，CI 三平台 skeleton --check 失败（2026-12-15）
 - 病：`tools/skeleton.mjs` 的 `walk` 与文件清单直接使用 `readdirSync` 返回顺序；Windows 恰好排好，Linux/macOS 上顺序不同，导致 `docs/SKELETON.md` 生成结果不一致。GitHub Actions #446 三平台在 `node tools/skeleton.mjs --check` 同时红。
@@ -1390,13 +1345,11 @@
 - 判据：`tools/probe-ci.mjs` 新增 C29：临时树里用反向 `readdirSync` 包装跑 `skeleton --stdout`，要求与正常输出逐字相同。修前 `.analysis/p302-ci-red.log` 38 PASS / 1 FAIL（C29 红），修后 `.analysis/p302-ci-green.log` 39 PASS；撤 `skeleton.mjs` 修复红证同样 1 FAIL；C19 的源码 import 扫描一度把测试里的 `from './fs-wrap.mjs'` 字面量当真实 import，已改为拼接字符串。
 - 读数：`node tools/check-all.mjs --only=probe-ci --update-baselines` 收敛 `probe-ci` 38→39，总 **209 支 / 8,655 条断言**。
 
-
 ## P301 · why 同题冲突漏掉多项目条目（2026-12-15）
 - 病：`lib/macro/why.js` 的 `conflictRows` 用 `projectKey(other.project) !== mineProject` 做整串等值比较；`project="a,b"` 与 `project="a"`、`" b , c "` 这类多项目写法共享项目却不算同项目，同题冲突提醒会漏掉。
 - 改法（[local-patch 2026-12-15 P301]）：引入 `splitProjectNames`，新增 `sameProject(a,b)`：两边拆成项目名数组，任意一边为空时只在两边都为空才算同项目；否则要求存在同名项目。`conflictRows` 过滤改用 `sameProject(other.project, row.project)`。
 - 判据：`tools/probe-arg-shape.mjs` 在 P284 后新增 P301a–d（`p301a001`–`p301a008`）：a 多项目目标应列共享 A/B 的 002/003/008，不含 004/006/007 且不说「没有发现同题冲突」；b 单项目 D 应列 `E, D` 的 006；c 全局空项目仍匹配空白项目 007；d 字面相同项目 008 仍命中 002。修前 a/b 红、c/d 绿（`.analysis/p301-arg-shape-before.log`），修后 ALL PASS 344；撤 `why.js` 修复红证 `.analysis/p301-arg-shape-red.log` 仍 2 红。
 - 读数：`node tools/check-all.mjs --only=probe-arg-shape --update-baselines` 收敛 `probe-arg-shape` 340→344，总 **209 支 / 8,654 条断言**。
-
 
 ## P300 · 导出按项目过滤漏掉多项目条目（2026-12-15）
 - 病：`lib/macro/portability.js` 的 `collectEntries` 拿整串 `String(row.project ?? "") !== proj` 做等值比较；记忆的 `project` 支持「甲,乙」多项目写法，`bin/macro-memory.mjs export --project 甲` 会把 `project="甲,乙"` 与 `" 甲 , 乙 "` 的条目漏掉，导出的备份悄悄少一半。`exportMemories` 与 CLI 走同一过滤。
@@ -1404,90 +1357,75 @@
 - 判据：`tools/probe-export.mjs` 的 E15 新增 P300a–d（造 `P300-MULTI`/`SINGLE-A`/`SINGLE-B`/`SPACE` 四条）：a `project:"甲"` 3 条含 MULTI 与 SPACE；b `project:"乙"` 3 条含 SINGLE-B/MULTI 不含 SINGLE-A；c `"甲, 乙"` 4 条并集；d `"丙"` 0 条。修前 `FAIL 3/52`（a/b/c 红、d 绿），修后 ALL PASS；撤 `portability.js` 修复红证 `.analysis/p300-export-red.log` 仍 3 红。
 - 读数：`node tools/check-all.mjs --only=probe-export --update-baselines` 收敛 `probe-export` 49→53，总 **209 支 / 8,650 条断言**。
 
-
 ## P299 · hygiene 的空白 kind 被当成假类别（2026-12-15）
 - 病：`lib/macro/defs/admin.js` 的 `guardHygiene` 对 `kind` 做 `raw.trim().toLowerCase()` 后，`name === ''` 直接 return，原样的 `args.kind`（如 `"   "`、`"\t\n "`）仍是真值；`lib/macro/defs/admin.js` 用 `pick(args, spec.params)` 原样递下去，`vendor/dsh-memory-nebula/lib/index.js` 的 `const kinds = args.kind ? [args.kind] : Object.keys(NAME)` 便只查一个不存在的类别，只印一行「   （0）」而抬头仍报全量总数。空串 `""` 正好是假值所以没暴露。
 - 改法（[local-patch 2026-12-15 P299]）：`guardHygiene` 在 `name === ''` 时先 `args.kind = ''` 再 return，让下游只判真假的分支走全部概览；合法类别与报错口径不变。
 - 判据：`tools/probe-fusion.mjs` 的 AU5 后新增 P299a/b（838→840）：a `kind:"   "` 转发给星图的 `args.kind` 必须为假值；b `kind:"\t\n "` 同样。修前 2 FAILURE（分别是 `"   "` 与 `"\t\n "`），修后 840 PASS；撤 `admin.js` 修复红证 `.analysis/p299-fusion-red.log` 2 红。`verify.mjs` 的旧静态判据要求字面 `if (name === '') return`，现改为匹配「先 `args.kind = ''` 再 return」的写法，标签同步改成「空串和纯空白＝没给」。总 **209 支 / 8,646 条断言**。
-
 
 ## P297 · 布尔参数回执把超长坏值静默截到 24 字（2026-12-15）
 - 病：`lib/macro/defs/search.js` 的 `normalizeBoolArgs` 用 `const raw = next[key].trim().slice(0, 24)` 同时做匹配与回执引用；超过 24 字的无效字符串在尾注里被截断且没有省略号与总字数，读起来像调用方只给了前 24 字。
 - 改法（[local-patch 2026-12-15 P297]）：改用 `full = next[key].trim()` 做 `words.get(full.toLowerCase())`；回执值 `raw = full.length > 24 ? `${full.slice(0, 24)}…（共 ${full.length} 字）` : full`，24 字及以内保持原样。
 - 判据：`tools/probe-arg-shape.mjs` 在 P279e 后新增 P297a–c（337→340）：a 60 个 x 的 `expand` 尾注含前 24 字、`…（共 60 字）` 与默认处理说明；b `rrf:"false"+40 空格` trim 后仍按 false；c 恰好 24 字坏值不加余量说明。修前 1 FAILURE（a 红、b/c 绿），修后 ALL PASS 340；撤 `search.js` 修复红证 `.analysis/p297-argshape-red.log` 1 红。总 **209 支 / 8,644 条断言**。
 
-
 ## P298 · 坏 expires_hint 保留旧到期行却不说（2026-12-15）
 - 病：`lib/macro/expiry.js` 的 `expiryAfterWrite` 在显式 `expires_hint` 认不出日期时直接返回「这条照常写入了，但没有记到期时间」，没有读取旁表里可能已有的旧到期行；旧行原样保留，读侧继续按旧日期提醒，回执却让人以为没有到期时间。
 - 改法（[local-patch 2026-12-15 P298]）：`got === null` 分支先 `readExpiry`；`hint !== ''` 且旧行存在时追加「旧到期提醒（YYYY-MM-DD）仍在、仍会生效；要清掉就传 expires_hint:"none"」；无旧行与非显式清旧行路径保持原文。
 - 判据：`tools/probe-expiry.mjs` 在 D7c 后新增 P298a–d（75→79）：a 坏 hint + 旧行回执含「旧到期提醒（2026-12-31）」「仍会生效」「expires_hint:"none"」；b 旧行 at 不被篡改；c 无旧行时不多嘴；d `expires_hint:"none"` 正对照仍能清除。修前 1 FAILURE（a 红、b–d 绿），修后 79/79；撤 `expiry.js` 修复红证 `.analysis/p298-expiry-red.log` 1 红。总 **209 支 / 8,641 条断言**。
-
 
 ## P296 · 巩固功能的关键词被静默截短或拼成一个词（2026-12-15）
 - 病：`lib/macro/defs/remember.js` 的 `consolidateNote` 用 `[...kwOf(keywords)].slice(0, 6).join('、')` 生成建议调用的 `keywords: ['a、b、c']`，把多个关键词拼成一个字符串且从第 7 个起直接消失；`consolidateSummary` 首行也只取前 6 个 join、不说还有多少；`consolidateAfterWrite` 自动落摘要时传 `[...kwOf(keywords)].slice(0, 8)`，vendor 明明允许 24 个且会在 `value.dropped` 报告丢参，融合层却把 >8 个的关键词和 dropped 都静默吞掉。
 - 改法（[local-patch 2026-12-15 P296]）：新增 `keywordPreviewOf(words, limit = 6)`（超过时拼 `前 6 个 等 N 个`）与 `keywordCallList(words)`（逐词转义并加单引号，`,` 连接）；`consolidateSummary` 首行用预览助手；`consolidateNote` 的建议调用改为 `keywords: ['kw1', 'kw2', ...]` 全部列出；`consolidateAfterWrite` 传全部 `[...kwOf(keywords)]`，读取 `wrote.value.dropped` 并在回执末尾加「摘要落库时这些参数没完全生效：…」。
 - 判据：`tools/probe-consolidate.mjs` 的 `run` 增加 `argsPatch`，`makeFlow` 增加 `rememberDropped`，P288d 后新增 P296a–e（22→27）：a suggest 的 10 个关键词是 10 个独立引号字符串且不含 `'kw1、kw2、kw3`；b write 落摘要 payload 恰好 10 个 kw；c 摘要首行含 `：kw1、kw2、kw3、kw4、kw5、kw6 等 10 个`；d 正对照 3 个关键词不含 `等 3 个`；e 模拟上游 dropped 时回执含「摘要落库时这些参数没完全生效：keywords（给了 30 个，只留前 24 个）」。修前 4 FAILED / 23 passed（d 绿），修后 27/27；撤 `remember.js` 修复的红证日志 `.analysis/p296-consolidate-red.log` 仍 4 红。总 **209 支 / 8,637 条断言**。
 
-
 ## P295 · 现状快照的项目计数把多项目条目当单个项目名（2026-12-15）
 - 病：`lib/macro/ambient.js:214-225` 的项目计数直接用 `const name = String(row?.project ?? '').trim()` 当 Map 键，注释却写「同名（多项目条目）算各自一次」；`project="甲,乙"` 会显示成项目名「甲,乙」，带空格的 `" 甲 , 乙 "` 更进一步变成原样带空格的键，同一行 `"甲,甲"` 则会把同一个项目重复计两次。
 - 改法（[local-patch 2026-12-15 P295]）：`ambient.js` 从 `projects.js` 引入 `splitProjectNames`（与引擎 `projectList` / 项目索引同一口径），项目计数改为 `for (const name of new Set(splitProjectNames(row?.project))) counts.set(name, ...)`；排序、上限、待办等逻辑不变。
 - 判据：`tools/probe-ambient.mjs` 在 P81c 后新增 P295a–d（74→78）：a `"甲,乙"` + `"甲"` + `"乙"`×2 + `" 甲 , 乙 "` 得 `乙 4 / 甲 3`；b 现状串写 `项目：乙 4 · 甲 3` 且不含 `甲,乙`；c `"甲,甲"` 与 `"甲"` 只计 `甲 2`；d 单项目 `"全局"` 正对照照旧计 1。修前 75/78（a/b/c 红，d 绿），修后 78/78；撤掉 ambient 修复的红证日志 `.analysis/p295-ambient-red.log` 仍 3 红。总 **209 支 / 8,632 条断言**。
-
 
 ## P294 · 写预算的回执少了 present，刚写的覆盖段被标成「继承」（2026-12-15）
 - 病：`vendor/meow-memory/lib/index.js` 的 `writeRuntimeInjectBudget` 返回 `{ ...record, path, adjustments: norm.adjustments }`，没带 `present`；`lib/macro/injectbudget.js` 的 `budgetTable` 用 `Array.isArray(current?.present) ? current.present : []`，于是 `setInjectionBudget` 写完后紧接的面板把所有段都当未覆盖，刚写的 replay 2300 显示成「2300 字（继承）」。多次写入时旧覆盖段虽在 record 里，回执同样没有合并后的 present 清单。
 - 改法（[local-patch 2026-12-15 P294]）：`writeRuntimeInjectBudget` 合并旧文件 `current.present` 与本次 `norm.present` 为 `mergedPresent`，在回执里返回 `present: mergedPresent`；写盘内容、夹值与调整说明（含 P293 小数说明）都不变。
 - 判据：`tools/probe-inject-budget.mjs` 在 P293f 后新增 P294a–d（47→51）：a 原生回执的 present 含 replay；b 工具口写 replay 2300 后回执标「覆盖」且不标「继承」；c 先写 initial 3000 再写 replay 2400，present 保留两者且两行都标「覆盖」；d 无覆盖文件正对照 initial 4800「生效」且不冒出「覆盖」。修前 48 pass / 3 fail（a/b/c 红、d 绿），修后 51/0；撤掉 vendor 修复的红证日志 `.analysis/p294-injectbudget-red.log` 仍 3 红。总 **209 支 / 8,628 条断言**。
 
-
 ## P293 · 注入预算小数被静默取整，越界只报取整后的数（2026-12-15）
 - 病：`vendor/meow-memory/lib/index.js` 的 `normalizeInjectBudget` 对每个段用 `const whole = Math.round(n)`、`const clamped = Math.min(max, Math.max(min, whole))`：范围内小数（replay 2500.5）静默变成 2501 且 `adjustments` 为空；越界小数（written 50.5）先取整成 51，调整说明写成「written 从 51 夹到 300（允许 300–3000）」，看不到原值 50.5 和小数这回事。手改预算文件与工具写回执都走同一函数，只读面板也没提示「读入时夹过」。
 - 改法（[local-patch 2026-12-15 P293]）：在 `normalizeInjectBudget` 保留 `rawText`（字符串带「」、数字带前导空格）与 `fractional = !Number.isInteger(n)`；范围内小数说明「给的是 X，注入预算只认整数——四舍五入后按 N 算，不是你原样给的那个」；取整后仍越界时说明「四舍五入后是 N，又超出 min–max，这次按 clamped 算」；整数越界沿用原句。`INJECT_BUDGET_LIMITS`、夹值结果与写入文件格式不变。
 - 判据：`tools/probe-inject-budget.mjs` 在 B37 后新增 P293a–f（41→47）：a 范围内 replay=2500.5 到 2501 且保留原值；b written=50.5 到 300 且同时说明四舍五入到 51 与封顶；c 手改文件 2500.5 的只读面板带「读入时夹过」；d 工具口 replay=2400.4 回执带小数说明并落 2400；e 整数 2400 正对照无调整；f 字符串 `"2500.5"` 保留原样说明。修前 42 pass / 5 fail（a/b/c/d/f 红，e 绿），修后 47/0；撤掉 vendor 修复的红证日志 `.analysis/p293-injectbudget-red.log` 仍 5 红。总 **209 支 / 8,624 条断言**。
-
 
 ## P292 · 主题页把没印出来的页内成员误算成孤儿（2026-12-15）
 - 病：`lib/macro/topicpages.js` 的 `buildTopicPages`（:206-208）用 `for (const p of pages) for (const m of p.members) used.add(m.id)` 标记已入页条目，但 `pageOf` 只把前 `TOPIC_PAGE_MEMBER_MAX`（12）条放进 `page.members`，全量成员在 `page.all`。30 条一页时 `used` 只收前 12 条，后 18 条被 `list.filter((r) => !used.has(r.row.id)).length` 计成 orphans；`probe-topic-pages` 的 30+5 夹具返回 23，真实页外只有 5 条。
 - 改法（[local-patch 2026-12-15 P292]）：标记 used 时优先取全量 `p.all`（非空），否则回退 `p.members`。`topicNavOf` 的 P290 全量命中/总数逻辑、打印上限与膨胀比口径都不动。
 - 判据：`tools/probe-topic-pages.mjs` 在 P290d 后新增 P292a–b（44→46）：a 30 条成页 + 5 条页外时 `orphans===5`（修前 23）；b 30 条全在一页时 `orphans===0`（修前 18）。修前 44/46，修后 46/46；撤掉修复红证仍为 P292a/b 两红。总 **209 支 / 8,618 条断言**。
 
-
 ## P291 · 项目画像把截断的已实现/版本线/待办列表当全量（2026-12-15）
 - 病：`lib/macro/projectprofile.js` 的 `buildProjectProfile` 用 `shippedLimit`（默认 3 / 紧凑 2）、`versionLimit`（4 / 2）、`todoLimit`（3 / 2）对已实现、版本线、待办直接 `slice`，列表后面没有任何余量说明；`体检` 的 active 总数和各组计数却按完整 groups 统计，读者会把「已实现 3 条 / 版本线 4 个 / 待办 3 条」误当全部。
 - 改法（[local-patch 2026-12-15 P291]）：`buildProjectProfile` 先保存完整 `shippedAll`、`versionAll`；截断时在已实现列表尾追加 `- …还有 ${shippedAll.length - shipped.length} 条没列（共 ${shippedAll.length} 条）`，在版本线尾追加 `- …还有 ${versionAll.length - versionLine.length} 个版本没列（共 ${versionAll.length} 个）`，待办行在 picks 后追加 `；另有 ${todos.length - picks.length} 条 active 待办没列（共 ${todos.length} 条）`；未截断时不加说明。
 - 判据：`tools/probe-project.mjs` 新增 P291a–e（231→236）：a 已实现只列 3 条时余量 15 / 共 18 条；b 版本线只列 4 个时余量 3 / 共 7 个；c 待办只列 3 条时余量 2 / 共 5 条；d 紧凑档（maxChars 800）待办余量 3、版本余量 5；e 正对照无截断时不出现「没列」。修前 231 PASS / 4 FAIL，修后 236 PASS / 0 FAIL；撤掉修复 4 FAIL。总 **209 支 / 8,616 条断言**。
-
 
 ## P290 · 主题页导航拿印出来的 12 条冒充全量成员（2026-12-15）
 - 病：`lib/macro/topicpages.js` 的 `pageOf` 把全部成员存进 `page.all`，只把前 12 条放进 `page.members`（注释写明「全量成员留着（导航命中统计要用完整的）」）；但 `topicNavOf` 过滤 `p.members`，标题还用 `p.members.length`。命中只落在后 18 条时直接返回空串，命中前 12 条时把 30 条页面写成「12 条」。
 - 改法（[local-patch 2026-12-15 P290]）：`topicNavOf` 新增 `allMembersOf(p)`（优先 `p.all`，否则回退 `p.members`），命中数按全量成员统计，标题总数用 `page.total`（无 finite total 才回退成员数）。膨胀比、打印条数与其它导航行为不变。
 - 判据：`tools/probe-topic-pages.mjs` 在 P6f 后新增 P290a–d（40→44）：a 命中第 30 条（未印出来）导航仍有该页；b 标题报「（30 条，本次命中 1 条）」且不报 12 条；c 用唯一 9 位短前缀同样识别；d 同时命中第 1 与第 30 条计数为 2。修后 44/44；撤掉修复 40/44（P290a–d 全红）。总 **209 支 / 8,611 条断言**。
 
-
 ## P289 · 会话账面板把前 5 组/前 3 条失败明细冒充全部（2026-12-15）
 - 病：`lib/macro/reclaim.js` 的 `reclaimText(plan,{applied})` 将 `plan.groups` 排序后只列前 5 组，不报总组数；`applied.errors` 只列前 3 条，不说明还有几条。`memory_admin({action:"snapshot"})` 会走到这段文本，7 个前缀分组或 5 条失败时就少看了。
 - 改法（[local-patch 2026-12-15 P289]）：`reclaimText` 先算 `groupEntries`，超过 5 组追加「…还有 N 组没列（共 M 组）」；`applied.errors` 超过 3 条追加「…还有 N 个没列（共 M 个）」。不超过 5 组 / 3 条时正文逐字不变。
 - 判据：`tools/probe-sessions.mjs` 在 S16 前新增 P289a–d（18→22）：a 7 个前缀组 aa..gg 报余量且不列第 6、7 组；b ≤5 组正对照；c 5 条失败报余量且不列第 4、5 条；d ≤3 条正对照。撤修复后 20 pass / 2 fail（a/c 红，b/d 绿），修后 22 pass / 0 fail。总 **209 支 / 8,607 条断言**。
-
 
 ## P288 · 自动巩固摘要把前 3 条冒充成全部（2026-12-15）
 - 病：`lib/macro/defs/remember.js` 的 `consolidateSummary` 取 `rows.slice(0, CONSOLIDATE_MAX)`（3 条）却不说还有几条；整串再 `.slice(0, CONSOLIDATE_CHARS)`（300 字）静默截断，首行超长时连 3 条明细和余量说明都被切掉。
 - 改法（[local-patch 2026-12-15 P288]）：摘要超过 3 条时追加「- …还有 N 条没列（共 M 条）」；新增 `fitSummaryHead`，首行超长时先保留明细与余量行，只截首行并注明「…（首行太长，截掉 N 字没写）」；极端兜底用 `clipSummaryText` 注明「摘要上限 300 字，后面 N 字没写」。正常 3 条摘要逐字不变。
 - 判据：`tools/probe-consolidate.mjs` 在 P285c 后新增 P288a–d（18→22）：a 5 条摘要保留前 3 条并带「…还有 2 条没列（共 5 条）」；b 3 条正对照；c 首行超长时 300 字内保留 3 条明细、余量行并出现「首行太长，截掉 N 字没写」；d write 态实际落库摘要同样带余量行。修前 19 pass / 3 fail（P288a/c/d 红，b 绿），修后 22 pass / 0 fail。总 **209 支 / 8,603 条断言**。
 
-
 ## P287 · 密钥扫描截断的项目分布只列前 3 个项目（2026-12-15）
 - 病：`lib/macro/defs/audit.js` 的 `secretFindings` 与草稿版 `draftSecretFindings` 在超过扫描上限时，用 `GROUP BY p ORDER BY n DESC LIMIT 3` 取项目分布，`topProjects(counter)` 又 `.slice(0, 3)`；`secretTruncatedFinding` 只把 `hot` 渲染成「（projA 4、projB 3、projC 2）」，当未看条目分布在 4 个以上项目时，剩余项目既不列也不报数，读者可能以为热点只有 3 个项目。
 - 改法（[local-patch 2026-12-15 P287]）：两处分布 SQL 去掉 `LIMIT 3`，把全部项目计数带入 Map；`topProjects` 仍只取前 3 条展示，但记录 `shown.total = counter.size`；`secretTruncatedFinding` 在 `total > hot.length` 时于括号内追加「；共 N 个项目，只列了前 3 个，另有 M 个没列」。3 个及以下项目文案不变。
 - 判据：`tools/probe-audit.mjs` 的 Q 段后新增 P287a/b（101→103）：a 记忆库未看 11 条、5 个项目（projA 4、projB 3、projC 2、projD 1、projE 1）时证据含「未看 11 条」「projA 4、projB 3、projC 2」「共 5 个项目，只列了前 3 个，另有 2 个没列」；b 草稿侧同分布同样写清。修前 101 pass / 2 fail（P287a/b 红），修后 103 pass / 0 fail；撤回 audit.js 红证仍 101/2。总 **209 支 / 8,599 条断言**。
 
-
 ## P286 · 增益面板「最划算」截前 3 条不报余量（2026-12-15）
 - 病：`lib/macro/leverage.js` 的 `readLeveragePanel` 把「最划算」按 `worth.slice(0, 3)` 列前三条，后面没有任何余量说明；紧邻的「白花」在同样的前三条截断后已有「（另有 N 条）」，两段口径不一致，读者会以为读过且划算的条目只有 3 条。
 - 改法（[local-patch 2026-12-15 P286]）：`worth` 截前 3 条后若还有剩余，追加 `` `（另有 ${worth.length - 3} 条）` ``，与白花文案一致；3 条及以下原文不变。
 - 判据：`tools/probe-leverage.mjs` 在 P9 后新增 P286a/b（20→22）：a 主夹具 7 条 worthy 的「最划算」行含「（另有 4 条）」；b 正对照恰好 3 条时不出现「另有」。红证：撤回 `lib/macro/leverage.js` 后 P286a 红、P286b 绿（21/22），恢复后 ALL PASS 22/22。总 **209 支 / 8,597 条断言**。
-
 
 ## P285 · 巩固提示只列前 3 条却不报余量（2026-12-15）
 - 病：`memory_remember` 在 `consolidate: "suggest"` / `"write"` 时，若同话题命中的旧条超过 3 条（检索最多取 20 条），`consolidateNote` 只在「这批」里列前 3 条；`fire` 抬头写「同一件事已经写了 N 条」，`merge` 也只说「这批」，读者看不出后面还有没列的条目，现成调用形状里的 `supersedes` 也只带前 3 个 id。
@@ -1495,13 +1433,11 @@
 - 改法（[local-patch 2026-12-15 P285]）：若 `signal.rows.length > rows.length`，在列表后追加 `…还有 N 条没列（共 M 条）`，`fire` 与 `merge` 两个分支共用 `list${more}`；3 条及以下原文不变。
 - 判据：`tools/probe-consolidate.mjs` 新增 P285a–c（15→18）：a `suggest` 5 条时含前 3 条、「…还有 2 条没列（共 5 条）」且不含第 4/5 条；b 语义层满的 `merge` 同样列前 3 条并报余量；c 正对照 3 条时不出现「条没列」。红证：撤回 `lib/macro/defs/remember.js` 后 P285a/b 红、P285c 绿（2 FAILED / 16 passed），恢复后 ALL PASS 18/18。总 **209 支 / 8,595 条断言**。
 
-
 ## P284 · why 前缀歧义列表截到 6 条却不报余量（2026-12-15）
 - 病：`memory_admin({action:"why",id:"<短前缀>"})` 在同前缀命中多条时提示「这个前缀…命中了 N 条」并列出候选，但候选最多列 6 条；命中 8 条时只看到 6 条，既没有省略号也没有剩余数量，读者不知道还有两条没列。
 - 根因：`lib/macro/why.js` 的 `buildWhy` 直接 `visible.slice(0, 6).map(...).join("、")`，没有按 `visible.length` 追加余量。
 - 改法（[local-patch 2026-12-15 P284]）：列出前 6 条后，若 `visible.length > 6` 追加 `…还有 ${visible.length - 6} 条没列（共 ${visible.length} 条）`；6 条及以下原文不变。
 - 判据：`tools/probe-arg-shape.mjs` 新增 P284a/b（335→337）：a 前缀命中 8 条时含前 6 条与 `…还有 2 条没列（共 8 条）`，且不泄露第 7 条；b 正对照命中 6 条时不出现「没列」。红证：撤回 `lib/macro/why.js` 后 P284a 红、P284b 绿（FAILURES: 1），恢复后 ALL PASS 337/337。总 **209 支 / 8,592 条断言**。
-
 
 ## P283 · 待补连线审计证据截断到 6 条却不报余量（2026-12-15）
 - 病：`memory_audit({scope:"links",limit:20})` 的 `pending_links` 发现里，`detail` 说「8 条连线还在待补队列里」，但 `evidence` 只列前 6 对，没有省略号也没有说明还剩 2 条；读者只看到 6 对，不知道队列还有别的连线。
@@ -1509,20 +1445,17 @@
 - 改法（[local-patch 2026-12-15 P283]）：先计算完整 `shownLinks`，`mine.length > 6` 时追加 `；…还有 ${mine.length - 6} 条没列（共 ${mine.length} 条）`；不超过 6 条时原文不变。
 - 判据：`tools/probe-audit.mjs` 新增 P283a/b（99→101）：a 队列 8 条时 `evidence` 列出前 6 对并含 `…还有 2 条没列（共 8 条）`，且不泄露第 7 对；b 正对照 6 条时不出现「没列」。红证：撤回 `lib/macro/defs/audit.js` 后 P283a 红（100 pass / 1 fail），P283b 绿，恢复后 ALL PASS 101/101。总 **209 支 / 8,590 条断言**。
 
-
 ## P282 · 入库检测回执截断行号、类型与条目却不报余量（2026-12-15）
 - 病：`secretNote` 在单条入库回执里最多列 6 行、4 类，多出来的行号与密钥类型被直接丢掉；`importSecretNote` 在批量导入回执里最多列 4 类、3 条 id，多的类型不交代，条目只写「等 N 条」看不出漏了几条。7 行 7 类的正文会看到「第 1、2、3、4、5、6 行像 OpenAI 密钥 / Anthropic 密钥 / AWS access key / GitHub token」，像只有这些命中和这些类型。
 - 根因：`lib/macro/secret.js` 的 `secretNote` 直接 `lines = [...new Set(...)].slice(0, 6)`、`what = kinds.slice(0, 4)...`；`importSecretNote` 直接 `[...kinds].slice(0, 4)`、`hitIds.slice(0, 3)`，两处都没有按原始长度补余量。
 - 改法（[local-patch 2026-12-15 P282]）：两处都保留完整 `allLines` / `allKinds` 再切片；行数 >6 追加 `…还有 N 行没列（共 M 行）`，类型 >4 追加 `…还有 N 类没列（共 M 类）`，批量条目的 id >3 追加 `…还有 N 条没列（共 M 条）`；未超限时原文不变。
 - 判据：`tools/probe-redact.mjs` 新增 P282a–e（51→56）：a 单条 7 行/7 类同时报行与类余量且不复述原文；b 7 行/1 类只报行余量；c 3 行/6 类只报类余量；d 批量 5 条/7 类同时报条目与类余量；e 正对照 2 条/2 类不出现「没列」。红证：撤回 `lib/macro/secret.js` 后 4 FAILURES（a–d 红、e 绿），恢复后 ALL PASS 56/56。总 **209 支 / 8,588 条断言**。
 
-
 ## P281 · 注入账本明细只列前 4 跳而不说剩几条（2026-12-15）
 - 病：`memory_admin(action="inject")` 的明细里，`neighbor-skip`（邻域没带）与 `neighbor-suspect`（错边压住）超过 4 跳时只列前 4 个 id，头部却写「N 跳：…」，既没有省略号也没说明剩余数量。
 - 根因：`lib/macro/injectledger.js` 两处展示直接 `heldIds.slice(0, 4).join('、')` / `e.ids.slice(0, 4).join('、')`，没有按长度追加余量。
 - 改法（[local-patch 2026-12-15 P281]）：两处各自在超过 4 跳时追加 `…还有 ${n - 4} 跳没列`；4 跳及以下保持不变。
 - 判据：`tools/probe-injectlog.mjs` 新增 P281a–c（83→86）：a 6 跳的邻域没带行含「6 跳：aa111111、bb222222、cc333333、dd444444…还有 2 跳没列」；b 6 跳的错边压住行同样交代；c 2 跳正对照不出现「没列」。红证：撤回 `lib/macro/injectledger.js` 后 2 FAILURES（a/b 红、c 绿），恢复后 ALL PASS 86/86。总 **209 支 / 8,583 条断言**。
-
 
 ## P280 · project 低于最小上限的 budget 悄悄按 160 排（2026-12-15）
 - 病：`memory_project` 的 `budget` 低于 `MIN_CAP=160` 时，`profile:false` 的目录视图与 `group:"docs"` 的文档视图按 160 字的上限排、回执可能超过调用方给的预算，却不说明；默认画像路径只提「明细被预算收掉」，也不提最小上限。`budget:50` 会看到「上限 160 字」却没有「你给的是 50」。
@@ -1541,13 +1474,11 @@
 - 改法（[local-patch 2026-12-15 P279]）：一次算出 `whole / used / frac / negative / over`；`frac && (negative || over)` 时把负数（邻居没有「往前数」这回事）、只认整数（零头不算）、最多铺 3 条全部点名，并拼出实际顺序（先丢零头，再封顶到 3 / 负数不铺开），单条件仍走旧原文。
 - 判据：`tools/probe-arg-shape.mjs` 新增 P279a–e（330→335）：a `4.5` 同时含「只认整数」「最多铺 3 条」「按 3 条算」；b `-0.5` 含「是负数」「只认整数」「按 0 条算」；c `2.5` 仍走旧句且不提最多铺；d `5` 仍走上限句且不提只认整数；e `0` 无 `context` 说明。红证：撤回 `search.js` 后 P279a/b 红、c/d/e 绿（2 FAILURES），恢复后 335 passed。总 **209 支 / 8,576 条断言**。
 
-
 ## P278 · 小数预算被静默取整，超上界还报错原值（2026-12-15）
 - 病：`memory_read` / `memory_search` 的 `budget: 80.9` 被当成 80、`120.5` 当成 120、`20000.9` 当成 20000，回执只念 80/120/20000，不说小数被抹掉；`budget: 20001.5` 的说明还把原值写成「20001」。
 - 根因：`lib/macro/tokencost.js` 的 `budgetOf` 直接 `Math.floor(n)`，整数分支 `note` 为空；超上界分支也拿 `whole` 当原值。
 - 改法（[local-patch 2026-12-15 P278]）：保留原始 `n` 与 `rounded = whole !== n`；超上界时用原值并说明小数取整（如果同时有）与封顶；范围内的小数返回取整值与「token 数只认整数，这次按 N token 算」说明；整数路径不变。
 - 判据：`tools/probe-arg-shape.mjs` 新增 P278a–g（323→330）：a `80.9` 按 80 并说明；b `400` 正对照；c `20000.9` 说明取整；d `20001.5` 同时说明原值、取整与上界；e `20.5` 仍按太小；f `memory_read budget:80.9` 回执带说明；g 字符串 `"120.5"` 同样说明。红证：撤回 `tokencost.js` 后 P278a/c/d/f/g 红、b/e 绿（5 FAILURES），恢复后 330 passed。总 **209 支 / 8,571 条断言**。
-
 
 ## P277 · 引擎传入的 sessionId 到 vendor 变成 null（2026-12-15）
 - 病：用 `createMacroEngine` / 共享服务传入 `sessionId` 时，同一工作区的两个会话共用 `sessions/unknown.json`：A 会话相似检索看过的候选被 B 会话当成「已端过」排除，写入条目的 `source_session` 全是 null，本会话刚写入的提示也认不出来。
@@ -1555,13 +1486,11 @@
 - 改法（[local-patch 2026-12-15 P277]）：`makeExec` 归一 `sid`（非空字符串才认），放进 `header.id` 并作为 `session.id`；没传 / 空串仍用旧的 `core-<pid>` 兜底。
 - 判据：`tools/probe-core.mjs` 新增 C32a–d（109→113）：a 夹具写入成功；b 写入的 `source_session` 是 `p277-sess-A`；c sess-B 的相似检索结果与 sess-A 相同（不被 A 的 seen 排除）；d `sessions/` 下只生成 `p277-sess-A.json` / `p277-sess-B.json`，不出现 `unknown.json`。红证：改前 110 PASS / 3 FAIL（C32b–d 红、C32a 绿），改后 113 PASS / 0 FAIL。总 **209 支 / 8,564 条断言**。
 
-
 ## P276 · similar 的 k/content_max 夹值与取整不出声（2026-12-15）
 - 病：`memory_search({mode:"similar"})` 的 `k:0` 被静默当 1 条、`k:100` 当 20 条、`k:2.5` 当 3 条；`content_max:-5` 被静默当 0（回原文全文）、`content_max:6000` 当原值、`content_max:2.5` 当 3 字，回执都不提。
 - 根因：融合层 `lib/macro/defs/search.js` 只对坏形状调 `spreadNumArg`，有限数字/数字字符串原样递给 `memory_find_similar`；vendor `vendor/meow-memory/lib/index.js` 在 `:12974-12977` 自己做 `Math.max(1, Math.min(20, Math.round(kRaw)))` 与 `Math.max(0, Math.min(5e3, Math.round(cmRaw)))`，不返回任何说明。
 - 改法（[local-patch 2026-12-15 P276]）：在 `search.js` 新增 `similarRangeArg(name, raw, fallback, min, max, unit)`，在坏形状/空白交给 `spreadNumArg` 后，对越界与小数返回归一后的值和说明（「超过上限 N——这次按 M 单位算」「只认整数——这次按 M 单位算（四舍五入）」等）；similar 分支把归一后的 `k`/`content_max` 传给上游，并在命中/空结果/预算重查后保留这些说明。
 - 判据：`tools/probe-arg-shape.mjs` 在 P237d 后新增 P276a–h（315→323）：a `k:0` 报「小于下限 1 / 按 1 条算」；b `k:100` 报「超过上限 20 / 按 20 条算」；c `k:2.5` 报「只认整数 / 按 3 条算（四舍五入）」；d `content_max:-5` 报「小于下限 0 / 按 0 字算」；e `content_max:6000` 报「超过上限 5000 / 按 5000 字算」；f `content_max:2.5` 报「按 3 字算（四舍五入）」；g `k:"2.5"` 报「k 给的是「2.5」」并取整到 3；h 正常 `k:2, content_max:80` 没有这些说明。红证：撤回 `lib/macro/defs/search.js` 后 P276a–g 红、h 绿（7 FAILURES），恢复后 ALL PASS。总 **209 支 / 8,560 条断言**。
-
 
 ## P275 · 体检默认概览漏掉后加的 5 类（2026-12-15）
 - 病：`memory_admin({action:"hygiene"})` 只列旧 8 类（疑似重复/同题旧账/跨工作区副本/该更新了/关系是凑的/超重/没人读过/孤立），抬头 `h.total` 却按 13 类求和；`selfecho / unused / inflate / plainkw / deadend` 有命中时在默认概览里静默消失，显式 `kind="unused"` 还会显示英文键名 `unused（1）`。
@@ -1569,13 +1498,11 @@
 - 改法（[local-patch 2026-12-15 P275]）：在 `NAME` 中补齐 `selfecho:'关键词自证'`、`unused:'召回过没人读'`、`inflate:'写得多收得少'`、`plainkw:'关键词夹泛词'`、`deadend:'死路缺要素'` 五个中文标签；默认 `Object.keys(NAME)` 与显式 `kind` 都因此覆盖并正确命名 13 类。
 - 判据：`tools/probe-graph.mjs` 在 M 段后新增 P275 真引擎夹具（直接写入 `hit_count=5, read_count=0` 的 fact `p275unused01`）与 P275a–e（73→78）：a 显式 kind=unused 找到该 id；b 默认概览 13 个中文类别段齐全；c 13 段计数之和等于抬头「共 N 项」；d `召回过没人读` 段列出该 id；e 显式 kind=unused 用中文段名且不混入其它段。红证：撤回 `vendor/dsh-memory-nebula/lib/index.js` 后 P275b–e 红、P275a 绿（4 FAILURE(S)），恢复后 ALL PASS。总 **209 支 / 8,552 条断言**。
 
-
 ## P274 · secret 审计 limit=1 且无未扫时把唯一 high 命中挤没（2026-12-15）
 - 病：`memory_audit({scope:"secret",limit:1})` 在 `out.length>1`、`unseen=0` 时只剩一条 low `secret_hits_capped`（命中 3 条；已列 0 条；未列 3 条），high 的密钥命中一条都看不到；抬头仍写「共 1 项」。
 - 根因：`lib/macro/defs/audit.js` 的 `capScopeFindings` 保护逻辑 `if (dropped > 0 && kept.length + reserved >= limit && kept.length > 0) { kept.pop(); ... }` 在 limit=1、unseen=0 时把唯一的 high 命中 pop 成空，再补一条 low 汇总；P265/P266 只覆盖了 `unseen>0` 的 limit=1/2。
 - 改法（[local-patch 2026-12-15 P274]）：在 P266 分支后新增 `unseen === 0 && limit === 1 && out.length > 1` 分支，复制 `out[0]`，在 `detail` 追加「命中 N 条，只列了前 1 条，另有 N-1 条命中没列」，`evidence` 追加「命中 N 条；已列 1 条；未列 N-1 条」，`verifyBy` 追加「另有 N-1 条命中未列，limit 调到 50 可查看更多」，只返回这一条。
 - 判据：`tools/probe-audit.mjs` 末尾新增 P274 夹具（3 条 fact 密钥、无超限）与 P274a–c（96→99）：a limit=1 只 1 条且为 high `secret_in_memory`、evidence 含 facthit0001 与「命中 3 条；已列 1 条；未列 2 条」；b detail 含「另有 2 条命中没列」、verifyBy 含「另有 2 条命中未列」、抬头「共 1 项」；c limit=3 正对照三条 high 全列、无 capped 汇总。红证：撤回 `audit.js` 后 P274a/b 红、P274c 绿（97 pass / 2 fail），恢复后 99/99。总 **209 支 / 8,547 条断言**。
-
 
 ## P273 · 项目全景 limit 截断后总数也被截小、与画像打架（2026-12-15）
 - 病：`memory_project({limit:1, profile:false})` 把真实「结构 2 条 / 全文 3 条」说成「§ 结构 1 条」「原文 2 条」，且不说明 limit 截掉多少；画像路径写「体检 active 3 条（结构 2 / 决策 1）」，明细却只报结构 1 条 / 原文 2 条。
@@ -1583,20 +1510,17 @@
 - 改法（[local-patch 2026-12-15 P273]）：`pickGroups` 只筛组不切片；`compactProject({project,groups,cap,perGroup})` 的标题/总数用完整 groups，按 `perGroup` 取候选展示并分别统计 `limitSkipped`、`budgetSkipped`、`extractSkipped`，尾部写「还有 N 条没列（每组最多 K 条，截掉 L 条；预算上限 X 字放不下 Y 条；已完结待办只抽取前 5 条，另有 Z 条）」。三处调用（无画像短入口、`group` 入口、画像入口）均传入 `perGroup`；`P257c` 同步改为断言真实总数 `§ 结构 2 条` 与 limit 余量说明。
 - 判据：`tools/probe-project.mjs` 新增 P273 前置与 P273a–d（222→227）：a `limit:1` 保留 `§ 结构 2 条` / `§ 决策 1 条` / `原文 3 条` 且 trailing `还有 1 条没列（每组最多 1 条，截掉 1 条）`；b `group=structure,limit:1` 同样保留本组真实 2 条；c 画像写 active 3 条时明细与尾部一致；d `limit:2` 正对照装得下 3 条时不报余量。红证：撤回 `project.js` 后 P257c、P273a、P273b、P273c 四红（`FAILURES: 4`），P273 前置与 d 绿；恢复后 `node tools/probe-project.mjs` exit=0、ALL PASS。总 **209 支 / 8,544 条断言**。
 
-
 ## P272 · docs 视图被预算截断时不报少列篇数/行数（2026-12-15）
 - 病：`memory_project({group:"docs", budget})` 在预算只能装下一篇、或连一篇都装不下时，不说明还有几篇被 budget 截掉；文档内最多展示两行，预算只够列一行时尾部仍写「…另 1 条」（总共 3 条，应「另 2 条」）。
 - 根因：`lib/macro/defs/project.js` 的 `docsOf` 循环因预算 break 后只按 `maxDocs < docs.length` 算 limit 余量，未记录 budget 截断；子行缺额用固定的 `shown.length`（2）而非实际列出的行数算差。
 - 改法（[local-patch 2026-12-15 P272]）：`shownDocs` / `budgetCut` 记录实际列入篇数与是否发生预算截断；缺行数改为 `d.rows.length - shownRows`；尾部按 `unshownDocs = docs.length - shownDocs` 拼出「还有 N 篇没列（limit=K，budget 截断前只列了 M 篇）」。
 - 判据：`probe-project` 新增 7 条（P272 前置、P272a–f，215→222）；红证：撤回 `project.js` 后 P272a–d 四红、e/f 正对照绿；恢复后全绿。总 **209 支 / 8,539 条断言**。
 
-
 ## P271 · 纯空白 limit 被当成 limit=0（2026-12-15）
 - 病：`memory_admin` 传 `limit: "   "`（或直接调 `readDreamPanel` 拿到纯空白）时，回执写「limit 给的是 0，这次一条账都不列」，并真的按 0 条出；纯空白本该按「没给」回默认。
 - 根因：`lib/macro/panel.js` 的 `limitOf` 只用 `raw === ''` 判空，随后 `Number("   ")=0`；`lib/macro/dreamledger.js` 的 `readDreamPanel` 自带一层 `Number(limit)` 解析，也把纯空白变成 0。
 - 改法（[local-patch 2026-12-15 P271]）：`limitOf` 与 `readDreamPanel` 都先按 `undefined || null || (typeof raw === "string" && raw.trim() === "")` 判为没给，回各自默认值且不加说明；`limit:0` 仍保留 0 与原来的说明。
 - 判据：`probe-arg-shape` 新增 P271a/P271b（直接调 `limitOf`，313→315），`probe-dream-panel` 新增 D9（15→16）。红证：撤回 `panel.js` 与 `dreamledger.js` 后 P271a 与 D9 红，P271b 正对照保持绿；恢复后全绿。总 **209 支 / 8,532 条断言**。
-
 
 ## P270 · limit=0 的四个本地面板仍把条目印出来（2026-12-15）
 - 病：`memory_admin` 的 `limitOf` 对 `limit=0` 已经给出「这次一条都不列——不是没有，是你要求不列」，但 `dream`、`budget`、`suspect`、`projects` 四个面板仍把 0 当假值兜回正数默认，正文继续印出账目、榜单、错边 id 与 mute 命令、项目归一候选。
@@ -1605,14 +1529,12 @@
 - 判据：四支各新增 2 条（共 +8）：`probe-dream-panel` D8a/D8b、`probe-spend` K17b/K17c、`probe-neighbor` N17d/N17e、`probe-project` P270a/P270b。红证：仅撤回四个源码文件后 dream D8a/D8b、spend K17b、neighbor N17d、project P270a 五红，其余三条正对照保持绿；恢复后四支全绿。
 - 读数：`probe-dream-panel` 15、`probe-spend` 30、`probe-neighbor` 146、`probe-project` 215（`--only=probe-project` 同时带动 scope 13 / alias 17），总 **209 支 / 8,529 条断言**；verify 待本轮复核。
 
-
 ## P269 · 近名候选被计划层与文案层双重截断（2026-12-15）
 - 病：`memory_admin({action:"projects"})` 在 14 组语义近名（另加 8 组路径形项目名）时只列前 6 组近名、不报还有几组；`memory_audit({scope:"project",limit:50})` 抬头报总数也少——14 组近名只计到 12 组，连同 8 组路径形共报 20 项而非真实的 22 项。
 - 根因：`lib/macro/project-registry.js` 的 `projectRepairPlan` 返回 `near: near.slice(0, 12)`，计划层就切掉了第 13 组以后的近名，审计只能统计截后的数组；`projectRepairText` 的 `plan.near.slice(0, 6)` 与 `plan.pathNames.slice(0, 6)` 只展示前 6 组，既没把 `limit` 用在这里，也不交代剩余数量。外层 `memory_admin` 虽然把 `limit` 传进 `projectRepairText`（默认 20），但两段文案固定切 6。
 - 改法（[local-patch 2026-12-15 P269]）：`projectRepairPlan` 直接返回完整 `near`，不再预截 12 组，由审计与文案的调用方按 limit 统一截展示；`projectRepairText` 的近名/路径形两段改用 `cap`（来自 limit，默认 20）切展示，段首报「共 N 组」，超过时补一行「（还有 N 组没列；limit=...。）」，与别名余量文案同口径。
 - 判据：`tools/probe-project.mjs` 新增 P269 夹具（临时库直接 INSERT 14 组近名共 28 条事实 + 8 条路径形项目名，避开写入侧归一干扰）与 a–e 共 5 条：a 计划保留 14 组近名；b 保留 8 组路径形；c `memory_admin limit=6` 分别显示「共 14 组」+「还有 8 组没列；limit=6」与「共 8 组」+「还有 2 组没列；limit=6」；d `limit=20` 正对照列出全部 14/8 组且不报余量；e 项目审计 `limit=50` 抬头「共 22 项」并逐条列 14 条近名与 8 条路径形发现。修前 P269a/c/d/e 四红、b 绿，修后 `probe-project` 213/213；基线 **209 支 / 8,521 条断言**。
 - 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛至 `probe-project` 213，总 **209 支 / 8,521 条断言**；verify 待本轮复核。
-
 
 ## P268 · 错边账超过 8 对时审计建议缺对、verifyBy 仍说会消失（2026-12-15）
 - 病：`memory_audit({scope:"links",limit:20})` 面对 10 对压着的错边，`evidence` 来自 `readSuspectPanel({workspace,limit})`，面板列 10 对；但 `suggestedArgs.pairs` 只有 8 对，`verifyBy` 仍写「确认 suspect_edges 消失」。照建议摘完仍剩 2 对。22 对时只给 8 对；`limit=12` 给 8 对也不提 `limit` 截断；全部错边属于别人 private 记忆时还建议 `memory_link({action:"mute",pairs:[]})`。
@@ -1621,14 +1543,12 @@
 - 判据：`tools/probe-audit.mjs` 新增 P268a–f（90→96）：10 对给全 10 对且 `verifyBy` 仍说消失；22 对只给 20 对并交代还剩 2；`limit=12` 给 12 对并交代还剩 3；夹 1 对 private 时只给 10 对且说明 1 对不可见；全部不可见时不给空 mute、改成只读稍后再查。红证：stash 实现后 91 pass / 5 fail（a/c/d/e/f 红，b 正对照绿），恢复后 96/96。
 - 读数：`node tools/check-all.mjs --only=probe-audit --update-baselines` 收敛至 `probe-audit` 96，总 **209 支 / 8,516 条断言**；verify 待本轮复核。
 
-
 ## P267 · project 审计先截类再把总数报小（2026-12-15）
 - 病：`memory_audit({scope:"project",limit:2})` 在库里存在 5 组可归并项目名变体（10 条记忆）时，回执抬头写「共 2 项」，只列两组；`limit:12` 才显示「共 5 项」。
 - 根因：`lib/macro/defs/audit.js` 的 `projectFindings` 对 `plan.changes.slice(0, limit)`、`plan.pathNames.slice(0, limit)`、`plan.near.slice(0, limit)` 预截断，主流程随后排序并 `findings.slice(0, limit)` 展示；抬头 `findings.length` 拿到的是已被单类 limit 削过的条数，三类加起来的总数在进入主流程前就丢了。
 - 改法（[local-patch 2026-12-15 P267]）：`projectFindings` 去掉三处 `.slice(0, limit)`，`projectFindings` 形参与调用处一并去掉不再使用的 `limit`；全局排序和 `shown = findings.slice(0, limit)` 保留，抬头按完整 `findings.length` 计并给「先列最重的 N 项」。
 - 判据：`tools/probe-project.mjs` 新增 P267 双行夹具（5 组 × alpha/beta，alpha 直接改库为连字符变体）与前置+a–c 共 4 条：limit=2 抬头「共 5 项，先列最重的 2 项」且列出 2 条；limit=1 同样报真实总数 5；limit=12 正对照 5 条全列。修前 2 fail（a/b），修后 208/208；基线 209 支 / 8,510 条断言。
 - 读数：`node tools/check-all.mjs --only=probe-project --update-baselines` 收敛至 `probe-project` 208，总 **209 支 / 8,510 条断言**；verify 待本轮复核。
-
 
 ## P266 · audit 的 limit=2 仍把 high 密钥命中挤没（2026-12-15）
 - 病：`memory_audit({scope:"secret",limit:2})` 在 2006 条 fact（2000 已扫、6 未扫）且 2 条含密钥时，回执只有 `low:secret_scan_truncated`（未看 6 条）和 `low:secret_hits_capped`（命中 2 条；已列 0 条；未列 2 条），两条 high 的 `secret_in_memory` 全被挤掉。
@@ -1637,7 +1557,6 @@
 - 判据：`tools/probe-audit.mjs` 在 P265 后新增独立库块 P266a–c（87→90）：a limit=2 的两条 findings 中第一条是 high 的 `secret_in_memory`；b 第二条证据含「未看 6 条」「命中 2 条」「已列 1 条」「未列 1 条」，抬头为「共 2 项」；c limit=3 正对照列出两条 high + 截断提示，不出现「未列」。红证 `git stash push -- lib/macro/defs/audit.js` 后 88 pass / 2 fail（a/b 红、c 绿），恢复后 90/90。
 - 读数：全量 **209 支 / 8,506 条断言**；verify 待本轮复核。
 
-
 ## P265 · audit 的 limit=1 把 high 密钥命中挤没（2026-12-15）
 - 病：`memory_audit({scope:"secret",limit:1})` 在 2006 条记忆（2000 条已扫、6 条未扫）且有 2 条密钥命中时，只回一条 low 的 `secret_scan_truncated`（未看 6 条），两条 high 的 `secret_in_memory` 都不见了；抬头还写「共 2 项，先列最重的 1 项」。
 - 根因：`lib/macro/defs/audit.js` 的 `capScopeFindings` 给未扫留一格后又补一条 `secret_hits_capped`，limit=1 时会返回 2 条 low 汇总（截断在前、命中未列在后），主执行最后 `findings.slice(0, limit)` 只留下截断，high 命中早在 cap 里就被 pop 掉。
@@ -1645,14 +1564,12 @@
 - 判据：`tools/probe-audit.mjs` 末尾新增 P265a–c（84→87）：a `limit=1` 时 findings 长度为 1、是 high 的 `secret_in_memory` 且仍指 `facthit0001`；b 同一条 evidence 带「未扫 6 条」「未列命中 1 条」，抬头是「共 1 项」且不再有「共 2 项」；c 只有一条命中时仍是 high 命中并注明「未扫 6 条」，不编造未列命中。红证先跑新断言得 3 FAIL（84 pass / 3 fail），改后 87/87 ALL PASS。
 - 读数：全量 **209 支 / 8,503 条断言**；verify 待本轮复核。
 
-
 ## P264 · why 的 limit=0 被默认 3 吞掉、limit>8 被静默压到 8（2026-12-15）
 - 病：`memory_admin({action:"why"})` 给 `limit:0` 时，抬头按 `limitOf` 说「一条都不列」，正文的 `### 同题冲突` 仍列 3 条；给 `limit:9/20/500` 时只列 8 条，没有任何上限说明。
 - 根因：`lib/macro/why.js` 的 `conflictRows` 用 `Math.max(1, Math.min(8, Number(limit) || CONFLICT_SHOW))`——`Number(0) || 3` 把 0 变回默认 3，8 是隐藏硬上限，`CONFLICT_SCAN=120` 的候选扫描上限也没在正文交代；即便把 0 照办，`buildWhy` 的 `conflicts.length === 0` 分支还会误说「没有发现同题冲突」。
 - 改法（[local-patch 2026-12-15 P264]）：`cap` 改为 `Number.isFinite(asked) ? Math.max(0, Math.min(CONFLICT_SCAN, Math.floor(asked))) : CONFLICT_SHOW`，`cap === 0` 在收集 `compare` 之前直接返回空；`buildWhy` 单独判 `askedLimit === 0`，输出「这次 limit=0：同题冲突一条都没列（compare 点名的那条也没列）——不是没有冲突，是你要一条都不列」；`askedLimit > 120` 时追加「同题冲突最多检查、显示前 120 条同层 active 候选；你要的是 N 条，这次按 120 条的上限来」。`admin.js` 的 limit schema 描述补「why 同题冲突最多 120 条」。
 - 判据：`tools/probe-arg-shape.mjs` 末尾（避免「鲸」等词污染前面检索正对照）新增 P264a–e（308→313）：a `limit:0` 无词面重叠列表、带「limit 给的是 0」「同题冲突一条都没列」「不是没有冲突」且不出现「没有发现同题冲突」；b `limit:9` 恰好 9 条且无上限说明；c `limit:20` 列全 10 条；d `limit:500` 列 10 条并说明最多检查、显示前 120 条与「按 120 条的上限来」；e 不给 limit 正对照仍 3 条、无上限或 limit 说明。红证 `git stash push -- lib/macro/why.js` → 4 FAILURE(S)（P264a–d 红、e 绿），恢复后 313/313 ALL PASS。
 - 读数：全量 **209 支 / 8,500 条断言**；verify 待本轮复核。
-
 
 ## P263 · dream 面板 page / id 的小数与超上限被悄悄改写（2026-12-15）
 - 病：`memory_admin({action:"dream"})` 的 `page:1.9` 按第 1 页列，`page:"1000000"` 被压成第 100000 页还照样成功；`id:2.9` / `id:"#2.9"` 按第 2 条展开，`id:100000000` 压成第 1000000 条。回执按改过的数念，一个字不提。
@@ -1750,7 +1667,6 @@
 - 判据：`tools/probe-arg-shape.mjs` 在 P199e 后加 P253a–d（286→290）：对象、数组、布尔、空数组四条，均要求说形状并保留「默认 6 跳」，且不印错值；P199d 字符串与 P199e 数字正对照继续通过。
 - 红证：`git stash push -- lib/macro/defs/link.js` → P253a–d 四红（P199d/e 仍过），恢复后 290/290；`probe-graph`、`probe-link-pending`、`probe-neighbor` ALL PASS。
 - 读数：209 支 / **8,442 条断言**。
-
 
 ## P252 · 星图 numParam 把空数组当成没给（2026-12-15）
 
@@ -2224,7 +2140,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
 - 改法（标 `[local-patch 2026-12-14 P203]`）：整段替换前补一次 `shrinkGuard(before, content, boolArg(...))`；`allowShrink`/`rewrite` 统一走 `boolArg`（"yes"/"no"/"true"/"false" 认，别的一律拒绝），不再按 JS 真值算。
 - 判据：`probe-arg-shape` 95→99（P203a "no" 拦下、P203b 正文没变、P203c 认不出的词拒绝、P203d `true` 放行）；P183f（"true" 放行）仍绿。红证：抽掉 `update.js` 的改动，a/b/c 三条转红。
 
-
 ## P202 · 可选字段给错形状，回执当没这回事（2026-12-14）
 
 `memory_remember({..., docId: 5})` 写进去了，但「整篇取回」的分组没建；`docTitle: 7` 同理。`overwrite: "yes"`、`corrected: "yes"` 也不吭声——前者是「允许压缩正文」的逃生口、后者是「来自用户纠正」的标记，错形状被静默忽略时，调用方以为开关拨了。
@@ -2232,7 +2147,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
 - 病：`lib/macro/defs/remember.js` 只把字符串形状的 `docId`/`docTitle` 与布尔形状的 `overwrite`/`corrected` 交给上游，别的形状直接落空，回执没有一格说「这几个参数没生效」。
 - 改法（标 `[local-patch 2026-12-14 P202]`）：`execute` 入口按 schema 的声明逐个验形状，错的抛 `shapeArgError`（布尔字段用「要给成 true 或 false（boolean）」的说法），一条都不写。
 - 判据：`probe-arg-shape` 90→95（P202a–e：四个错形状 + `docId` 字符串正对照）。红证：抽掉守卫，a–d 四条转红。
-
 
 ## P201 · 写记忆时 scope 拼错一个字母，边界就悄悄放宽了（2026-12-14）
 
@@ -2242,7 +2156,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
 - 改法（标 `[local-patch 2026-12-14 P201]`）：`execute` 入口先验 `args.scope`——非字符串说形状、不在 `private/workspace/global` 里直接回「这次没写」；schema 补上 `scope` 三值枚举（以前模型根本不知道有这个口子）。
 - 判据：`probe-arg-shape` 86→90（P201a 拼错拒绝、P201b 真没落库、P201c 数字说形状、P201d 合法 private 正对照）。红证：抽掉 `remember.js` 的守卫，a/b/c 三条转红。
 
-
 ## P200 · 单字问句明明命中，却被报「只覆盖了 0%」（2026-12-14）
 
 `literalFallback`（单字兜底：问句只有一个汉字、切不出词时按原文子串找）命中的每一条都把 `cover` 写死成 0。弱命中判定拿 `cover < 0.34` 当「只沾到」的门槛，于是「鲸」这种**整句就一个字、字也确实在正文里**的查询，回执开头却在说「这次弱命中：榜首只覆盖了这条问句的 0%」。
@@ -2251,7 +2164,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
 - 改法：`cover: 1`（标 `[local-patch 2026-12-14 P200]`）。`weakHitOf` 仍会因第二名同分说「弱」，但不再把精确命中报成 0%。
 - 判据：`probe-literal` L14/L15（18→20；红证：把 `cover: 1` 改回 0，两条转红）。
 
-
 ## P199 · 星图连线的理由与跳数被静默丢掉（2026-12-14）
 
 `memory_link` 的 `note`（为什么连 / 为什么屏蔽）与 `maxHops`（path 最多几跳）都是「给了就该被听见」的参数，但两句都只在自己的小分支里判字符串，形状不对时直接漏掉。
@@ -2259,7 +2171,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
 - 病：`{action:"link", a, b, note:3}` 连线照做、`payload.note` 带着数字进星图后被忽略，回执照样说「连线已排队」；`{action:"path", maxHops:"x"}` 原样传给 `nebula_path`，按默认 6 跳算，回执一个字不提。
 - 改法：link / mute 上 `note` 非字符串直接拒绝（`shapeOf`，一条不连，回执说「这跟没给 note 不是一回事」）；path 上 `maxHops` 非数字（布尔 / 数组 / NaN）给一句「按默认 6 跳算，不是你给的那个值」，payload 只收 `Number.isFinite` 的数。
 - 判据：`probe-arg-shape` P199a–e（81→86；红证抽掉 link.js 后 a/b/d 三条转红）。
-
 
 ## P181 · 体检与整理账的过滤参数被 String() 拍平（2026-12-14）
 
@@ -2329,7 +2240,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
 - 判据 `tools/probe-scope-change.mjs` 11 条（P175a–j）；红证 stash update.js → 8 红，恢复 11/11。
 - 记账：207 支 / 8,126 条断言。
 
-
 ## P174 · patch 给了但形状不对，别说成「只给了 id」（2026-12-14）
 
 - 病：`lib/macro/defs/update.js` 用 `Array.isArray(args.patch) ? filter(...) : []` 收 patch。
@@ -2338,7 +2248,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
 - 处方：在 filter 之前判形状。非数组 → 「patch 要给成数组（[{find:"旧句",replace:"新句"}]），你给的是 字符串——这跟「没给」不是一回事」；
   空数组 → 「patch 是空数组，里面一句要改的都没有」；数组里有非对象 → 点名有几条不是对象。都不落库、不留底。
 - 判据 `tools/probe-arg-shape.mjs` 18→22（P174a–P174d）；红证 stash update.js → P174a/b/c 红，恢复 22/22。
-
 
 ## P173（issue #3 F11）· 单条记忆也能看历史版本（2026-12-14）
 
@@ -2402,7 +2311,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
 - P168 追加：`docScope` 收到数组同样被当成「没给」，`runSearchCore` 的守卫在 list 模式外也够不到，实际照样跑普通关键词检索；守卫上提到 `execute` 入口，另加 P168a–c 三条。
 - 记账：**204 支 / 8,090 条断言**；README 三处、EVAL 首插 P167、CHANGELOG 160 项、SKELETON 重生成。
 
-
 ## 0.67.0 · 看不见的不算不存在，时间与开关给出合同（2026-12-13）
 
 - 这一版把 issue #2 / #3 的条目按「能核对的才做」收口：跨工作区 private（P158）、注入账本与待补队列（P137–P139）、
@@ -2410,7 +2318,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
   留底轮转（P155）、参数形状（P149）、到期只改旁表（P150）、命令卡住（P162）、反思摘录 12k 与 reflect:false、
   整理/取代默认自动（P162）、项目 scope 通路（P163）、整理覆盖（P163）、生命周期合同（P164）。
 - 读数：204 支 / 8,080 条断言；CI 发布面顺序改为先全量后体检，缺 deep.json 不再冒充「判据红了」。
-
 
 ## P164 · 三种时间各管什么（2026-12-13 · issue #3 F4）
 
@@ -2422,7 +2329,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
   不回退、给更晚的 T 跟到 T、只记到期提醒不改 status/时间、到期落旁表、restore 后 created_at 不变而
   updated_at 是回退时刻、回退真的换回旧正文、文档三处关键句存在。
 - 红证：把 `stampDream` 的 `MAX(updated_at, ?)` 改成 `?` → L3 红；恢复后 11/11。
-
 
 ## P163 · 项目 scope 与整理覆盖：把「从哪来」和「写没写」拆开（2026-12-13）
 
@@ -2439,7 +2345,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
 - 判据：`tools/probe-project.mjs` 192→196（项目通路三段与别名条数）、
   `tools/probe-dream-panel.mjs` +5（F7a–F7e，含全零跳过）；红证：抽掉 `projects.js`+`project.js`
   → 3 红，抽掉 `dreamledger.js` → 5 红。基线 **203 支 / 8,068 条断言**。
-
 
 ## P162 · 轮次反思被设置骗了、命令退出码不进事故账、两个「自动」开关默认不动手（2026-12-13）
 
@@ -2467,7 +2372,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
 - 处方：判据改认「setRerankProvider 之后 160 字内出现 `(args) => crumbs.wrap('rerank.ce'`」，
   仍然要求入口被面包屑包住，只是不再钉死三元的写法；C5 原样（裸直通仍然不许）。
 - 判据：`node tools/probe-breadcrumb.mjs` → 93/93。没有新增断言，基线仍是 202 支 / 8,041。
-
 
 ## P160 · 发布面体检抢跑，把「全量没跑」栽成「全量判据红了」（2026-12-13）
 
@@ -2530,7 +2434,6 @@ schema 里 `allowShrink` 写着「允许改完比原文短三成以上（默认�
 现在失败就记 `dreamunsent:<sid>`（值带 `g` 前缀——`dream_meta` 是 NUMERIC 亲和，纯数字会被存成整数而 `getDreamMeta` 只认字符串），下一拍先补送同一组，送成才删标记；补送不重复推进租约。`finishDream` / `releaseDream` 都清标记，不会跨窗口误补送。判据 `tools/probe-dream-unsent.mjs` 8 条（D1–D8）。
 
 [P153] 反思待验卡（`reflect-pending.json`）原来只存 `{t,kinds,tool}`：下一轮谁先收尾谁替它结账，而且只数「发出过几次记忆调用」——调用失败也算写过了；反思那一轮本身还被 `sawReflect` 提前返回，它真写进去的记忆根本不算数。现在卡上带 `session` / `turn` / `plan`，结账分「成功 / 写失败（writes-failed）/ 一个字没写（no-write）/ 一个字都没调过也算没写 / 过期（>24h，不记 no-followup）」，别的窗口的卡不替它结账。反思那一轮收尾时当场结自己的卡。判据 `tools/probe-reflect-settle.mjs` 13 条（B10a–B10g）；`tools/probe-ruler.mjs` 加 D7b（三语整理指引必须写「有后继 → stale + 取代句，只有被证伪才 archived」，旧文案一律 archived 会判红）。
-
 
 ## 0.64.0 · 设计层收口：同源边界、遥测读口、按 dataDir 分开的计划任务、AA 对比度（2026-12-13）
 
@@ -3180,7 +3083,6 @@ node tools/check-client-bundle.mjs    # 11 项：三个 load 都在、守卫在�
 字段 `source=renderer`、`fields.sourceId` 是那一条 bundle 的完整 URL、`fields.lineNumber` 是行号。
 前端「某块 UI 不见」「点了没反应」这类问题，先看这里，不要靠猜。
 
-
 **`tools/probe-client-ui.mjs` 补的是什么**：`verify.mjs` 只验到「三个 id 注册了、组合层会
 `ctx.plugin` 两个子插件」，再往下一层——**slots 到底有没有收到 register 调用**——之前没有任何
 断言，所以「UI 全都不见」只能靠翻日志猜。这个探针 stub 出 `window`/`document`/`slots`/`configForms`，
@@ -3801,13 +3703,9 @@ L0 仍在 clamp 预算内。
 验收：`verify.mjs` **158 PASS**（新增 A14 八条），`tools/probe-fusion.mjs` **90 PASS**（新增 J1–J8），
 其余九支不变；版本 0.2.16，`lib/client.js` 仍 162,813 B（这轮只动服务端文案）。
 
-
 验收：`verify.mjs` **A13** 段十一条（`get('tools')` 走 facade、`get` 只特判两个名字、探针记录三条通道、
 探针备齐三个服务、I1–I7 的断言语、README 出处）；`tools/probe-fusion.mjs` 新增 **I1–I7** 共八条，
 合计 **82 PASS**；其余十支脚本不变。
-
-
-
 
 ### 9.22 vendor 账本：证明「拷进来的第三方源码没被谁动过」（0.2.17）
 
@@ -5196,8 +5094,6 @@ if (!r || !r.found) {
 - `probe-fusion` AE1–AE3（四支各归各的 / 真调用里送不出去时不说成「没东西」/ 子插件沉默时融合层自己说话）
 - verify「dream:」十条
 
-
-
 ## 9.54 改记忆的回执：「✅ 已更新」其实一个字段都没改（0.2.49）
 
 **症状**：调 `memory_update` 只给 `id`（或给了一个这一层不支持的字段，比如给 fact 层写 `goal`），回的是
@@ -6513,7 +6409,6 @@ process.exit(verdict.fails > 0 || (STRICT && verdict.warns > 0) ? 1 : 0)
 - `verify.mjs` 的 A76 块：`costScope()` 四种输入（缺账 / 截断 / 正好 / 参数脏了）逐字比对；`costReport(0)` 仍是字符串。
 - `tools/probe-fusion.mjs` 的 CB1–CB7：在临时 `DSH_HOME` 里真写账本，走真 `memory_admin` 面板验证——5 条要 200 次、250 条 limit 200、夹 2 行坏 JSON、`limit: 0` 时不许写「统计最近 0 次」。
 - 判据第 43 条 `cost-scope-count`：面板不许再自己拼「最近 N 次调用」，三个数必须从 `costScope()` 出来。
-
 
 ## 9.82. 读记忆的邻居段：没拿到时要分三种话说（0.2.77）
 
@@ -7999,7 +7894,6 @@ window dream done: sess-xxxx groups=2 stamped=2 T=2026-11-19T…
   真需要时下一步是给 `memory_admin(action="dream")` 加一个按 `#k` 取明细的参数——那是新增参数，
   会连带 schema、参数归属表与四条审计断言，值得单独一版做，不在这一版塞进来。
 
-
 ## 9.105 整理正在进行时，面板只剩一个空账本（0.2.99）
 
 ### 9.105.0 现象
@@ -8061,7 +7955,6 @@ window dream done: sess-xxxx groups=2 stamped=2 T=2026-11-19T…
 - 面板不分页：`limit` 仍然只收紧账本行数，进行中那一行永远在最前。
 - SSE 只加了 `plan` 一个字段：`groups` / `stamped` 属于收尾结果，放进 `dreaming` 事件会让人以为已经落库。
 - 没做「整理进度百分比」：一轮 dream 的轮数是已知的（`rounds`），但每轮耗时不可预知，百分比是编出来的。
-
 
 ## 9.106 账本一长，最近五条就装不下了（0.2.100）
 
@@ -10450,7 +10343,6 @@ LoCoMo 端到端台（`omni4` / `omni4b`，1,193 题 cat1–cat4，同题配对�
 - 24 行是**一次回执的总量**，不是每条命中 24 行。想要更多就 `memory_read` 单条。
 - 尾行本身也花一行 token；只在真的截断时出现。
 
-
 ## 9.131 24 行这个数是量出来的，不是拍的（0.2.127）
 0.2.126 把邻居行封在 24 行，依据是「16 行掉分、24 行与逐条花一样多的字却多 2.6pt」。但 24 与
 「不限」之间还有一段没测——万一 32 行更好，这个数就是随手定的。这一版把这段补满了，同时把两条
@@ -10956,7 +10848,6 @@ hard 档再往 `<ws>/.dsh-meow/dream-debug.log` 补一行 `reflect incident="...
 坏行容忍、24h 过期、闭环三种结局、`memoryWrites` 计数、三语键齐全。
 `verify.mjs` FA 段加了行为 + 源码锚点（`INCIDENT_LEDGER_MAX`、`settleReflect` 先于 `incidentRepeatOf`、
 硬档同时 `recordIncident` + `writeReflectPending`）。
-
 
 ## 9.142 两句话并存：写入侧的冲突雷达（0.2.136）
 
@@ -11787,7 +11678,6 @@ if (!clean) { fail('两处不一致', ...); for (const d of pair.drift.slice(0, 
 
 **教训**：基线是「这支脚本应该跑出多少条」，它必须只跟**代码**有关，不能跟「此刻磁盘上是什么」有关——
 把状态写进条数，等于把一把会自己伸缩的尺子钉在墙上。
-
 
 ## 9.161 可选的一路：稠密向量进门，但不许要门（0.2.154）
 
@@ -12854,7 +12744,6 @@ return trimByBand(fuseDenseHits(lex, denseRes, docs, opts), opts.k, opts);
 **代价**。换说池每题多 0.31 条 / +59 字；`min_rel` 从 0.35 降到 0.30 意味着「榜首三成以下的尾巴」
 都会展开——真库自找池没有一题因此变差，噪声侧仍由 0.2.155 的闸门与 0.2.165 的置信档收口兜着。
 
-
 ## 9.176 语义补位：救一条正解，别把陪跑一起端上来（0.2.169）
 
 **问题**。0.2.154 就写下了「词法没把握时按语义补位」，0.2.166 又给它加了「不沾边就弃权」的闸。
@@ -12899,7 +12788,6 @@ return trimByBand(fuseDenseHits(lex, denseRes, docs, opts), opts.k, opts);
 
 **代价**。换说池命中 +1 题（10/13 → 11/13），回执反而短 0.31 条 / 73 字（4.54→4.23 条、943→870 字）；
 自找池 149/150 一位不动；schema 不变（`rescueMax` / `rescueDropTail` 不进 schema，只给内部探针用）。
-
 
 ## 9.177 疑问词不是证据：中文 bigram 把「什么时候」切出了「么时」（0.2.170）
 
@@ -13007,7 +12895,6 @@ stale。读者问「0.2.148 改了什么」，拿到的是五条正文里顺带�
 0.2.133），正是补录要管的局面；`#1` 的第三名从 `0mwn9xk3`（正文顺带提过版本号的 lesson）
 换成 `0mwq858p`，第五名补上 `0mwq858p` 那条时期的记录。1200 档 **0 题变**：宽档本来就给
 五条，补录进来的两条没能改写头部，说明这刀只动「窄档被同族条目压住」这一种局面。
-
 
 ## 9.179 主语位：问句点名的那个东西，正文第一个词就是它（0.2.172）
 
@@ -14074,7 +13961,6 @@ meow 从 0.2.x 起就有 `conflictCandidates`：写入时把同层近邻捞出�
 
 **闸门值的扫描（2026-11-23 深夜补，脚本 `E:\Temp\cmp\gate.mjs`）。** 同一份 660 条冻结语料取**前缀池**（保持原顺序，这样 660 那行必须复现冻结基线，证明是同一把尺子）。结果：300 条池（23 问）0.783/0.957/0.870、400 条池（25 问）0.800/0.960/0.873、500 条池（26 问）0.808/0.962/0.878，**开机制与关机制逐位相同**（救回 0、误伤 0、移位 0）；只有 660 全池（52 问）才从 0.750/0.904/0.824 变成 **0.788/0.904/0.843**（救回 2、误伤 0）。闸门值本身在 660 池上 `gate=0/200/300/400/500` **五档逐位相同**，`gate=700`（>N）才退回基线。⇒ 闸门不是敏感旋钮，它只负责「小池一律不碰」；机制在 300–500 条池上既不改判也不误伤（λ 由 margin 决定，多数问句本来就是 0），到大库才真正动手。300 保留。
 
-
 **三棵树一条命令（0.6.0 收尾后补，`tools/sync-trees.mjs`）。** 本仓有三份活拷贝：工作树 `D:\dsh-home\vendor\dsh-macro-memory`（改代码、跑闸门、提交）、阅读树 `D:\document\DSH Memory Macro-Regulation System`（人读）、装机树 `%DSH_HOME%\profiles\desktop\node_modules\dsh-macro-memory`（**DSH 真正加载的那份**，doctor 的「两处比较」与 `probe-load` 都看它）。少同步一棵的后果这一轮反复出现：`FAIL 两处不一致 1 个漂移 tools/baselines.json`、`FAIL DSH 加载的那份与本仓同版：装的是 0.5.0，本仓是 0.6.0`。这一支默认**只体检**（比大小与 mtime，报「同名同大小 / 内容不同 / 对方缺 / 对方多」四档），`--apply` 才 `robocopy /E`；**没有 `/MIR`、没有 `/PURGE`，一个字节都不删**——批量删除必须先问主人。`node_modules` 与 `.git` 各树各自独立，跳过；`.analysis` / `.dsh-meow` 是运行时数据目录，只跳过统计、不同步。同步完不自动跑 `make-vendor-manifest` 与 `doctor`：前者会改 `vendor/VENDOR.json`、后者要判红，留给调用者按提示的顺序做。它登记在 `tools/manual-tools.mjs` 的账本里（`smoke: true`，只读可随时跑），**不进 check-all**——报表型脚本没有可断言判决，进去只会稀释判据。
 
 **顺手核了一遍的事（0.6.0 收尾）。** `check-all` 支数 31 → **32**（挂进 `probe-idf`），断言 3,523 → **3,536**（0.6.1 再加 D12 → **3,537**，收敛轮三条哨兵 → **3,540**）；`verify.mjs` 的「check-all 每支从 `_root.mjs` 取根」支数跟着改成 32；`docs/PLAN-0.6.md` 的「未决四问」在落地时逐条答了（簇实测 8 条、第二处 idf 不改、桥那遍只吃全局、闸门 300 收尾后补扫 200/300/400/500 确认不敏感）。另一条环境坑：document 树的 `node_modules/@deepseek-ai/dsh-llm` 是从 app 目录**拷**出来的实体目录，它自己静态 import 的 `dsh-typert-protocol` 等五个包在那棵树里没有 → 十四支探针 `ERR_MODULE_NOT_FOUND`、断言全 0（看着像代码全坏了）。同源的 `dsh-llm` 在 `D:\dsh-home\vendor\dsh-macro-memory\node_modules\` 下是 **junction**，解析走真实路径所以没事。修法是**加法**：给缺的五个包建 junction 指回 `D:\DSH\DSH NEXT\resources\app\node_modules\@deepseek-ai\`，一个现有目录都不删。教训：**一支探针 0 断言 = 进程没起来，不是语义变了**；先看断言行有没有输出，再决定要不要动代码。
@@ -14617,7 +14503,6 @@ M1 地板在位（`SUITE_FLOOR` 声明 + `steps.length >= SUITE_FLOOR` 在用 + 
 ### 9.208.6 账
 
 支数 37 → **38**（新增 `tools/probe-rigor.mjs`）；断言 3,641 → **3,653**（`probe-rigor` +7、`RT069` +5）。
-
 
 ## 9.209 签名自己也要记账（0.6.10）
 
@@ -15297,7 +15182,6 @@ function indexSignature(docs) {
 - **`buildSearchIndex` 140.5ms / 9.8%**：只在冷建付，`bumpIn` 46.4 / `buildCoocSyn` 38.8 / `coocShareHan` 49.3 / `tokenize` 79.6 都在这条链上，可以合成一版。
 - **`indexSignature` 116.3ms / 8.1%**：行缓存之后剩下的就是「按下标逐字段比」本身，要再降只能减少每条的字段数（会撞签名，暂不动）。
 - **`scoreCandSet` 114.9ms / 8.0%**、`classify` 88.7 / 6.2%、`sessionTopicTerms` 50.2 / 3.5%、GC 75.4 / 5.3%。
-
 
 ## 9.220 词法分类不再逐字符跑正则：BMP 表 + 惰性建一次（0.6.21）
 
@@ -16476,7 +16360,6 @@ rawkTopPrev = top;
 
 **踩坑五条**：①单条正文上限第一版写死 `INJECT_BODY_CAP`，cap 2000 时也照压（宽预算被误伤成 7 条全 `squeeze`、省 0%），改成 `Math.max(INJECT_BODY_CAP, floor(cap * 0.5))` 后宽档恢复全 `full`；②尾部预留会抢条目预算，`chars <= NEIGHBOR_TAIL_RESERVE + 100` 时必须先保条目；③`why` 不带来源 id 时 mute 无从下手——**纠错指引必须指名到 id**，否则那句话只是安慰；④探针自身断言三次写错（600 档放不下 3 条、`full` 条目里也有铺垫句、95 档走骨架分支没有 dropOnly 尾巴）——**先看分支再写断言**；⑤用 `Add-Content -Encoding UTF8` 往 `DESIGN.md` 追加会带进 CRLF，大文件一律用 `write`/`edit` 工具改。
 
-
 ### 9.238 0.6.39：声明对端与中心语素桥
 
 **症状**：三条同域干扰，cold 域「换说法」hit@1 只有 70.0%。（1）问「降糖药第一次吃多少量」，`md02`《降糖药调整原则》压住 `md01`《二甲双胍起始》；（2）问「星点老是跑偏怎么回事」，`tw11`《马赛克拼接》压住 `tw01`《对极轴》；（3）问「叶子发黄是不是缺肥」，`yy07`《施肥配比》**整条不进榜**。三条都不是「库里没有」，而是「字面对不上」或者「对上了别人」。
@@ -17594,7 +17477,6 @@ function id8(id) { return String(id).slice(0, 8) }
 
 **边界（写在明处）**：这道滤只挡 `memory_search` 与 `memory_read`。`memory_project` 的面板、星图扩散（`nebula_recall`）、`memory_dream` 的整理账**还没过这道滤**，那几处仍可能露出正文。当「别顺手读别人的私事」的护栏够用，当权限边界还早一步。
 
-
 ### 9.284 0.9.0：三段召回 + RRF——三种 scope 不该共用一把尺子
 
 **问题**：一次 `memory_search` 把七层的候选塞进**一个池子**打分排序。可 `private`（我这个 agent 的私事）、`workspace`（这个工作区的共同事实）、`global`（跨工作区都成立）三类条目的可比性并不相同，而词法分的绝对刻度受**池子大小与 idf 分布**支配——候选池里多混进十条长条目，同一条记忆的分数就换了个数。在一个池子里比绝对值，等于拿三把尺子量同一张桌子。
@@ -17691,7 +17573,6 @@ function id8(id) { return String(id).slice(0, 8) }
 - `serve` 不接管 dream 的**定时**触发（现在 dream 仍是每次 `memory_dream` 调用时才跑）；「唯一 dream 执行者」目前只体现为「所有 agent 的调用都汇到这一条队列」。
 - UI 的 `/events` 只有心跳与 `call` 事件，没有增量快照。
 
-
 ### 9.286 0.9.0：管理界面——它是 serve 的客户端，不是第二个写者
 
 PLAN §10 把界面放在「不是必需路径」的位置上，于是它的设计约束反而更硬：**要么轻到打开就能用，要么别进仓库**。一次实现里踩出来的东西，按可复用的顺序写在这里。
@@ -17714,7 +17595,6 @@ PLAN §10 把界面放在「不是必需路径」的位置上，于是它的设�
 3. **用 `edit` 插方法时别把实现体当锚点**——`old_string` 取「签名 + 整个实现」而 `new_string` 只留签名，会把整个方法体删掉（这一次删掉了 `agents()` 与 `schemaState()` 的实现）。锚点只取一行签名，`new_string` = 该行 + 新方法。
 4. **`String.raw` 模板里不能有反引号**——前端代码一律单引号 + `+` 拼接，也不用 `${}`。这既是技术约束，也顺手避免了「Node 模板字符串替前端插值」这类事故。
 5. **探针里的临时目录删不干净**——Windows 上 `rmSync(tmp, { recursive: true })` 常在 SQLite 句柄还没释放时 EPERM，判据之后统一 `try/catch` 包住（不影响结论）。
-
 
 ### 9.287 0.9.0：双包——两个名字，一份代码，一条会红的判据
 
@@ -17949,7 +17829,6 @@ allHitAtK .6153 · cat5 空手率 0.0000（446 题，平均取回 18.1）
 为什么换掉旧口径：原稿的「可救 129 题」用「gold 行里至少出现一个问句实词」判定，**实测 127/381 全过**——问句里有 the、那行里也有 the 就算可救，等于没判。换口径后分布是两极的：**全覆盖 178 道（46.7%）**、**部分覆盖 0 道**、**无覆盖 203 道（53.3%）**。两极说明这不是「阈值调得准不准」的问题，是两类题在结构上不同：一类答案词就在那一行里、只是没排进前 k（可救，属排序问题）；另一类答案词根本不在那一行（多跳 / 世界知识 / 否定判断，检索救不回来，属写入或推理问题）。
 
 纪律：`recoverable.json` 与 `hard-cases.json` 同命运——都是**某一版引擎的快照**，引擎一改就腐坏。任何拿它做论证的地方必须写明生成命令与当时的引擎版本。
-
 
 ### 9.294 0.9.2 W1：分档可见 —— 一个字段要穿过五层才活得到回执上
 
@@ -19790,7 +19669,6 @@ return trimByBand(...)` 的一行式，加了 `mark()` 之后变两行，改成�
 `MEOW_DENSE=0` 或调用时 `dense:false`，行为与 0.22.5 逐位相同：`searchHybrid` 的每条出口返回的东西
 一个字节都没动，只是多记了一个 arm；`denseDegradeNote` 在那两种情况下必定沉默。
 
-
 ## 9.311 0.22.7：模型装一次，全机可用（附 P2-1 的负结果）
 
 **一句话**：0.22.5 让中文第一次真用上稠密，但那是靠在这台机器上 **建了一个 junction** 蒙过去的；
@@ -20000,7 +19878,6 @@ bench 直接调 `Meow.search`。同一批题、同样参数，两条路的 hit@3
 不改代码、不改环境：调用时传 `denseTop: 30` 即退回 0.22.7 的并票口径；
 撤掉本版改动只需把 `DENSE_TOP_DOCS` 改回 30（`--dense-top=30` 已在 bench 里，逐位复现旧读数）。
 
-
 ## 9.313 多证据那条路：三条路线全部判负（2026-12-01，无代码改动）
 
 > 结论先写：**这三条路线一条都没进代码**。0.22.9 最后发的是另一处（query 指令，见 9.314）——这里量死的只是「靠排序救多证据」这个方向。
@@ -20177,7 +20054,6 @@ ESM 解析不到就 `state='off'` 静默退回词法。当时读数 `hit@1 0.347
 > 「没装模型时必须逐位退回词法」——verify 的 `HZ 行为`、probe-gold 的 G14/G15/G24、probe-band 的 D3a、
 > probe-empty-guard 的 85/15、probe-monotone 的 M4——删掉链接后逐支复跑全绿。
 > 也就是说这几支真的咬在降级面上。跑稠密 bench 用的临时链接不能留到提交之后。
-
 
 ## 9.315 0.23.0：冷启动 163.9s → 2.7s（先把算法削掉 2/3，再把索引落盘）
 
@@ -20771,7 +20647,6 @@ hit@1/@3/@5/@10 逐位不变是**结构保证**（前 12 名没动），不是�
 
 **9.325.6 判据与接线。** `tools/probe-zh-sem.mjs` S1–S6（结构 / id 与可达 / 词法上界 / 分组硬度 / 文档在位 / check-all 接线）。文档三处：`bench/README.md` 新增「第二把尺子」一节（跑法、读数表、只钉上界的理由、加题规矩）、`docs/EVAL-CLAIMS.md` 两行（zh-sem v1 读数、英文稠密未采纳）、`docs/PLAN-RECALL.md` §8 增第 15 条。
 
-
 ## 9.326 0.24.9：中文问句进 cross-encoder（语言门拆掉）
 
 ### 9.326.1 一句话
@@ -20806,7 +20681,6 @@ hit@1/@3/@5/@10 逐位不变是**结构保证**（前 12 名没动），不是�
 - 没给中文 CE 调权重（引擎默认 `w=0.8`），只有一把 1,531 题的尺子，留待下一版单独量。
 - 没自动下载 279MB；没动英文重排默认值；没改 `vendor/meow-memory`，`VENDOR.json` 不用重生成。
 - zh-sem 16 题上的离线探路（纯 CE 0.7500/0.8125/0.8125/MRR 0.7917）只作方向证据，正式读数以 LoCoMo 为准（两把尺子候选集不同，别混着引用）。
-
 
 ## 9.327 0.25.0：中文 CE 的权重与打分池（按语言分账）
 
@@ -22673,8 +22547,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 
 **五、可以带走的。** 一条「保险」放久了会长成「布」：它挡住的不是错误输入，而是整条能力。判断方法很土——**把开关打开，看读数有没有变**。逐位相同就是布；变了才是保险。
 
-
-
 ## 十三、0.40.0 的判据挑错了轴：不是「什么语种」，是「后面还有没有更准的一路」（0.40.1）
 
 **事怎么起的。** 0.40.0 把英文语言门撤了，证据链看着很硬：`vendor/meow-memory/lib/index.js:16606` 那句 `if (!opts.denseAll && !mostlyCjk(query)) { mark('gate-en'); return answer() }` 意味着英文问句一次都没进过稠密，而向量早就算好了（5,884 条），等于算而不用。撤掉之后在 bench 默认路径上读到 hit@1 0.4840 → 0.4912，涨了，于是发了版。
@@ -22703,7 +22575,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 
 **教训。** 「加大候选池」这件事有两个不同的池：词法给重排器看的池、重排器被允许打分的池。前者靠加深度，后者靠加条数，混在一起量就会得出「加深没用」的错误结论。下次接新的通道（LLM 精排、图扩散）时，先问的不是「它能捞到吗」，而是「它捞到的东西，后面那个打分器看得见吗」。
 
-
 **0.41.1 补记（同一条线的收尾）。** 又把「词法池 40→80 + 并集 20」量了一遍：hit@20 **0.9118**，相对 0.41.0 只 **+0.39pp**，CE 对数却从 60 涨到 100（+66%、英文单题约 +180ms），分型也没有新东西（cat1 0.8683 反而略低、cat3 0.6404、cat4 持平）。**不采纳，默认仍是池 40 / 并集 20。** 同时把剩余 137 道漏题重新拆了一遍：53 道金标已在 CE 池里、被 CE 自己压下去（排序问题，归一化与权重的两轮判负已经封口）；40 道词法在 41–200 名而稠密 top-40 也没有（两路召回都不到位，扩池补不进）；42 道词法 200 与稠密 40 内**都没有**，抽出来全是「What is Caroline's identity?」这类问句与原文无词面桥的抽象问（答案散在多轮里）。结论：**扩池这条线到此为止**，下一段要动的是查询侧/文档侧表征（问题改写、会话级摘要），不是再调候选池参数。另外把 `rerankUnionDepth` 导出并补了 R55（默认 20 / 显式参数优先 / 0 真关 / 非法值退回默认 / 封顶 200），`probe-rerank` 57→58。
 
 **0.42.0 补记（表征那条线的三个负结果 + 一条中文词表）。** 0.41.1 判完「扩池到头」之后，按上一条记的方向去量查询侧/文档侧表征，三种做法**全部判负**（英文 1,531 题、CE w=0.8、池 40）：①会话主题词拼进正文（`--union=session --session-n=2 --session-cap=60`，每条多带同会话两轮词、封顶 60 条）：hit@1 0.5278 / hit@20 **0.9033**（0.41.0 是 0.9079）、cat3 0.6067（0.6292），并集从 20 涨到 80、CE 对数 60→120——读数更低且更慢；②参与者人名扩展：cat1 0.3132（0.3200）；③按会话整段并票：与 ① 同形，判负。三个方向同向只说明一件事：这套架构里「再往池子里加词/加条目」都在给 CE 添噪声，**能捞到但排不准的问题不在候选，在出口**。
@@ -22711,7 +22582,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 中文侧这轮终于动了一处：`_bench/zh/zh-cases.json` 的 cat2 是「状态更新」题，《现在几点睡？》（金标 D8:1，库里 D7 是旧版）、《截的图现在存在哪？》（D10:9，D9 是旧版）两条常年 rank=-1——词面两边一样像，缺的只是「谁更新」。引擎本来有这条支路：`relTimePrior` 的 `recent` 分支按 `(该条分/榜首分)²` 给「时间戳最新那一批」加分，只在两条都像时翻盘；可它的词表 `REL_RECENT_RE` 只有「最近/刚刚/刚才/最新/上次/上一次」，问句写「现在」时**闸没开**。把 现在/目前/当前/如今/眼下 并进同一条支路（不新开先验、不加参数、不改分数口径）：中文 40 题纯词法 hit@1 0.4000→**0.4500**、cat2 0.2857→**0.5714**、MRR 0.5852→0.6161；挂 CE 后 0.4000→0.4500 / MRR 0.5929→0.6237。中文 LoCoMo 1,531 题（翻译版，纯词法）hit@10 **0.7590 逐位相同**、hit@20 0.8210→0.8204（少 1 题，噪声）、MRR 0.4879→0.4878；真库 72 题仍 1.0000；英文 1,531 题 hit@1 0.4840 / hit@20 0.8726 / MRR 0.6022 **逐位不变**（词表只收汉字）。「最后 / 最终」试过又撤掉：中文 LoCoMo 上 @20 再掉 1 题，且「最后」在中文里多半是语气词不是时间意图。判据是 `probe-local-bench` 的 **L10c**（最新那条加分 / 弱命中按平方少拿 / 旧条零分 / 换成「当时」三档全零 / 英文 now 榜与开关逐位相同），26→27 条。
 
 **教训。** 「时间意图」不只「最近发生」，还有「现在的值是多少」——前者问事件、后者问状态。同一条 `(分/榜首分)²` 的次序修正能同时服务两者，但**词表漏一个词，就等于整条支路对这类问句不存在**；而漏词这件事，只有逐题行（rank=-1）看得见，聚合读数里它混在 0.40 的池子里看不出来。
-
 
 **0.43.0 补记（中文重排的最后一百米）。** 0.24.9 起中文 CE 就跑得起来、读数也一直在 `docs/EVAL-CLAIMS.md` 里躺着（zh 40 题 hit@1 0.4000→0.4500、MRR 0.5852→0.6161；zh-sem 0.5625→0.8750），但策略写的是「不自动下载，用户把目录备好就用」。把这句话摊开看：用户得先知道仓库叫 `Xenova/bge-reranker-base`、要知道该拿 `onnx/model_quantized.onnx` 与 `tokenizer.json`（不是 `vocab.txt`）、还要摆成运行时认的平铺/嵌套两种形状之一——三件事缺一件，这条支路在他机器上就等于不存在。**这不是能力问题，是交付问题：能力在仓库里、东西没到用户手里。** 修法是加一条显式开关（`DSH_RERANK_CJK_AUTODOWNLOAD=1` / `cjkAutoDownload:true`），第一次真遇到中文问句时才后台拉，沿用英文那份下载器的三条纪律（不阻塞、`.part` 原子改名、失败只记原因）。
 
@@ -22721,13 +22591,11 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 
 **教训。** 一条支路的可用性 = 代码 × 就绪度 × 发现成本。前两项早就绿了，第三项一直在扣分，而它从来不会出现在 bench 里：bench 里模型是手动备好的，真实用户那里没有这一步。以后每加一个「需要外部资产」的能力，先问的不是「模型准不准」，而是「用户第一次撞见它时，手上有什么」。
 
-
 **0.43.1 补记（设置页量错了宽度）。** 0.43.0 发出去当天，主人发来 DSH 设置弹窗的实拍：内容列只有约 285px，「中文融合权重」被挤成一字一行，40px 输入框孤悬在右侧，左上角三颗窗灯在深色卡片上亮得扎眼。根因不是字段样式，是**窄屏规则量错了对象**：`.mm_body` 的单列规则挂在 `@media (max-width:760px)` 上，它量的是浏览器视口（这台机器 1568px），而设置页在 DSH 里只是一个约 585px 宽的弹窗容器——媒体查询永远不触发，侧栏就永远不折叠。修法是把根节点 `.meowmm_set_page` 声明成容器（`container-name:mm;container-type:inline-size`），再补 `@container mm (max-width:720px)` 与 `(max-width:560px)` 两段：前者侧栏转顶部图标条、主区取消滚动，后者字段行改单列、标签在上、控件换行铺满；原 `@media` 保留兜底。窗灯同步收成 10px / gap 6px / 非 hover 透明度 .62，加 `--mm-tl-line` 内描边，标题栏 hover 与 focus-within 回到 1。
 
 **读数与判据。** `lib/client.js` 234,497 → **236,973 B**（sha256 `9AF17883…`），`check-client-bundle` / `probe-client-ui` ALL PASS、`probe-settings` 34/34、`node --check` 0；`sync-trees --apply` 真机树 2 处、装机树 1 处、阅读树 0，三棵树大小与时间戳逐项一致；`doctor` PASS=169 / FAIL=0 / WARN=0（README 的旧字节数与 sha 已在本版同步）。四态实拍（285/900 宽 × 浅/深）逐张目测：窄屏标签单行、输入框铺满，宽屏 236px 侧栏与两栏行未回归。
 
 **教训。** 组件嵌在别人的弹窗里时，`@media` 量的是**宿主视口**，不是组件自己的宽度；「窄屏样式写了却不生效」先怀疑查询对象，而不是选择器权重。判断方法很便宜：把窗口从 285 拖到 1600，若样式一次都不变，就是查询轴错了。**下次给任何会被嵌进宿主的界面上响应式，先用容器查询，`@media` 只当兜底。**
-
 
 **0.44.0 补记（记忆第一次能回答「那时它是什么」和「为什么是这条」）。** 老库里的一条记忆只有当前行：`content` 被 `memory_update` 覆盖后，上一版只剩 `memory_revisions` 里那张「整段包含才留底」的表，普通改写根本不留时间线；检索也只给分数，不给来源、版本和同题候选。两个问题其实是一件事：**记忆系统只保存了「现在」，没保存「现在是怎麼来的」。**
 
@@ -22743,7 +22611,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 
 **教训。** 「保存历史」不等于「每次写入都复制一份」：复制会把读计数、格式化、同义改写全变成版本，时间线三个月后就没人看得懂。**版本要按语义边界画，读行为不进账。** 另一半是解释：检索给分数只是在说「像」，`why` 必须把「从哪来、改过几次、谁还在同时生效」摆出来，用户才有依据决定信不信。**可解释性不是再加一段自然语言，而是把已经存在的证据按时间排好。**
 
-
 **0.45.0 补记（private 的两道侧门）。** `private` 的边界一直由宿主算好的 `exec.visibility.hidden` 交给 meow：`filterSearchable()` 会把别人的 private 从候选池整条剔除，`memory_read` 也会明确拒绝。但 `memory_project` 走的是 `buildProjectSection()`，它直接遍历 project 层和 rules 层拼全景；`memory_admin(action="why")` 走的是 `lib/macro/why.js`，直接查库拼来源、版本、取代链和同题候选——两条路都没经过 `filterSearchable`。结果不是判据错了，是**同一份数据有两条读路径，闸只装在其中一条上**。
 
 **把 hidden 传到真正读库的那一层。** `buildProjectSection(db, workspace, project, dir, opts)` 先过滤 project 层 rows 与 rules 层 `projectRules` 再分组、计数、拼正文；空全景分支的 `known` 只保留「至少有一条可见行」的项目名，分层计数也过 hidden，避免从项目名或「fact 3 条」这种数字侧漏。`why` 在解析主条目、`compare` 直查、`conflictRows` 候选三处都过滤；前缀歧义只列可见项；自己的 private 照常可读。取代链扫描在 `lib/macro/chain.js` 里同样过滤 `readRowsByIds` 与七层全扫的结果，避免从「谁接手了谁」带出私事。默认参数仍是 `hidden=null`，不传时逐位不变。
@@ -22753,7 +22620,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 **没做的事。** 星图扩散、常驻注入、`memory_dream` 整理账仍没有拿到 pre-step 的 hidden 账本：`buildInjection()` / `buildReinjection()` 只收 `hitTopK/titleMax/injectMaxChars`，`nebula_bridge` 输出标题与摘要，`dream_log` 直接查库。README 的隐私边界继续如实写明这半截，不把「检索和面板挡住了」说成「private 已经是权限系统」。
 
 **教训。** 隔离不是给主入口加一个 `if` 就完了；每多一条「绕过主入口、直接读库」的旁路，就多一扇没装闸的门。以后新增任何面板/解释/导出，先问的不是「格式对不对」，而是「它读的是过滤后的结果，还是原始行」。
-
 
 **0.46.0 补记（星图出口的 private 闸）。** 0.45.0 结尾留了三处：星图、常驻注入、`memory_dream`。本轮先收星图，因为它有七个独立出口：`nebula_recall` 取命中与种子，`nebula_bridge` 预渲染补充项，`nebula_inspect` 返回整条正文和邻居，`nebula_link` 直接改两条记忆的连线；`nebula_path` 用节点标题拼整条证据链，`nebula_stats` 打印枢纽榜（点名模式还报连接数），`nebula_hygiene` 逐条打印标题与 id。七者的 `execute` 都写成 `async execute(args = {})`——宿主其实会传第二个 `exec`，只是没接；于是 `exec.visibility.hidden` 一次都没到过星图，别人的 private 可以从任一出口原样出现。
 
@@ -22767,7 +22633,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 
 **教训。** 过滤「源数据」不等于过滤「已经拼好的回执」：星图 bridge 的 `text` 是预渲染的，删 items 不重排，标题照样漏；任何在出口之前就把内容拼成字符串的路径，都要在过滤后重新拼一次。另一条是「插件不接 exec」这种静默缺口：签名少一个参数，JS 不报错，能力却整条不存在——判据必须打在出口行为上，不能只看过滤函数单测。
 
-
 **0.47.0 补记（DSH 桌面端的归属链路）。** 0.46.0 的判断有一处只对 CLI/MCP 成立：`lib/core/engine.js:300-301` 确实会在每次 `makeExec` 时算 `buildVisibility(before,selfId)`，但 DSH 插件入口 `lib/index.js` 直接 `ctx.tools.register`，从不经过 core 引擎。桌面端工具调用的第二个参数里没有 `exec.visibility`，0.45/0.46 装好的 project/why/星图七出口过滤全部拿不到 hidden；同时 `memory_remember` 也没经过 core 的 `recordOwnership`，新条目的 owner/scope 从未落进 `mem_owner`。本机库实测 `mem_owner` 为空，`scope:"private"` 在 DSH 上等于没写。**这不是「少过滤一个出口」，是整条归属链路在桌面端不存在。**
 
 **做法：入口补一层，读写两侧都补。** `lib/macro/visibility.js` 用 `agentOf(exec)` 取 `exec.agent.id`、`cwdOf(exec)` 取 `exec.agent.session.header.cwd`（退回 `exec.cwd`），`ownerStoreFor(exec,meowDir)` 先 `Meow.memoryDbPath` 判存在、再 `Meow.getDb` + `createOwnerStore`，按库文件缓存。`visibilityFor()` 调 `buildVisibility(store,self)`；已有 `exec.visibility` 时只把 hidden 做并集、scopes 取更全的一份，不覆盖 CLI/MCP 已算好的结果。`withVisibility(def)` 只换 `execute` 的 exec，不碰 args/返回值；`lib/macro/tools.js` 用它包住 8 个统一工具和 `createAliasTools` 的兼容别名，`lib/index.js:670` 把 `meowDirReader` 传给别名。写侧 `recordOwnerFor` 在 `memory_remember` 拿到 `main.value.id` 后 `store.record`，`touchOwnerFor` 在 `memory_update` 成功后只 `store.touch`；`memory_update` 不碰 owner/scope/visibility。`recordOwnerFor` 与 core 的 `recordOwnership` 都把未传的 `scope` / `visibility` 原样交给 `store.record`，不提前归一化成默认值——新建时由 store 按 level 取默认，合并时保留原边界。另修 `lib/core/owner.js` 的 `record()`：已有行且这次没传合法 `scope` / `visibility` 时保留原值，避免合并写入把 private 静默降成 workspace；`UPDATE` 的 owner 改成 `COALESCE(NULLIF(owner,''), ?)`，只在空着时补写，合并不接管原主人。
@@ -22777,7 +22642,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 **没做的事。** 常驻注入与 `memory_dream` 整理账仍未过滤：`preStepInject` 只有 `agent`，没有现成 `exec.visibility`，要由融合层把「按 agent 算 hidden」注入 vendor；`dream_log` 行里存着摘要、`changes.plan.projects` 与配对短 id，需要同时改 `readDreamPanel` 的行渲染、项目分布和配对块。这次只把 DSH 工具面接通，没有把 `private` 说成权限系统。
 
 **教训。** 「core 已经算好 hidden」是一个只在 core 路径成立的假设；插件一旦自己注册工具，参数签名看起来一样，能力却整条缺失。**判据要打在宿主真实入口的行为上，不能只测过滤函数。** 写侧同样不能省：没有 `mem_owner`，读侧算得再对也无账可算；而合并写入的「没传 scope」必须按保留处理，默认值只在新建时使用，`owner` 也不能被后来的合并者接管。
-
 
 **0.48.0 补记（常驻注入与整理账的 private 闸）。** 0.47.0 收尾时留了两条不经过工具出口的读路径。第一条是 `preStepInject`：宿主给它的参数是 `agent`，不是工具调用的 `exec`，所以 `exec.visibility` 在这里根本不存在；首轮快照走 `buildInjection()`，每轮命中走 `buildHitInjection()`，压缩后的项目段和本会话写入段走 `buildReinjection()` / `buildWrittenSection()`，四条分支都直接读库拼文本。第二条是 `memory_dream`：`dream_log` 行里没有 owner/scope，只有 `summary`、`note` 和 `changes` JSON，配对明细里还存着两条记忆的短 id；`readDreamPanel` 又把这些行拆成列表、项目分布、第几近和引用展开四种子视图。0.47.0 的 hidden 闸装在 `lib/macro/visibility.js` 包裹的工具出口，这两条路一条都不经过它。
 
@@ -22791,7 +22655,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 
 **教训。** 一是**宿主入口不止一个**：工具调用有 `exec`，pre-step 只有 `agent`，把闸装在工具出口就等于默认另一条路不存在；跨层能力要由宿主显式注入，不能让 vendor 猜。二是**过滤分页数据时必须连计数一起改**：只过滤 `rows` 不改 `total` / `rank` / 项目分布，条数本身就变成侧信道。三是**「看不见」要分两种**：`missing: "hidden"` 和 `no-row` 对用户是两条不同的信息，前者是边界，后者是账本没有；含糊成一句「没找到」会把边界说成缺失。
 
-
 **0.49.0 补记（新鲜度过期，F9）。** 主库只有 `active` / `stale` / `archived`，没有时间维度的「这条写到什么时候为止」。「月底前交报表」过了月底仍按原权重参与检索，读的人分不清旧承诺和现状；硬删或自动归档又会把历史账一起抹掉。设计上不碰 vendor 表：`COMMON_COLS` 没有 expires/meta，`memory_validity` 是版本有效期（baseline/update 区间），不能拿来当到期时间。
 
 **做法：旁表 + 只提醒。** 新增 `lib/macro/expiry.js` 与 `memory_expiry(memory_id PK, expires_at, hint, source, saved_at)`，仿 `lib/macro/slots.js` 的 `readyDb` / `saveSlots` / `readSlots` 写法，用 `Meow.getDb(workspace, dir)` 打开同一个库，`ON CONFLICT(memory_id) DO UPDATE` 覆盖。`parseExpiryHint` 认 ISO / 中文年月日 / 今天 / 明天 / N 天后 / 下周 / 月底 / 年底 / 英文 by / in N days / end of month 等；`inferExpiry` 只有在 `DEADLINE_CUE`（截止、到期、deadline、due、前完成…）或 `RELATIVE_CUE + ACTION_CUE` 同时出现时才推断，历史陈述里的日期（「0.48.0 在 2026-12-05 发布」）不当到期日。显式 `none` 清旁表；`readExpiry` 支持短 id 前缀，多条返回 `ambiguous`，与 `not-found` / `no-db` / `read-failed` 分开。`memory_remember` / `memory_update` 的 schema 增 `expires_hint`，但 `payload` 不传给 vendor；写入成功后才落旁表。`memory_update` 只在显式给了 `expires_hint` 或正文真的改了时动旁表，只改 `status` / `project` 不抹已有到期。
@@ -22803,7 +22666,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 **判据与读数。** 新增 `tools/probe-expiry.mjs` 53 条：A1–A18 纯解析/开关、B1–B7 推断正负例、C1–C6 提示文本、D1–D6 旁表/短 id/歧义/清除、E1–E12+E11b 端到端写入→读取→检索→更新→只改 project 不抹到期、F1–F3 融合排序。首跑 10 项失败（中文后 `\b`、D4 探针顺序、E10 全局否定误判、E3/E5/E8/F2/F3 未接线），逐条转绿后 **53 PASS / 0 FAIL**。`verify.mjs` ALL PASS；全量 **120 支 / 6,131 条断言 ALL PASS**；工具 schema 宿主投影后 15,999 B，仍在 16,000 B 上限内（为容纳新参数，`memory_remember` 的公开描述同步收紧，参数语义不变）。
 
 **教训。** 一是**新能力先看存储层有没有位置**：不能为了一个提醒改 vendor 的主表，也不能拿相邻语义的 `memory_validity` 顶替；旁表是「插件自己的账」，坏了不影响主库。二是**到期判断必须区分「陈述日期」与「截止日期」**：前者是历史，后者才是未来约束；推断宁可不认，也不能把发布日期当到期日。三是**提醒与排序分开做**：只改排序会让用户不知道为什么被压后，只加尾注又会让旧承诺占着前排；两处都要说清，但都不许删除。
-
 
 **0.49.1 补记（版本链对齐，无功能改动）。** 0.49.0 的代码、tag、Release 与市场条目都已完成，但 `npm publish` 在把包放进 staging 后有一段时间不可见；同一版本重试会得到 `409 Cannot publish over previously staged version "0.49.0"`，`npm stage list` 为空，`npm unpublish --force` 又因 granular token 的 2FA 限制返回 403。几分钟后 registry 自行完成处理，0.49.0 成为公开版本。为了让 Release、formula、市场索引与两个 npm 包都指向同一个 latest，0.49.1 只改版本号与发布账，不改功能代码：`lib/index.js`、`package.json`、`tools/baselines.json`、README、`docs/EVAL-CLAIMS.md` 与 formula 全部对齐 0.49.1；tag `v0.49.1` 重新构建四平台二进制，formula 用新的 `SHA256SUMS.txt` 重灌四个哈希；市场索引的 `plugins[0]` 与 `versions[0]` 指向提交 `2c6c5909a5b0ddd591ec9c8bfc328221fcd85a8c`；`macro-memory` 与 `dsh-macro-memory` 的 0.49.1 均已发布为 latest，`tools/check-release.mjs` ALL PASS。
 
@@ -22826,7 +22688,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 **边界。** 索引只读：不合并项目名、不改写旧条目、不自动创建项目、不替用户切换项目。它解决的是「不知道库里有哪些写法」，不解决「两个名字该不该合并」；后者仍需写入者用 `memory_update` 明确改。`memory_search` 的 `project` 过滤、`memory_project` 的精确语义都没有改。
 
 **教训。** 这类「查不到」的空回答最容易被模型当成事实结论；空回答可以保留原文，但必须同时给一条可行动的出口（索引 / 候选 / 正样写法）。加只读索引时要先判断库是否存在，不能让「看一眼」把空库创建出来；索引也不能为了好看替用户合并数据。
-
 
 **0.49.3 里程碑（写入口近义项目名提示）。** 0.49.2 只修了读侧：`memory_project` 查不到名字时会列候选，但 `memory_remember` 仍把 `project` 原样写进库。模型看到「查不到」后仍可能新建同义项目，项目名只会继续变多；真实库当时已有 30 个项目名，前几名里同时存在 `宏记忆`、`宏记忆插件`、`macro-memory`、`dsh-macro-memory`、`宏记忆 macro-memory`。读侧提示只能事后发现，写入口才是别名产生的地方。
 
@@ -22857,7 +22718,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 **边界与教训。** 只改排序，不改正文、不改状态、不迁移 schema；同档才加成，避免「老 = 相关」的假阳性；「最近 / 刚才 / 上次」仍按新近优先，不把歧义词硬解释成历史意图。教训是**方向性偏好要写成开关与阴性对照**：只加一个 `early` 分支、不测关闭后的排序，很容易把「变差」误读成「变好」。
 
 **F13 里程碑（长条目读时摘要）。** `memory_search` 的 `content_max` 只截断前 300 字，长条目往往把结论留在首句、把细节留在中段；`memory_read` 又要求模型二次调用。做法是不加存储列、不做迁移，在 `memory_search` 出口对 `contentMax >= 100 && content.length > 400` 的命中调用已有的 `indexOneLine(content, injectTermsOf(query))`，回执给 60–100 字摘要并标 `abstracted: true`，不再标 `truncated`；`memory_read` 仍逐字给全文。`abstract:false` 或 `content_max:0` 回到原行为，配置默认 `abstract: true` 落在 `MACRO_DEFAULTS` / `MACRO_KEYS` / `Config` 三处。`vendor/meow-memory/lib/index.js` 同步加输入参数与输出字段，README 与市场索引写清「摘要，全文用 memory_read」。判据是 `tools/probe-abstract.mjs` 10 条：摘要长度、`abstracted`、不冒充全文、`memory_read` 尾部标记、关闭回退、短条目原样、`content_max:0` 全文。全量 **121 支 / 6,164 条 ALL PASS**；宿主投影 schema **15,996 B**（仍低于 16,000 上限）。
-
 
 **0.50.0 里程碑（F13 发版收口）。** F13 的读时摘要进入 0.50.0：`memory_search` 对超过 400 字、且 `content_max >= 100` 的命中给 60–84 字摘要并标 `abstracted: true`，不再标 `truncated`；全文仍由 `memory_read` 给出，`abstract: false` 回到旧截断。配置面 `abstract` 默认开，落在 `MACRO_DEFAULTS` / `MACRO_KEYS` / `Config`；引擎侧同步输入参数与输出字段。判据是 `tools/probe-abstract.mjs` 10 条与全量 **121 支 / 6,164 条 ALL PASS**；工具 schema 引擎侧 **27,254 B**、宿主投影 **15,996 B**。发版前 `bump-version --check` 七处对齐 0.50.0，`doctor` 与 `check-all` 全绿后再提交、打 tag、回填 formula 与市场索引。
 
@@ -22946,7 +22806,6 @@ C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 **重建与验收。** 备份 `D:\备份\20261206-200430-ambient-patch`（旧产物 `client.js.bak` + 旧补丁源码）。`node build.mjs` → **241,652 B / sha256 `20D2CF41…`**；旧产物与新产物逐行对比，old-only 只剩「手改版的中文原文（新产物已转义）」一类差异，无一功能行丢失。`node --check lib/client.js`、`probe-client-ui`、`probe-settings 34/34`、`check-client-bundle 16/16` 全 PASS。
 
 **教训（已入记忆 `0mxbsatoa` 同类）。** 产物型仓库里，「改产物顺手验证通过」是最危险的绿灯：验证脚本读的是产物，产物被手改过，一切看起来都对——直到跑一次构建。凡 `build.mjs` 拼出来的文件，改完必须重建一次再验，并给「产物 ⊇ 源码」加断言。
-
 
 ### 0.53.0 补记三：上限不再只是个旋钮（0.53.1 口径，同版收）
 
@@ -23249,7 +23108,6 @@ Task 15 的全量回归还要求 `check-all` 的 STEPS 同时登记这三支；`
 
 **六、判据与反向验证。** `probe-snapshot` 34→36（S28：两个中文工作区必须拿到不同目录；S28b：甲按 `keep=1` 轮转后乙那份必须还在，比对的是文件名而不是份数——用份数判断在旧代码下会假绿，因为两边读的是同一个目录）；`probe-slots` 25→29（S11/S11b：改正文后槽位按新正文重算、`memory_read` 印的是新的；S12/S12b：改到切不出来时槽位行消失）。六条新断言都做了反向验证：`git stash push -- lib/macro` 后 S28、S28b、S11、S11b、S12、S12b 全红，`git stash pop` 后全绿。`verify.mjs` 的 FD 那条从「回执六条」改成「回执七条」（`slotsLine` 进同一句 `return [...]`），`verify` ALL PASS、`skeleton --check` 同步、`bump-version --check` 七处一致（0.59.2）。
 
-
 ## 0.59.3 · 把 CI 那条 P1 结账：三支判据修成可移植，然后真的搬进 CI（2026-12-10）
 
 **一、来路。** 审查翻出的三条 P1 里，前两条（跨工作区删快照、改正文槽位不动）在 0.59.2 修掉了；第三条是流程缺陷——143 支探针 CI 只点 15 支，`verify.mjs` 与 `skeleton --check` 结构性不在 CI。当时写的是「这条单独处置」。这一版就是那一轮。
@@ -23270,7 +23128,6 @@ Task 15 的全量回归还要求 `check-all` 的 STEPS 同时登记这三支；`
 **七、deep 首跑真的红了：两支判据要宿主（补记，同一天）。** 矩阵三个平台全绿，只有 `deep` 红。日志读不到（公开仓库的 job 日志同样要凭据，`/actions/jobs/<id>/logs` 回 403），所以定位靠复现：把 `DSH_HOME` 指到一个空目录再跑全量，**只有两支红**——`tools/probe-load.mjs`（要 `profiles/desktop/package.json` 才问得了 DSH 自己的加载器，读不到直接抛 ENOENT）与 `tools/doctor.mjs`（要按字节比「源码树 ↔ 装好的 profile 树」，两棵都不在就抛栈）。它们量的不是代码，是**这一台机器的装配**；干净 runner 上必然红。
 
 处方是给账本加第三种结局：一支**退 0 + 打印一行 `SKIP  <差什么>` + 一行 `FAIL` 都没有**，即算「跳过」。不判红（一条永远红的判据不是信号，是噪声，久了所有人都会学会忽略红）、不判绿（假装查过比不查更坏）、条数不进基线比对（0 条会被读成「断言数回退」）、不进收敛轮，但行首打 `–`、汇总单独点名「N 支跳过（这一台缺宿主；共 M 支）」，并印一句「跳过既不是通过也不是失败」。两支的出口都排在第一条 `PASS` 之前（跳过的那一趟该是 0 条，不是「来了两条又走了」）。`probe-load` 只把「文件不在」当跳过，清单在但读不出来（坏 JSON / 坏补丁）仍是 `FAIL`；`doctor --strict` 下跳过仍算没过（退 2）。判据落在 `probe-count-account` C7a–C7o：三条同时成立（不许拿 SKIP 盖住 FAIL）、四处过滤都排除跳过的支、真跑一遍空 `DSH_HOME` 必须退 0 且两支都是 `–`、有宿主的机器上一支都不许跳。
-
 
 **八、第二轮才看清的那件事：看不见的失败不算数。** SKIP 上线后 deep 仍然红，红在五支别的地方（`probe-fusion` / `probe-graph` / `probe-breadcrumb` / `probe-delete` / `probe-evidence`），而这一轮不可能在本机复现：这台机器没有 WSL 发行版、没有 Docker，Linux 的路径/行尾/权限差异只能靠 CI。按说这时候该去看日志，可公开仓库的 Actions 日志同样要凭据（`/actions/jobs/<id>/logs` 匿名 403）——「deep 红了」在仓库外只剩一个红叉。八分钟一轮、每轮靠猜，这不是在修东西，是在掷骰子。
 
@@ -23314,8 +23171,6 @@ JSON 通了之后，剩下一层：干净 checkout 里 8 支探针红在同一�
 
 两处改：`tools/gen-formula.mjs` 增加 `--from-release`——直接读 Release 资产的 `digest` 当 sha256（GitHub API 里它就是文件字节的 sha256，与下载 500 MB 再算逐字节等价），读不到 Release 就退 2，绝不填猜的值；`docs/RELEASE.md` 把「发版后 `--apply --from-release` 再提交 formula」写成固定步骤。这条错还有一个教训：**加进 CHANGELOG 0.59.3 里程碑的文字会进 Release 正文**，而正文与里程碑是逐字比对的——发布之后再往这一版里补段落，就等于把 Release 正文改成「与 CHANGELOG 不一致」。所以这类「发布流程本身」的账写在本页，不写进已发版的那一节。
 
-
-
 ## 0.59.10 之后（未发版）· CLI 参数面静态自洽（2026-12-11）
 
 **判据。** 新增 `tools/probe-cli-surface.mjs` **4 条**（S0–S3）：源码里每个 `function cli*` 辅助都在扫描名单里（S0，否则 S1 会漏扫）；代码读到的键（`args.x` / `args['x']` / `cliNumber|cliBool(args,'x'`）全部在 `KNOWN` 里（S1，漏登记 = 用户传 `--新参数 值` 被判未知、值被吞、退 2）；`KNOWN` 每个键在剔除两张表定义后仍被引用（S2，死键收下不办事）；`HELP` 里提到的 `--x` 都认（S3，`systemd --user` 走 ALLOW_HELP_ONLY 白名单）。纯静态扫描，不 spawn 子进程。
@@ -23323,7 +23178,6 @@ JSON 通了之后，剩下一层：干净 checkout 里 8 支探针红在同一�
 **踩到的坑。** 第一版把 `f(args, 'x')` 泛化匹配，把 `writeAgentsFiles(args, 'init')` 这类「第二个参数是命令名」的分发调用当成参数，误报 `init` / `refresh` 漏登记；收窄到 `cliNumber` / `cliBool` 后干净，S0 就是为「以后加 cliStr 忘同步」设的哨。
 
 **验收。** 单跑 **4/4**，实测 65–74 ms；红态验证：临时删掉 `KNOWN` 里的 `force` → S1 **FAIL 并点名 force**，`Copy-Item` 还原后 **ALL PASS**；`baselines` 加 `counts 4 / ms 70 / budgetMs 30000`（`tools/baselines.json` 三张表各加一条，148 条）；`check-all` 在 `probe-cli-exit` 之后接进这一支；`node tools/skeleton.mjs` 重生成，顺带补齐 `http.js` Host 闸与 `agents-file` / `trust` / `fence` 原子写造成的一批行号漂移（101 行 diff，只有尺寸与行号，无索引丢失）。改动前的 `bin/macro-memory.mjs` 临时副本在 `.audit-tmp/macro-memory.redtest.bak`。
-
 
 ## 0.59.10 之后（未发版）· 文档里「可以照着敲」的引用（2026-12-11）
 

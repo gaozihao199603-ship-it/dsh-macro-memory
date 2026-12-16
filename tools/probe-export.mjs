@@ -646,6 +646,42 @@ check(
   JSON.stringify({ threw: p487dThrew, err: p487dErr }),
 )
 
+// P488：某层表存在但读不出来时，导出不能把整层静默当空；老库缺这层表仍跳过。
+const wsP488 = join(home, 'ws-p488')
+const storeP488 = Meow.getDb(wsP488, '.dsh-meow')
+const p488Fact = storeP488.insert({ level: 'fact', content: 'P488 FACT 公开层仍在', project: 'p488', importance: 2, keywords: ['P488', '层读取', '导出'] }).id
+storeP488.insert({ level: 'lesson', content: 'P488 LESSON 这一层坏了', project: 'p488', importance: 2, keywords: ['P488', '层读取', '导出'] })
+storeP488.db.exec('DROP TABLE lesson; CREATE VIEW lesson AS SELECT * FROM __p488_missing__')
+storeP488.__listCache.clear()
+let p488Threw = false
+let p488Err = ''
+try {
+  P.exportMemories({ workspace: wsP488, format: 'jsonl', selfId: 'bob' })
+} catch (err) {
+  p488Threw = true
+  p488Err = String(err?.message ?? err)
+}
+check(
+  'P488a 某层存在但读不出来时，导出必须报错而不是静默丢掉整层',
+  p488Threw && /lesson/.test(p488Err) && /读不出来|导出/.test(p488Err),
+  JSON.stringify({ fact: p488Fact, threw: p488Threw, err: p488Err }),
+)
+
+const wsP488b = join(home, 'ws-p488b')
+const storeP488b = Meow.getDb(wsP488b, '.dsh-meow')
+storeP488b.insert({ level: 'fact', content: 'P488b OLD DB 只有部分层', project: 'p488', importance: 2, keywords: ['P488', '老库', '缺层'] })
+storeP488b.db.exec('DROP TABLE lesson')
+storeP488b.__listCache.clear()
+let p488bOut = null
+try {
+  p488bOut = P.exportMemories({ workspace: wsP488b, format: 'jsonl', selfId: 'bob' })
+} catch {}
+check(
+  'P488b 老库缺某一层表时，导出照常保留其余层',
+  p488bOut?.entries === 1 && p488bOut.text.includes('P488b OLD DB'),
+  JSON.stringify({ entries: p488bOut?.entries, has: p488bOut?.text?.includes('P488b OLD DB') }),
+)
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}
