@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 待补队列等不到锁时无锁硬写，并发下仍会丢连线（P496）
+> **一、病与改法。** `lib/macro/links.js` 的 `withPendingLock()` 在 `openSync(lock,'wx')` 等锁超过 `PENDING_LOCK_WAIT_MS=2000` 后会直接 `return fn()`，不持锁执行队列的读-改-写；别的进程此时推进队列，旧快照写回就会盖掉新条目（或摘错条目），而调用方还收到「排队成功」。现在等锁超时改走 `onBusy()`：`queuePendingEx()` 返回 `{ok:false, code:'write-failed'}` 并写明「锁被另一个进程占用…这次没有入队」，`dropPending()` 与 `flushPending()` 的清理路径返回 false、不硬写。
+> **二、判据与读数。** `tools/probe-link-pending.mjs` 新增 P496：外部创建并持有 `pending-links.jsonl.lock`，调 `queuePendingEx('p496-a','p496-b',…)` 等锁超时；修前回 `{ok:true,code:'queued'}` 且队列多出 1 条（失败文案还误说「缺少端点」），修后回 `write-failed`、错误含「锁/占用/另一个进程」、`pendingQueueFailText` 含「没有排上」且队列没有新增。该支 27→28 全部 PASS；相关 `probe-offline-queue` 14、`probe-relink-pass` 21、`probe-debt-fix` 35、`probe-fixdebt-real-flow` 14、`probe-audit-hidden` 10、`probe-link-visibility` 10 全过；全仓 211 支 / 9,300 条断言。
+> **三、影响面与回滚。** 只改 `withPendingLock()` 超时分支与三处调用方的忙时回执；拿锁、陈旧锁接管、token 释放、队列格式与正常入队/摘除不变。改前备份 `D:\备份\20261217-050541-p496-pending-lock-busy\`（`links.js`、`probe-link-pending.mjs`）。
+> **四、已知问题。** 队列锁被别的进程长期占用时，这次待补连线会如实失败、等下一次读操作再排队；锁文件 10 秒后的陈旧接管竞态另属后续候选。
+
 > **发版后维护（2026-12-17，未发版）** · saveConfig 读改写只检查一次 mtime，并发写仍会丢更新（P495）
 > **一、病与改法。** `lib/core/config.js` 的 `saveConfig()` 先 `loadConfig()`、记 before 的 `mtime/size`、合并 patch、再记 after 并比较；但比对完到 `writeConfigFile()` 的 rename 之间仍有窗口，另一个进程此时写入的配置会被旧快照覆盖，造成更新丢失。现在新增跨进程配置锁（`${file}.lock`，`openSync(...,'wx')` 独占创建 + token，等锁最多 5 秒，10 秒陈旧锁接管，释放前核对 token 只删自己的锁）；`saveConfig()` 在锁覆盖的整个读改写区间运行，`writeConfigFile()` 也走同一把锁，写文件抽成内部无锁函数。
 > **二、判据与读数。** `tools/probe-core.mjs` 的 C14 块新增 P495：临时配置目录里子进程 A 在 rename `config.json` 前停住等 ack，父进程启动 B 写 `macro.fromB`，等 300ms 后释放 A，要求最终配置同时保留 `fromA` 与 `fromB`；修前 **113 PASS / 1 FAIL**（只留下 fromA），修后 **114 PASS / 0 FAIL**。相关 `probe-cli-flags` 53/53、`probe-settings` 38/38 全过；该支 113→114，全仓 211 支 / 9,299 条断言。

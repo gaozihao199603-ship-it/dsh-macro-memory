@@ -214,6 +214,27 @@ ok(
   'P491 旧持有者结束不能删掉新持有者的待补队列锁',
   JSON.stringify({ fired491, inner491, outer491, cReady491, kept491 }),
 )
+
+// P496：等不到队列锁时不许无锁做读-改-写；要如实回执「这次没排上」，也不能把队列写坏。
+const lock496 = `${links.pendingPath()}.lock`
+try { rmSync(lock496, { force: true }) } catch {}
+writeFileSync(lock496, 'other-owner', { flag: 'wx' })
+let res496 = null
+try {
+  res496 = links.queuePendingEx('p496-a', 'p496-b', '等锁失败不能硬写', '', '')
+} finally {
+  try { rmSync(lock496, { force: true }) } catch {}
+}
+const kept496 = links.readPending().filter((e) => e.a === 'p496-a' && e.b === 'p496-b').length
+const fail496 = links.pendingQueueFailText(res496)
+ok(
+  res496?.ok === false && res496?.code === 'write-failed'
+    && /锁|占用|另一个进程/.test(String(res496?.error ?? ''))
+    && kept496 === 0 && /没有排上/.test(fail496),
+  'P496 等不到锁就不许无锁改队列，要明说这次没排上',
+  JSON.stringify({ res496, kept496, fail496 }),
+)
+
 eng2.close()
 eng.close()
 try { rmSync(home, { recursive: true, force: true }) } catch {}

@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P496 待补队列等不到锁时无锁硬写
+
+- P496 病：`lib/macro/links.js:181-221` 的 `withPendingLock()` 等锁超过 2s 后 `return fn()`，不持锁做队列读-改-写；会覆盖并发写入的待补条目，而 `queuePendingEx()` 仍返回排队成功。
+- 改法：`withPendingLock(fn, onBusy = () => null)` 超时改走 `onBusy()`；`queuePendingEx()` 忙时回 `{ok:false, code:'write-failed', error:'待补连线队列正被另一个进程占用…这次没有入队'}`，`dropPending()` 与 `flushPending()` 清理路径忙时返回 false。
+- 判据：`tools/probe-link-pending.mjs` 新增 P496（持锁调 `queuePendingEx`）；修前 `res496:{ok:true,code:'queued'}, kept496:1` FAIL，修后 PASS；相关六支全过；该支 27→28，全仓 211 支 / 9,300 条断言。
+- 备份：改前 `D:\备份\20261217-050541-p496-pending-lock-busy\`（`links.js`、`probe-link-pending.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P495 saveConfig 并发写丢更新
 
 - P495 病：`lib/core/config.js:156-167` 的 `saveConfig()` 只在 `loadConfig()` 后立即比一次 before/after 的 `mtime/size`；比对通过到 `writeConfigFile()` rename 之间另一个进程写入的更新，会被旧快照覆盖。
