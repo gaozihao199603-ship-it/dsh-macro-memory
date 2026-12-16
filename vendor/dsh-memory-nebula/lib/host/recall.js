@@ -29,6 +29,11 @@ const DYNAMIC_MIN_MATCH = 0.2
  * 否则「这条记忆写的是半个句子」会被当成「没关系」，把真正的另一半砍掉。
  */
 const HARD_EDGE = new Set(['explicit', 'entity', 'project'])
+const PPR_DAMPING = 0.85
+const PPR_MAX_ITERS = 20
+const PPR_TOL = 1e-6
+const PPR_NODE_CAP = 500
+const PPR_SUPPORT_SCALE = 0.9
 
 /**
  * 归一化一组 memory id：允许传完整 node id，也允许传 meow 的裸 uid。
@@ -162,6 +167,93 @@ export function resolveIds(nodes, ids) {
  * 文本打分的字段权重：标题/关键词命中比正文命中更有指向性。
  */
 const FIELD_WEIGHT = { title: 3, keyword: 2.6, project: 1.8, entity: 2.2, content: 1 }
+
+function pprSpread(nodes, adj, seedE, ctx) {
+  const n = nodes.length
+  const outScores = new Float64Array(n)
+  const seedList = []
+  for (let i = 0; i < n; i++) if (seedE[i] > 0) seedList.push(i)
+  if (seedList.length === 0) return { scores: outScores, iterations: 0, nodes: 0, edges: 0 }
+  seedList.sort((a, b) => seedE[b] - seedE[a])
+  const seeds = seedList.slice(0, PPR_NODE_CAP)
+
+  const active = new Map()
+  const order = []
+  const depth = new Map()
+  const enqueue = (idx, d) => {
+    if (active.has(idx)) return
+    active.set(idx, order.length)
+    order.push(idx)
+    depth.set(idx, d)
+  }
+  for (const i of seeds) enqueue(i, 0)
+  for (let qi = 0; qi < order.length && order.length < PPR_NODE_CAP; qi++) {
+    const from = order[qi]
+    const d = depth.get(from) || 0
+    if (d >= ctx.hops) continue
+    const ws = nodes[from].ws
+    for (const link of adj[from]) {
+      if (order.length >= PPR_NODE_CAP) break
+      const to = link.to
+      if (!ctx.crossWorkspace && nodes[to].ws !== ws) continue
+      if (ctx.dynamicHops && d >= 1 && !HARD_EDGE.has(link.type) && ctx.matchOf(to) < DYNAMIC_MIN_MATCH) continue
+      if (!active.has(to)) enqueue(to, d + 1)
+    }
+  }
+
+  const m = order.length
+  const local = new Map()
+  for (let li = 0; li < m; li++) local.set(order[li], li)
+  const p = new Float64Array(m)
+  let seedSum = 0
+  for (const i of seeds) seedSum += seedE[i]
+  if (!(seedSum > 0)) return { scores: outScores, iterations: 0, nodes: m, edges: 0 }
+  for (const i of seeds) p[local.get(i)] = seedE[i] / seedSum
+
+  const outW = new Float64Array(m)
+  const pprEdges = []
+  for (let li = 0; li < m; li++) {
+    const from = order[li]
+    const d = depth.get(from) || 0
+    const fromDamp = nodes[from].level === 'source' ? 0.5 : 1
+    const ws = nodes[from].ws
+    for (const link of adj[from]) {
+      const lj = local.get(link.to)
+      if (lj === undefined || lj === li) continue
+      if (!ctx.crossWorkspace && nodes[link.to].ws !== ws) continue
+      if (ctx.dynamicHops && d >= 1 && !HARD_EDGE.has(link.type) && ctx.matchOf(link.to) < DYNAMIC_MIN_MATCH) continue
+      const toDamp = nodes[link.to].level === 'source' ? 0.55 : 1
+      const w = (link.w || 0) * fromDamp * toDamp
+      if (!(w > 0)) continue
+      pprEdges.push({ a: li, b: lj, w })
+      outW[li] += w
+    }
+  }
+
+  const cur = Float64Array.from(p)
+  let iterations = 0
+  for (; iterations < PPR_MAX_ITERS; iterations++) {
+    const next = new Float64Array(m)
+    let dangling = 0
+    for (const e of pprEdges) next[e.b] += (cur[e.a] * e.w) / outW[e.a]
+    for (let li = 0; li < m; li++) if (!(outW[li] > 0)) dangling += cur[li]
+    let diff = 0
+    for (let li = 0; li < m; li++) {
+      const v = (1 - PPR_DAMPING) * p[li] + PPR_DAMPING * (next[li] + dangling * p[li])
+      diff += Math.abs(v - cur[li])
+      next[li] = v
+    }
+    cur.set(next)
+    if (diff < PPR_TOL) {
+      iterations += 1
+      break
+    }
+  }
+  let peak = 0
+  for (let li = 0; li < m; li++) if (cur[li] > peak) peak = cur[li]
+  if (peak > 0) for (let li = 0; li < m; li++) outScores[order[li]] = cur[li] / peak
+  return { scores: outScores, iterations, nodes: m, edges: pprEdges.length }
+}
 
 /**
  * 扩散激活检索。
@@ -406,6 +498,9 @@ export function recall(graph, query, opts = {}) {
     frontier = [...next.entries()].sort((a, b) => b[1] - a[1]).slice(0, FRONTIER_WIDTH).map((x) => x[0])
   }
 
+  const usePpr = opts.ppr === true
+  const ppr = usePpr ? pprSpread(nodes, adj, seedE, { hops, crossWorkspace, dynamicHops, matchOf }) : null
+
   // ---------- 5. 合成 ----------
   // 跨工作区的桥：同一个项目在不同工作区的记忆，正是「检索 A 连带读出 B」要的东西，
   // 所以给它们一点额外能量，别被本地的强邻居全挤掉。
@@ -428,19 +523,43 @@ export function recall(graph, query, opts = {}) {
     if (!selectable(nodes[i])) continue
     const direct = seedE[i]
     const spread = propagate[i]
-    if (direct <= 0 && spread <= 0) continue
-    let total = direct + spread * 0.62
-    if (total < 0.05) continue
+    const pprNorm = usePpr ? ppr.scores[i] : 0
+    if (direct <= 0 && spread <= 0 && pprNorm <= 0) continue
+    const support = usePpr && direct <= 0 ? Math.max(spread, PPR_SUPPORT_SCALE * pprNorm) : spread
     // 能量加成仍然只给「种子集合之外的工作区」，避免同一项目里重复计数
     const outsideSeeds = crossWorkspace && seedWs.size > 0 && !seedWs.has(nodes[i].ws)
-    if (outsideSeeds) total *= 1.22
+    const legacyTotal = (direct + spread * 0.62) * (outsideSeeds ? 1.22 : 1)
+    const pprDominates = usePpr && direct <= 0 && PPR_SUPPORT_SCALE * pprNorm > spread
+    let total = (direct + support * 0.62) * (outsideSeeds ? 1.22 : 1)
+    if (total < 0.05) continue
     const across = Boolean(primaryWs) && nodes[i].ws !== primaryWs
-    scored.push({ i, total, direct, spread, across })
+    const pprOnly = usePpr && direct <= 0 && legacyTotal < 0.05
+    scored.push({ i, total, direct, spread: support, across, pprOnly, pprDominates })
   }
   scored.sort((a, b) => b.total - a.total)
 
   // 保证结果里至少出现 2 条跨工作区的「另一半」，否则连带读取就名不副实。
-  const picked = scored.slice(0, limit)
+  let picked
+  if (usePpr) {
+    const reserveN = limit > 1 ? Math.min(limit - 1, Math.max(1, Math.floor(limit / 5))) : 0
+    const main = scored.filter((x) => !x.pprOnly)
+    const extra = scored.filter((x) => x.pprOnly)
+    const keep = []
+    const taken = new Set()
+    const take = (x) => {
+      if (keep.length >= limit || taken.has(x.i)) return
+      taken.add(x.i)
+      keep.push(x)
+    }
+    for (const x of main.slice(0, Math.max(0, limit - reserveN))) take(x)
+    for (const x of extra.slice(0, reserveN)) take(x)
+    for (const x of main) take(x)
+    for (const x of extra) take(x)
+    keep.sort((a, b) => b.total - a.total)
+    picked = keep
+  } else {
+    picked = scored.slice(0, limit)
+  }
   if (crossWorkspace && seedWs.size > 0) {
     const have = picked.filter((x) => x.across).length
     if (have < 2) {
@@ -499,7 +618,7 @@ export function recall(graph, query, opts = {}) {
     for (const p of keep) picked.push(p)
   }
 
-  const hits = picked.map(({ i, total, direct, spread, across, alsoIds }) => {
+  const hits = picked.map(({ i, total, direct, spread, across, pprOnly, pprDominates, alsoIds }) => {
     const node = nodes[i]
     const link = via[i]
     const chain = []
@@ -532,11 +651,15 @@ export function recall(graph, query, opts = {}) {
           ? across
             ? '直接命中查询词（跨工作区）'
             : '直接命中查询词'
-          : link
-            ? // 0.6.38：扩散来的那条要带**来源 id**——注入块里要教模型「觉得这条不该连」时
-              // 用 nebula_link(action="path"/"mute") 按 id 断掉，只有 label 是断不了的。
-              `经由「${clip(nodes[link.from].label || nodes[link.from].title, 18)}」(${String(nodes[link.from].id || '').split(':').pop().slice(0, 8)})的${link.type}关联扩散而来${across ? '跨工作区' : ''}`
-            : '关联扩散',
+          : pprDominates
+            ? `多条关联共同支撑（PPR）${across ? '跨工作区' : ''}`
+            : link
+              ? // 0.6.38：扩散来的那条要带**来源 id**——注入块里要教模型「觉得这条不该连」时
+                // 用 nebula_link(action="path"/"mute") 按 id 断掉，只有 label 是断不了的。
+                `经由「${clip(nodes[link.from].label || nodes[link.from].title, 18)}」(${String(nodes[link.from].id || '').split(':').pop().slice(0, 8)})的${link.type}关联扩散而来${across ? '跨工作区' : ''}`
+              : pprOnly
+                ? '多条关联共同支撑（PPR）'
+                : '关联扩散',
       across,
       chain,
       // 同题折叠：这几条和本条是同一句话的不同版本，折在这里而不是另占名额。
@@ -555,6 +678,7 @@ export function recall(graph, query, opts = {}) {
     // [macro-fusion 0.4.0 · P4] 三个数一起报：命中集、平均跳数、被砍掉的串味邻居。
     // 只看「省了预算」不算数——跳数下降如果伴随命中集下降，那是变笨不是变省。
     hops: { asked: hops, used: hopsUsed, stoppedAt: hopsStopped || null, skippedNeighbors: skipped, dynamic: dynamicHops },
+    ...(usePpr ? { ppr: { damping: PPR_DAMPING, iterations: ppr.iterations, nodes: ppr.nodes, edges: ppr.edges } } : {}),
     entities: entityHits.map((x) => ({ label: x.label, type: x.type, members: x.members })),
     // [macro-fusion 0.2.39] 图里一共多少节点：空命中要能分清「图是空的」和「图里真没有」。
     // scanned 是「算进候选的条数」，查询词一个都对不上时它本来就是 0——拿它当凭据会把两种空命中混成一种。

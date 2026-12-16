@@ -1,4 +1,15 @@
+## 发版后维护（2026-12-16，未发版） · P443 星图 PPR 多路径扩散
+
+- P443 病：`nebula_recall` 的图扩散只取每条路径的最大增益（max 传播），一个节点即使被多条中等强度路径共同指向，也会被单条强边压过去；旧口径门槛以下的弱连接候选永远浮不上来。
+- 改法：`vendor/dsh-memory-nebula/lib/host/recall.js` 新增 `pprSpread`（`PPR_DAMPING=0.85`、`PPR_MAX_ITERS=20`、`PPR_TOL=1e-6`、`PPR_NODE_CAP=500`、`PPR_SUPPORT_SCALE=0.9`）：种子按 `seedE` 构造个性化向量，按现传播同一套 `dynamicHops` / `crossWorkspace` 约束 BFS 截子图，边权 `link.w × fromDamp × toDamp`，幂迭代到收敛后按峰值归一；默认 `opts.ppr` 仅布尔 `true` 时开启，回执多 `ppr:{damping,iterations,nodes,edges}`。合成阶段只抬非直中节点：`support = max(spread, 0.9×pprNorm)`、`total = (direct + support×0.62) × cross`；旧口径未达 `0.05` 的 PPR-only 候选额外用保留位 `reserveN = limit>1 ? min(limit-1, max(1, floor(limit/5))) : 0`。只要 PPR 支撑压过旧单路扩散（`pprDominates`），`why` 就写成「多条关联共同支撑（PPR）」，不再只报旧单路来路（即使有旧链路）。`vendor/dsh-memory-nebula/lib/index.js` 的 `nebula_recall` 工具默认传 `ppr: pprOn`（`String(process.env.NEBULA_PPR ?? '') !== '0'`），未加 schema 参数。
+- 判据：新增 `tools/probe-ppr.mjs` 16 条断言（P1–P16：默认无 ppr 字段、与 `ppr:false` 逐字节一致、字符串/数字不激活、参数账、多路 b 反超单路 a、b 分数与 spread 抬高、c 被捞回且 b/c 的 why 都含 PPR、limit=1/5 保留位、dynamicHops 阳性与阴性、crossWorkspace 阳性与阴性、500 节点封顶、工具层默认开关）。既有 `probe-entity` 34 条、`probe-recall-fold` 8 条、`probe-toolsize` 全部通过（schema 合计 30,060 B ≤ 30,450 B；整字面量 178,890 B ≤ 179,000 B，未新增工具 schema/字面量预算）。
+- 读数：全仓 **211 支 / 9,177 条断言**（0.73.0 的 210 支 / 9,161 + `tools/probe-ppr.mjs` 16 条）；`check-all --only=tools/probe-ppr.mjs --update-baselines` 1/1 通过并写入基线（211 支）。全量 `check-all` 210/211 通过（唯一失败 `check-market` 是发版前索引停在 0.72.0 的预期；0.73.0 发版后已补记并通过）。
+- 备份与校验：改前备份 `D:\备份\20261216-223500-ppr\`（`recall.js`、`index.js`）；还原按同名路径覆盖回仓库 `vendor/dsh-memory-nebula/lib/host/recall.js` 与 `vendor/dsh-memory-nebula/lib/index.js`。控制开关：单次调用 `ppr:false` 或环境变量 `NEBULA_PPR=0`。
+- 收尾：已同步两棵实装树；`verify` / `doctor` / 全量 `check-all` 已跑，why 修正后 `probe-ppr` 16/16、`probe-entity` 34/34、`probe-recall-fold` 8/8、`probe-toolsize` ALL PASS；未发版。
+
 ## 0.73.0 · 原文锚点与正文指纹（P442）（2026-12-16）
+
+**发版记录（2026-12-16，已完成）：** 提交 `444c1f6f`（tag `v0.73.0`）→ GitHub Release https://github.com/hanhan9999999999999999999/dsh-macro-memory/releases/tag/v0.73.0（四平台二进制 + SHA256SUMS，mac-arm64 首次 runner 取消后 rerun 成功）→ npm `macro-memory` / `dsh-macro-memory` latest 均为 0.73.0 → formula checksums `ca91b092` → 市场索引 `2dc3e2e7`；`check-release` ALL PASS、`check-market` ALL PASS、`doctor` ALL PASS。
 
 ### P442 · 原文锚点与正文指纹（2026-12-16）
 

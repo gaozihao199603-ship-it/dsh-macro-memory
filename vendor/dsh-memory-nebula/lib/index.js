@@ -274,12 +274,15 @@ export function apply(ctx) {
         // / NEBULA_DYNAMIC_HOPS=0（整机回滚，不用改配置也不动记忆）。
         const entityOn = args.entity !== false && String(process.env.NEBULA_ENTITY_LAYER ?? '') !== '0'
         const dynamicOn = args.dynamic_hops !== false && String(process.env.NEBULA_DYNAMIC_HOPS ?? '') !== '0'
+        // PPR 多路径证据累加默认开；NEBULA_PPR=0 整机回滚，不新增 schema 参数。
+        const pprOn = String(process.env.NEBULA_PPR ?? '') !== '0'
         const raw = await nebula.recallAsync(query, {
           limit: pLimit.value,
           hops: pHops.value,
           seedIds: ids,
           entityLayer: entityOn,
           dynamicHops: dynamicOn,
+          ppr: pprOn,
         })
         const res = filterRecallResult(raw, hidden)
         let base = formatHits(res, ids.length ? `种子来自你给的 ${ids.length} 条记忆 id` : '')

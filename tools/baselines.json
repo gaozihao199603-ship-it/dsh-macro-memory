@@ -212,7 +212,8 @@
     "tools/probe-scope-change.mjs": 24,
     "tools/probe-library-count.mjs": 4,
     "tools/probe-consolidate-scope.mjs": 11,
-    "tools/probe-anchors.mjs": 24
+    "tools/probe-anchors.mjs": 24,
+    "tools/probe-ppr.mjs": 16
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -424,7 +425,8 @@
     "tools/probe-scope-change.mjs": 5266,
     "tools/probe-library-count.mjs": 896,
     "tools/probe-consolidate-scope.mjs": 1435,
-    "tools/probe-anchors.mjs": 2667
+    "tools/probe-anchors.mjs": 2667,
+    "tools/probe-ppr.mjs": 92
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -636,6 +638,7 @@
     "tools/probe-scope-change.mjs": 30000,
     "tools/probe-library-count.mjs": 30000,
     "tools/probe-consolidate-scope.mjs": 30000,
-    "tools/probe-anchors.mjs": 30000
+    "tools/probe-anchors.mjs": 30000,
+    "tools/probe-ppr.mjs": 30000
   }
 }

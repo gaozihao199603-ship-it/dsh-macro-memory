@@ -173,7 +173,7 @@ The authoritative full documentation is in Chinese: [docs/SKELETON.md](https://g
 node build.mjs                              # rebuild client bundles
 node tools/skeleton.mjs                     # regenerate docs/SKELETON.md
 node tools/probe-fusion.mjs                 # focused probe for the fusion layer
-node tools/check-all.mjs                    # full self-check suite (210 probes)
+node tools/check-all.mjs                    # full self-check suite (211 probes)
 node tools/sync-trees.mjs --apply           # sync work tree to installed trees
 node verify.mjs                             # static + documentation consistency check
 ```
