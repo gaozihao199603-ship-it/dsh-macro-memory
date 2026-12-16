@@ -19,6 +19,52 @@ const LEVEL_ZH = {
 const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
+/** 画布一次最多落到 DOM 的节点数；超过时优先保留选中与查找命中及其上级。 */
+export const BLUEPRINT_NODE_CAP = 600
+
+export function pickRenderNodes(nodes, { selectedId = null, focusId = null, cap = BLUEPRINT_NODE_CAP } = {}) {
+  const all = Array.isArray(nodes) ? nodes.filter((n) => n && n.id != null) : []
+  const limit = Number.isInteger(cap) && cap > 0 ? cap : BLUEPRINT_NODE_CAP
+  if (all.length <= limit) return { nodes: all, total: all.length, truncated: false }
+  const byId = new Map(all.map((n) => [n.id, n]))
+  const picked = []
+  const seen = new Set()
+  const addOne = (id) => {
+    if (id == null || picked.length >= limit) return
+    const n = byId.get(id)
+    if (!n || seen.has(n.id)) return
+    seen.add(n.id)
+    picked.push(n)
+  }
+  const addChain = (id) => {
+    if (id == null) return
+    const chainSeen = new Set()
+    let cur = id
+    while (cur != null && !chainSeen.has(cur) && picked.length < limit) {
+      chainSeen.add(cur)
+      const n = byId.get(cur)
+      if (!n) break
+      if (!seen.has(n.id)) {
+        seen.add(n.id)
+        picked.push(n)
+      }
+      cur = n.parentId
+    }
+  }
+  addOne(selectedId)
+  addOne(focusId)
+  addChain(selectedId)
+  addChain(focusId)
+  for (const n of all) {
+    if (picked.length >= limit) break
+    if (!seen.has(n.id)) {
+      seen.add(n.id)
+      picked.push(n)
+    }
+  }
+  return { nodes: picked, total: all.length, truncated: picked.length < all.length }
+}
+
 /**
  * 给节点算画布坐标。父引用成环（旧数据或损坏数据）时也要终止：
  * 已经访问过的节点不再作为子节点展开，环上的节点按叶子排开。
@@ -88,6 +134,7 @@ export function createBlueprintCanvas({
   if (!inner) throw new Error('画布里缺少 #canvasInner')
   const notify = typeof onToast === 'function' ? onToast : () => {}
   const changed = typeof onChange === 'function' ? onChange : () => {}
+  let lastPos = new Map()
 
   function layout(nodes) {
     return layoutBlueprintNodes(nodes)
@@ -100,9 +147,12 @@ export function createBlueprintCanvas({
   }
 
   function renderTree() {
-    const pos = layout(state.nodes)
     const hits = new Set(state.find.q.trim() ? state.find.hits.map((n) => n.id) : [])
     const cur = state.find.idx >= 0 && state.find.hits[state.find.idx] ? state.find.hits[state.find.idx].id : null
+    const picked = pickRenderNodes(state.nodes, { selectedId: state.selected, focusId: cur })
+    const shown = picked.nodes
+    const pos = layout(shown)
+    lastPos = pos
     const kids = new Map()
     for (const n of state.nodes) if (n.parentId) kids.set(n.parentId, (kids.get(n.parentId) || 0) + 1)
     const uses = new Map()
@@ -110,7 +160,7 @@ export function createBlueprintCanvas({
     const maxX = Math.max(0, ...[...pos.values()].map((p) => p.x)) + 320
     const maxY = Math.max(0, ...[...pos.values()].map((p) => p.y)) + 140
     const wires = []
-    for (const n of state.nodes) {
+    for (const n of shown) {
       if (!n.parentId || !pos.has(n.parentId)) continue
       const a = pos.get(n.parentId)
       const b = pos.get(n.id)
@@ -123,7 +173,7 @@ export function createBlueprintCanvas({
     }
     const sameWires = []
     const byMemory = new Map()
-    for (const n of state.nodes) {
+    for (const n of shown) {
       if (!n.memoryId || !pos.has(n.id)) continue
       const list = byMemory.get(n.memoryId) || []
       list.push(n)
@@ -146,7 +196,7 @@ export function createBlueprintCanvas({
         )
       }
     }
-    const nodesHtml = state.nodes
+    const nodesHtml = shown
       .map((n) => {
         const p = pos.get(n.id)
         const level = LEVEL_ZH[n.level] || n.level
@@ -163,12 +213,19 @@ export function createBlueprintCanvas({
     inner.innerHTML = `<svg class="wires" width="${maxX}" height="${maxY}">${wires.join('')}${sameWires.join('')}</svg>${nodesHtml}`
     const sameHint = root.querySelector('#sameHint')
     if (sameHint) sameHint.hidden = sameWires.length === 0
+    const capHint = root.querySelector('#canvasCapHint')
+    if (capHint) {
+      capHint.hidden = !picked.truncated
+      if (picked.truncated) {
+        capHint.textContent = `节点较多，只显示 ${shown.length} / ${picked.total} 个；选中、查找命中及它们的上级优先显示`
+      }
+    }
     applyTransform()
   }
 
   /** 把镜头挪到某个节点：保持缩放，只改平移。 */
   function centerOn(node) {
-    const p = layout(state.nodes).get(node.id)
+    const p = lastPos.get(node.id) || layout(state.nodes).get(node.id)
     if (!p) return
     const rect = root.getBoundingClientRect()
     const { k } = state.transform
@@ -193,7 +250,7 @@ export function createBlueprintCanvas({
       applyTransform()
       return
     }
-    const pos = layout(state.nodes)
+    const pos = lastPos.size > 0 ? lastPos : layout(state.nodes)
     const xs = [...pos.values()].map((p) => p.x)
     const ys = [...pos.values()].map((p) => p.y)
     const minX = Math.min(...xs)

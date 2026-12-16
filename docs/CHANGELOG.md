@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 蓝图画布只渲染 600 个节点（P3-19）
+> **一、病与改法。** `vendor/dsh-memory-nebula/lib/web/blueprint-canvas.js` 的 `renderTree()` 把 `state.nodes` 全量生成节点 DOM、连线与同记忆虚线；蓝图节点一多，浏览器主线程会被成千上万个元素和 SVG path 拖死（AUDIT-2026-12-12 P3-19）。现在新增 `BLUEPRINT_NODE_CAP = 600` 与 `pickRenderNodes()`：选中节点与当前查找命中永远保留，它们的上级优先带入，其余节点按原顺序补到 600；布局、连线、同记忆虚线、节点 HTML 全部只处理截断后的 `shown`，`centerOn()` / `fit()` 也使用当轮实际布局。`blueprint.html` / `blueprint.css` 增加「只显示 N / 总数」提示，节点数不超过 600 时输出与旧版一致。
+> **二、判据与读数。** `tools/probe-blueprint-ui.mjs` 新增 10e（1000 节点截断为 600、选中 n900 与命中 n700 及其上级保留、小名额下两节点都保住）与 10f（渲染只接 `shown`、HTML/CSS 有截断提示），基线 33→35；`probe-blueprint-ui` 单跑全过、`probe-blueprint` 66 条全过。全仓 **211 支 / 9,218 条断言**。
+> **三、影响面与回滚。** 改 `blueprint-canvas.js`、`blueprint.html`、`blueprint.css`、`tools/probe-blueprint-ui.mjs`、`tools/baselines.json` 与文档；只影响蓝图页的画布渲染与提示，节点数据、保存、发布、导入导出与回滚逻辑不变。改前备份 `D:\备份\20261217-020300-blueprint-render-cap\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 超过 600 个节点时，未进入画布的那部分不能直接点选或拖动；可通过左侧蓝图列表或画布查找定位（查找命中会被强制显示），数据本身不受影响。
+
 > **发版后维护（2026-12-17，未发版）** · 导入/预览判重只查 id，不整表拉七层正文（P459）
 > **一、病与改法。** `lib/macro/portability.js` 的 `importJsonl()` 在 dry-run 和真写两条路径都用 `store.list(level)` 收集现有 id；`store.list()` 发 `SELECT *`，为了判重把七层全部正文读进内存（AUDIT-2026-12-12 P3-24）。现在新增 `idsAtLevel(store, level)`：真实 meow store 有 `store.p()` 时只查 `SELECT id FROM <level>`，无 `p()` 的替身或未建表层仍回退 `store.list(level)`；返回的 id 继续供 `known`、`levelsById`、`allLevelsById` 使用，导入/覆盖/连线恢复语义不变。
 > **二、判据与读数。** `tools/probe-export.mjs` 新增 P459a（73→74）：在真实临时库插入一条既有条目并准备“一条已存在 + 一条新条目”的 JSONL，包住 `store.list` 计数后依次调用 dry-run 与带印真写；断言 `listCalls===0`、预览 `wouldInsert=1 / skipped=1`、真写 `inserted=1 / skipped=1`。实测第一次因辅助函数误用 `store.db.p` 回退到旧路，`listCalls=14` 判红；改查 `store.p()` 后 `probe-export` 74 条全过。全仓 **211 支 / 9,216 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。

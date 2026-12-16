@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P3-19 蓝图画布节点上限
+
+- P3-19 病：`vendor/dsh-memory-nebula/lib/web/blueprint-canvas.js` 的 `renderTree()` 直接为 `state.nodes` 每个节点建 DOM，并为全部父子关系生成 SVG 连线/同记忆虚线；节点数大时页面主线程卡顿（AUDIT-2026-12-12 P3-19）。
+- 改法：`blueprint-canvas.js` 新增 `BLUEPRINT_NODE_CAP = 600` 与 `pickRenderNodes(nodes,{selectedId,focusId,cap})`：选中节点、当前查找命中先无条件保留，随后沿用父链向上补上级，再按原顺序填满 600。`renderTree()` 的布局、父子连线、同记忆虚线、`nodesHtml` 都改为遍历 `shown`；`centerOn()` 与 `fit()` 读当轮实际 `lastPos`。`blueprint.html` 加 `#canvasCapHint`，`blueprint.css` 加 `.caphint`（桌面/900/640 三档位置），截断时显示「只显示 N / 总数」。
+- 判据：`tools/probe-blueprint-ui.mjs` 新增 10e（1000 节点产出 600 且选中/命中/上级保留，小名额 5/2 时两节点也保住）与 10f（`pickRenderNodes` 接线、`nodesHtml = shown`、HTML/CSS 提示存在），基线 33→35；`probe-blueprint.mjs` 66 条全过，`probe-blueprint-ui.mjs` 单跑全过。全仓 **211 支 / 9,218 条断言**。
+- 改前备份：`D:\备份\20261217-020300-blueprint-render-cap\`（`blueprint-canvas.js`、`blueprint.html`、`blueprint.css`、`tools/probe-blueprint-ui.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md` 与 `vendor/VENDOR.json`、更新文档/基线、`verify`/`probe-words`/`probe-blueprint-ui`/`probe-blueprint`，同步两棵实装树并跑 `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P459 导入判重只查 id
 
 - P459 病：`lib/macro/portability.js` 的 `importJsonl()` 在预览与真写两处都 `for (const row of store.list(level))` 收集现有 id；`store.list` 读 `SELECT *`，导入前把七层所有正文装进内存（AUDIT-2026-12-12 P3-24）。

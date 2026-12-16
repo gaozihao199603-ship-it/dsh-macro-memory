@@ -579,4 +579,41 @@ await ok('10d 布局对父环不递归死循环：环节点与挂在环下的节
   }
 })
 
+await ok('10e 画布节点有渲染上限：选中与查找命中优先保留', async () => {
+  const canvas = await import(pathToFileURL(join(WEB, 'blueprint-canvas.js')).href)
+  assert.equal(canvas.BLUEPRINT_NODE_CAP, 600, '画布渲染上限应为 600 个节点')
+  const chain = Array.from({ length: 1000 }, (_, i) => ({
+    id: `n${i}`,
+    parentId: i > 0 ? `n${i - 1}` : '',
+    ord: i,
+    createdAt: i,
+  }))
+  const picked = canvas.pickRenderNodes(chain, { selectedId: 'n900', focusId: 'n700' })
+  assert.equal(picked.nodes.length, 600, '超过上限时只能产出 600 个渲染节点')
+  assert.equal(picked.total, 1000, '总数仍要如实报告')
+  assert.equal(picked.truncated, true, '截断标记要置位')
+  const ids = new Set(picked.nodes.map((n) => n.id))
+  assert.ok(ids.has('n900'), '选中节点必须保留')
+  assert.ok(ids.has('n700'), '当前查找命中必须保留')
+  assert.ok(ids.has('n899'), '选中节点的上级要优先带出')
+
+  const small = canvas.pickRenderNodes(chain.slice(0, 10), { selectedId: 'n9', focusId: 'n4', cap: 5 })
+  assert.deepEqual(small.nodes.map((n) => n.id), ['n9', 'n4', 'n8', 'n7', 'n6'])
+  const tiny = canvas.pickRenderNodes(chain.slice(0, 10), { selectedId: 'n9', focusId: 'n4', cap: 2 })
+  assert.deepEqual(tiny.nodes.map((n) => n.id), ['n9', 'n4'], '名额只剩两个时选中与命中也都要保住')
+})
+
+await ok('10f 画布只把截断后的节点接到 DOM，并显示截断提示', async () => {
+  const canvasJs = read('blueprint-canvas.js')
+  assert.match(canvasJs, /export const BLUEPRINT_NODE_CAP = 600/)
+  assert.match(canvasJs, /const picked = pickRenderNodes\(state\.nodes/)
+  assert.match(canvasJs, /const shown = picked\.nodes/)
+  assert.match(canvasJs, /const nodesHtml = shown\b/)
+  assert.doesNotMatch(canvasJs, /const nodesHtml = state\.nodes/)
+  assert.match(canvasJs, /for \(const n of shown\) \{/)
+  assert.match(canvasJs, /const capHint = root\.querySelector\('#canvasCapHint'\)/)
+  assert.match(read('blueprint.html'), /id="canvasCapHint"/)
+  assert.match(read('blueprint.css'), /\.caphint\s*\{/)
+})
+
 console.log('PASS ' + passed)
