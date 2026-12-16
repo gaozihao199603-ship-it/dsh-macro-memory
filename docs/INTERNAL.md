@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P473 归属统计合并隔离账
+
+- P473 病：`lib/core/owner.js` 的 `agents()` 与 `census()` 只查 `mem_owner`，P468 隔离账里的 private 条目在归属概览、共享矩阵和 agent 统计里消失；`engine.census()` 与 census 接口的总数、private 数、owner 数偏少。
+- 改法：`agents()` 用 `UNION ALL` 合并 `mem_owner` 与 `mem_owner_lost` 并按 id 去重（主表优先）；`census()` 先用 `sqlite_master` 只读检查表存在性再合并分组（无隔离表的老库仍只读主表，不建表）。`lib/ui/page.js` 概览页口径文案写明含 `mem_owner_lost`。
+- 判据：`tools/probe-scope-change.mjs` 新增 P473a-d（31→35）：双表夹具验证 `census()`/`agents()`/`engine.census()` 计入隔离 private、同 id 主表优先不双算、老库无隔离表时 census 仍可用且不建表。相关 `probe-mcp` 12/12、`probe-arg-owners` 7、`probe-fresh-visibility` 16/16 全过。
+- 改前备份：`D:\备份\20261217-030700-p473-census-lost\`（`lib/core/owner.js`、`lib/ui/page.js`、`tools/probe-scope-change.mjs`）。
+- 收尾：全仓 211 支 / 9,253 条断言；版本仍 0.74.1 未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P472 隔离归属账记 private 起点
 
 - P472 病：`mem_owner_lost` 没有 `private_since`，`privateSinceOf()` 也只查 `mem_owner`。归属写入失败进入隔离账的 private 条目，改成 workspace 时起点读成 0，`dropPrivateEraHistory()` 会清掉全部历史，包括 private 之前的公开版本。

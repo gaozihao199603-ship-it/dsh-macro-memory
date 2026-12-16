@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 归属概览与 agent 统计合并隔离账（P473）
+> **一、病与改法。** `lib/core/owner.js` 的 `agents()` 与 `census()` 仍只查主表 `mem_owner`；P468 把归属写入失败的 private 条目放进 `mem_owner_lost` 后，这些条目从归属概览、共享矩阵和 agent 统计中消失，`engine.census()` 返回的总数/private 数/owner 数都偏少。现在 `agents()` 用 `UNION ALL` 合并两张表并按 id 去重（主表优先），`census()` 先通过 `sqlite_master` 只读检查表是否存在再合并分组，不建表；老库没有隔离表时仍只统计主表。概览页口径文案同步写明含 `mem_owner_lost`。
+> **二、判据与读数。** `tools/probe-scope-change.mjs` 新增 P473a-d（31→35）：造一条主表条目与两条隔离 private 条目并塞入一条同 id 的隔离脏行，断言 `census()` 计入总数/范围/层/owner 数且同 id 不双算、`agents()` 与 `engine.census()` 同样看到隔离账；删掉隔离表后 `census()` 仍只统计主表且不会重新建表。全仓 211 支 / 9,253 条断言。
+> **三、影响面与回滚。** 只改归属统计查询与概览页说明，写路径与可见性过滤不变。改前备份 `D:\备份\20261217-030700-p473-census-lost\`（`lib/core/owner.js`、`lib/ui/page.js`、`tools/probe-scope-change.mjs`）。
+> **四、已知问题。** 隔离账行若与主表同 id，统计按主表优先，不再计入隔离行；旧库首次只读统计不会补建隔离表。
+
 > **发版后维护（2026-12-17，未发版）** · 隔离归属账也记 private 起点，改范围不再误清公开历史（P472）
 > **一、病与改法。** `mem_owner_lost` 建表时没有 `private_since`，`privateSinceOf()` 又只查 `mem_owner`。P468 把归属写入失败的 private 放进隔离账后，`memory_update` 改范围时读到的起点是 0，`dropPrivateEraHistory()` 会按 `since=0` 把这条记忆在 private 之前的公开历史也一并清掉。现在隔离表新增并在老库补列 `private_since`（缺值按 `created_at`/`updated_at` 回填），`record()` 写隔离行时保存/延续起点，`lookupOwners()` 带出该字段，`privateSinceOf()` 在主表无记录时读隔离表。
 > **二、判据与读数。** `tools/probe-scope-change.mjs` 新增 P472a-d（27→31）：把一条已有公开历史的 private 行模拟进隔离账后改回 workspace，断言更早的公开版本仍在、private 草稿不进可退旧版、回执点明清的是 private 那段；再用触发器让归属插入失败，断言隔离行仍写入 `private_since`。全仓 211 支 / 9,249 条断言。

@@ -1,6 +1,6 @@
 // [local-patch 2026-12-14 P175] scope 以前改不了：private 写错就永远锁死，回执却教人「把 scope 改成
 // workspace」。这里把「谁能改、改成什么、别人还能不能看见」钉住。
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -174,6 +174,56 @@ sql('DROP TABLE mem_owner')
 sql('CREATE VIEW mem_owner AS SELECT * FROM _p463_missing_owner')
 const fail7 = await call('memory_update', { id: id7, scope: 'workspace' }, A)
 ok(fail7.text.includes('归属账暂时读不出来') && !fail7.text.includes('已改成 workspace'), 'P463c 归属账读失败时不许把 private 当成无主', fail7.text.slice(0, 260))
+
+// [local-patch 2026-12-17 P473] 隔离账里的 private 也要进归属概览与 agent 统计。
+const ws473 = join(home, 'ws-p473-census')
+mkdirSync(join(ws473, '.dsh-meow'), { recursive: true })
+const db473 = new Db472(join(ws473, '.dsh-meow', 'memory.db'))
+const store473 = createOwnerStore(db473)
+const ready473 = store473.available === true
+db473.exec("INSERT INTO mem_owner (id, owner, scope, level, created_at, updated_at) VALUES ('p473main1', 'A', 'workspace', 'fact', 100, 100)")
+db473.exec("INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at, private_since) VALUES ('p473lost1', 'A', 'private', 'fact', 200, 200, 200)")
+db473.exec("INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at, private_since) VALUES ('p473lost2', 'B', 'private', 'lesson', 150, 250, 150)")
+// 主表与隔离账出现同一个 id 时主表优先，不能双算成两条。
+db473.exec("INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at, private_since) VALUES ('p473main1', 'Z', 'private', 'fact', 999, 999, 999)")
+const cen473 = store473.census()
+const ag473 = store473.agents()
+const engCen473 = eng.census(ws473)
+ok(
+  ready473 &&
+    cen473.total === 3 &&
+    cen473.scopes.private === 2 &&
+    cen473.scopes.workspace === 1 &&
+    cen473.layers.fact === 2 &&
+    cen473.layers.lesson === 1 &&
+    cen473.owners === 2,
+  'P473a census 把隔离账里的 private 计入总数/范围/层/owner 数且同 id 不双算',
+  JSON.stringify(cen473),
+)
+ok(
+  ag473.some((one) => one.owner === 'A' && Number(one.n) === 2) &&
+    ag473.some((one) => one.owner === 'B' && Number(one.n) === 1) &&
+    !ag473.some((one) => one.owner === 'Z'),
+  'P473b agents 统计也合并隔离账并主表优先',
+  JSON.stringify(ag473),
+)
+ok(
+  engCen473.total === 3 &&
+    engCen473.scopes.private === 2 &&
+    engCen473.scopes.workspace === 1 &&
+    engCen473.agents.some((one) => one.owner === 'B' && Number(one.n) === 1),
+  'P473c engine.census 概览接口同样看到隔离账',
+  JSON.stringify({ total: engCen473.total, scopes: engCen473.scopes, agents: engCen473.agents }),
+)
+db473.exec('DROP TABLE mem_owner_lost')
+const legacyCen473 = store473.census()
+const lostStillGone = !db473.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = 'mem_owner_lost'").get()
+ok(
+  legacyCen473.total === 1 && legacyCen473.scopes.workspace === 1 && legacyCen473.owners === 1 && lostStillGone,
+  'P473d 老库没有 mem_owner_lost 时只读主表，且 census 不建表',
+  JSON.stringify({ total: legacyCen473.total, lostStillGone }),
+)
+db473.close()
 
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
