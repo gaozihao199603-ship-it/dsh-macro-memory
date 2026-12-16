@@ -11,6 +11,8 @@
  */
 import { root } from './_root.mjs'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -151,6 +153,62 @@ try {
   const ptNotice = readFileSync(join(root, 'vendor/meow-memory/lib/prompts/pt-br/external-memory-notice.md'), 'utf8')
   ok('T11 葡语提示要求首条回复告诉用户', ptNotice.includes('/meow-trust') && ptNotice.includes('primeira resposta') && ptNotice.includes('deve dizer ao usuário') && ptNotice.includes('无需记忆'))
   ok('T11b 葡语提示不再说 não exige resposta', !/não exige resposta/i.test(ptNotice))
+
+  // [local-patch 2026-12-17 P483] vendor meow 的 writeMarker 也不能共用固定 .tmp：
+  // 它在首次写临时文件时同步重入第二次 trustWorkspace，复现两个写者互相踩文件。
+  {
+    const fsDefault = (await import('node:fs')).default
+    const origWrite = fsDefault.writeFileSync
+    const homeVendor = join(base, 'vendor-home')
+    const raceWs = ws('vendor-trust-race')
+    let meow = null
+    let active = false
+    let innerOk = false
+    fsDefault.writeFileSync = function (file, data, opts) {
+      const r = origWrite.call(fsDefault, file, data, opts)
+      if (
+        meow &&
+        !active &&
+        String(file).includes('trusted-workspaces') &&
+        String(file).includes('.json.') &&
+        String(file).endsWith('.tmp')
+      ) {
+        active = true
+        try {
+          innerOk = meow.trustWorkspace(raceWs, 'inner-vendor-race')
+        } finally {
+          active = false
+        }
+      }
+      return r
+    }
+    syncBuiltinESMExports()
+    let outerOk = false
+    let outerErr = ''
+    try {
+      meow = await mod('vendor/meow-memory/lib/index.js')
+      meow.enableWorkspaceTrust(homeVendor)
+      outerOk = meow.trustWorkspace(raceWs, 'outer-vendor-race')
+    } catch (err) {
+      outerErr = String(err?.code ?? err?.message ?? err)
+    } finally {
+      fsDefault.writeFileSync = origWrite
+      syncBuiltinESMExports()
+      try { meow?.disableWorkspaceTrust() } catch {}
+    }
+    const key = createHash('sha256')
+      .update(raceWs.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase())
+      .digest('hex')
+    let marker = null
+    try {
+      marker = JSON.parse(readFileSync(join(homeVendor, 'trusted-workspaces', `${key}.json`), 'utf8'))
+    } catch {}
+    ok(
+      'T12 vendor meow 并发 trustWorkspace 不撞同一个临时文件',
+      innerOk === true && outerOk === true && marker?.trustedSource === 'outer-vendor-race',
+      JSON.stringify({ innerOk, outerOk, outerErr, source: marker?.trustedSource ?? null }),
+    )
+  }
 } finally {
   try {
     rmSync(base, { recursive: true, force: true, maxRetries: 5 })

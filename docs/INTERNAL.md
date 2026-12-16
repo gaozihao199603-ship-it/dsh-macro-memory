@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P483 vendor meow 的 writeMarker 仍共用临时文件
+
+- P483 病：`vendor/meow-memory/lib/index.js` 的 `writeMarker()` 仍用固定 `${target}.tmp`；并发调用 vendor `trustWorkspace()` 写同一工作区 marker 时共用临时文件，后写覆盖前写，一侧 rename 后另一侧 ENOENT 或丢更新。P482 只修了 `lib/core/trust.js` 的 `trustWorkspace()`，漏了 vendor 自带的 marker 写入。
+- 改法：vendor `writeMarker()` 的临时名改为 `${target}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}.tmp`；write/rename 包 try/catch，失败只 `unlinkSync` 自己的临时文件并重抛。
+- 判据：`tools/probe-trust.mjs` 新增 T12，monkeypatch `writeFileSync` 在写 `trusted-workspaces` 下 marker 临时文件时同步重入 vendor `trustWorkspace()`；修前 `FAIL T12 ... {"innerOk":true,"outerOk":false,"outerErr":"","source":"inner-vendor-race"}`（20 PASS / 1 FAIL），修后 **21 项判据全部通过**，该支 20→21；`node tools/probe-host.mjs` 与 `node tools/probe-fusion.mjs` ALL PASS；全仓 211 支 / 9,270 条断言。
+- 备份：改前 `D:\备份\20261217-035500-p483-vendor-trust-tmp\`（`vendor/meow-memory/lib/index.js`、`tools/probe-trust.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P482 信任 marker 并发写入共用临时文件
 
 - P482 病：`lib/core/trust.js` 的 `trustWorkspace()` 用固定 `${file}.tmp` 写临时文件再 rename；两个写者并发写同一工作区 marker 时共用临时文件，后写覆盖前写，可能出现 rename ENOENT 或丢更新。

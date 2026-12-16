@@ -362,9 +362,15 @@ function readMarker(ws) {
 }
 function writeMarker(ws, marker) {
   const target = markerPath(ws);
-  const tmp = `${target}.tmp`;
-  writeFileSync2(tmp, JSON.stringify(marker, null, 1), "utf8");
-  renameSync2(tmp, target);
+  // [local-patch 2026-12-17 P483] 每个写者用自己的临时名：并发写同一 marker 时不会互踩 .tmp。
+  const tmp = `${target}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  try {
+    writeFileSync2(tmp, JSON.stringify(marker, null, 1), "utf8");
+    renameSync2(tmp, target);
+  } catch (err) {
+    try { unlinkSync(tmp); } catch { /* 清不掉就留着，不影响下一次唯一临时名 */ }
+    throw err;
+  }
 }
 function isTrustedWorkspace(ws) {
   if (markersDir === null) return true;

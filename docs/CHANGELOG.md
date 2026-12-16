@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · vendor meow 信任 marker 的 writeMarker 仍共用临时文件（P483）
+> **一、病与改法。** `vendor/meow-memory/lib/index.js` 的 `writeMarker()` 仍用固定 `${target}.tmp` 写临时文件再 rename；两个写者并发对同一工作区调用 `trustWorkspace()` 时共用同一临时文件，后写覆盖前写，一侧 rename 后另一侧可能 ENOENT 或丢更新。现在临时名带进程号、时间与随机后缀，write/rename 失败只清理自己的临时文件并重抛。
+> **二、判据与读数。** `tools/probe-trust.mjs` 新增 T12：临时替换 `writeFileSync` 并在写 marker 临时文件时同步重入 vendor 的 `trustWorkspace()`；另开独立临时 home 与原版 marker hash 路径断言。修前 `FAIL T12 ... outerOk:false, source:inner-vendor-race`（20 PASS / 1 FAIL），修后 **21 项判据全部通过**，该支 20→21。相关 `probe-host`、`probe-fusion` ALL PASS；全仓 211 支 / 9,270 条断言。
+> **三、影响面与回滚。** 只改 vendor meow 的 marker 临时文件名与失败清理；marker 哈希规则、内容格式、信任判定与目录保护不变。改前备份 `D:\备份\20261217-035500-p483-vendor-trust-tmp\`（`vendor/meow-memory/lib/index.js`、`probe-trust.mjs`）；`vendor/VENDOR.json` 已随指纹重记。
+> **四、已知问题。** 进程崩溃可能留下孤立的 `.tmp` marker 文件（不影响信任判断，不阻塞后续唯一临时名写入）。
+
 > **发版后维护（2026-12-17，未发版）** · 信任 marker 并发写入共用临时文件（P482）
 > **一、病与改法。** `lib/core/trust.js` 的 `trustWorkspace()` 用固定 `${file}.tmp` 写临时文件再 rename；两个调用方同时写同一工作区 marker 时会共用同一临时文件，后写者覆盖前写者，一侧 rename 后另一侧 rename 可能 ENOENT 或丢更新。现在临时名带进程号、时间与随机后缀，write/rename 失败只清理自己的临时文件并重抛。
 > **二、判据与读数。** `tools/probe-trust.mjs` 新增 T7b：临时替换 `writeFileSync` 在首次写 `.json.*.tmp` 时同步重入 `trustWorkspace()` 写同一 marker；修前 outerOk=false/ENOENT FAIL，修后 20 项判据全部通过，该支 19→20。相关 `probe-host` ALL PASS；顺带修正 `tools/probe-fusion.mjs` CD 夹具的 `exec` 为空导致 P467 归属提示误触 CD5，修后 `probe-fusion` ALL PASS。全仓 211 支 / 9,269 条断言。
