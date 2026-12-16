@@ -1,3 +1,11 @@
+## P410 · 版本并存时 scope 落到没被覆盖的旧条上（2026-12-16）
+
+- 病：`lib/macro/defs/update.js` 在 `memory_update` 触发 `versionSplitUpdate` 时上游新建条目并返回新 id，但 `commitScope` 闭包固定使用调用前解析的旧 `fullId`：新版本没有 `mem_owner` 记录（默认 workspace、无 owner，别人能读），旧条反被改成 private；private 时期历史清理也只清旧条。
+- 改法（[local-patch 2026-12-16 P410]）：`commitScope(targetId = fullId)` 接收实际目标 id，`store.record`、`dropPrivateEraHistory`、`resyncValidityCurrent` 都改用 `targetId`；主更新成功后传 `main.value?.id ?? scopeId`（上游返回新 id 优先，无返回回落到已解析旧条），只改 scope 的早退路径仍用旧条 id。
+- 判据：`tools/probe-update-private.mjs` 新增 P410a–d：A 以 workspace 写 `版本 1.0.0` 条，A 带 `content:'版本 1.1.0…'` + `scope:'private'` 更新，断言确实版本并存另存；新 id 的 `mem_owner.scope` 为 private、旧 id 仍 workspace、B 读不到新版本正文。红证 `.analysis/p410-private-red.log` EXIT=1，3 FAIL（P410b/c/d：新条 scope 无、旧条 private、B 能读到正文）；绿证 `.analysis/p410-private-green.log` EXIT=0，17/17。
+- 相邻：`probe-update-guard` 16、`probe-expiry` ALL PASS、`probe-slots` 35/35、`probe-fusion` ALL PASS、`probe-share` 69/0、`probe-core` 113/0 全绿。
+- 读数：单支基线 `probe-update-private` 13→17，总 **209 支 / 9,027 条断言**（0.69.0 基线 8,239，+788）。备份、校验与提交在收尾时补记。
+
 ## P409 · 蓝图发布与回滚改正文后旧槽位和旧到期仍留着（2026-12-16）
 
 - 病：`vendor/dsh-memory-nebula/lib/host/blueprint.js` 的发布（已有记忆）与回滚直接 UPDATE 七层主表正文，未同步 `memory_slots` 与 `memory_expiry`。发布后 `memory_read` 的槽位/到期还按旧文走；回滚恢复旧正文后，槽位与到期停在回滚前的新文，读侧再次对不上。只改关键词的元数据发布会造成无谓重算。

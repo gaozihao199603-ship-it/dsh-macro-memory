@@ -66,6 +66,21 @@ const sharedEdit = text(await eng.call('memory_update', { id: shared, content: '
 ok(sharedEdit.includes('已更新'), 'P143j 共享条目别人照样改得动（正对照）', sharedEdit.slice(0, 80))
 ok(editor(shared) === 'B', 'P143k 共享条目改完 last_editor 记成 B', `editor=${editor(shared)}`)
 
+const scopeOf = (id) => db.db.prepare('SELECT scope FROM mem_owner WHERE id = ?').get(id)?.scope ?? ''
+const oldP410 = idOf(await eng.call('memory_remember', {
+  content: '版本 1.0.0：P410 旧版本正文',
+  project: 'p410', importance: 2, keywords: ['p410'], scope: 'workspace',
+}, A))
+const updP410 = text(await eng.call('memory_update', {
+  id: oldP410, content: '版本 1.1.0：P410 新版本正文', scope: 'private',
+}, A))
+const newP410 = db.db.prepare('SELECT id FROM fact WHERE content = ?').get('版本 1.1.0：P410 新版本正文')?.id ?? ''
+ok(oldP410 !== '' && newP410 !== '' && newP410 !== oldP410 && updP410.includes('版本并存'), 'P410a 版本号变化确实另存新条（正对照）', updP410.slice(0, 140))
+ok(scopeOf(newP410) === 'private', 'P410b scope=private 记在新版本上', `new=${newP410.slice(0, 8)} scope=${scopeOf(newP410) || '(无)'}`)
+ok(scopeOf(oldP410) === 'workspace', 'P410c 没被覆盖的旧条保持原可见范围', `old=${oldP410.slice(0, 8)} scope=${scopeOf(oldP410) || '(无)'}`)
+const readNewByB = text(await eng.call('memory_read', { id: newP410, neighbors: 0 }, B))
+ok(!readNewByB.includes('P410 新版本正文'), 'P410d 新版本设 private 后别的 agent 读不到正文', readNewByB.slice(0, 100))
+
 let bad = 0
 for (const one of results) {
   if (one.ok) console.log(`PASS ${one.name}`)
