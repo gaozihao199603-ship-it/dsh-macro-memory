@@ -1,3 +1,11 @@
+## P416 · 短 id 撞前缀时读前解析静默取第一条（2026-12-16）
+
+- 病：`lib/macro/revisions.js` 的 `currentRow` 用 `Meow.readRowsByIds` 取前缀命中后直接 `find(...) ?? rows[0]`，不报告多条匹配。融合层在调用上游 `memory_update` 之前执行 scope-only 与按句改前处理：`memory_update({id: 短前缀, scope})` 绕过上游歧义守卫，把归属写到先匹配的条目；`patch/append/restore` 先对先匹配的条目调用 `saveRevision`，随后上游因歧义拒绝，留下一次并未发生的更新留底。影响范围是短 id 前缀碰撞，完整 id 与唯一短前缀正常。
+- 改法（[local-patch 2026-12-16 P416]）：`currentRow` 先过滤 `String(row.id).startsWith(want)` 的命中；多于一条时返回 `missing = 'ambiguous:' + 命中数`、`row = null`，不再静默取第一条。`lib/macro/defs/update.js` 的 `missingText` 识别 `ambiguous`，返回以「这次没改」开头的说明，提示先用 `memory_read` 看清完整 id。所有 scope-only、按句改、restore、补丁前留底都在读前检查处停手；没有删除或绕过上游原本的歧义守卫。
+- 判据：`tools/probe-update-private.mjs` 新增 P416a–c——用两条真实 id `p416x2aa-111…` / `p416x2aa-222…` 共享短前缀，P416a 断言 scope-only 后两条的 `mem_owner.scope` 都未写入；P416b 断言 patch 返回「这次没改」且 `memory_revisions` 不增加；P416c 断言完整 id 更新仍成功、另一条不受影响。红证 `.analysis/p416-red.log` EXIT=1，2 FAIL（甲条 `scope=private`；留底 `0→1`）；绿证 `.analysis/p416-green.log` EXIT=0，23 passed。
+- 相邻：`probe-scope-change`（24）、`probe-update-guard`（16）、`probe-read-history`（10/10）、`probe-revision-rotate`（12）、`probe-expiry` ALL PASS、`probe-slots`（35/35）、`probe-fusion` ALL PASS、`probe-share`（69/0）全绿。
+- 读数：单支基线 `probe-update-private` 20→23，总 **209 支 / 9,055 条断言**（0.69.0 基线 8,239，+816）。备份、校验与提交在收尾时补记。
+
 ## P415 · 改范围后的版本账丢掉语义字段（2026-12-16）
 
 - 病：`lib/macro/revisions.js` 的 `currentRow` 只返回 `id/level/title/content/status`；`resyncValidityCurrent` 在 private→workspace 清理 private 时期历史后重建 `memory_validity` 当前区间时，用手写对象只写 `id/level/title/content/status/project`，把 `keywords/project/importance/corrected` 等字段丢掉。结果 `memory_search(project + as_of)` 会把旧版按无项目过滤掉，`memory_read(as_of)` 的显示也不带项目。

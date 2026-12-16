@@ -93,6 +93,25 @@ ok(upd411b.includes('已更新') && rowContent(shared).includes('P411'), 'P411b 
 const sameOnly = text(await eng.call('memory_update', { id: priv, scope: 'private' }, A))
 ok(sameOnly.includes('已经是 private') && sameOnly.includes('没有动'), 'P411c 只改同一个 scope 仍说清“已经是 private、没动”（正对照）', sameOnly.slice(0, 100))
 
+// [local-patch 2026-12-16 P416] 短 id 撞前缀时，融合层的读前解析不能静默拿第一条：
+// scope-only 会绕过上游歧义守卫把归属写到错条目，patch 会先给错条目留底再被上游拒绝。
+const p416a = 'p416x2aa-11111111111111111111111111111111'
+const p416b = 'p416x2aa-22222222222222222222222222222222'
+db.insert({ id: p416a, level: 'fact', content: 'P416 甲：这条不能被短 id 误改', importance: 3, keywords: ['p416'], project: 'p416', status: 'active' })
+db.insert({ id: p416b, level: 'fact', content: 'P416 乙：同前缀的另一条也不能被误改', importance: 3, keywords: ['p416'], project: 'p416', status: 'active' })
+const tryCall416 = async (args, who) => {
+  try { return text(await eng.call('memory_update', args, who)) } catch (err) { return String(err?.message ?? err) }
+}
+const ownerScope416 = (id) => db.db.prepare('SELECT scope FROM mem_owner WHERE id = ?').get(id)?.scope ?? ''
+const scope416 = await tryCall416({ id: 'p416x2aa', scope: 'private' }, A)
+ok(!ownerScope416(p416a) && !ownerScope416(p416b), 'P416a 短 id 撞前缀时 scope-only 不许改任何一条', `甲=${ownerScope416(p416a) || '无'} 乙=${ownerScope416(p416b) || '无'} 回执=${scope416.slice(0, 120)}`)
+const beforeRev416 = Number(db.db.prepare('SELECT count(*) AS n FROM memory_revisions WHERE memory_id = ?').get(p416a)?.n ?? 0)
+const patch416 = await tryCall416({ id: 'p416x2aa', patch: [{ find: '不能被短 id 误改', replace: '被短 id 改掉了' }] }, A)
+const afterRev416 = Number(db.db.prepare('SELECT count(*) AS n FROM memory_revisions WHERE memory_id = ?').get(p416a)?.n ?? 0)
+ok(patch416.includes('这次没改') && afterRev416 === beforeRev416, 'P416b 短 id 撞前缀时 patch 要在留底前拒绝，且说明没有改', `回执=${patch416.slice(0, 140)} 留底 ${beforeRev416}→${afterRev416}`)
+const full416 = await tryCall416({ id: p416a, content: 'P416 甲：完整 id 的更新仍然正常，不会误伤同前缀的乙' }, A)
+ok(full416.includes('已更新') && rowContent(p416a).includes('完整 id 的更新仍然正常') && rowContent(p416b).includes('同前缀的另一条'), 'P416c 完整 id 更新照常成功，另一条不受影响', `回执=${full416.slice(0, 100)}`)
+
 let bad = 0
 for (const one of results) {
   if (one.ok) console.log(`PASS ${one.name}`)
