@@ -2204,6 +2204,7 @@ export function rollbackPublish(blueprintId, publishId) {
   const publishedAt = Number(pub.published_at) || 0
   const stamp = now()
   let restoredEdges = 0
+  let skippedEdges = 0
   let restoredRows = 0
   let archivedRows = 0
   let skipped = 0
@@ -2213,13 +2214,23 @@ export function rollbackPublish(blueprintId, publishId) {
     target.exec('PRAGMA journal_mode = WAL')
     ensureMemoryTree(target)
     target.exec('BEGIN IMMEDIATE')
+    const liveIds = new Set()
+    for (const level of LEVELS) {
+      if (tableColumns(target, level).size === 0) continue
+      for (const row of target.prepare(`SELECT id FROM ${level}`).all()) liveIds.add(String(row.id))
+    }
     target.prepare('DELETE FROM memory_tree WHERE blueprint_id = ?').run(String(blueprintId))
     const insertEdge = target.prepare(
       'INSERT INTO memory_tree (child_id, parent_id, blueprint_id, created_at) VALUES (?, ?, ?, ?)',
     )
     for (const edge of backup.edges) {
-      if (!edge || !edge.child_id) continue
-      insertEdge.run(String(edge.child_id), String(edge.parent_id ?? ''), String(blueprintId), Number(edge.created_at) || stamp)
+      const child = String(edge?.child_id ?? '')
+      const parent = String(edge?.parent_id ?? '')
+      if (!child || !liveIds.has(child) || (parent && !liveIds.has(parent))) {
+        skippedEdges += 1
+        continue
+      }
+      insertEdge.run(child, parent, String(blueprintId), Number(edge.created_at) || stamp)
       restoredEdges += 1
     }
     for (const item of backup.rows) {
@@ -2327,7 +2338,7 @@ export function rollbackPublish(blueprintId, publishId) {
     }
   }
   db.prepare('UPDATE blueprints SET updated_at = ? WHERE id = ?').run(now(), String(blueprintId))
-  return { ok: true, restoredEdges, restoredRows, archivedRows, skipped, publishId: String(publishId) }
+  return { ok: true, restoredEdges, skippedEdges, restoredRows, archivedRows, skipped, publishId: String(publishId) }
 }
 
 /** 发布历史：这份蓝图每次发布一行，新→旧。 */

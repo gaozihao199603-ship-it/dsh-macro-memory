@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-16，未发版）** · 蓝图回滚不重建指向缺失记忆的树边（P446）
+> **一、病与改法。** 蓝图回滚按发布快照重建 `memory_tree` 时，把每条历史边无条件写回：发布之后被删掉的记忆会留下 child_id 或 parent_id 指向空节点的悬空边，读树时还会被当作真实父子关系。现在 `vendor/dsh-memory-nebula/lib/host/blueprint.js` 的 `rollbackPublish` 在重建边之前先收集七层记忆表仍在的 id，只写回 child 存在且 parent 为空或也存在的边，其余计入回执新增的 `skippedEdges`。
+> **二、判据与读数。** `tools/probe-blueprint.mjs` 新增 P446：三层树两次发布后删掉中间记忆再回滚，验证 `restoredEdges=1`、`skippedEdges=2`、目标库只剩有效根边、`treeOf` 不会把缺失的子当成真实子节点；64→65 条。全仓 **211 支 / 9,182 条断言**（0.73.0 基线 9,161 + `probe-ppr` 19 + P445 1 + P446 1）。
+> **三、影响面与回滚。** 只改 `rollbackPublish` 的树边重建与返回值（新增 `skippedEdges`），不改目标库旧数据、发布快照格式与读取逻辑；改前备份 `D:\备份\20261216-232600-rollback-edges\`（原 `blueprint.js`、`probe-blueprint.mjs`），按同名路径覆盖还原。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-16，未发版）** · 星图 Markdown 导出不被管道符和换行拆表（P445）
 > **一、病与改法。** 星图 `exportReport({format:'md'})` 的工作区/层级表格直接把名字塞进单元格，标题/说明也只做截断不处理换行——名字里带 `|` 会拆列、带换行会伪造行，列表标题换行会把一条拆成多条。现在 `vendor/dsh-memory-nebula/lib/host/nebula.js` 的导出用 `mdCell`（换行→空格、`|`→`\|`）写表格，用 `mdInline`（换行→空格）写标题、边说明、范围名和列表项。
 > **二、判据与读数。** `tools/probe-nebula.mjs` 新增 P332e：工作区名 `ws|a\nb` 必须输出为 `| ws\|a b | 1 |`，列表标题 `标题|x\ny` 不能保留原始换行；160→161 条。全仓 **211 支 / 9,181 条断言**（0.73.0 基线 9,161 + `probe-ppr` 19 + P445 1）。

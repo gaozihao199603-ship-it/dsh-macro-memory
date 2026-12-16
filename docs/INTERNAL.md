@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-16，未发版） · P446 蓝图回滚过滤悬空树边
+
+- P446 病：`rollbackPublish` 按 `backup.edges` 无条件重建 `memory_tree`；发布后被删掉的记忆会留下 child_id 或 parent_id 不存在的悬空边，读树时被当成真实父子关系。
+- 改法：`vendor/dsh-memory-nebula/lib/host/blueprint.js` 的 `rollbackPublish` 在 `BEGIN IMMEDIATE` 后收集七层表现存 id 到 `liveIds`；只写回 child 非空且存在、parent 为空或也存在的边，其余计入 `skippedEdges` 并在回执返回。
+- 判据：`tools/probe-blueprint.mjs` 新增 P446（三节点两层树两次发布 → 删除中间记忆 → 回滚：`restoredEdges=1`、`skippedEdges=2`、`memory_tree` 只剩有效根边、`treeOf().children=[]`），64→65 条。
+- 读数：全仓 **211 支 / 9,182 条断言**（P445 的 9,181 + 1）；改前备份 `D:\备份\20261216-232600-rollback-edges\`（原 `blueprint.js`、`probe-blueprint.mjs`）。
+- 收尾待办：重生成骨架与 vendor 账本、更新基线、备份并同步两棵实装树、复跑 verify/doctor，提交推送；未发版。
+
 ## 发版后维护（2026-12-16，未发版） · P445 Markdown 导出转义
 
 - P445 病：`exportReport({format:'md'})` 的表格单元格直接写入工作区/层级名，`|` 会拆列、换行会伪造表格行；枢纽/最强关联/孤岛列表的标题与 why 只截断不压平换行，会把列表项拆开。

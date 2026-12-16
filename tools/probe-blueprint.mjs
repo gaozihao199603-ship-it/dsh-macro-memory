@@ -1773,6 +1773,42 @@ ok('P409 蓝图发布清掉旧旁表，回滚恢复旧正文时带回旧旁表�
   blueprint.purgeBlueprint(bpP409)
 })
 
+ok('P446 回滚不重建指向缺失记忆的树边', () => {
+  const w = makeWorkspace('ws-rollback-dangling')
+  const file = join(w, '.dsh-meow', 'memory.db')
+  const rid = blueprint.createBlueprint({ title: '悬空边样例', project: 'demo', workspace: w }).blueprint.id
+  const root = blueprint.upsertNode(rid, { title: '根', content: '根正文', level: 'fact', project: 'demo' }).nodes.find((n) => n.title === '根')
+  const kid = blueprint.upsertNode(rid, { parentId: root.id, title: '子', content: '子正文', level: 'fact', project: 'demo' }).nodes.find((n) => n.title === '子')
+  blueprint.publishBlueprint(rid)
+  const done = blueprint.getBlueprint(rid)
+  const rootMem = done.nodes.find((n) => n.id === root.id).memoryId
+  const kidMem = done.nodes.find((n) => n.id === kid.id).memoryId
+  blueprint.upsertNode(rid, { parentId: kid.id, title: '孙', content: '孙正文', level: 'fact', project: 'demo' })
+  const p2 = blueprint.publishBlueprint(rid)
+
+  const db = new DatabaseSync(file)
+  try {
+    db.prepare('DELETE FROM fact WHERE id = ?').run(kidMem)
+  } finally {
+    db.close()
+  }
+  const rolled = blueprint.rollbackPublish(rid, p2.publishId)
+  assert.equal(rolled.restoredEdges, 1, '只有两端都还在的根边才重建')
+  assert.equal(rolled.skippedEdges, 2, '子缺失与父缺失的两条边都应跳过')
+  const verify = new DatabaseSync(file, { readOnly: true })
+  let edges
+  try {
+    edges = verify.prepare('SELECT child_id, parent_id FROM memory_tree WHERE blueprint_id = ?').all(rid)
+  } finally {
+    verify.close()
+  }
+  assert.equal(edges.length, 1, '目标库不应留下悬空边')
+  assert.equal(String(edges[0].child_id), rootMem, '保留下来的应是有效根边')
+  assert.deepEqual(treeOf({ workspace: w, dir: '.dsh-meow', id: rootMem }).children, [], '读取树时不能把缺失的子当成真实子节点')
+  blueprint.deleteBlueprint(rid)
+  blueprint.purgeBlueprint(rid)
+})
+
 const { closeStore } = await import(pathToFileURL(at('vendor', 'dsh-memory-nebula', 'lib', 'host', 'store.js')).href)
 closeStore()
 const meowP409 = await import(pathToFileURL(at('vendor', 'meow-memory', 'lib', 'index.js')).href)
