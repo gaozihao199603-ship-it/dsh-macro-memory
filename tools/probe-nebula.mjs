@@ -1137,6 +1137,31 @@ const forceJudge = (s) => {
   check('阴性对照：抽掉轮转这一行会红', broken !== nebulaSrc && !judge(broken), broken === nebulaSrc ? 'mutate-miss' : '')
 }
 
+// ── 5.6 星云视觉：深色共享星云底，浅色仍铺纸底 ─────────────────────────────
+{
+  const judgeBackdrop = (css, js) =>
+    /html\[data-theme='dark'\] body\s*\{[^}]*background-image:[^}]*radial-gradient/.test(css) &&
+    /function nebulaSprite\(\)/.test(js) &&
+    /function drawNebulaBackdrop\(k\)/.test(js) &&
+    /\} else \{\s*drawNebulaBackdrop\(k\)\s*\}/.test(js) &&
+    !/#04060c/.test(js)
+  check(
+    '深色星云底由 CSS 承载，2D 绘制旋臂底图且不再铺死黑',
+    judgeBackdrop(cssSrc, renderSrc),
+    '',
+  )
+  const brokenBackdrop = renderSrc.replace('        drawNebulaBackdrop(k)', '')
+  check('阴性对照：抽掉星云底绘制调用会红', brokenBackdrop !== renderSrc && !judgeBackdrop(cssSrc, brokenBackdrop), brokenBackdrop === renderSrc ? 'mutate-miss' : '')
+  check(
+    '浅色仍铺纸底 #f4f1ea（不被深色星云串色）',
+    /if \(light\) \{\s*ctx\.fillStyle = '#f4f1ea'/.test(renderSrc) && /--canvas:\s*#f4f1ea/.test(tokensCss),
+  )
+  check(
+    '3D 透明画布共用 body 星云底（不另铺黑）',
+    /gl\.clearColor\(0, 0, 0, 0\)/.test(spaceSrc) && /#sky3d, #sky3dlbl \{ position: absolute/.test(cssSrc),
+  )
+}
+
 // ── 汇总 ───────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('---')

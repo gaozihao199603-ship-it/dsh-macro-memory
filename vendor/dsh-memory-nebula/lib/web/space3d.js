@@ -302,7 +302,7 @@
          gl_Position = clip;
          float px = (aSize * uPxScale) / max(1.0, -mv.z);
          // 来源节点（菱形）给一个更高的最小像素，远远看也能认出它不是记忆
-         gl_PointSize = clamp(px * (aShape > 0.5 ? 1.7 : 1.45), aShape > 0.5 ? 4.0 : 2.0, 18.0);
+         gl_PointSize = clamp(px * (aShape > 0.5 ? 1.95 : 1.68), aShape > 0.5 ? 4.0 : 2.6, 20.0);
          vColor = aColor;
          vAlpha = aAlpha;
          vShape = aShape;
@@ -322,10 +322,10 @@
          // 和二维星云的点不是同一族；这里也收掉，只留「星」本身。
          // 菱形（来源节点）用同一套，只是距离度量换成 L1，看起来像一颗小宝石。
          float core = smoothstep(0.58, 0.02, r);
-         float halo = pow(max(0.0, 1.0 - r), 3.0) * 0.26;
+         float halo = pow(max(0.0, 1.0 - r), 3.0) * 0.36;
          float ray = max(0.0, 1.0 - min(abs(c.x), abs(c.y)) * 15.0) * max(0.0, 1.0 - r);
-         vec3 col = mix(vColor, vec3(1.0), 0.12 * core);
-         float a = (core * 0.94 + ray * 0.10 + halo * 0.78) * vAlpha * (1.0 - vFog * 0.45);
+         vec3 col = mix(vColor, vec3(1.0), 0.15 * core);
+         float a = (core * 0.96 + ray * 0.12 + halo * 0.86) * vAlpha * (1.0 - vFog * 0.45);
          gl_FragColor = vec4(col, a);
        }`
     )

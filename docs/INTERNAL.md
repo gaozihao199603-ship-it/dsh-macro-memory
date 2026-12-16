@@ -1,3 +1,9 @@
+## 星图视觉：数据星云方向（2026-12-16，未发版）
+
+- 需求：用户希望把「宏记忆 · 星图」按参考「数据星云」优化；保留全部交互、筛选、标签与浅色纸感主题，只重做深色星云。
+- 改法（[visual 2026-12-16 nebula]）：`tokens.css` 深色改为紫蓝星云底与更清晰文字；`style.css` 给 `html[data-theme='dark'] body` 叠 8 层径向/锥形星云渐变与两层 tiled 星点，`#vignette` 改四周压暗径向；2D `render.js` 新增确定性离屏 `nebulaSprite()`（80 底云、3 旋臂×116 云气、核球与星芒、3 条暗尘带、1500 旋臂细尘、220 近核星屑）与 `drawNebulaBackdrop(k)`（贴世界原点、缩放 0.82→1.25、旋转 -0.62），`drawInner` 深色清成透明露出 body 星云、浅色继续铺 `#f4f1ea` 纸底；星点加 tint/十字星芒、节点光晕升级、凹包柔光外描边；`space3d.js` 提亮 3D 点径与 halo，保持透明清屏共用 body 星云。
+- 判据：`tools/probe-nebula.mjs` 新增 5.6 的 4 条（深色 CSS 星云+2D 底图调用、阴性对照抽掉调用会红、浅色纸底保留、3D 透明共用），154→158，实测 158/158 PASS；相邻 `probe-hull` 21/21、`probe-regions` 45/45、`probe-client-ui` ALL PASS、`probe-nebula-routes` 4/4、`probe-blueprint-ui` ALL PASS、`probe-ui` 19/19、`check-client-bundle` ALL PASS。
+- 读数：单支基线 `.analysis/nebula-baseline.log` 第 1 轮收敛，全仓 **209 支 / 9,111 条断言**（0.71.0）；截图 `after2-2d/light/3d` 存于 `C:\Users\Administrator\Downloads\nebula-shots\`；四树备份 `D:\备份\20261216-132508-sync-before-nebula`（改前 5 文件×4）与 `D:\备份\20261216-133321-sync-before-nebula-docs`（15 文件×4 + `vendor/VENDOR.json`）；`sync-trees --apply` 两轮后三树 1217 文件内容/时间差异 0（真机树多 11、装机树多 9），重跑 `make-vendor-manifest` 后 `doctor` ALL PASS；`verify` ALL PASS（MT068 9,111/9,111）。
 ## P432 · 写入防噪声与 audit 模式作用域（2026-12-16）
 
 - P432 病：L0 注入手册的 `memory_remember` 没写「先查重、只记长期有用的」，模型容易把闲聊与一次性状态写进库；P431 新增的 `memory_audit scope="patterns"` 已进 schema 与运行时，却没写进模型实际看到的 scope 列表，模型照着手册调不到。另手册 1,267 字符逼近 1,400 上限（最少余量 120，实际可用上限 1,280）。

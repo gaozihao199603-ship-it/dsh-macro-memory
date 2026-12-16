@@ -90,9 +90,9 @@
     // 几十颗挨在一起就像发霉的光斑；现在只留贴边的微光，把「点」还给核心。
     const haloR = mid * 0.94
     const gr = g2.createRadialGradient(mid, mid, 0, mid, mid, haloR)
-    gr.addColorStop(0, `rgba(${r},${g},${b},0.18)`)
-    gr.addColorStop(0.34, `rgba(${r},${g},${b},0.06)`)
-    gr.addColorStop(0.72, `rgba(${r},${g},${b},0.014)`)
+    gr.addColorStop(0, `rgba(${r},${g},${b},0.27)`)
+    gr.addColorStop(0.34, `rgba(${r},${g},${b},0.105)`)
+    gr.addColorStop(0.72, `rgba(${r},${g},${b},0.032)`)
     gr.addColorStop(1, `rgba(${r},${g},${b},0)`)
     g2.fillStyle = gr
     g2.beginPath()
@@ -100,30 +100,30 @@
     g2.fill()
     // 实心核：中心近白，向外快速衰减。不要硬边圆环——缩放后那会像一枚硬币，
     // 密集时满屏「甜甜圈」比原来的模糊光斑更吵。
-    const core = mid * 0.30
+    const core = mid * 0.32
     const gc = g2.createRadialGradient(mid, mid, 0, mid, mid, core)
     gc.addColorStop(0, `rgba(${cr},${cg},${cb},1)`)
-    gc.addColorStop(0.22, `rgba(${cr},${cg},${cb},0.96)`)
-    gc.addColorStop(0.55, `rgba(${r},${g},${b},0.66)`)
-    gc.addColorStop(0.82, `rgba(${r},${g},${b},0.22)`)
+    gc.addColorStop(0.22, `rgba(${cr},${cg},${cb},0.97)`)
+    gc.addColorStop(0.55, `rgba(${r},${g},${b},0.72)`)
+    gc.addColorStop(0.82, `rgba(${r},${g},${b},0.26)`)
     gc.addColorStop(1, `rgba(${r},${g},${b},0)`)
     g2.fillStyle = gc
     g2.beginPath()
     g2.arc(mid, mid, core, 0, 6.2832)
     g2.fill()
     // 针尖白心 + 四向星芒：缩小时只剩一颗亮点，放大后才长成星，而不是一圈光斑。
-    g2.fillStyle = 'rgba(255,255,255,0.62)'
+    g2.fillStyle = 'rgba(255,255,255,0.74)'
     g2.beginPath()
-    g2.arc(mid, mid, mid * 0.046, 0, 6.2832)
+    g2.arc(mid, mid, mid * 0.048, 0, 6.2832)
     g2.fill()
     g2.globalCompositeOperation = 'lighter'
-    g2.strokeStyle = `rgba(${cr},${cg},${cb},0.38)`
-    g2.lineWidth = mid * 0.012
+    g2.strokeStyle = `rgba(${cr},${cg},${cb},0.55)`
+    g2.lineWidth = mid * 0.014
     g2.beginPath()
-    g2.moveTo(mid - core * 1.85, mid)
-    g2.lineTo(mid + core * 1.85, mid)
-    g2.moveTo(mid, mid - core * 1.85)
-    g2.lineTo(mid, mid + core * 1.85)
+    g2.moveTo(mid - core * 2.1, mid)
+    g2.lineTo(mid + core * 2.1, mid)
+    g2.moveTo(mid, mid - core * 2.1)
+    g2.lineTo(mid, mid + core * 2.1)
     g2.stroke()
     g2.globalCompositeOperation = 'source-over'
     SPRITE_CACHE.set(key, cv)
@@ -139,6 +139,163 @@
       h = Math.imul(h, 16777619) >>> 0
     }
     return h >>> 0
+  }
+
+  // 星云底图：一次性画进离屏画布，之后每帧只 drawImage 一次。
+  // 旋臂、云气和细尘都用固定种子，刷新页面不会变成另一片星系。
+  const NEBULA_SPRITE_SIZE = 1152
+  let NEBULA_SPRITE = null
+  function nebulaSprite() {
+    if (NEBULA_SPRITE) return NEBULA_SPRITE
+    const S = NEBULA_SPRITE_SIZE
+    const c = S / 2
+    const cv = document.createElement('canvas')
+    cv.width = S
+    cv.height = S
+    const g = cv.getContext('2d')
+    if (!g) {
+      NEBULA_SPRITE = cv
+      return cv
+    }
+    let seed = 0x2f6e2b1
+    const rnd = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed / 4294967296
+    }
+    const blob = (x, y, rad, stops, comp) => {
+      g.globalCompositeOperation = comp || 'lighter'
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad)
+      for (const pair of stops) gr.addColorStop(pair[0], pair[1])
+      g.fillStyle = gr
+      g.beginPath()
+      g.arc(x, y, rad, 0, 6.2832)
+      g.fill()
+    }
+    const ARM_PHASE = 0.25
+    const armColors = [
+      [255, 242, 255],
+      [216, 186, 255],
+      [151, 122, 255],
+      [92, 146, 255],
+      [70, 184, 255],
+      [232, 116, 255],
+    ]
+    const colorAt = (t, k) => {
+      const u = (t * 0.78 + k * 0.14 + rnd() * 0.2) % 1
+      if (u < 0.16) return armColors[0]
+      if (u < 0.36) return armColors[1]
+      if (u < 0.55) return armColors[2]
+      if (u < 0.72) return armColors[3]
+      if (u < 0.86) return armColors[4]
+      return armColors[5]
+    }
+    // 弥散底云：不沿旋臂的大团低透明度色雾，填掉三条臂之间的空白
+    for (let i = 0; i < 80; i++) {
+      const ang = rnd() * 6.2832
+      const rr = Math.pow(rnd(), 0.65) * c * 0.62
+      const x = c + Math.cos(ang) * rr * 1.05
+      const y = c + Math.sin(ang) * rr * 0.7
+      const col = i % 3 === 0 ? [120, 98, 255] : i % 3 === 1 ? [74, 128, 255] : [178, 92, 255]
+      const rad = 90 + Math.pow(rnd(), 1.4) * 170
+      const alpha = 0.012 + rnd() * 0.012
+      blob(x, y, rad, [
+        [0, `rgba(${col[0]},${col[1]},${col[2]},${alpha})`],
+        [0.55, `rgba(${col[0]},${col[1]},${col[2]},${alpha * 0.45})`],
+        [1, `rgba(${col[0]},${col[1]},${col[2]},0)`],
+      ])
+    }
+    // 外层云气：三条旋臂，内圈偏暖紫白，外圈过渡到电蓝与洋红
+    for (let arm = 0; arm < 3; arm++) {
+      const phase = ARM_PHASE + arm * (2.0944)
+      for (let i = 0; i < 116; i++) {
+        const t = i / 115
+        const ang = phase + t * 4.55 + Math.sin(t * 7 + arm) * 0.09
+        const rr = 18 + Math.pow(t, 0.86) * c * 0.82
+        const jitter = (rnd() - 0.5) * (14 + t * 26)
+        const x = c + Math.cos(ang) * rr * 1.06 + jitter
+        const y = c + Math.sin(ang) * rr * 0.70 + jitter * 0.7
+        const col = colorAt(t, arm)
+        const rad = 22 + Math.pow(rnd(), 1.55) * 76 * (0.42 + t)
+        const alpha = (0.022 + rnd() * 0.022) * (1 - t * 0.35)
+        blob(x, y, rad, [
+          [0, `rgba(${col[0]},${col[1]},${col[2]},${alpha})`],
+          [0.48, `rgba(${col[0]},${col[1]},${col[2]},${alpha * 0.42})`],
+          [1, `rgba(${col[0]},${col[1]},${col[2]},0)`],
+        ])
+      }
+    }
+    // 中心核球：多层叠出亮核与柔和的紫白过渡
+    blob(c, c, c * 0.27, [
+      [0, 'rgba(255, 250, 255, 0.34)'],
+      [0.16, 'rgba(225, 206, 255, 0.20)'],
+      [0.46, 'rgba(149, 113, 255, 0.13)'],
+      [1, 'rgba(86, 61, 220, 0)'],
+    ])
+    blob(c, c, c * 0.072, [
+      [0, 'rgba(255, 254, 255, 0.80)'],
+      [0.24, 'rgba(240, 224, 255, 0.42)'],
+      [0.62, 'rgba(174, 142, 255, 0.13)'],
+      [1, 'rgba(120, 92, 255, 0)'],
+    ])
+    // 核球两侧的短星芒：很低调，只负责让中心像一颗发光的天体
+    g.save()
+    g.translate(c, c)
+    g.rotate(0.22)
+    g.scale(1, 0.045)
+    blob(0, 0, c * 0.22, [
+      [0, 'rgba(255, 248, 255, 0.18)'],
+      [0.5, 'rgba(205, 180, 255, 0.07)'],
+      [1, 'rgba(160, 130, 255, 0)'],
+    ])
+    g.restore()
+    // 暗尘带：在旋臂之间压出一点点层次，否则整团只剩一片亮
+    for (let arm = 0; arm < 3; arm++) {
+      const phase = ARM_PHASE + arm * 2.0944 + 0.56
+      for (let i = 0; i < 26; i++) {
+        const t = 0.12 + (i / 25) * 0.78
+        const ang = phase + t * 4.5
+        const rr = 24 + t * c * 0.76
+        const x = c + Math.cos(ang) * rr * 1.06
+        const y = c + Math.sin(ang) * rr * 0.70
+        blob(x, y, 16 + t * 44, [
+          [0, 'rgba(5, 2, 16, 0.14)'],
+          [0.6, 'rgba(5, 2, 16, 0.06)'],
+          [1, 'rgba(5, 2, 16, 0)'],
+        ], 'source-over')
+      }
+    }
+    // 细尘与星屑：沿旋臂撒开，外加一圈近核的密星
+    g.globalCompositeOperation = 'lighter'
+    for (let i = 0; i < 1500; i++) {
+      const arm = i % 3
+      const t = Math.pow(rnd(), 0.82)
+      const phase = ARM_PHASE + arm * 2.0944
+      const ang = phase + t * 4.55 + (rnd() - 0.5) * (0.16 + t * 0.3)
+      const rr = 14 + t * c * 0.86
+      const x = c + Math.cos(ang) * rr * 1.06 + (rnd() - 0.5) * 16
+      const y = c + Math.sin(ang) * rr * 0.70 + (rnd() - 0.5) * 14
+      const col = colorAt(t, arm)
+      const s = 0.35 + Math.pow(rnd(), 2.4) * 1.3
+      const a = (0.12 + rnd() * 0.44) * (1 - t * 0.32)
+      g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${a})`
+      g.beginPath()
+      g.arc(x, y, s, 0, 6.2832)
+      g.fill()
+    }
+    for (let i = 0; i < 220; i++) {
+      const a = rnd() * 6.2832
+      const rr = Math.pow(rnd(), 0.7) * c * 0.2
+      const x = c + Math.cos(a) * rr
+      const y = c + Math.sin(a) * rr * 0.74
+      const s = 0.32 + Math.pow(rnd(), 2.2) * 1.05
+      g.fillStyle = `rgba(255, 246, 255, ${0.16 + rnd() * 0.44})`
+      g.beginPath()
+      g.arc(x, y, s, 0, 6.2832)
+      g.fill()
+    }
+    g.globalCompositeOperation = 'source-over'
+    NEBULA_SPRITE = cv
+    return cv
   }
 
   N.stage = function createStage(canvas, opts) {
@@ -229,17 +386,20 @@
 
     /** 背景星尘：屏幕坐标，跟着镜头做极慢视差。 */
     function buildStars() {
-      const count = Math.round((state.w * state.h) / 9000)
+      const count = Math.round((state.w * state.h) / 5200)
       const out = []
       for (let i = 0; i < count; i++) {
         const r = Math.random()
+        const t = Math.random()
         out.push({
           x: Math.random() * state.w,
           y: Math.random() * state.h,
-          r: r < 0.86 ? 0.6 : r < 0.97 ? 1.1 : 1.7,
-          a: 0.12 + Math.random() * 0.5,
+          r: r < 0.72 ? 0.55 : r < 0.93 ? 0.95 : r < 0.993 ? 1.45 : 1.9,
+          a: 0.18 + Math.random() * 0.52,
           p: 0.15 + Math.random() * 0.85,
           tw: Math.random() * Math.PI * 2,
+          c: t < 0.62 ? '238,244,255' : t < 0.82 ? '190,220,255' : t < 0.94 ? '214,196,255' : '255,220,196',
+          spark: r > 0.978,
         })
       }
       state.stars = out
@@ -994,6 +1154,20 @@
     }
 
     // ---------------- 绘制 ----------------
+    function drawNebulaBackdrop(k) {
+      const sprite = nebulaSprite()
+      // 星云核跟着世界原点走：平移镜头时它像真正的星系一样留在原位
+      const cx = state.w / 2 - state.cam.x * k
+      const cy = state.h / 2 - state.cam.y * k
+      const size = Math.max(state.w, state.h) * 1.42 * Math.min(1.25, Math.max(0.82, 0.9 + k * 0.1))
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.rotate(-0.62)
+      ctx.globalAlpha = 0.76
+      ctx.drawImage(sprite, -size / 2, -size / 2, size, size)
+      ctx.restore()
+    }
+
     function drawStars() {
       const t = performance.now() / 1000
       // 浅底上的浅蓝点等于没有，换成一层压得很淡的墨点，像纸上的纤维
@@ -1001,13 +1175,26 @@
       for (const s of state.stars) {
         const px = (s.x + state.cam.x * -0.012 * s.p) % state.w
         const py = (s.y + state.cam.y * -0.012 * s.p) % state.h
-        const a = s.a * (0.72 + 0.28 * Math.sin(t * 0.7 + s.tw))
-        ctx.fillStyle = lightStars
-          ? `rgba(92, 106, 124, ${a * 0.55})`
-          : `rgba(190,215,245,${a})`
+        const x = px < 0 ? px + state.w : px
+        const y = py < 0 ? py + state.h : py
+        const a = s.a * (0.7 + 0.3 * Math.sin(t * 0.7 + s.tw))
+        if (lightStars) {
+          ctx.fillStyle = `rgba(92, 106, 124, ${a * 0.55})`
+          ctx.beginPath()
+          ctx.arc(x, y, s.r, 0, 6.2832)
+          ctx.fill()
+          continue
+        }
+        ctx.fillStyle = `rgba(${s.c || '206,226,255'},${a})`
         ctx.beginPath()
-        ctx.arc(px < 0 ? px + state.w : px, py < 0 ? py + state.h : py, s.r, 0, 6.2832)
+        ctx.arc(x, y, s.r, 0, 6.2832)
         ctx.fill()
+        if (s.spark && a > 0.34) {
+          const ray = 2.4 + s.r * 2.6
+          ctx.fillStyle = `rgba(${s.c || '206,226,255'},${a * 0.42})`
+          ctx.fillRect(x - ray, y - 0.35, ray * 2, 0.7)
+          ctx.fillRect(x - 0.35, y - ray, 0.7, ray * 2)
+        }
       }
     }
 
@@ -1056,11 +1243,15 @@
 
     function drawInner() {
       const k = state.cam.k
+      const light = document.documentElement.dataset.theme === 'light'
       ctx.clearRect(0, 0, state.w, state.h)
-      // 画布自己铺底，把 body 的背景整个盖住 —— 白档必须在这里一起换，
-      // 否则浅色界面里会嵌一块黑，比不做白档还难看。
-      ctx.fillStyle = document.documentElement.dataset.theme === 'light' ? '#f4f1ea' : '#04060c'
-      ctx.fillRect(0, 0, state.w, state.h)
+      // 白档铺纸底；深档只清成透明，让 body 的星空/星云底和 WebGL 视图共享同一片天。
+      if (light) {
+        ctx.fillStyle = '#f4f1ea'
+        ctx.fillRect(0, 0, state.w, state.h)
+      } else {
+        drawNebulaBackdrop(k)
+      }
 
       drawStars()
 
@@ -1182,7 +1373,16 @@
             if (hovered) fillAlpha = Math.max(fillAlpha, 0.19)
             ctx.fillStyle = projectFill(hull.project, fillAlpha)
             ctx.fill()
-            ctx.strokeStyle = projectStroke(hull.project, hovered ? 0.72 : isSel ? 0.5 : 0.26)
+            if (!light) {
+              // 深色底上给项目凹包一圈柔边辉光，让它像星云里的气团而不是一条描边
+              ctx.save()
+              ctx.lineJoin = 'round'
+              ctx.strokeStyle = projectStroke(hull.project, hovered ? 0.24 : isSel ? 0.2 : 0.11)
+              ctx.lineWidth = hovered ? 7 : 5
+              ctx.stroke()
+              ctx.restore()
+            }
+            ctx.strokeStyle = projectStroke(hull.project, hovered ? 0.82 : isSel ? 0.6 : 0.36)
             ctx.lineWidth = hovered ? 1.8 : 1.1
             ctx.stroke()
             if (k > 0.10) {

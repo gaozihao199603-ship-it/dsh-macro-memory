@@ -16,6 +16,25 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* 深空星云底：2D 画布在深色档只清成透明，WebGL 也是透明底，两边一起露出这层。
+   纯 CSS 渐变，静态合成一次，不跟每帧的节点绘制抢 GPU；浅色档不套用。 */
+html[data-theme='dark'] body {
+  background-color: #05030f;
+  background-image:
+    radial-gradient(ellipse 12% 13% at 58% 47%, rgba(255, 247, 255, 0.36), rgba(214, 190, 255, 0.17) 42%, transparent 74%),
+    radial-gradient(ellipse 44% 40% at 58% 46%, rgba(117, 73, 255, 0.40), rgba(72, 40, 190, 0.15) 45%, transparent 74%),
+    radial-gradient(ellipse 32% 30% at 40% 49%, rgba(66, 134, 255, 0.27), transparent 70%),
+    radial-gradient(ellipse 25% 22% at 70% 31%, rgba(236, 104, 255, 0.17), transparent 68%),
+    radial-gradient(ellipse 26% 20% at 46% 67%, rgba(64, 202, 255, 0.11), transparent 70%),
+    conic-gradient(from 205deg at 58% 47%, transparent 0deg, rgba(171, 127, 255, 0.14) 26deg, transparent 66deg, rgba(96, 165, 255, 0.10) 114deg, transparent 164deg, rgba(226, 110, 255, 0.11) 216deg, transparent 272deg, rgba(92, 189, 255, 0.09) 316deg, transparent 360deg),
+    radial-gradient(circle, rgba(255, 255, 255, 0.46) 0 1px, transparent 1.5px),
+    radial-gradient(circle, rgba(198, 222, 255, 0.36) 0 1.1px, transparent 1.6px),
+    radial-gradient(ellipse 94% 90% at 52% 48%, #171043 0%, #0c0824 36%, #05030f 72%);
+  background-position: center, center, center, center, center, center, 23px 41px, 93px 67px, center;
+  background-size: auto, auto, auto, auto, auto, auto, 173px 157px, 251px 229px, auto;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat, no-repeat;
+}
+
 #stage { position: fixed; inset: 0; }
 
 #sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
@@ -75,12 +94,13 @@ html, body {
   border-radius: 10px;
 }
 
-/* 背景：单层径向柔光。原版叠三层 radial 再 mix-blend-mode:screen——
-   4,600 节点时这是一次全屏合成，收益却是几乎不可见的压暗。 */
+/* 背景：四周压暗收拢视线，左上留一点冷光；仍是单层叠加，不用 mix-blend-mode。 */
 #vignette {
   position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(1200px 700px at 28% 18%, rgba(72, 120, 190, 0.10), transparent 65%);
-  opacity: 0.55;
+  background:
+    radial-gradient(ellipse 88% 84% at 52% 47%, transparent 50%, rgba(2, 1, 10, 0.46) 100%),
+    radial-gradient(620px 420px at 26% 16%, rgba(101, 132, 255, 0.10), transparent 70%);
+  opacity: 0.9;
 }
 html[data-theme='light'] #vignette { display: none; }
 
