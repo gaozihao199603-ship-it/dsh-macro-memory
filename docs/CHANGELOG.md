@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 补连队列失败不再一律冒充“队列已满”（P460）
+> **一、病与改法。** `lib/macro/links.js` 的 `queuePending()` 只返回 true/false，队列满、写盘失败和参数缺失在调用方眼里都是同一个 false；`linkflow.js` 与 `defs/link.js` 于是统一显示 `补连队列已满（500 条），这条没有排上`，写盘失败会被误报成满队列。现在新增 `queuePendingEx()`，返回 `{ ok, code }`（`queued` / `full` / `write-failed` / `invalid`），并新增 `pendingQueueFailText()` 按原因生成回执；旧 `queuePending()` 仍返回布尔值兼容既有调用。`linkflow.js` 五处补连分支与 `defs/link.js` 两处 action=link 分支改为检查返回值并如实说明失败原因，成功回执原样保留。
+> **二、判据与读数。** `tools/probe-link-pending.mjs` 新增 P323h：把 `DSH_HOME` 临时指到一个文件路径让写队列失败，断言 `queuePendingEx` 返回 `code==='write-failed'`、失败文案含“写入失败”且不含“队列已满”；该支 22→23 条，单跑 `ALL PASS`，`probe-fusion` 也全过。全仓 **211 支 / 9,220 条断言**。
+> **三、影响面与回滚。** 改 `lib/macro/links.js`、`lib/macro/linkflow.js`、`lib/macro/defs/link.js`、`verify.mjs`（宽限判据改为认 `queuePendingEx(` 调用）、`tools/probe-link-pending.mjs`、`tools/baselines.json` 与文档；只影响补连失败回执的口径与返回值传递，成功排队、队列顺序、去重与持久化语义不变。改前备份 `D:\备份\20261217-021200-p3-23-queue-reason\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-17，未发版）** · 弹窗 HTML 改显式入口，body 字符串只当纯文本（P3-20）
 > **一、病与改法。** `vendor/dsh-memory-nebula/lib/web/ui.js` 的 `openModal` 把字符串 `body` 直接写进 `innerHTML`，属于约定式 HTML sink（AUDIT-2026-12-12 P3-20）：一旦调用方把记忆标题、正文或用户输入拼进字符串，就会变成同源脚本注入。现在 `asNode(body)` 对字符串只设 `textContent`；需要 HTML 时必须显式传 `html:`，由新增的 `asHtml(html)` 负责注入，调用方自己用 `esc()`/`escapeHtml()` 处理动态内容。`confirmDialog(message)` 与蓝图 `resolveNodeConflict()` 两处字符串模板已改为传 `html:`，传 DOM 节点的调用点保持原样。
 > **二、判据与读数。** `tools/probe-blueprint-ui.mjs` 新增 10g（`openModal` 走 `html !== '' ? asHtml(html) : asNode(body)`、`asNode` 用 `textContent = body` 且不再有 `innerHTML = body`、`asHtml` 存在、两处字符串调用点已改用 `html:`），基线 35→36；`probe-blueprint-ui` 单跑全过、`probe-blueprint` 66 条全过、`probe-words` 全过。全仓 **211 支 / 9,219 条断言**。

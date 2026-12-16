@@ -1407,7 +1407,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     '宽限: applyLinks 遇到「找不到」排队，理由是节点待入图',
     flowSrc28.includes('saysMissingNodes(r.text)') &&
       flowSrc28.includes('notBuilt ? PENDING_REASONS.notBuilt') &&
-      flowSrc28.includes('queuePending('),
+      flowSrc28.includes('queuePendingEx('),
   )
   check(
     '宽限: memory_link 也排队，并且照实说「还没建到」',

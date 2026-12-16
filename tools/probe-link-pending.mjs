@@ -138,6 +138,17 @@ ok(
   'P323g 过期条目不补，面板明确说出过期',
   expiredPanel.replace(/\n/g, ' | ').slice(0, 200),
 )
+const badHome = join(home, 'not-a-dir')
+writeFileSync(badHome, 'x', 'utf8')
+process.env.DSH_HOME = badHome
+const failResult = links.queuePendingEx('p323-w-a', 'p323-w-b', '', '', '')
+process.env.DSH_HOME = home
+const failText = links.pendingQueueFailText(failResult)
+ok(
+  failResult.ok === false && failResult.code === 'write-failed' && /写入失败/.test(failText) && !/队列已满/.test(failText),
+  'P323h 写盘失败不冒充队列已满',
+  JSON.stringify(failResult) + ' / ' + failText,
+)
 
 eng2.close()
 eng.close()

@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P460 补连队列失败原因码
+
+- P460 病：`lib/macro/links.js` 的 `queuePending()` 返回布尔值；队列满（`list.length >= PENDING_MAX`）、`writePending()` 写盘失败、缺端点参数三种情况都落到 false。`lib/macro/linkflow.js` 五处与 `lib/macro/defs/link.js` 两处调用方只看到 false，统一套用 `PENDING_FULL_TEXT`，把写盘失败误报成「补连队列已满（500 条），这条没有排上」。
+- 改法：`lib/macro/links.js` 新增 `queuePendingEx(a,b,note,reason,workspace)`，返回 `{ok:false,code:'invalid'}`、`{ok:true,code:'queued'}`、`{ok:false,code:'full'}` 或 `{ok:false,code:'write-failed',error}`；`pendingQueueFailText(res)` 按 `full`/`write-failed`/其余生成准确回执；`queuePending()` 保留为 `queuePendingEx(...).ok` 的兼容包装。`linkflow.js` 五处分支与 `defs/link.js` 两处 action=link 分支改用 `queuePendingEx` + `pendingQueueFailText`，只在 `ok` 时计数。
+- 判据：`tools/probe-link-pending.mjs` 新增 P323h（临时 `DSH_HOME` 指向文件，让 `writePending` 失败；断言 `code==='write-failed'`、文案含「写入失败」且不含「队列已满」）；该支 22→23 条，单跑 `ALL PASS`（日志 E:\Temp\probe-link-pending-p460.log）；`probe-fusion.mjs` 全过；`verify.mjs` 宽限判据从认 `queuePending(` 改为认 `queuePendingEx(`，复跑 `verify` ALL PASS（MT068 文档 9,220 / 实测 9,220）；全仓 **211 支 / 9,220 条断言**。
+- 改前备份：`D:\备份\20261217-021200-p3-23-queue-reason\`（`links.js`、`linkflow.js`、`defs/link.js`、`probe-link-pending.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md` 与 `vendor/VENDOR.json`、更新文档/基线、`probe-words`/`verify`，备份后同步两棵实装树并跑 `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P3-20 弹窗 HTML 显式入口
 
 - P3-20 病：`vendor/dsh-memory-nebula/lib/web/ui.js` 的 `openModal({ body })` 把字符串 `body` 直接赋给 `wrap.innerHTML`，是约定式 HTML sink（AUDIT-2026-12-12 P3-20）；调用方一旦把记忆正文/用户输入拼进字符串，就会形成同源 XSS。
