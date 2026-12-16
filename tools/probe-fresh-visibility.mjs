@@ -113,6 +113,53 @@ check(
   `first=${firstOk} early=${earlyOk} later=${laterOk} calls=${createCalls}`,
 )
 
+const p466Private = '0mxp466aa-11112222333344445555'
+const p466Public = '0mxp466bb-66667777888899990000'
+let p466Fail = false
+const p466Db = {
+  exec() {},
+  p(sql) {
+    const s = String(sql)
+    return {
+      all() {
+        if (p466Fail) throw new Error('database is locked')
+        if (s.includes('WHERE scope')) return [{ id: p466Private }]
+        if (s.includes('SELECT id, scope FROM mem_owner')) {
+          return [
+            { id: p466Private, scope: 'private' },
+            { id: p466Public, scope: 'workspace' },
+          ]
+        }
+        return []
+      },
+      get() {
+        return undefined
+      },
+      run() {
+        return { changes: 0 }
+      },
+    }
+  },
+}
+const p466Store = createOwnerStore(p466Db)
+const p466HiddenBefore = p466Store.hiddenFor('B')
+const p466ScopesBefore = p466Store.scopeMapFor()
+p466Fail = true
+const p466HiddenAfter = p466Store.hiddenFor('B')
+const p466ScopesAfter = p466Store.scopeMapFor()
+check(
+  'F1 hiddenFor 读失败保留上次成功的 hidden，不把已有 private 放出来',
+  p466HiddenBefore.has(p466Private) && p466HiddenAfter.has(p466Private),
+  `before=${p466HiddenBefore.size} after=${p466HiddenAfter.size}`,
+)
+check(
+  'F2 scopeMapFor 读失败保留上次成功的 scope 表',
+  p466ScopesBefore.get(p466Private) === 'private' &&
+    p466ScopesAfter.get(p466Private) === 'private' &&
+    p466ScopesAfter.get(p466Public) === 'workspace',
+  `before=${p466ScopesBefore.size} after=${p466ScopesAfter.size}`,
+)
+
 const failed = results.filter((one) => !one.ok)
 console.log(`\n${failed.length === 0 ? 'ALL PASS' : 'FAILURES'} — ${results.length - failed.length} passed, ${failed.length} failed`)
 process.exit(failed.length === 0 ? 0 : 1)

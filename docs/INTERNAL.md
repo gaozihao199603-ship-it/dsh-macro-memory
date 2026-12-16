@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P466 本工作区归属查询失败保留隐藏集
+
+- P466 病：`lib/core/owner.js` 的 `hiddenFor()` 与 `scopeMapFor()` 在建好 `mem_owner` 后，若某次查询抛错（瞬时锁库/IO），catch 直接返回空 Set/Map；`buildVisibility()` 会以这份空 hidden/scopes 跑这一轮，别的 agent 的 private 暂时从 hidden 掉出。P462 只修了建表失败后的冷却重试，没有覆盖建表成功后的查询失败。
+- 改法：`createOwnerStore()` 闭包新增 `hiddenCache`（按 self 缓存上次成功的 hidden Set）与 `scopesCache`（上次成功的 scope Map）。`hiddenFor()` 在 `ensureTable()` 失败或查询抛错时返回缓存副本，成功查询后更新缓存；`scopeMapFor()` 同理，成功时保存 `new Map(out)`，失败时返回缓存副本。从未成功读过的库仍返回空名单，不让整库不可见。
+- 判据：`tools/probe-fresh-visibility.mjs` 末尾新增 F1/F2，用 fake db 首次成功返回一条 private 与 scope 表，置 `p466Fail` 让 SELECT 抛 `database is locked`，断言 hidden 仍含该 private id、scopeMap 仍保留 private/workspace。该支 14→16，单跑 `16 passed, 0 failed`；`probe-private` ALL PASS、`probe-foreign-private` 22 passed、`probe-scope-change` 27 passed；基线合计 9233，对外总断言 9,234。
+- 改前备份：`D:\备份\20261217-023300-p466-owner-hidden-cache\`（`lib/core/owner.js`、`tools/probe-fresh-visibility.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、`probe-words`/`verify`，备份后同步两棵实装树并跑 `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P465 别处库/注册表读失败保留旧 private 名单
 
 - P465 病：`lib/core/foreign-private.js` 的 `foreignPrivateIds()` 逐工作区读库，`readPrivateIds(file)` 抛错就 `list = null; continue`，而结尾 `cache.set(key,{files})` 用这次只成功读到的文件重写缓存，丢掉该文件上一次的 `known.ids`；库文件暂时缺失（`version==='|-'`）同样直接丢掉。注册表读取失败时 `cache.delete(key); return []`，也会清掉已有隐藏名单。结果是一次瞬时锁库/坏文件/坏注册表就会让别处 private 从 hidden 掉出。

@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 本工作区归属查询失败时保留隐藏集（P466）
+> **一、病与改法。** `lib/core/owner.js` 的 `hiddenFor()` 与 `scopeMapFor()` 在 `mem_owner` 建好后如果某次 SELECT 遇到瞬时锁库或 IO 失败，catch 直接返回空 Set/Map；`buildVisibility()` 会把这一轮的空 hidden/scopes 交给引擎，别 agent 的 private 在这一轮就从可见性里掉出。现在 `createOwnerStore()` 按 self 缓存上一次成功的 hidden，并保留上一次成功的 scope 表；建表重试失败或查询抛错时返回缓存副本，成功查询后更新缓存。此前从未成功读过的库仍返回空名单，不把整库隐藏。
+> **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 F1（首次 hiddenFor 返回 private 后把查询打成 `database is locked`，断言 hidden 仍含该 private id）与 F2（同故障下 scopeMapFor 仍保留 private/workspace 分段），该支 14→16；`probe-private`、`probe-foreign-private` 22 条、`probe-scope-change` 27 条全过。全仓 **211 支 / 9,234 条断言**。
+> **三、影响面与回滚。** 改 `lib/core/owner.js`、`tools/probe-fresh-visibility.mjs`、`tools/baselines.json` 与文档；只在归属查询失败的异常路径使用缓存，正常读库、改 scope、跨工作区隐藏名单行为不变。改前备份 `D:\备份\20261217-023300-p466-owner-hidden-cache\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 从未成功读到过 hidden/scopes 的库在持续损坏时仍只能返回空；缓存只在读失败期间沿用旧名单，查询恢复后按库内最新归属更新。
+
 > **发版后维护（2026-12-17，未发版）** · 别处库/注册表读失败时不丢已挡的 private（P465）
 > **一、病与改法。** `lib/core/foreign-private.js` 的 `foreignPrivateIds()` 在别的工作区库读失败（缺失、损坏或断电）时直接 `continue`，随后把新的 `files` 写回缓存，丢掉此前已缓存的 private id；注册表读取失败时还会 `cache.delete(key)`。这两种故障都会让已经挡住的别处 private 从 hidden 掉出。现在库缺失或重读失败时回退到 `known.ids`，并保留旧版本条目让下次继续重试；注册表读失败但有缓存时返回缓存里的全部 id，不再删除缓存。
 > **二、判据与读数。** `tools/probe-foreign-private.mjs` 新增 P465 前置及 P465a（库暂时不在仍保留旧名单）、P465b（库损坏重读失败仍保留旧名单）、P465c（注册表坏掉也不丢缓存里的隐藏集合），该支 18→22；`probe-fresh-visibility` 14 条、`probe-p3-sec` 20 PASS / 0 FAIL、`probe-private`、`probe-fusion` 全过。全仓 **211 支 / 9,232 条断言**。
