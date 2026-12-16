@@ -243,6 +243,16 @@ const expiryAfter = E.readExpiry({ workspace: wsD, id: sideId })
 check('E12 覆盖导入后旧槽位不再挂着', sideOver.replaced === 1 && slotsAfter.missing === 'not-found' && !slotsAfter.slots, JSON.stringify(slotsAfter))
 check('E12 覆盖导入后旧截止日不再挂着', expiryAfter.missing === 'not-found' && !expiryAfter.expiry, JSON.stringify(expiryAfter))
 
+// ---------- P404 覆盖导入要清掉版本到期快照（memory_revision_expiry）----------
+const R = await import(pathToFileURL(join(root, 'lib', 'macro', 'revisions.js')).href)
+const storeD = Meow.getDb(wsD, '.dsh-meow')
+R.saveRevision({ workspace: wsD, id: sideId, level: 'fact', content: 'P404-OLD-REVISION-CONTENT', reason: 'manual' })
+const snapBefore = Number(storeD.db.prepare('SELECT COUNT(*) AS n FROM memory_revision_expiry WHERE memory_id = ?').get(sideId)?.n ?? 0)
+const p404Text = '{"id":"dup0001abc","level":"fact","content":"P404-NEWEST-CONTENT"}\n'
+const p404Over = P.importJsonl({ workspace: wsD, text: p404Text, dryRun: false, overwrite: true, apply: P.importStamp({ text: p404Text, dbPath: P.portableDbPath({ workspace: wsD }) }) })
+const snapAfter = Number(storeD.db.prepare('SELECT COUNT(*) AS n FROM memory_revision_expiry WHERE memory_id = ?').get(sideId)?.n ?? 0)
+check('P404 覆盖导入后到期快照也清掉（memory_revision_expiry 无残留）', p404Over.replaced === 1 && snapBefore === 1 && snapAfter === 0, JSON.stringify({ replaced: p404Over.replaced, snapBefore, snapAfter }))
+
 // ---------- E13 到期日随导出/导入走（P128）----------
 // 病：JSONL 只带主表那几列，memory_expiry 不跟过去。换台机器导入之后，2020 年就该过期的
 // 条目变成永不过期，而回执照样说「无损」。

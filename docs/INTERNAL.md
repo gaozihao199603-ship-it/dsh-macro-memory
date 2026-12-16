@@ -1,3 +1,11 @@
+## P404 · 覆盖导入后版本到期快照成孤儿（2026-12-16）
+
+- 病：`lib/macro/portability.js` 的 `dropSidecarRows` 只清 `memory_slots / memory_expiry / memory_revisions / memory_validity`，漏掉 P403 新增的 `memory_revision_expiry`。`importJsonl` 在 `overwrite:true` 替换同 id 记忆时删旧记忆行与 `memory_revisions`，版本到期快照仍按 `memory_id` 留在旁表里。
+- 改法（[local-patch 2026-12-16 P404]）：`lib/macro/portability.js` 的 `dropSidecarRows` 表名单加入 `memory_revision_expiry`，覆盖导入时按 `memory_id` 一并删除；注释同步列出该旁表。
+- 判据：`tools/probe-export.mjs` 的 E12 段后新增 P404：给 `sideId` 调 `R.saveRevision` 留底并生成为期快照（查 `memory_revision_expiry` 计数为 1），再 `P.importJsonl` `overwrite:true` 覆盖导入，断言替换成功且快照计数归 0。红证 `.analysis/p404-export-red.log`：EXIT=1，`FAIL 1/61 条不成立`（`snapAfter:1`）；绿证 `.analysis/p404-export-green.log`：EXIT=0、ALL PASS。
+- 相邻：`probe-expiry`、`probe-revision-rotate`、`probe-revision-warn`、`probe-import-links`、`probe-import-coerce` 全绿。
+- 读数：`node tools/check-all.mjs --only=probe-export --update-baselines` 第 1 轮收敛（`.analysis/p404-baseline.log`），`probe-export` 61→62；总 **209 支 / 9,010 条断言**（0.69.0 基线 8,239，+771）。备份、同步与提交在收尾时补记。
+
 ## P403 · restore:1 恢复旧正文却不同步到期旁表（2026-12-16）
 
 - 病：`lib/macro/defs/update.js` 的 `restore:N` 分支从 `revisionContent` 取回旧正文并设 `reason='restore'`；随后 `touchedExpiry` 因正文变更是字符串而为真，但 `localEdit` 只认 patch/append/patch+append，restore 仍走 `expiryAfterWrite`，对恢复后的整篇正文重新推断到期。旧版若靠显式 `expires_hint` 记到期，restore 后旁表会丢；旧版本来无到期、新版后来加了到期，restore 后旁表也可能保留新到期。`memory_revisions` 表只存正文/层级/标题/reason/saved_at，没有到期快照。
