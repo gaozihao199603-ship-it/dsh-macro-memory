@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 巩固摘要归属写失败时自动归档，并给归属失败加隔离隐藏账（P468）
+> **一、病与改法。** `lib/macro/defs/remember.js` 的 `consolidateAfterWrite()` 在 `memory_remember` 落完摘要后调用 `recordOwnerFor(...)` 却不检查返回值：摘要按材料必须是 private、而归属账写失败时，它以 active 无主状态留在库里，读侧把无归属当公开，别的 agent 用 `status:'all'` 就能搜到摘要小标题。现在归属写入失败会重试一次，仍失败且摘要为 private 时用 `memory_update` 自动标成 archived，且不给旧条追加巩固句。另给 `lib/core/owner.js` 加隔离表 `mem_owner_lost`：`record()` 在 private 归属写入失败时把 id/owner/scope 兜底记下，`hiddenFor()`/`scopeMapFor()` 都读取它，使自动归档的私密条在 `status:'all'` 下也不会被别的 agent 搜到；归属恢复并写成功后删除隔离行。
+> **二、判据与读数。** `tools/probe-consolidate-scope.mjs` 新增 P468a（`mem_owner` 挂 BEFORE INSERT 失败触发器，断言 private 巩固摘要自动 archived、无主、别的 agent 搜不到）与 P468b（旧条未被追加巩固句、回执含「私密归属这次没有记上」「没有给旧条追加巩固句」），该支 13→15；`probe-share.mjs` 的 P467a 补验 `status:'all'` 也搜不到，`probe-fresh-visibility.mjs` 的 E1 改为只数 `mem_owner` 建表尝试，仍 16 条。全仓 211 支合计 9,236→9,238。
+> **三、影响面与回滚。** 只加隔离表并在 private 归属失败时保护、成功后清理；workspace/global 写入路径和正常归属路径不变。改前备份 `D:\备份\20261217-024500-p468-consolidate-owner-write\`（remember.js、probe）与 `D:\备份\20261217-024800-p468-owner-lost-quarantine\`（owner.js、remember.js、probe）。
+> **四、已知问题。** 隔离表写入本身也失败（整库不可写）时仍会退化为无归属；此时回执明说归属没记上且已尝试归档，读侧按既有 fail-open 口径处理。
+
 > **发版后维护（2026-12-17，未发版）** · private 归属记账失败时不再假装写入成功（P467）
 > **一、病与改法。** `lib/macro/defs/remember.js` 的 `memory_remember` 写完正文后调用 `recordOwnerFor(...)`，但不看返回值；归属账写失败（或没有 `mem_owner` 行）时，新条仍是 active，回执照旧说写入成功，而别的 agent 查询归属读不到 private 行，会把它当公开记忆搜到。现在 private 的归属记账失败会立即重试一次；仍失败时用 `memory_update` 把新条自动标成 `archived`，并明确说出「私密归属这次没有记上」、后续到期/链接/取代/巩固都没做以及恢复步骤；归档也失败时警告该条仍在 active、可能被搜到；取代分支跳过并说明原因，非 private 的归属失败只提示来源标签缺失。
 > **二、判据与读数。** `tools/probe-share.mjs` 新增 P467a（在 `mem_owner` 上挂 BEFORE INSERT 触发器让归属写入失败，断言 private 新条被归档、没有 owner 行、别的 agent 搜不到、回执含「私密归属这次没有记上」与「自动标成 archived」）与 P467b（撤掉触发器后用 `memory_update` 把该条改回 private 并设 active，断言 owner、scope、status 恢复），该支 69→71；`probe-consolidate-scope` 13/13、`probe-private`、`probe-foreign-private` 22 条、`probe-fresh-visibility` 16 条、`probe-scope-change` 27 条全过。全仓 **211 支 / 9,236 条断言**。

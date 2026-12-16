@@ -17,6 +17,7 @@ const ws = mkdtempSync(join(tmpdir(), 'p195-ws-'))
 process.env.DSH_HOME = home
 const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
 const Meow = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
+const { createOwnerStore } = await import(pathToFileURL(join(root, 'lib', 'core', 'owner.js')).href)
 const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false, consolidate: 'write' } })
 await eng.trust(ws)
 const A = { cwd: ws, agentId: 'A', sessionId: 'sa' }
@@ -108,6 +109,34 @@ const oldBefore464 = db367.p('SELECT content FROM lesson WHERE id = ?').get(oldR
 const new464 = await call('memory_remember', { content: 'P464 新私密结论：菠萝港灯塔暂停开放', level: 'lesson', project: 'p464old', keywords: ['菠萝', '灯塔', '新'], importance: 2, scope: 'private', supersedes: [oldRow464?.id] }, A)
 const oldAfter464 = db367.p('SELECT content FROM lesson WHERE id = ?').get(oldRow464?.id)?.content ?? ''
 ok(!!oldBefore464 && oldBefore464 === oldAfter464 && new464.includes('归属账暂时读不出来') && new464.includes('还没动'), 'P464b 归属账读不出来时，private 新条不替旧条退位', new464.slice(-360))
+
+// P468：私密巩固摘要归属记账失败时，摘要不能 active 无主留在库里。
+db367.p('DROP VIEW IF EXISTS mem_owner').run()
+const owner468 = createOwnerStore(db367)
+if (!owner468.available) throw new Error('P468 夹具没能重建 mem_owner')
+const kw468 = ['P468', '私密', '巩固']
+const write468 = (body, scope) => call('memory_remember', { content: body, level: 'lesson', project: 'p468', keywords: kw468, importance: 2, scope }, A)
+await write468('P468 材料一：海獭把备用钥匙藏在码头第三块木板下', 'private')
+await write468('P468 材料二：海獭每周二给值班船加满淡水', 'private')
+await write468('P468 材料三：海獭把潮汐表贴在仓库门后', 'private')
+const trig468 = 'p468_block_owner_insert'
+db367.p(`DROP TRIGGER IF EXISTS ${trig468}`).run()
+db367.p(`CREATE TRIGGER ${trig468} BEFORE INSERT ON mem_owner BEGIN SELECT RAISE(ABORT, 'p468 owner unavailable'); END`).run()
+let last468 = ''
+try {
+  last468 = await write468('P468 材料四：海獭把补给清单交给了夜班管理员', 'workspace')
+} finally {
+  db367.p(`DROP TRIGGER IF EXISTS ${trig468}`).run()
+}
+const sum468 = db367.p("SELECT id, status FROM topic WHERE project = 'p468' AND content LIKE '%巩固（%'").get()
+const own468 = sum468 ? owner468.ownersOf([sum468.id]) : new Map()
+const b468 = await call('memory_search', { query: 'P468', project: 'p468', status: 'all' }, B)
+ok(!!sum468 && sum468.status === 'archived' && own468.size === 0 && !b468.includes('巩固（') && !b468.includes(String(sum468.id ?? '')),
+  'P468a 私密巩固摘要归属没记上时自动归档，别人搜不到它', JSON.stringify({ status: sum468?.status, owners: own468.size, text: last468.slice(-260) }))
+
+const rows468 = db367.p("SELECT content FROM lesson WHERE project = 'p468'").all()
+ok(rows468.every((r) => !r.content.includes('已巩固进')) && last468.includes('私密归属这次没有记上') && last468.includes('没有给旧条追加巩固句'),
+  'P468b 归属没记上时不再给旧条追加巩固句，回执说明原因', last468.slice(-320))
 
 await eng.close()
 try { rmSync(home, { recursive: true, force: true }); rmSync(ws, { recursive: true, force: true }) } catch {}

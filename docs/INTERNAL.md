@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P468 巩固摘要归属写失败自动归档 + 隔离隐藏账
+
+- P468 病：`lib/macro/defs/remember.js` 的 `consolidateAfterWrite()` 调用 `recordOwnerFor(...)` 不看返回值。摘要按材料为 private、而归属写失败时，它以 active 无主状态留库；无归属被读侧当公开，别的 agent 用 `status:'all'` 能搜到摘要小标题。
+- 改法：归属写入失败重试一次；仍失败且摘要为 private 时用 `memory_update` 自动标 archived，并跳过给旧条追加巩固句。`lib/core/owner.js` 新增 `mem_owner_lost` 隔离表：`record()` 在 private 归属写失败时写入 id/owner/scope，`hiddenFor()`/`scopeMapFor()` 计入隔离行（未在 `mem_owner` 的行不回显为归属），成功 `record()` 后删除隔离行。P467 的私密新条归档同样受隔离表保护，`status:'all'` 也搜不到。
+- 判据：`tools/probe-consolidate-scope.mjs` 新增 P468a/P468b（13→15）；`tools/probe-share.mjs` 的 P467 检查补 `status:'all'`，仍 71 条；`tools/probe-fresh-visibility.mjs` 的 E1 改为只数 `mem_owner` 建表尝试，仍 16 条。相关 `probe-scope-change` 27、`probe-update-private` 26、`probe-foreign-private` 22、`probe-private`、`probe-consolidate` 29、`probe-import-coerce` 全绿。
+- 改前备份：`D:\备份\20261217-024500-p468-consolidate-owner-write\`（remember.js、probe-consolidate-scope.mjs）、`D:\备份\20261217-024800-p468-owner-lost-quarantine\`（owner.js、remember.js、probe-consolidate-scope.mjs）。
+- 收尾：全仓 211 支 / 9,238 条断言；隔离表本身写失败时仍退化为无归属，回执已明说。
+
 ## 发版后维护（2026-12-17，未发版） · P467 private 归属记账失败自动归档
 
 - P467 病：`lib/macro/defs/remember.js` 的 `memory_remember` 写入后忽略 `recordOwnerFor(...)` 的布尔结果；归属记账失败（或 `mem_owner` 行不存在）时新条仍是 active，回执照旧称写入成功，而其他 agent 的 `ownersOf` 读不到 private 行，会把它当公开记忆搜到。P462/P463/P464/P466 修的是读取与查询失败，没覆盖「写入端的归属记账失败」。

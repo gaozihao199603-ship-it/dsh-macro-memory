@@ -3937,7 +3937,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     'line',
   )
   check(
-    'co: suggest 一个字不写库——只有 write 分支里才碰 memory_remember / memory_update，且巩固不动作废',
+    'co: suggest 一个字不写库——只有 write 分支里才碰 memory_remember / memory_update，且巩固不动作废（仅 P468 归属失败归档新摘要）',
     (() => {
       const body = rememberSrcCo.slice(rememberSrcCo.indexOf('async function consolidateAfterWrite'), rememberSrcCo.indexOf('async function markSuperseded'))
       return (
@@ -3947,7 +3947,7 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
         /memory_update', \{ id: one\.id, content: next, rewrite: true \}/.test(rememberSrcCo) &&
         body.length > 500 &&
         !body.includes("status: 'stale'") &&
-        !body.includes("status: 'archived'")
+        (!body.includes("status: 'archived'") || (body.includes("{ id: newOne, status: 'archived' }") && !body.includes("{ id: one.id, status: 'archived' }")))
       )
     })(),
     'suggest-only',

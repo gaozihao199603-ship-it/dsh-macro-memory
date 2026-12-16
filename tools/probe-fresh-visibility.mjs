@@ -92,7 +92,7 @@ check('C3 注册表坏了退回空名单，不抛错', noThrow)
 let createCalls = 0
 const flakyDb = {
   exec(sql) {
-    if (String(sql).startsWith('CREATE TABLE')) {
+    if (/CREATE TABLE IF NOT EXISTS mem_owner\b/.test(String(sql))) {
       createCalls += 1
       if (createCalls === 1) throw new Error('database is locked')
     }

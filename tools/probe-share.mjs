@@ -1158,6 +1158,7 @@ check(
   const p467Row = p467Id ? db.p('SELECT status FROM fact WHERE id = ?').get(p467Id) : null
   const p467Owners = p467Id ? store.ownersOf([p467Id]) : new Map()
   const p467SeenByB = await eng.call('memory_search', { query: 'P467私密炮台', k: 5 }, as('claude'))
+  const p467SeenByBAll = await eng.call('memory_search', { query: 'P467私密炮台', status: 'all', k: 5 }, as('claude'))
   check(
     'P467a 归属记账失败时 private 新条自动归档，回执明确说没记上且不冒充成功',
     p467Id !== '' &&
@@ -1165,7 +1166,8 @@ check(
       p467Owners.size === 0 &&
       String(p467?.text ?? '').includes('私密归属这次没有记上') &&
       String(p467?.text ?? '').includes('自动标成 archived') &&
-      !String(p467SeenByB?.text ?? '').includes('P467 私密炮台词'),
+      !String(p467SeenByB?.text ?? '').includes('P467 私密炮台词') &&
+      !String(p467SeenByBAll?.text ?? '').includes('P467 私密炮台词'),
     JSON.stringify({ id: p467Id, status: p467Row?.status, owners: p467Owners.size, text: String(p467?.text ?? '').slice(0, 220) }),
   )
   const p467Fix = p467Id
