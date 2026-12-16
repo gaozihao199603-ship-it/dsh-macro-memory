@@ -1,3 +1,11 @@
+## P438 · 星图扩散的可见命中不再带出 private 来源（2026-12-16）
+
+- P438 病：`vendor/dsh-memory-nebula/lib/host/recall.js` 对扩散命中生成 `why` 时写入前一跳节点的 label/标题与 8 位 id（`经由「…」(id8)的…扩散而来`），`chain` 也带 `fromId/fromLabel`；`privacy.js` 的 `filterRecallResult` 只过滤命中的 `id`、`seeds` 与同题 `also`，没有处理可见命中的来源字段。别人 private 节点作为前一跳时，只要当前命中可见，就会在 `nebula_recall` 的「为什么」行及结构化 hit 里泄漏其标题与短 id。
+- 改法：`filterRecallResult` 对每条保留命中按 `hidden` 过滤 `chain[].fromId`，来源链变短的命中把 `why` 重置为通用「关联扩散」；另对 `why` 文本含隐藏短 id 做兜底检查，避免无 `chain` 的调用方漏出；可见来源的 `why`/`chain` 原样保留，`also` 过滤与计数不变。
+- 判据：`tools/probe-nebula-hidden.mjs` 新增 H6（正文与命中对象均不含私有标题/短 id）、H6b（why 退回通用说法且 chain 清空）、H7（可见来源保留的阴性对照），10→13；红证 `.analysis/p438-red.log` 11 PASS / 2 FAIL（正文与 JSON 均出现「保险柜口令在花盆底下」和 `0msecret`），绿证 `.analysis/p438-green.log` 13/13 PASS；相邻 `probe-nebula` 160/160、`probe-fusion` ALL PASS、`probe-share` 69/0、`probe-foreign-private` 18/0。
+- 读数：单支基线 `.analysis/p438-baseline.log` 第 1 轮收敛，全仓 **209 支 / 9,124 条断言**（0.71.0）。
+- 备份与校验：四树备份 `D:\备份\20261216-151153-sync-before-p438`（13 文件×4 树=52 份：repo-HEAD、repo-worktree、installed-vendor、installed-inst）；还原时用 repo-worktree 覆盖回仓库原路径、两棵实装树用对应 installed 备份覆盖，再跑 `node tools/make-vendor-manifest.mjs`、`node tools/skeleton.mjs`、`node tools/sync-trees.mjs --apply` 两轮并重跑 `verify` / `doctor`。校验：`node verify.mjs` ALL PASS（MT068 文档 9,124 / 实测 9,124，其它 7,085 + 本支 2,038 +1）；`skeleton.mjs --check` 同步；`sync-trees --apply` 两轮后三树 1,217 文件同名同大小、内容/时间差异 0（真机树多 11、装机树多 9）；`doctor.mjs` ALL PASS；`git diff --check` 无输出。
+
 ## P437 · 大图焦点不被密度系数压暗（2026-12-16）
 
 - P437 病：2D 渲染在节点数 >3000 时用 dense=0.085 压低单点亮度；普通节点走实心圆（alpha 0.62），但 state.highlight 命中后 isHl=true 改走精灵分支（globalAlpha=intensity，含 dense=0.085），glow 再乘 0.62，导致鼠标悬停/选中焦点从 0.62 的可见点掉到约 0.085，真实大库中反而变暗近乎消失。小图（64 节点）复现不到，只有 >3000 节点命中。

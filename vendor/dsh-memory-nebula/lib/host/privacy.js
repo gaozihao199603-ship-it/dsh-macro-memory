@@ -57,15 +57,37 @@ export function filterRecallResult(res, hidden) {
       hiddenAlso += Array.isArray(hit?.also) ? hit.also.filter((id) => isHiddenId(hidden, id)).length : 0
       continue
     }
+    const chain = Array.isArray(hit?.chain)
+      ? hit.chain.filter((one) => !isHiddenId(hidden, one?.fromId))
+      : null
+    let privateVia = chain !== null && chain.length !== hit.chain.length
+    let why = hit?.why
+    // [local-patch 2026-12-16 P438] why 里原本印着前一跳节点的标题与 8 位 id；
+    // chain 缺失或调用方没给 chain 时，也不能靠文本里的私有短 id 漏出去。
+    if (!privateVia && typeof why === 'string' && why !== '') {
+      for (const short of hidden) {
+        const prefix = String(short || '')
+        if (prefix && why.includes(prefix)) {
+          privateVia = true
+          break
+        }
+      }
+    }
+    if (privateVia) why = '关联扩散'
+    const base = {
+      ...hit,
+      ...(why !== undefined ? { why } : {}),
+      ...(chain !== null ? { chain } : {}),
+    }
     if (!Array.isArray(hit?.also)) {
-      hits.push(hit)
+      hits.push(base)
       continue
     }
     const also = hit.also.filter((id) => !isHiddenId(hidden, id))
     const removed = hit.also.length - also.length
     hiddenAlso += removed
     const alsoCount = Math.max(0, Number(hit.alsoCount || hit.also.length) - removed)
-    hits.push({ ...hit, also, alsoCount })
+    hits.push({ ...base, also, alsoCount })
   }
   const seeds = (res.seeds || []).filter((seed) => !isHiddenId(hidden, seed?.id || seed?.uid))
   // 实体行只有 label/type/members，没有成员 id，无法证明这组成员里没有 private；

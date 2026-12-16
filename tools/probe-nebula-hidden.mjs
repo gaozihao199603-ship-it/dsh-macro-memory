@@ -55,5 +55,55 @@ const r5 = filterRecallResult({ hits: [withAlso], seeds: [], nodes: 10, scanned:
 ok(r5.hits[0].also.length === 1 && r5.hits[0].alsoCount === 1 && r5.hiddenAlso === 1, 'H5 同题副本的隐藏也摘掉', `also=${r5.hits[0].also.length} count=${r5.hits[0].alsoCount} hiddenAlso=${r5.hiddenAlso}`)
 ok(isHiddenId(hidden, secret.id) && !isHiddenId(hidden, visible.id), 'H5b 前缀口径没变')
 
+// H6 可见命中的来源链经过 private：why 与 chain 都不能带出 private 的标题或短 id
+const viaSecret = {
+  id: '0mopen-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+  level: 'fact',
+  ws: 'w',
+  score: 8,
+  label: '门口那盏灯换成声控的了',
+  why: '经由「保险柜口令在花盆底下」(0msecret)的semantic关联扩散而来',
+  chain: [{
+    fromId: 'meow:w:fact:0msecret-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    fromLabel: '保险柜口令在花盆底下',
+    type: 'semantic',
+    weight: 0.8,
+  }],
+}
+const r6 = filterRecallResult({ hits: [viaSecret], seeds: [], nodes: 10, scanned: 1, query: '灯' }, hidden)
+const t6 = formatHits(r6, '')
+ok(
+  !t6.includes('花盆') && !t6.includes('0msecret') && !JSON.stringify(r6).includes('花盆') && !JSON.stringify(r6).includes('0msecret'),
+  'H6 经由 private 来源的可见命中不带出 private 标题或短 id',
+  t6.slice(0, 160),
+)
+ok(
+  r6.hits.length === 1 && r6.hits[0].why === '关联扩散' && Array.isArray(r6.hits[0].chain) && r6.hits[0].chain.length === 0,
+  'H6b 可见命中保留，但私有来源的 why 退回通用说法、chain 摘掉',
+  JSON.stringify(r6.hits[0]),
+)
+
+// H7 可见来源的 why 与 chain 原样保留（阴性对照）
+const viaOpen = {
+  id: '0mopen-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+  level: 'fact',
+  ws: 'w',
+  score: 8,
+  label: '门口那盏灯换成声控的了',
+  why: '经由「门廊那盏旧灯」(0mopen)的semantic关联扩散而来',
+  chain: [{
+    fromId: 'meow:w:fact:0mopen-cccccccccccccccccccccccccccccccc',
+    fromLabel: '门廊那盏旧灯',
+    type: 'semantic',
+    weight: 0.8,
+  }],
+}
+const r7 = filterRecallResult({ hits: [viaOpen], seeds: [], nodes: 10, scanned: 1, query: '灯' }, hidden)
+ok(
+  r7.hits[0]?.why === viaOpen.why && r7.hits[0]?.chain?.length === 1 && r7.hits[0].chain[0].fromLabel === '门廊那盏旧灯',
+  'H7 可见来源的 why/chain 不误删',
+  JSON.stringify(r7.hits[0]),
+)
+
 console.log(failures.length === 0 ? `ALL PASS — ${passed} passed` : `FAILURES: ${failures.length}`)
 process.exit(failures.length === 0 ? 0 : 1)

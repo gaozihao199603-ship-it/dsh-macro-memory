@@ -9,6 +9,8 @@
 > **三、影响面与回滚。** 改动集中在 `lib/core/`、`lib/macro/`、`vendor/meow-memory/lib/index.js`、`vendor/dsh-memory-nebula/lib/`、`bin/macro-memory.mjs`、`tools/` 与文档；不动 SQLite 表结构，不改召回打分公式。逐条备份保存在 `D:\备份\<时间戳>-sync-before-p<N>`，单条回滚按报告同名路径覆盖，整体回滚可用 `git revert` 对应提交。
 > **四、已知问题。** 无。
 
+> **发版后维护（2026-12-16，未发版）** · 星图扩散的可见命中不再带出 private 来源（P438）
+> 星图出口隐私过滤只检查 hit.id / also / seeds：nebula_recall 的扩散命中在 why 里原样印着前一跳节点的标题与 8 位 id（chain 也带 fromId/fromLabel），而前一跳可能是别人的 private；可见命中若经它扩散而来，标题和短 id 就从「为什么」行漏出去。现在 filterRecallResult 按 hidden 账本摘掉 chain 里的私有来源，受污染的 why 退回通用「关联扩散」；另含 why 文本级隐藏短 id 兜底，可见来源的 why/chain 原样保留。probe-nebula-hidden 新增 H6/H6b/H7（主判据、命中对象双向清理、阴性对照），10→13，全仓 **209 支 / 9,124 条断言**（0.71.0）；未发版。
 > **发版后维护（2026-12-16，未发版）** · 大图悬停/选中焦点不再被密度系数压暗（P437）
 > 节点数超过 3000 时，2D 星图用 dense=0.085 压低单点亮度，普通点走 alpha 0.62 的实心圆；悬停或选中的点因 isHl/isSel 改走精灵分支，globalAlpha 直接吃 intensity（含 dense=0.085），光晕半径再乘 0.62，结果在真实大库（>3000 节点）里一聚焦反而几乎消失。修复：新增 focused=isSel||isHl，intensity 只对非焦点乘 dense（denseScale=focused?1:dense），光晕缩放同样豁免焦点；普通点保密度压缩，焦点强度恢复 1、光晕保持 1.5 倍。probe-nebula 新增 5.7 两条断言（主判据+抽掉修复的阴性对照），158→160；红证 .analysis/p437-red.log（158/160，2 FAIL）、绿证 .analysis/p437-green.log（160/160），3074 节点合成悬停 centerMax 219→240、截图 p437-fixed-dense-hover-crop.png；相邻 probe-hull 21/21、probe-regions 45/45、probe-routes 4/4、client-ui、check-client-bundle、ui 19/19、blueprint-ui 全 PASS。全仓 **209 支 / 9,121 条断言**（P436 与深黑配色同批收口）；未发版。
 
