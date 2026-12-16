@@ -9,6 +9,9 @@
 > **三、影响面与回滚。** 改动集中在 `lib/core/`、`lib/macro/`、`vendor/meow-memory/lib/index.js`、`vendor/dsh-memory-nebula/lib/`、`bin/macro-memory.mjs`、`tools/` 与文档；不动 SQLite 表结构，不改召回打分公式。逐条备份保存在 `D:\备份\<时间戳>-sync-before-p<N>`，单条回滚按报告同名路径覆盖，整体回滚可用 `git revert` 对应提交。
 > **四、已知问题。** 无。
 
+> **发版后维护（2026-12-16，未发版）** · 邻域去重不再误伤同前缀兄弟（P435）
+> `lib/macro/neighbor.js` 的 `neighborBlockOf` 用 `skip.some((one) => sameId(one, bare))` 过滤已注入条目；P363 后短 id 最短 9 位才能区分同前缀兄弟，但 `sameId` 对任意 ≥8 位只比前 8 位，导致 `skip` 里是 9 位唯一短前缀或完整 id 时把共享前 8 位的兄弟一起跳过、邻域漏条。现在 `skip` 用 `Set`，判断改走 `hasSameId(skip, bare)`（8 位旧键继续按前 8 位兼容，9 位以上只按前缀关系匹配）；`probe-neighbor` 新增 P435a/P435b（9 位唯一短前缀与完整 id 两种 skip 都只跳过对应条），157→159，全仓 **209 支 / 9,114 条断言**；未发版。
+
 > **发版后维护（2026-12-16，未发版）** · 星图深空背景收束为极简版
 > 星图背景先试过照搬参考图的旋臂粒子（1440px、约 9000 旋臂星点 + 3600 散星、4 层 CSS 星点），又收回成低透明云气版，但用户仍觉得大块紫雾和重复纹理太抢眼。最终把背景降到近乎干净的深空：`html[data-theme='dark'] body` 只保留两层极淡的冷色径向渐变（alpha .14/.11）与深靛线性底（#090918→#060612→#04040b），删掉所有平铺星点、锥形渐变和中心亮斑；`render.js` 的 `nebulaSprite()` 从完整旋臂/核球/细尘精灵简化为 4 团大范围低透明色晕（alpha .030/.026/.020/.018），无亮核、无旋臂、无粒子纹理，`paintNebula` globalAlpha=.5；`#vignette` 只留四周压暗。节点、标签、凹包、连线、筛选、2D 缓存、3D/时间模式与浅色纸感主题均未改。`probe-nebula` 158/158、`probe-hull` 21/21、`probe-regions` 45/45、`probe-client-ui`、`probe-nebula-routes` 4/4、`probe-ui` 19/19、`probe-blueprint-ui`、`check-client-bundle` 全 PASS；断言数仍 **209 支 / 9,112 条**；未发版。
 

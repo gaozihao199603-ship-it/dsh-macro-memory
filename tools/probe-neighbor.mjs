@@ -1468,6 +1468,31 @@ const recall = [
     t372b.split('\n').pop()?.slice(0, 120) ?? '')
 }
 
+// ── P435 [2026-12-16] 跳过集合里的唯一短前缀/完整 id 不能拿前 8 位连坐同前缀兄弟 ──
+{
+  const A435 = '0m435aaa1-' + '1'.repeat(32)
+  const B435 = '0m435aaa2-' + '2'.repeat(32)
+  const R435 = [
+    '星图邻域（1 跳，2 条）：',
+    '',
+    '1. [fact] 甲 强度 0.82 排期口径',
+    `  id: meow:ws:fact:${A435}`,
+    '  为什么：经由「来源」的cooc关联扩散而来',
+    '2. [fact] 乙 强度 0.82 另一段排期口径',
+    `  id: meow:ws:fact:${B435}`,
+    '  为什么：经由「来源」的cooc关联扩散而来',
+  ].join('\n')
+  const short435 = (id) => (String(id).startsWith('0m435aaa1') ? '0m435aaa1' : '0m435aaa2')
+  const blk435a = NB.neighborBlockOf(R435, { max: 4, chars: 3000, skip: ['0m435aaa1'], shorten: short435 })
+  ok('P435a skip 为 9 位唯一短前缀时只跳过对应条，留下同 8 位前缀的兄弟',
+    blk435a !== null && blk435a.skipped === 1 && blk435a.ids.length === 1 && blk435a.ids[0] === B435,
+    blk435a === null ? 'null' : `skipped=${blk435a.skipped} ids=${blk435a.ids.join(',')}`)
+  const blk435b = NB.neighborBlockOf(R435, { max: 4, chars: 3000, skip: [A435], shorten: short435 })
+  ok('P435b skip 为完整 id 时只跳过对应条，留下同 8 位前缀的兄弟',
+    blk435b !== null && blk435b.skipped === 1 && blk435b.ids.length === 1 && blk435b.ids[0] === B435,
+    blk435b === null ? 'null' : `skipped=${blk435b.skipped} ids=${blk435b.ids.join(',')}`)
+}
+
 // 那个句柄在 Windows 上会占住临时工作区，不关就删不掉（EPERM）。收尾前统一关掉。
 const MeowMod = await import(pathToFileURL(join(root, 'vendor/meow-memory/lib/index.js')).href)
 MeowMod.closeAllDbs()

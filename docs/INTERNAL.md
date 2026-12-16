@@ -1,3 +1,11 @@
+## P435 · 邻域去重不再误伤同前缀兄弟（2026-12-16）
+
+- P435 病：`lib/macro/neighbor.js` 的 `neighborBlockOf` 过滤 `skip` 时用 `sameId(one, bare)`，而 `sameId` 对任意 ≥8 位 id 只比较前 8 位；P363 让短 id 在撞前缀时最短取 9 位，`skip` 又同时含当前会话完整 id 与消息历史里的 8/9 位唯一短前缀，于是跳过一条会把只在第 9 位不同的兄弟条一起跳过，造成邻域漏条。
+- P435 改法（[local-patch 2026-12-16 P435]）：`skip` 改成 `Set`，命中判断改用 `hasSameId(skip, bare)`——8 位旧键仍按前 8 位兼容，9 位以上唯一短前缀/完整 id 只在彼此前缀关系成立时匹配；同步修正 `neighborBlockOf` JSDoc。
+- 判据：`tools/probe-neighbor.mjs` 新增 P435a/P435b（两条共享前 8 位的完整 id，skip 分别为 9 位唯一短前缀与完整 id，都要求 `skipped=1` 且保留兄弟）；红证 `.analysis/p435-red.log` 157 pass / 2 fail（两例都返回 null），绿证 `.analysis/p435-green.log` ALL PASS 159/159；相邻 `probe-fusion` ALL PASS、`probe-arg-shape` 374 passed。
+- 读数：单支基线 `.analysis/p435-baseline.log` 第 1 轮收敛，`probe-neighbor` 157→159，全仓 **209 支 / 9,114 条断言**（0.71.0）。
+- 备份与还原：四树备份 `D:\备份\20261216-143526-sync-before-p435`（12 文件×4 树=48 份：repo-HEAD、repo-worktree、installed-vendor、installed-inst）；出问题用 repo-worktree 覆盖回原路径、两棵实装树用对应 installed 备份覆盖，再 `sync-trees --apply` 两轮并重跑 `verify` / `doctor`。
+- 校验：`node verify.mjs` ALL PASS（MT068 文档 9,114 / 实测 9,114，其它 7,075 + 本支 2,038 +1）；`skeleton.mjs --check` 同步；`sync-trees --apply` 两轮后三树 1,217 文件同名同大小、内容/时间差异 0（真机树多 11、装机树多 9）；`doctor.mjs` ALL PASS；`git diff --check` 无输出。
 ## 星图视觉：极简深空（2026-12-16，未发版）
 
 - 需求：用户 m76608 希望按参考「数据星云」优化星图；v2 照搬旋臂粒子被 m76788 否定（「还是太丑了，可以克制一点，不必这么夸张，没必要完全一模一样」）；v3 收回成低透明云气后，m76986/m76987 又指大块紫雾与重复纹理「有点太丑了」。最终确定极简深空：背景只做安静的底色，节点与连线是主体。
