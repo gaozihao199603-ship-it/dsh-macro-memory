@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P457 列表第一趟只读元数据
+
+- P457 病：`lib/macro/list.js` 的 `listPage()` 通过 `db.list(level, status)` 逐层读取，而 `db.list` 发的是 `SELECT *`，把七层全部正文读入内存后才过滤、排序、分页（AUDIT-2026-12-12 P3-24）。
+- 改法：新增 `listMetaRows(db, level, status)`，第一趟只查 `id / status / project / importance / created_at / updated_at`（`soul/user` 没有 `project` 列，选 `NULL AS project`）；隐藏命中、项目归属、天数截止、排序、`total`、过期统计和短 id 全在元数据上按原逻辑执行；`rows.slice(offset, offset+limit)` 后按层用 `SELECT * ... WHERE id IN (?, ...)` 回查当页正文，再用 `db.fromRow()` 组装明细并补 `_title / _summary / _expired`。没有把 `projectMatches` 下推 SQL，避免混合归属与自定义全局标记变义。
+- 判据：`tools/probe-list.mjs` 新增 P457a / P457b（61→63）：记录 `db.list` 与 `db.p` 调用，断言第一趟 `db.list` 为零、无全表 `SELECT *`、有元数据查询，且 `page.total === 3`、当页两条仍带完整 `content` 与非空 `_summary`。修前红：`db.list 7 次`、`元数据查询 0 条`；修后 63 passed。相关 `probe-arg-shape` 374、`probe-bool-args` 6、`probe-round-args`、`probe-timestamps`、`probe-fusion` 全绿。全仓 **211 支 / 9,213 条断言**。
+- 改前备份：`D:\备份\20261217-021000-p457-list-meta\`（`lib/macro/list.js`、`tools/probe-list.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、同步两棵实装树，复跑 `verify` / `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P456 到期旁表批量读取分片
 
 - P456 病：`lib/macro/expiry.js` 的 `readExpiries()` 把全部 id 放进一条 `IN (?, …)`；SQLite 一条语句最多 32766 个变量，列表读几万条时报 `too many SQL variables`，异常被吞掉，所有过期标记静默消失（AUDIT-2026-12-12 P3-24 大批量路径）。

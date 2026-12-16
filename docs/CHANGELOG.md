@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 列表第一趟只读元数据，当页再回查正文（P457）
+> **一、病与改法。** `lib/macro/list.js` 的 `listPage()` 为了分页逐层调用 `db.list(level, status)`，把七层所有条目的正文整表读进内存后才做状态/归属/隐藏过滤、排序和 `offset+limit` 切页；数据上万后每次列表都把所有正文读一遍（AUDIT-2026-12-12 P3-24）。现在新增 `listMetaRows(db, level, status)`，第一趟只查 `id / status / project / importance / created_at / updated_at` 元数据；原过滤、排序、`total`、过期统计与 `shortIdsOf` 都在元数据上照旧执行，选中当页后再按 id 回查完整行并补齐 `_title / _summary / _expired`。没有把 project 归属规则下推 SQL，因为 `projectMatches` 涉及混合归属、全局标记和自定义语言，交给 JS 可保持语义逐字不变。
+> **二、判据与读数。** `tools/probe-list.mjs` 新增 P457a / P457b（61→63）：包住 `db.list` 与 `db.p` 后分页，断言第一趟没有调用 `db.list`、没有不带 `WHERE id` 的整表 `SELECT *`，且捕获到元数据查询；断言 `page.total===3`、当页两条仍带完整 `content` 与非空 `_summary`。修前实测 `FAIL … db.list 7 次`、`FAIL … 元数据查询 0 条`；修后 `probe-list` 63 passed / 0 failed。全仓 **211 支 / 9,213 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+> **三、影响面与回滚。** 改 `lib/macro/list.js`、`tools/probe-list.mjs`、`tools/baselines.json` 与文档；只影响 `memory_search mode="list"` 的读取路径，项目过滤、隐藏过滤、排序、分页和 `total` 语义不变。改前备份 `D:\备份\20261217-021000-p457-list-meta\`（`lib/macro/list.js`、`tools/probe-list.mjs`）；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 过期统计仍按整批 id 读一遍到期旁表（已由 P456 分批，不随全量正文增长）；其余无。
+
 > **发版后维护（2026-12-17，未发版）** · 到期旁表批量读取按 500 条分片（P456）
 > **一、病与改法。** `lib/macro/expiry.js` 的 `readExpiries()` 把去重后的全部 id 放进一条 `IN (?, …)`；SQLite 单语句最多 32766 个变量，列表跨层读到超过这个数量时查询报 `too many SQL variables`，异常又被外层 `catch` 吞掉，函数返回空 Map，所有过期标记静默消失（AUDIT-2026-12-12 P3-24 大批量路径的实缺陷）。现在 `readExpiries` 以 `CHUNK = 500` 分批查询并合并结果，少量 id 的行为不变。
 > **二、判据与读数。** `tools/probe-expiry.mjs` 新增 P456 一条（109→110）：给 32,770 个不存在的 id 加一条真实 `exp-a`，断言返回 Map 恰有 `exp-a` 且到期时间正确；修前实测 `FAIL … size=0`（探针红），分批后 ALL PASS。全仓 **211 支 / 9,211 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。

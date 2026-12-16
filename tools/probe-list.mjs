@@ -45,7 +45,7 @@ const ID = {
 const short = (id) => id.slice(0, 8)
 
 const Meow = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
-const { runList } = await import(pathToFileURL(join(root, 'lib', 'macro', 'list.js')).href)
+const { runList, listPage } = await import(pathToFileURL(join(root, 'lib', 'macro', 'list.js')).href)
 const { createSearch } = await import(pathToFileURL(join(root, 'lib', 'macro', 'defs', 'search.js')).href)
 
 const db = Meow.getDb(workspace, dir)
@@ -114,6 +114,39 @@ const base = { workspace, dir, now: NOW }
   check('P4c 最后一页说已到底', second.includes('最后一页'))
   const beyond = runList({ ...base, project: 'alpha', offset: 99, limit: 2 })
   check('P4d offset 越界要解释', beyond.includes('超过总数') && beyond.includes('没有条目'), beyond.split('\n')[0])
+}
+
+// ── P457 列表不再整表读正文：先取元数据筛选，只给当页回查全文 ───────────
+{
+  const origP = db.p.bind(db)
+  const origList = db.list.bind(db)
+  const seen = []
+  const listCalls = []
+  db.p = (sql) => {
+    seen.push(String(sql))
+    return origP(sql)
+  }
+  db.list = (...args) => {
+    listCalls.push(args)
+    return origList(...args)
+  }
+  let page
+  try {
+    page = listPage({ ...base, project: 'alpha', sort: 'recent', offset: 0, limit: 2 })
+  } finally {
+    db.p = origP
+    db.list = origList
+  }
+  const fullScans = seen.filter((sql) => /^SELECT \* FROM (soul|user|rules|fact|lesson|topic|project)\b/i.test(sql)
+    && !/\bWHERE id\s*(=|IN\s*\()/i.test(sql))
+  check('P457a 列表第一趟不整表读正文（不调 db.list，也没有无 id 条件的 SELECT *）',
+    listCalls.length === 0 && fullScans.length === 0,
+    `db.list ${listCalls.length} 次，全表 SELECT * ${fullScans.length} 条：${fullScans[0] ?? '无'}`)
+  const metaScans = seen.filter((sql) => /^SELECT id, status, /i.test(sql) && /\bFROM (soul|user|rules|fact|lesson|topic|project)\b/i.test(sql))
+  check('P457b 元数据按层读取，且当页仍带完整正文与摘要',
+    metaScans.length > 0 && page.total === 3 && page.rows.length === 2
+      && page.rows.every((row) => typeof row.content === 'string' && row.content !== '' && row._summary !== ''),
+    `元数据查询 ${metaScans.length} 条，rows=${page.rows.length}`)
 }
 
 // ── P5 空结果与非法参数 ────────────────────────────────────────────
