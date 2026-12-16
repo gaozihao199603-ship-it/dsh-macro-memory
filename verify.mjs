@@ -1515,10 +1515,15 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     flowSrc30.includes('const deadline = Date.now() + linkBatchMs') && flowSrc30.includes('Math.min(linkCallMs, left)'),
   )
 
-  // 5) 没轮到的（超条数 / 超总时长）都进队列，理由单独一条
+  // 5) 没轮到的（超条数 / 超总时长）走同一条延迟队列，坏目标先被认出来
   check(
-    '单批: 超出的条目一律排队，理由可分辨',
-    flowSrc30.includes('[...overflow, ...later]') && flowSrc30.includes('PENDING_REASONS.deferred'),
+    '单批: 超出的条目走延迟队列，坏目标先被挡住',
+    flowSrc30.includes('const queueDeferred = async') &&
+      flowSrc30.includes('queueDeferred(overflow, true)') &&
+      flowSrc30.includes('queueDeferred(later, false)') &&
+      flowSrc30.includes("d.kind === 'ambiguous'") &&
+      flowSrc30.includes("d.kind === 'missing' || d.kind === 'gone'") &&
+      flowSrc30.includes('PENDING_REASONS.deferred'),
   )
 
   // 6) 两种情况都要说出来，而不是只说「已连上」

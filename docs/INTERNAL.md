@@ -1,3 +1,11 @@
+## P418 · applyLinks 溢出分支漏检歧义和缺失目标（2026-12-16）
+
+- 病：`lib/macro/linkflow.js` 的 `applyLinks` 在星图就绪时，前 `linksPerWrite` 条逐条 `resolveIdDetail`：`ambiguous`、`hidden`、`missing/gone` 都不连不排；但 `overflow` 与 `later`（超出单批条数或整批总时长）的循环只过滤 `hidden`，其余目标直接 `queuePending`。于是同一次写入里，第 13 条或超时后的不存在、撞前缀、已归档目标会被塞进全局补连队列，回执宣称「已排队」，实际永远补不上，还会占着队列展示和补连名额。
+- 改法（[local-patch 2026-12-16 P418]）：抽出 `queueDeferred`，让 `overflow` 和 `later` 与当场分支共用同一套分类：`hidden` 说明不可见、`ambiguous` 说明短 id 撞车、`missing/gone` 说明找不到，三者都不入队；只有 `ok/unavailable` 才进延迟队列。分别记录 `queuedOverflow`/`queuedLater`，尾部「多出来的 N 条已排队」「没连完的 N 条已排队」只在全部入队时保留原文，否则按实际成功条数说明，0 条时明确说都没排队。
+- 判据：`tools/probe-fusion.mjs` 新增 P418a–d——P418a 溢出里的不存在目标不排队且说明找不到；P418b 溢出里的撞前缀目标不排队且说明撞车；P418c 正常溢出目标仍入队并保留原文「已排队」；P418d 批次预算耗尽后的不存在目标不排队、正常目标仍入队。红证 `.analysis/p418-fusion-red.log` EXIT=1，6 FAIL（P418a/b/d 各 2 条）；绿证 `.analysis/p418-fusion-green.log` EXIT=0，ALL PASS。
+- 相邻：`probe-link-visibility` 10 passed、`probe-link-pending` ALL PASS、`probe-import-links` ALL PASS、`probe-relink-pass` 21 passed；四支全部 EXIT=0。
+- 读数：单支基线 `probe-fusion` 849→857，总 **209 支 / 9,067 条断言**（0.69.0 基线 8,239，+828）。
+
 ## P417 · why 的 compare 短 id 多命中时静默取第一条（2026-12-16）
 
 - 病：`lib/macro/why.js` 的 `conflictRows` 解析 `compare` 时先 `scored.find((one) => String(one.row.id).startsWith(want))`，再 `db.findByIdAll(want).find(...)` 直接取第一条。短前缀撞两条时替人挑一条；`compare` 写回主条目自己时，主条目被列进「同题冲突」；`compare` 找不到时没有提示，回执看起来像没传过。

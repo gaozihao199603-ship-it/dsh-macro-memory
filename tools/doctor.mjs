@@ -1071,7 +1071,10 @@ line(
 // 一批连线两道闸（0.2.32）：单条期限管不了「12 条各挂 20 秒 = 4 分钟」，
 // 而旧的 `items.slice(0, 12)` 会把第 13 条起悄悄吃掉。判据：两道闸都在、静默截断消失、超出会排队。
 const batchGated = flowSrc30.includes('const deadline = Date.now() + linkBatchMs') && flowSrc30.includes('Math.min(linkCallMs, left)')
-const noSilentCut = !flowSrc30.includes('items.slice(0, 12)') && flowSrc30.includes('[...overflow, ...later]')
+const noSilentCut =
+  !flowSrc30.includes('items.slice(0, 12)') &&
+  flowSrc30.includes('queueDeferred(overflow, true)') &&
+  flowSrc30.includes('queueDeferred(later, false)')
 line(
   batchGated && noSilentCut ? 'PASS' : 'FAIL',
   true,

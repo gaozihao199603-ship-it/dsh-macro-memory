@@ -2446,6 +2446,94 @@ try {
         check('R6 掐断后两条都在队列里', links.readPending().length === 2, `${links.readPending().length} 条`)
         check('R6 文案里的期限是整批的剩余，不是单条的 5 秒', said.includes('400 毫秒') && !said.includes('5 秒'), String(said.split('\n').pop()).slice(0, 60))
       }
+
+      // P418: 超出当场批次的链接，也要和当场连的那批用同一套目标检查
+      {
+        const bridge = {
+          async call(name, args) {
+            if (name === 'memory_read') {
+              const id = String(args.id)
+              if (id === 'p418ambig') {
+                return { entry: { name }, value: { ambiguous: true, note: 'p418 撞了两条', candidates: 'p418aaaa / p418bbbb' } }
+              }
+              if (id === 'p418dead') return { entry: { name }, value: { found: false } }
+              return { entry: { name }, value: { found: true, id } }
+            }
+            if (name === 'nebula_inspect') return { entry: { name }, text: '# 某条记忆\n层级 fact · 连接 0' }
+            if (name === 'nebula_link') return { entry: { name }, text: '已固化连线：a ↔ b' }
+            return { entry: { name }, text: '' }
+          },
+          async tryCall(name, args) {
+            return this.call(name, args)
+          },
+        }
+        const flowOf = (config) =>
+          linkflow.createLinkFlow({ bridge, config: { linkWaitMs: 50, linkCallMs: 2000, flushThrottleMs: 0, ...config } })
+
+        resetQueue()
+        let said = await flowOf({ linksPerWrite: 1 }).applyLinks(
+          FULL('a'),
+          [{ id: FULL('b'), note: 'ok' }, { id: 'p418dead', note: 'dead' }],
+          {},
+          '测试',
+        )
+        check(
+          'P418a 溢出目标不存在时不进队列',
+          links.readPending().length === 0,
+          `${links.readPending().length} 条`,
+        )
+        check(
+          'P418a 溢出目标不存在时如实说找不到',
+          said.includes(linkflow.LINK_MISSING_LINE) && !said.includes('已排队'),
+          said.split('\n').slice(-2).join(' / ').slice(0, 100),
+        )
+
+        resetQueue()
+        said = await flowOf({ linksPerWrite: 1 }).applyLinks(
+          FULL('a'),
+          [{ id: FULL('b'), note: 'ok' }, { id: 'p418ambig', note: 'ambig' }],
+          {},
+          '测试',
+        )
+        check(
+          'P418b 溢出目标撞前缀时不进队列',
+          links.readPending().length === 0,
+          `${links.readPending().length} 条`,
+        )
+        check(
+          'P418b 溢出目标撞前缀时说清是撞车',
+          said.includes(linkflow.LINK_AMBIGUOUS_LINE),
+          said.split('\n').slice(-2).join(' / ').slice(0, 100),
+        )
+
+        resetQueue()
+        said = await flowOf({ linksPerWrite: 1 }).applyLinks(
+          FULL('a'),
+          [{ id: FULL('b'), note: 'ok' }, { id: FULL('c'), note: 'ok2' }],
+          {},
+          '测试',
+        )
+        check(
+          'P418c 正常溢出目标仍然进队列',
+          links.readPending().length === 1 && links.readPending()[0].b === FULL('c'),
+          `${links.readPending().length} 条`,
+        )
+        check('P418c 正常溢出仍明确说已排队', said.includes('多出来的 1 条已排队'), String(said.split('\n').pop()).slice(0, 60))
+
+        resetQueue()
+        said = await flowOf({ linksPerWrite: 1, linkBatchMs: 0 }).applyLinks(
+          FULL('a'),
+          [{ id: FULL('b'), note: 'ok' }, { id: 'p418dead', note: 'dead' }],
+          {},
+          '测试',
+        )
+        check(
+          'P418d 没轮到的目标不存在时不进队列',
+          links.readPending().length === 1 && links.readPending()[0].b === FULL('b'),
+          JSON.stringify(links.readPending().map((e) => e.b)),
+        )
+        check('P418d 没轮到时坏目标也说找不到', said.includes(linkflow.LINK_MISSING_LINE), said.split('\n').slice(-2).join(' / ').slice(0, 100))
+      }
     }
   }
 
