@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P475 隔离账 private_since 随导出
+
+- P475 病：`lib/macro/portability.js` 的 `readOwnerRows()` 对 `mem_owner_lost` 写死 `NULL AS private_since`，隔离 private 导出后起点丢失，导入退回创建时间，改回 workspace 可能误清公开历史。
+- 改法：`readOwnerRows()` 优先取 `mem_owner_lost.private_since`；`read()` 新增可选 fallback SQL，老库无该列时回退到 `NULL AS private_since`。
+- 判据：`tools/probe-export.mjs` P470 夹具带 `private_since = created_at - 5000`，新增 P475 断言导出保留该值；修前 got≠want 红，修后绿；该支 77→78，全仓 9,256。
+- 改前备份：`D:\备份\20261217-031500-p475-lost-private-since\`（`portability.js`、`probe-export.mjs`）。
+- 收尾：全仓 211 支 / 9,256 条断言；版本仍 0.74.1 未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P474 工作区路径归一化
 
 - P474 病：`lib/macro/store.js` 的 `dirKeyOf()` 只统一了斜杠与盘符大小写，尾斜杠、重复斜杠和 `.`/`..` 段仍算出不同 key；同一工作区用 `E:\proj\`、`E:/proj`、`E:/a/../proj` 会得到不同快照/版本目录，`snapshot list` 只看到一部份。

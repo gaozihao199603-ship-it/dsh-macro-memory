@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 隔离 private 的起始时间跟着导出来（P475）
+> **一、病与改法。** `lib/macro/portability.js` 的 `readOwnerRows()` 合并 `mem_owner_lost` 时写死 `NULL AS private_since`；从隔离账导出的 private 条目丢了私密起点，导入后 `private_since` 退回创建时间，之后改回 workspace 可能误清更早的公开历史（P472 只修了本库读侧）。现在优先读 `mem_owner_lost` 真实的 `private_since` 列，老库没有该列时 `read()` 的回退 SQL 仍返回 NULL 兼容。
+> **二、判据与读数。** `tools/probe-export.mjs` 的 P470 夹具给隔离账插入 `private_since = created_at - 5000`，新增 P475 断言导出 JSONL 的 `private_since` 不退回创建时间；修前 FAIL（got≠want），修后 PASS。该支 77→78，全仓 211 支 / 9,256 条断言；`probe-import-coerce`、`probe-import-links`、`probe-redact` 全过。
+> **三、影响面与回滚。** 只改导出读侧列选择与老库回退；导入恢复逻辑不变。改前备份 `D:\备份\20261217-031500-p475-lost-private-since\`（`lib/macro/portability.js`、`tools/probe-export.mjs`）。
+> **四、已知问题。** 没有 `private_since` 的老库仍只能导出 NULL，起点无法凭空补出。
+
 > **发版后维护（2026-12-17，未发版）** · 工作区路径先归一，快照不再分成两份（P474）
 > **一、病与改法。** `lib/macro/store.js` 的 `dirKeyOf()` 虽把反斜杠改斜杠、盘符小写，却没收掉尾斜杠、重复斜杠和 `.`/`..` 段：同一个工作区用 `E:\proj\`、`E:/proj`、`E:/a/../proj` 会算出不同 key，快照和版本目录各落一份，`snapshot list` 只看到其中一份。现在 `dirKeyOf()` 增加 `path:true` 选项，用 `posix.normalize` 归一（保留 UNC 前导双斜杠和盘符根），`snapshotDir`/`versionDir`/`neighborSuspectPath`/`neighborFixesPath` 统一传入；session id 调用保持原样。
 > **二、判据与读数。** `tools/probe-p3-sec.mjs` 新增 P3-21b/c（20→22）：尾斜杠、点段、重复斜杠与基准目录得到同一 key，不同目录仍不同，且快照与版本目录源码都传 `path:true`。该支 22/0 PASS，`probe-snapshot` 62/62 ALL PASS。全仓 211 支 / 9,255 条断言。

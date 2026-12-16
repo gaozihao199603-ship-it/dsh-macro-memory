@@ -520,9 +520,10 @@ const p470LostId = storeP470.insert({ level: 'fact', content: 'P470 LOST PRIVATE
 const own470 = O.createOwnerStore(storeP470)
 void own470.available
 const now470 = Date.now()
+const since475 = now470 - 5000
 storeP470.db
-  .prepare('INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at) VALUES (?,?,?,?,?,?)')
-  .run(p470LostId, 'alice', 'private', 'fact', now470, now470)
+  .prepare('INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at, private_since) VALUES (?,?,?,?,?,?,?)')
+  .run(p470LostId, 'alice', 'private', 'fact', now470, now470, since475)
 const p470Bob = P.exportMemories({ workspace: wsP470, format: 'jsonl', selfId: 'bob' })
 check(
   'P470a 导出默认隐藏 mem_owner_lost 里别人的 private',
@@ -536,6 +537,11 @@ check(
   'P470b 导出保留隔离账的 owner/scope/visibility',
   p470Alice.entries === 2 && p470Alice.hiddenCount === 0 && p470LostRow?.owner === 'alice' && p470LostRow?.scope === 'private' && p470LostRow?.visibility === 'private',
   JSON.stringify(p470LostRow && { owner: p470LostRow.owner, scope: p470LostRow.scope, visibility: p470LostRow.visibility }),
+)
+check(
+  'P475 导出隔离 private 时保留 private_since（不能退回创建时间）',
+  p470LostRow?.private_since === since475,
+  JSON.stringify({ got: p470LostRow?.private_since, want: since475 }),
 )
 const p470Bare = JSON.stringify({ id: p470LostId, level: 'fact', content: 'P470 覆盖后的公开条目', project: 'p470', importance: 2, keywords: ['P470', '覆盖', '清理', '隔离', '归属', '导出'] }) + '\n'
 const p470Done = P.importJsonl({ workspace: wsP470, text: p470Bare, overwrite: true, dryRun: false, apply: P.importStamp({ text: p470Bare, dbPath: P.portableDbPath({ workspace: wsP470 }) }) })
