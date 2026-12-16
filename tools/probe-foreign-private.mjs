@@ -17,6 +17,7 @@ const { foreignPrivateIds, clearForeignPrivateCache } = await import(
   pathToFileURL(at('lib', 'core', 'foreign-private.js')).href
 )
 const { visibilityFor } = await import(pathToFileURL(at('lib', 'macro', 'visibility.js')).href)
+const { createOwnerStore } = await import(pathToFileURL(at('lib', 'core', 'owner.js')).href)
 const { filterRecallResult } = await import(
   pathToFileURL(at('vendor', 'dsh-memory-nebula', 'lib', 'host', 'privacy.js')).href
 )
@@ -197,6 +198,44 @@ foreignPrivateIds({ home: home465, cwd: wsB465, fresh: true })
 fs.writeFileSync(reg465, '{not json')
 const regBroken465 = foreignPrivateIds({ home: home465, cwd: wsB465 })
 check('P465c 注册表暂时读不出也不丢已缓存的隐藏集合', regBroken465.includes('p465private1'), regBroken465.join(','))
+clearForeignPrivateCache()
+
+// P469：别的工作区归属写入失败时，private 记在 mem_owner_lost，跨工作区读取也要认这张隔离表。
+const home469 = fs.mkdtempSync(path.join(os.tmpdir(), 'p469-'))
+const wsA469 = path.join(home469, 'wsA')
+const wsB469 = path.join(home469, 'wsB')
+fs.mkdirSync(path.join(home469, 'storages'), { recursive: true })
+fs.mkdirSync(path.join(wsA469, '.dsh-meow'), { recursive: true })
+fs.mkdirSync(wsB469, { recursive: true })
+fs.writeFileSync(
+  path.join(home469, 'storages', 'workspace.json'),
+  JSON.stringify({ tables: { workspaces: { a: { path: wsA469 }, b: { path: wsB469 } } } }),
+)
+const db469file = path.join(wsA469, '.dsh-meow', 'memory.db')
+const db469 = new DatabaseSync(db469file)
+db469.exec('CREATE TABLE fact (id TEXT PRIMARY KEY, content TEXT)')
+const store469 = createOwnerStore(db469)
+const ready469 = store469.available === true
+db469.exec("CREATE TRIGGER p469_no_owner BEFORE INSERT ON mem_owner BEGIN SELECT RAISE(ABORT, 'p469 owner write blocked'); END")
+const ok469 = store469.record('p469lost0001', { owner: 'agentA', level: 'fact', scope: 'private' })
+const lost469 = db469.prepare('SELECT id FROM mem_owner_lost WHERE id = ?').get('p469lost0001')
+db469.close()
+check('P469 前置：owner 写入失败后 private 记进隔离表', ready469 && ok469 === false && Boolean(lost469), String(ok469))
+clearForeignPrivateCache()
+const got469 = foreignPrivateIds({ home: home469, cwd: wsB469, meowDir: '.dsh-meow', fresh: true })
+check('P469a 跨工作区读取 private 时也认 mem_owner_lost', got469.includes('p469lost0001'), got469.join(','))
+const filtered469 = filterRecallResult(
+  {
+    hits: [{ id: 'meow:WsA:fact:p469lost0001', text: '隔离私密：蓝鲸坐标 31N', also: [] }],
+    seeds: [{ id: 'meow:WsA:fact:p469lost0001' }],
+  },
+  new Set(got469),
+)
+check(
+  'P469b 隔离表里的 private 从星图扩散里被挡住',
+  !JSON.stringify(filtered469).includes('蓝鲸坐标') && Number(filtered469?.hiddenHits) === 1,
+  JSON.stringify(filtered469).slice(0, 160),
+)
 clearForeignPrivateCache()
 
 let failed = 0

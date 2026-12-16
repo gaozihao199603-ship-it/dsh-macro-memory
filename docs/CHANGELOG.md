@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 跨工作区隐藏 private 时也认隔离归属账（P469）
+> **一、病与改法。** `lib/core/foreign-private.js` 的 `readPrivateIds()` 只查 `mem_owner` 表，不读 P468 新增的 `mem_owner_lost` 隔离表；别的工作区归属写入失败、private 被记进隔离表的条目，跨工作区星图扩散与召回时不会被并进 hidden。现在用 `sqlite_master` 判断两张表是否存在，分别读取 `scope='private'` 的 id，用 Set 去重后返回数组。
+> **二、判据与读数。** `tools/probe-foreign-private.mjs` 末尾新增 P469 前置（`mem_owner` 挂 BEFORE INSERT 失败触发器，断言 `store.record()` 返回 false 且 `mem_owner_lost` 留有该条）、P469a（从别的工作区 `foreignPrivateIds()` 能读到隔离 id）与 P469b（`filterRecallResult` 将该节点隐藏且 `hiddenHits===1`），该支 22→25；全仓 211 支合计 9,238→9,241。相关 `probe-fresh-visibility` 16、`probe-share` 71、`probe-private` ALL PASS、`probe-p3-sec` 20 均通过。
+> **三、影响面与回滚。** 只扩充只读的 `readPrivateIds()`：旧库没有 `mem_owner_lost` 时行为不变，查询失败仍沿用 P465 的上次名单；不新增写入。改前备份 `D:\备份\20261217-030000-p469-foreign-lost\`（`lib/core/foreign-private.js`、`tools/probe-foreign-private.mjs`）；回滚按同名路径覆盖或 `git revert`。
+> **四、已知问题。** 隔离表记录被外部删除或库整体损坏时，仍只能依赖既有缓存兜底；本次未改 P465 的缓存策略。
+
 > **发版后维护（2026-12-17，未发版）** · 巩固摘要归属写失败时自动归档，并给归属失败加隔离隐藏账（P468）
 > **一、病与改法。** `lib/macro/defs/remember.js` 的 `consolidateAfterWrite()` 在 `memory_remember` 落完摘要后调用 `recordOwnerFor(...)` 却不检查返回值：摘要按材料必须是 private、而归属账写失败时，它以 active 无主状态留在库里，读侧把无归属当公开，别的 agent 用 `status:'all'` 就能搜到摘要小标题。现在归属写入失败会重试一次，仍失败且摘要为 private 时用 `memory_update` 自动标成 archived，且不给旧条追加巩固句。另给 `lib/core/owner.js` 加隔离表 `mem_owner_lost`：`record()` 在 private 归属写入失败时把 id/owner/scope 兜底记下，`hiddenFor()`/`scopeMapFor()` 都读取它，使自动归档的私密条在 `status:'all'` 下也不会被别的 agent 搜到；归属恢复并写成功后删除隔离行。
 > **二、判据与读数。** `tools/probe-consolidate-scope.mjs` 新增 P468a（`mem_owner` 挂 BEFORE INSERT 失败触发器，断言 private 巩固摘要自动 archived、无主、别的 agent 搜不到）与 P468b（旧条未被追加巩固句、回执含「私密归属这次没有记上」「没有给旧条追加巩固句」），该支 13→15；`probe-share.mjs` 的 P467a 补验 `status:'all'` 也搜不到，`probe-fresh-visibility.mjs` 的 E1 改为只数 `mem_owner` 建表尝试，仍 16 条。全仓 211 支合计 9,236→9,238。

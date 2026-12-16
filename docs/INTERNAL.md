@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P469 跨工作区读取也认隔离归属账
+
+- P469 病：`lib/core/foreign-private.js` 的 `readPrivateIds()` 只读 `mem_owner WHERE scope='private'`，没读 P468 的 `mem_owner_lost`；别的工作区归属写入失败的 private 条不会进 hidden，跨工作区星图扩散/召回仍会漏出。
+- 改法：用 `sqlite_master` 查两张表，存在 `mem_owner` 查其 private，存在 `mem_owner_lost` 再查其 private；Set 去重后返回数组；旧库无隔离表行为不变，读失败仍沿用 P465 缓存。
+- 判据：`tools/probe-foreign-private.mjs` 新增 P469 前置/P469a/P469b（22→25），断言 `record()` 失败后隔离行存在、`foreignPrivateIds()` 含隔离 id、`filterRecallResult` 隐藏该节点；`probe-fresh-visibility` 16、`probe-share` 71、`probe-private` ALL PASS、`probe-p3-sec` 20 全过。
+- 改前备份：`D:\备份\20261217-030000-p469-foreign-lost\`（`lib/core/foreign-private.js`、`tools/probe-foreign-private.mjs`）。
+- 收尾：全仓 211 支 / 9,241 条断言；隔离表或库外部损坏时的兜底仍是 P465 缓存，属于已知边界。
+
 ## 发版后维护（2026-12-17，未发版） · P468 巩固摘要归属写失败自动归档 + 隔离隐藏账
 
 - P468 病：`lib/macro/defs/remember.js` 的 `consolidateAfterWrite()` 调用 `recordOwnerFor(...)` 不看返回值。摘要按材料为 private、而归属写失败时，它以 active 无主状态留库；无归属被读侧当公开，别的 agent 用 `status:'all'` 能搜到摘要小标题。
