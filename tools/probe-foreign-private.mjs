@@ -261,6 +261,30 @@ const got476 = foreignPrivateIds({ home: home476, cwd: wsB476, meowDir: '.dsh-me
 check('P476b 跨工作区读 private 时主表优先，不被残留隔离行挡住 workspace', got476.includes('p476workspace') === false, got476.join(','))
 clearForeignPrivateCache()
 
+// P478：同一个工作区的路径写法不同（\ 与 /、./ 等）时，不能把自己的库当成「别人的库」
+// 把自己的 private 也塞进隐藏集，否则本人读不到自己写的 private。
+const home478 = fs.mkdtempSync(path.join(os.tmpdir(), 'p478-'))
+const wsA478 = path.join(home478, 'wsA478')
+const wsB478 = path.join(home478, 'wsB478')
+fs.mkdirSync(path.join(home478, 'storages'), { recursive: true })
+fs.mkdirSync(path.join(wsA478, '.dsh-meow'), { recursive: true })
+fs.mkdirSync(wsB478, { recursive: true })
+const altA478 = wsA478.split(path.sep).join('/') + '/.'
+fs.writeFileSync(
+  path.join(home478, 'storages', 'workspace.json'),
+  JSON.stringify({ tables: { workspaces: { a: { path: altA478 }, b: { path: wsB478 } } } }),
+)
+const db478 = new DatabaseSync(path.join(wsA478, '.dsh-meow', 'memory.db'))
+db478.exec('CREATE TABLE mem_owner (id TEXT PRIMARY KEY, scope TEXT)')
+db478.prepare('INSERT INTO mem_owner (id, scope) VALUES (?, ?)').run('p478own0001', 'private')
+db478.close()
+clearForeignPrivateCache()
+const own478 = foreignPrivateIds({ home: home478, cwd: wsA478, meowDir: '.dsh-meow', fresh: true })
+check('P478a 同一工作区的不同路径写法不能把自己的 private 当成别处 private', !own478.includes('p478own0001'), own478.join(','))
+const other478 = foreignPrivateIds({ home: home478, cwd: wsB478, meowDir: '.dsh-meow', fresh: true })
+check('P478b 换个写法的工作区仍能被认成别的工作区并挡住 private', other478.includes('p478own0001'), other478.join(','))
+clearForeignPrivateCache()
+
 let failed = 0
 for (const one of results) {
   if (!one.ok) failed += 1

@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 同一工作区路径写法不同不能把自己的 private 藏给本人（P478）
+> **一、病与改法。** `lib/core/foreign-private.js` 的 `normDir()` 只去掉尾斜杠并转小写，未统一 `\`/`/`、`./`/`..` 与重复分隔符；注册表里的工作区路径与 exec cwd 写法不同时，自己的库会被当成“别的工作区”，自己的 private id 被并入 hidden，本人反而看不到自己的私密记忆。现在 `normDir()` 与 `lib/macro/store.js` 的 `normalizePathText()` 同口径：统一分隔符、盘符小写、折叠 `.`/`..`/重复斜杠、保留 UNC 前导 `//`、非根去尾斜杠。
+> **二、判据与读数。** `tools/probe-foreign-private.mjs` 新增 P478a（注册表路径写成正斜杠加 `/.`，cwd 用本机反斜杠，断言本人的 private 不进入 foreign hidden）与 P478b（换到另一个工作区仍能挡住该 private）；修前 P478a FAIL（`[p478own0001]`）、修后 28 passed / 0 failed。该支 26→28；全仓 211 支 / 9,263 条断言。
+> **三、影响面与回滚。** 只改 `normDir()` 的路径比较口径，不改变 private 读取、缓存与隔离账语义。改前备份 `D:\备份\20261217-032900-p478-foreign-own-path\`（`lib/core/foreign-private.js`、`tools/probe-foreign-private.mjs`）。
+> **四、已知问题。** 只归一化路径文本，不解析符号链接/junction 指向的真实目录；同一目录经链接访问仍可能得到不同字符串。
+
 > **发版后维护（2026-12-17，未发版）** · 归属账建索引失败不能拖垮 private 隐藏（P477）
 > **一、病与改法。** `lib/core/owner.js` 的 `ensureTable()` 把可选索引 `CREATE INDEX IF NOT EXISTS mem_owner_owner` 失败当成整张归属账失败（旧同名表或视图占用索引名时 `hiddenFor()` 永远读不到 private）；`record()` 又在 `ensureTable()` 失败时提前 `return false`，绕过 P468 的 `mem_owner_lost` 隔离写入。现在索引创建失败只忽略，`record()` 在 `ensureTable()` 失败时仍尽力创建隔离表并写入 private 隔离行，主表写路径保持原样。
 > **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 P477a（真实 SQLite 预建同名 `mem_owner_owner` 冲突对象，归属账仍可用、private 仍隐藏）与 P477b（首次 `CREATE TABLE` 抛锁错误时仍写隔离账），该支 17→19；全仓 211 支 / 9,261 条断言。

@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P478 自己工作区的路径变体不能把自己的 private 藏给本人
+
+- P478 病：`lib/core/foreign-private.js` 的 `normDir()` 只去掉尾斜杠并转小写，未统一 `\`/`/`、`./`/`..` 与重复分隔符；注册表路径与 exec cwd 写法不同时，自己的库误判为别的工作区，自己的 private 也被并进 hidden。
+- 改法：`normDir()` 与 `lib/macro/store.js normalizePathText` 同口径，统一分隔符与盘符大小写、用 `path.posix.normalize` 折叠 `.`/`..`/重复斜杠、保留 UNC 前导 `//`、非根去尾斜杠。
+- 判据：`tools/probe-foreign-private.mjs` 新增 P478a（注册表把 wsA 写成正斜杠 + `/.`，cwd 用反斜杠，断言 own private 不进 foreign hidden）与 P478b（wsB 视角仍含该 private）；修前 P478a FAIL，修后 28 passed / 0 failed，该支 26→28；`probe-private`、`probe-fresh-visibility` 19、`probe-scope-change` 35、`probe-export`、`probe-consolidate-scope` 16 全过；全仓 211 支 / 9,263 条断言。
+- 备份：改前 `D:\备份\20261217-032900-p478-foreign-own-path\`（`foreign-private.js`、`probe-foreign-private.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P477 归属账建索引失败与 early return 加固
 
 - P477 病：`lib/core/owner.js` 的 `ensureTable()` 把可选索引 `CREATE INDEX IF NOT EXISTS mem_owner_owner` 失败当成整张归属账失败（旧同名表/视图占用索引名时 `hiddenFor()` 永远读不到 private）；`record()` 在 `ensureTable()` 失败时提前 `return false`，绕过 P468 的 `mem_owner_lost` 隔离写入。
