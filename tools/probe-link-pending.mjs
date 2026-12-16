@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { root } from './_root.mjs'
 
@@ -252,6 +252,31 @@ ok(
     && /没撤|没有撤|待补队列/.test(text498) && !/没有找到这条手工连线吗/.test(text498),
   'P498 队列锁忙时 unlink 必须说清欠账没撤掉',
   JSON.stringify({ q498, text498: text498.slice(0, 160), left498 }),
+)
+
+// P506：队列写失败时不许把临时文件留在 macroHome 里。
+const origRename506 = fs.renameSync
+let blocked506 = false
+fs.renameSync = function (from, to) {
+  if (!blocked506 && String(to) === String(links.pendingPath())) {
+    blocked506 = true
+    throw new Error('P506 rename blocked')
+  }
+  return origRename506.apply(this, arguments)
+}
+syncBuiltinESMExports()
+let res506 = null
+try {
+  res506 = links.queuePendingEx('p506-a', 'p506-b', 'P506 写失败不留 tmp', '', ws)
+} finally {
+  fs.renameSync = origRename506
+  syncBuiltinESMExports()
+}
+const leftTmp506 = fs.readdirSync(dirname(links.pendingPath())).filter((n) => n.endsWith('.tmp'))
+ok(
+  res506?.ok === false && blocked506 && leftTmp506.length === 0,
+  'P506 队列写失败后不许留下临时文件',
+  JSON.stringify({ res506, blocked506, leftTmp506 }),
 )
 
 eng2.close()

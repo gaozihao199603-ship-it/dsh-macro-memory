@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P506 待补连线队列写失败残留 .tmp
+
+- P506 病：`lib/macro/links.js:154-172` 的 `writePending()` 用 `${file}.${process.pid}.${Date.now().toString(36)}.tmp` 写队列，写文件/rename 失败 catch 只记 writeFail，临时文件留在 macroHome，且临时名无随机后缀。
+- 改法：临时名加随机后缀，`tmp` 提到 try 外；写入/rename 失败时只 unlink 本次 tmp，保留 writeFail 记账和返回 false。
+- 判据：`tools/probe-link-pending.mjs` 新增 P506（monkeypatch `fs.renameSync` 对目标队列抛错，再查 macroHome 无 `.tmp`）；修前 FAIL 残留 `pending-links.jsonl.*.tmp`，修后 ALL PASS；相关 `probe-debt-fix` 37/0、`probe-offline-queue` 16/0；该支 29→30，全仓 211 支 / 9,316 条断言。
+- 备份：改前 `D:\备份\20261217-055225-p506-link-tmp-cleanup\`（`links.js`、`probe-link-pending.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P505 导入把 scope/visibility 写成矛盾
 
 - P505 病：`lib/macro/portability.js:963-969` 的 `importJsonl()` 在 `owners.record()` 规范化后，又用 `finalVisibility = e.visibility ?? saved...` 回写，导致导入文件同时给出冲突的 scope/visibility 时两列不一致。

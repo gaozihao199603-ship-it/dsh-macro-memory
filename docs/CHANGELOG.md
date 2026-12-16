@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 待补连线队列写失败会残留临时文件（P506）
+> **一、病与改法。** `lib/macro/links.js` 的 `writePending()` 用 `${file}.${pid}.${Date}.tmp` 写队列，但 `writeFileSync` 或 `renameSync` 失败时 catch 只记 `writeFail` 并返回 false，临时文件留在 `macroHome`；临时名也没有随机后缀。现在临时名加入随机后缀，写/改名保存在 try 中，失败只清理本次临时文件。
+> **二、判据与读数。** `tools/probe-link-pending.mjs` 末尾新增 P506：monkeypatch `fs.renameSync` 在目标为 `pending-links.jsonl` 时抛错一次，调用 `queuePendingEx` 后断言返回 `write-failed` 且 macroHome 无 `.tmp` 残留；修前 FAIL（残留 `pending-links.jsonl.*.tmp`），修后 **ALL PASS**。相关 `probe-debt-fix` 37/0、`probe-offline-queue` 16/0 全过；该支 29→30，全仓 211 支 / 9,316 条断言。
+> **三、影响面与回滚。** 只改待补连线队列临时文件名与失败清理；队列格式、锁流程、writeFail 记账和读取逻辑不变。改前备份 `D:\备份\20261217-055225-p506-link-tmp-cleanup\`（`links.js`、`probe-link-pending.mjs`）。
+> **四、已知问题。** 进程崩溃时留下的唯一 `.tmp` 不会自动清理；队列仍优先保证主记忆功能不被 IO 失败打断。
+
 > **发版后维护（2026-12-17，未发版）** · 导入后 scope 与 visibility 两列可能互相矛盾（P505）
 > **一、病与改法。** `lib/macro/portability.js` 的 `importJsonl()` 先调用 `owners.record()` 规范化写入 scope/visibility，随后又用导入文件里的原始 `visibility` 执行 `UPDATE mem_owner SET ... visibility=?`：当文件同时给 `scope` 与 `visibility` 且不一致（如 `scope:workspace, visibility:private`）时，两列被写成矛盾状态。现在最终 `visibility` 直接同步为 `finalScope`，保持 `scope` 优先且两列一致。
 > **二、判据与读数。** `tools/probe-import-coerce.mjs` 末尾新增 P505：真实导入两条同时写冲突 scope/visibility 的记录，修前 mem_owner 两列分别为 workspace/private 与 private/workspace；修后两列分别都是 workspace/workspace 与 private/private。该支 16→17；相关 `probe-import-links`、`probe-export`、`probe-redact` 61/61 全过；全仓 211 支 / 9,315 条断言。
