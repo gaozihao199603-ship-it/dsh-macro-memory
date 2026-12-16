@@ -182,6 +182,12 @@ expiry.saveExpiry({ workspace: ws, dir, id: 'exp-b', at: dayEnd(2026, 12, 30), h
 check('D4 短 id 命中多条不猜', expiry.readExpiry({ workspace: ws, dir, id: 'exp-' }).missing === 'ambiguous')
 const map = expiry.readExpiries({ workspace: ws, dir, ids: ['exp-a', 'exp-b', 'exp-none'] })
 check('D5 批量读出', map.size === 2 && map.has('exp-a') && map.has('exp-b'), String(map.size))
+// [P456] SQLite 一条语句最多 32766 个变量；列表读到几万条时一次 IN 会失败，异常又被吞掉，整批过期标记消失。
+const manyIds = Array.from({ length: 32770 }, (_, i) => `missing-exp-${i}`)
+manyIds.push('exp-a')
+const chunked = expiry.readExpiries({ workspace: ws, dir, ids: manyIds })
+check('P456 超 32766 个 id 时 readExpiries 分批读取，过期记录仍读得出',
+  chunked.size === 1 && chunked.get('exp-a')?.at === dayEnd(2026, 12, 31), `size=${chunked.size}`)
 // ── D8 % 与 _ 是字面字符，不许当通配符（P22）────────────────
 expiry.saveExpiry({ workspace: ws, dir, id: 'wild%1', at: dayEnd(2026, 12, 29), hint: '2026-12-29', source: 'explicit' })
 expiry.saveExpiry({ workspace: ws, dir, id: 'wildX1', at: dayEnd(2026, 12, 28), hint: '2026-12-28', source: 'explicit' })

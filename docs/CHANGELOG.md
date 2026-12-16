@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 到期旁表批量读取按 500 条分片（P456）
+> **一、病与改法。** `lib/macro/expiry.js` 的 `readExpiries()` 把去重后的全部 id 放进一条 `IN (?, …)`；SQLite 单语句最多 32766 个变量，列表跨层读到超过这个数量时查询报 `too many SQL variables`，异常又被外层 `catch` 吞掉，函数返回空 Map，所有过期标记静默消失（AUDIT-2026-12-12 P3-24 大批量路径的实缺陷）。现在 `readExpiries` 以 `CHUNK = 500` 分批查询并合并结果，少量 id 的行为不变。
+> **二、判据与读数。** `tools/probe-expiry.mjs` 新增 P456 一条（109→110）：给 32,770 个不存在的 id 加一条真实 `exp-a`，断言返回 Map 恰有 `exp-a` 且到期时间正确；修前实测 `FAIL … size=0`（探针红），分批后 ALL PASS。全仓 **211 支 / 9,211 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+> **三、影响面与回滚。** 改 `lib/macro/expiry.js`、`tools/probe-expiry.mjs`、基线与文档；只影响 `readExpiries` 的批量读路径，少量 id 行为不变。改前备份 `D:\备份\20261217-020000-p456-expiry-chunks\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-17，未发版）** · 蓝图画布布局遇父环不再无限递归（P455）
 > **一、病与改法。** `vendor/dsh-memory-nebula/lib/web/blueprint-canvas.js` 的 `layout()` 递归遍历 `children` 时没有访问标记；一旦蓝图节点数据出现父引用成环（旧数据或损坏数据，例如 `A.parentId=B` 且 `B.parentId=A`），根列表为空，兜底循环会沿 `walk()` 无限递归直至栈溢出，整张画布白屏（AUDIT-2026-12-12 P3-19）。现在把布局抽成导出的 `layoutBlueprintNodes(nodes)`，用 `seen` 记录已访问节点，展开子节点前跳过已访问项；环上的节点按叶子落位，环下的子节点仍有坐标，正常无环树的布局保持不变。`createBlueprintCanvas` 内的 `layout` 直接转调该函数。
 > **二、判据与读数。** `tools/probe-blueprint-ui.mjs` 新增 10d（31→32 条）：正常父子仍按层向右排；`a→b→a` 二环、挂在环下的 `c` 与自环 `self` 全部不抛错、坐标都是有限数字。全仓 **211 支 / 9,210 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。

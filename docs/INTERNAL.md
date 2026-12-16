@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P456 到期旁表批量读取分片
+
+- P456 病：`lib/macro/expiry.js` 的 `readExpiries()` 把全部 id 放进一条 `IN (?, …)`；SQLite 一条语句最多 32766 个变量，列表读几万条时报 `too many SQL variables`，异常被吞掉，所有过期标记静默消失（AUDIT-2026-12-12 P3-24 大批量路径）。
+- 改法：`readExpiries` 以 `CHUNK = 500` 分批执行 `SELECT ... WHERE memory_id IN (...)` 并把结果合并进同一个 Map；少量 id 的行为不变。
+- 判据：`tools/probe-expiry.mjs` 新增 P456（109→110）：32,770 个不存在的 id 加真实 `exp-a`，修前 `FAIL ... size=0`，分批后读出 `exp-a` 且 `at` 正确。全仓 **211 支 / 9,211 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+- 改前备份：`D:\备份\20261217-020000-p456-expiry-chunks\`（`expiry.js`、`probe-expiry.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、同步两棵实装树，复跑 `verify` / `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P455 蓝图画布布局遇父环终止
 
 - P455 病：`vendor/dsh-memory-nebula/lib/web/blueprint-canvas.js` 的 `layout()` 递归无访问标记；父引用成环（旧数据/损坏数据）时没有根节点，兜底 `walk()` 沿环无限递归直至栈溢出（AUDIT-2026-12-12 P3-19）。
