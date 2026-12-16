@@ -18,7 +18,8 @@
  * 谁都不在中途关库：句柄一直开到脚本末尾，只有 S16 要覆写坏库那一步才关。
  */
 import { root } from './_root.mjs'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import fs, { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -640,6 +641,52 @@ const V_B = '0.0.1'
     JSON.stringify(rows.map((x) => ({ tag: x.tag, code: x.code, status: x.json?.status, error: x.json?.error, file: x.json?.file, stderr: x.err.slice(-200) }))),
   )
   try { rmSync(croot, { recursive: true, force: true }) } catch {}
+}
+
+// [local-patch 2026-12-17 P485] vendor meow 的 backupMemoryDb 也不能共用固定 .bak.tmp：
+// 第一次 rename 到 .bak 时重入一次 backupMemoryDb，复现两个备份互相删临时文件。
+{
+  const p485ws = join(tmpRoot, 'p485-ws')
+  mkdirSync(join(p485ws, '.dsh-meow'), { recursive: true })
+  const p485db = Meow.getDb(p485ws, '.dsh-meow')
+  p485db.insert({ level: 'fact', content: 'P485 meow 备份并发样本', project: '全局' })
+  const p485dir = join(p485ws, '.dsh-meow')
+  const p485bak = join(p485dir, 'memory.db.bak')
+  let innerOk = null
+  let active = false
+  const origRename = fs.renameSync
+  fs.renameSync = function (src, dst) {
+    const isBackupRename = String(dst) === p485bak && String(src).includes('.bak') && String(src).endsWith('.tmp')
+    if (!active && isBackupRename) {
+      active = true
+      try {
+        innerOk = Meow.backupMemoryDb(p485ws, '.dsh-meow')
+      } finally {
+        active = false
+      }
+    }
+    return origRename.call(fs, src, dst)
+  }
+  syncBuiltinESMExports()
+  let outerOk = false
+  try {
+    outerOk = Meow.backupMemoryDb(p485ws, '.dsh-meow')
+  } finally {
+    fs.renameSync = origRename
+    syncBuiltinESMExports()
+  }
+  const tmpLeft = readdirSync(p485dir).filter((n) => n.includes('.tmp'))
+  let bakRows = -1
+  try {
+    const chk = new DatabaseSync(p485bak)
+    bakRows = Number(chk.prepare('SELECT COUNT(*) AS n FROM fact').get().n)
+    chk.close()
+  } catch {}
+  ok(
+    'P485 meow backupMemoryDb 并发备份不共用固定 .bak.tmp',
+    innerOk === true && outerOk === true && bakRows === 1 && tmpLeft.length === 0,
+    JSON.stringify({ innerOk, outerOk, bakRows, tmpLeft }),
+  )
 }
 
 // 句柄不关，Windows 上删不掉临时目录（EPERM）；关完也可能被别的进程短暂占着，

@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P485 vendor meow 的 backupMemoryDb 备份仍共用固定 .bak.tmp
+
+- P485 病：`vendor/meow-memory/lib/index.js:1625-1647` 的 `backupMemoryDb()` 写固定 `${bakPath}.tmp`，每次先无条件 `unlinkSync(tmp)`，两个并发备份互相删除临时文件，一侧 `renameSync` 报 `ENOENT` 并丢失这次备份。
+- 改法：临时名改为 `${bakPath}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}.tmp`；`tmp` 变量提到 try 外，catch 里先只清理本次临时文件，再按原逻辑 emitWarning 并返回 false。
+- 判据：`tools/probe-snapshot.mjs` 新增 P485，monkeypatch `fs.renameSync` 并 `syncBuiltinESMExports()`，外层备份 rename 前同步重入内层 `backupMemoryDb()`；修前 `innerOk:true, outerOk:false`、`ENOENT ... .bak.tmp -> .bak`（63 PASS / 1 FAIL），修后 **64/64 ALL PASS**，bakRows=1、无 `.tmp` 残留。相关 `probe-fusion` ALL PASS；该支 63→64；全仓 211 支 / 9,273 条断言。
+- 备份：改前 `D:\备份\20261217-040258-p485-backup-tmp\`（`vendor/meow-memory/lib/index.js`、`tools/probe-snapshot.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P484 星图缓存并发保存共用固定临时文件并误删活 .tmp
 
 - P484 病：`vendor/dsh-memory-nebula/lib/host/graphcache.js` 的 `saveGraphCache()` 写固定 `file + '.tmp'`，`prune()` 又删掉目录里所有 `.tmp`；两个进程并发保存同一签名缓存时共用同一临时文件，一侧 `rename` 会 `ENOENT`，且 `prune()` 可能删掉另一个正在写的 `.tmp`。

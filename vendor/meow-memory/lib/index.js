@@ -1623,6 +1623,7 @@ function releaseDbOwner() {
   if (dbOwners <= 0) closeAllDbs();
 }
 function backupMemoryDb(workspace, dir = ".dsh-meow") {
+  let tmp = "";
   try {
     const dbPath = memoryDbPath(workspace, dir);
     if (!existsSync4(dbPath)) return false;
@@ -1631,7 +1632,8 @@ function backupMemoryDb(workspace, dir = ".dsh-meow") {
     const walPath = `${dbPath}-wal`;
     if (existsSync4(walPath)) dataMtime = Math.max(dataMtime, statSync(walPath).mtimeMs);
     if (existsSync4(bakPath) && statSync(bakPath).mtimeMs >= dataMtime) return false;
-    const tmp = `${bakPath}.tmp`;
+    // [local-patch 2026-12-17 P485] 并发备份不能共用一个固定的 .bak.tmp。
+    tmp = `${bakPath}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}.tmp`;
     // [local-patch 2026-12-11 P2-1] VACUUM INTO 要求目标文件不存在；上一次失败留下的
     // .tmp 残留会让之后每次备份都在同一处静默失败，所以先清掉再试。
     try { unlinkSync(tmp); } catch { /* 不存在或删不掉：交给 vacuumInto 报错 */ }
@@ -1639,6 +1641,7 @@ function backupMemoryDb(workspace, dir = ".dsh-meow") {
     renameSync3(tmp, bakPath);
     return true;
   } catch (err) {
+    if (tmp) { try { unlinkSync(tmp); } catch { /* 可能已被 rename 或本来没写成 */ } }
     // [local-patch 2026-12-11 P2-1] 备份失败原来完全无声，只返回 false，
     // 调用方因此看不出「备份连续几天没成功」。留一条可被日志抓到的警告。
     try { process.emitWarning(`meow-memory: backup failed for ${dir}: ${err && err.message || err}`); } catch { /* 警告发不出去也不影响主流程 */ }

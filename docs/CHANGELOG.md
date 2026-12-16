@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · vendor meow 的 backupMemoryDb 备份仍共用固定 .bak.tmp（P485）
+> **一、病与改法。** `vendor/meow-memory/lib/index.js` 的 `backupMemoryDb()` 备份时写固定 `${bakPath}.tmp`，每次先无条件 `unlinkSync(tmp)`，再 `VACUUM INTO tmp`、`renameSync(tmp,bakPath)`。两个并发备份会互相删掉同一临时文件，一侧 rename 报 `ENOENT` 并丢失这次备份。现在临时名带进程号、时间与随机后缀；失败 catch 里只清自己的临时文件，再按原逻辑发警告返回 false。
+> **二、判据与读数。** `tools/probe-snapshot.mjs` 新增 P485：monkeypatch `fs.renameSync` 并 `syncBuiltinESMExports()`，在外层 `Meow.backupMemoryDb()` 即将 rename 成 `.bak` 时同步重入一次内层备份；修前 `innerOk:true, outerOk:false`、出现 `ENOENT ... .bak.tmp -> .bak`（63 PASS / 1 FAIL），修后 **64/64 ALL PASS**，bakRows=1、无 `.tmp` 残留。相关 `probe-fusion` ALL PASS；该支 63→64；全仓 211 支 / 9,273 条断言。
+> **三、影响面与回滚。** 只改 vendor meow 备份临时文件名与失败清理；备份触发条件（mtime 比较）、`VACUUM INTO` 语义与 `.bak` 覆盖顺序不变。改前备份 `D:\备份\20261217-040258-p485-backup-tmp\`（`vendor/meow-memory/lib/index.js`、`tools/probe-snapshot.mjs`）；`vendor/VENDOR.json` 已重记（meow 7225fcc385f7ef6f）。
+> **四、已知问题。** 并发备份仍是后完成者覆盖 `.bak`（最终只有一份一致备份）；另外 `index.js:18362` 的 dense cache meta 写 `.tmp` 仍为固定名，留待后续排查。
+
 > **发版后维护（2026-12-17，未发版）** · 星图缓存并发保存共用固定临时文件并误删活 .tmp（P484）
 > **一、病与改法。** `vendor/dsh-memory-nebula/lib/host/graphcache.js` 的 `saveGraphCache()` 写固定 `file + '.tmp'`，`prune()` 又会删掉目录里所有 `.tmp`；两个进程同时保存同一签名缓存时互踩同一临时文件，一侧 `rename` 会 `ENOENT`，且 `prune()` 可能删掉另一个正在写的临时文件。现在临时名带进程号、时间与随机后缀；write/rename 失败只清自己的临时文件；`prune()` 只清超过 10 分钟、明显是崩溃残留的 `.tmp`。
 > **二、判据与读数。** `tools/probe-nebula.mjs` 新增 P484 两条：两个子进程用 barrier 让 A 停在 rename 前、B 完成保存后 A 再 rename；修前 `aCode=1 ... ENOENT rename ...json.br.tmp -> ...json.br`（166/167 PASS），修后 **167/167 PASS**，两个写者都成功、无 `.tmp` 残留、`loadGraphCache` 能读出缓存。相关 `probe-nebula-routes` 4/4、`probe-nebula-hidden` 13/13、`probe-graph` ALL PASS；该支 165→167；全仓 211 支 / 9,272 条断言。
