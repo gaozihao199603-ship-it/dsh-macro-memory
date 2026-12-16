@@ -1724,5 +1724,26 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   try { rmSync(ws359, { recursive: true, force: true }) } catch {}
 }
 
+// ── [local-patch 2026-12-16 P425] group:"done" 在运行时合法，schema 枚举不能漏掉它 ──
+{
+  const schema425 = P.createProject({ flow: flow(''), config: { projectMaxChars: P.PROJECT_MAX_CHARS }, meowDir: () => DIR })
+  const enum425 = schema425.parameters?.properties?.group?.enum ?? []
+  ok(
+    enum425.includes('done'),
+    'P425a memory_project 的 group schema 枚举要包含 done（已完结待办）',
+    enum425.join(' / '),
+  )
+  const donePage = await tool('【探针项目】全景原文。', { projectMaxChars: P.PROJECT_MAX_CHARS }).execute(
+    { project: PROJECT, group: 'done', profile: false, budget: 0 },
+    exec,
+  )
+  ok(
+    donePage.includes('§ 已完结待办 1 条') && donePage.includes('0mprojtod2') &&
+      !donePage.includes('§ 决策') && !donePage.includes('§ 概览'),
+    'P425b group:"done" 运行时本来就能只列已完结待办（正对照）',
+    donePage.split('\n').filter((line) => line.includes('§') || line.includes('0mprojtod2')).join(' / '),
+  )
+}
+
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)
 if (failures !== 0) process.exitCode = 1

@@ -1,3 +1,12 @@
+## P425 · memory_project 的 group schema 漏掉 done；P426 · 自由变量探测误伤解构局部变量（2026-12-16）
+
+- P425 病：`lib/macro/defs/project.js:417` 的 `group.enum` 写 `[...GROUP_ORDER, 'docs']`，漏了运行时白名单 `[...GROUP_ORDER, DONE_GROUP, 'docs']`、`:472` 错误提示、`:600` `pickGroups` 与 `:572` 校验都认的 `'done'`。客户端/模型看到的 schema 仍把已完结待办说成非法组。
+- P425 改法（[local-patch 2026-12-16 P425]）：schema 枚举补 `DONE_GROUP`，描述补「done=已完结待办」。判据：`tools/probe-project.mjs` 新增 P425a（schema 含 done）与 P425b（运行时 `group:"done"` 正对照，只列已完结待办）；红证 `.analysis/p425-project-red.log` EXIT=1、FAILURES: 1（P425a 实际枚举无 done，P425b 通过）；绿证 `.analysis/p425-project-green.log` ALL PASS，`probe-project` 266→268。
+- P426 病：`tools/probe-tools.mjs:193` 的 `ownDecl` 只匹配 `const|let|var|function|class` 后直接跟变量名，认不出数组/对象解构绑定；`probe-project` P354 的 `for (const [id, at, text] of ...)` 被 `findFreeVars` 误报为「用了 at 但没导入」，导致 `probe-tools` 整支 EXIT=1。
+- P426 改法（[local-patch 2026-12-16 P426]）：`ownDecl` 增两条解构分支（数组 `\[...name...]`、对象 `{...name...}`，用 lookahead 只认真正绑定、排除 `{ at: alias }` 的键）；新增 P426a（数组解构不误报）、P426b（对象简写解构不误报）、P426c（对象解构改名的 `at` 仍是自由变量，阳性对照）。红证 `.analysis/p426-tools-red.log` EXIT=1、FAILURES: 3（原误报 + P426a/b）；绿证 `.analysis/p426-tools-green.log` EXIT=0，`probe-tools` 24→27。
+- 相邻：`probe-arg-shape` 374 passed、`probe-fusion` ALL PASS；`probe-tools` 自身全绿（含 P426a–c）。
+- 读数：`node tools/check-all.mjs --only=probe-project,probe-tools --update-baselines` 第 1 轮收敛（`.analysis/p425-baseline.log`），总 **209 支 / 9,088 条断言**（0.69.0 基线 8,239，+849）。
+
 ## P424 · 合并拒换时仍把旧条标成被未入库的新结论取代（2026-12-16）
 
 - 病：`lib/macro/defs/remember.js:642-660` 的 `contentKept` 已识别「这次并进已有条目但正文拒换、库里仍是旧版」，`:716-734` 的显式 `supersedes` 与 `:739` 的 `autoSupersede: apply` 却只判断 `newId` 是否存在：上游回传被合并的旧条目 id，`markSuperseded` 便拿未入库的 `args.content` 当新条首行，把目标旧条改成 stale 并追加「已被取代」，让旧结论退位给一个没写进去的新结论。

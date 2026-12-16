@@ -189,8 +189,11 @@ function findFreeVars(raw) {
     // 只抹「前面紧挨 `{` 或 `,` 的 name:」——简写属性 `{ at }` 与三元 `cond ? at : x` 不匹配，
     // 仍然按真使用判（前者确实读了变量，后者那个 at 也不是键）。
     const bodyNoKeys = bodyCode.replace(new RegExp('([{,]\\s*)' + name + '\\s*:', 'g'), '$1')
-    // 自己声明过同名局部（`const at = hay.indexOf(…)`）—— wire-profile 一堆，不算白用。
-    const ownDecl = new RegExp('(?:const|let|var|function|class)\\s+' + name + '\\b').test(bodyCode)
+    // 自己声明过同名局部（`const at = hay.indexOf(…)`、数组/对象解构、解构默认值）—— 不算白用。
+    const ownDecl =
+      new RegExp('(?:const|let|var|function|class)\\s+' + name + '\\b').test(bodyCode) ||
+      new RegExp('(?:const|let|var)\\s*\\[[^\\]]*\\b' + name + '\\b\\s*(?=[,\\]=])').test(bodyCode) ||
+      new RegExp('(?:const|let|var)\\s*\\{[^}]*\\b' + name + '\\b\\s*(?=[,}=])').test(bodyCode)
     if (imported.has(name)) continue // 本名被直接导入：正常，走人
     const aliasNames = [...aliased.keys()].filter((k) => aliased.get(k) === name)
     const usedAlias = aliasNames.some((k) => wordRe(k).test(bodyNoKeys))
@@ -223,6 +226,9 @@ ok(findFreeVars("const s = 'root vendorDir at'\nconsole.log(s)").length === 0, '
 ok(findFreeVars('const s = `x ${root} y`').includes('root'), '对照：模板字面量里的插值按代码算', 'caught')
 ok(findFreeVars("const s = { at: Date.now() }\nconsole.log(s)").length === 0, '对照：对象字面量的键名不误报（probe-project 的 sample.at）', 'clean')
 ok(findFreeVars("const s = { id: 1, at: Date.now() }\nconsole.log(at())").includes('at'), '对照：撇开键名后真的调用了 at 仍算白用', 'caught')
+ok(findFreeVars("for (const [id, at, text] of rows) console.log(at)").length === 0, 'P426a 对照：数组解构里的同名局部变量不误报（probe-project 的 P354 夹具）', 'clean')
+ok(findFreeVars("const { at } = row\nconsole.log(at)").length === 0, 'P426b 对照：对象简写解构里的同名局部变量不误报', 'clean')
+ok(findFreeVars("const { at: stamp } = row\nconsole.log(at)").includes('at'), 'P426c 对照：对象解构改名后本名仍是自由变量', 'caught')
 
 const classify = (name) =>
   orchestrated.has(name) ? 'step' : manual.has(name) ? 'manual' : importedBy.has(name) ? 'import' : 'orphan'
