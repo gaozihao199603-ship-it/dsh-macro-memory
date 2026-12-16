@@ -1,3 +1,11 @@
+## P420 · snapshot 先存快照再校验 apply，坏参数也会写库（2026-12-16）
+
+- 病：`lib/macro/defs/admin.js` 的 `snapshot(args, exec)` 先调 `takeSnapshot`、`readSnapshotPanel`、`planSessionPrune`，直到后面才调 `boolArg('memory_admin', 'apply', args.apply, false)`。传 `apply:'maybe'` 时虽然最终回形状错误，但快照已经写出，`pruneSnapshots` 还可能轮转旧份，违背「含糊值不猜、错误不产生副作用」。
+- 改法（[local-patch 2026-12-16 P420]）：把 `applyArg = boolArg('memory_admin', 'apply', args.apply, false)` 提到 `limitOf` 之后、`takeSnapshot` 之前，删除后面的重复声明；快照和回收逻辑不变。
+- 判据：`tools/probe-arg-shape.mjs` 新增 P420a–c——P420a 含糊 `apply` 仍被拒且回执含 `apply 要给成布尔值`；P420b 拒绝前后 `listSnapshots(ws)` 数量相等；P420c 合法 `apply:false` 仍新增一份（正对照）。红证 `.analysis/p420-arg-shape-red.log` EXIT=1，P420b 实测 `snapshots 0 -> 1`；绿证 `.analysis/p420-arg-shape-green.log` EXIT=0，374 passed。
+- 相邻：`probe-sessions` 22/22、`probe-snapshot` 62/62，两支 EXIT=0。
+- 读数：单支基线 `probe-arg-shape` 371→374（`.analysis/p420-baseline.log` 第 1 轮收敛），总 **209 支 / 9,072 条断言**（0.69.0 基线 8,239，+833）。
+
 ## P419 · inject_budget 省略 reason 会把旧理由写成空串（2026-12-16）
 
 - 病：`lib/macro/injectbudget.js` 的 `setInjectionBudget` 无论调用方给不给 `reason`，都向 `writeRuntimeInjectBudget` 传 `typeof inject.reason === 'string' ? inject.reason : ''`；vendor 的 `vendor/meow-memory/lib/index.js:8965` 用 `meta.reason ?? base.reason` 保留旧理由，但 `''` 不是 nullish，于是只调数字、不重复写理由的第二次写入会把旧 reason 覆盖成空串，回执也不再印理由。

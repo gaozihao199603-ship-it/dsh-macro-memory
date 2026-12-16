@@ -2030,6 +2030,30 @@ ok(
   p364Mute.slice(0, 200),
 )
 
+// [local-patch 2026-12-16 P420] snapshot 的 apply 形状校验排在 takeSnapshot 之后：
+// 含糊的 apply 被拒绝时，库里已经多了一份快照、旧快照也可能已被轮转删掉。
+const { listSnapshots } = await import(pathToFileURL(at('lib', 'macro', 'snapshot.js')).href)
+const p420Before = listSnapshots(ws).length
+const p420Bad = await call('memory_admin', { action: 'snapshot', apply: 'maybe' })
+const p420After = listSnapshots(ws).length
+ok(
+  !p420Bad.ok && p420Bad.text.includes('apply 要给成布尔值'),
+  'P420a snapshot 的 apply 含糊值仍按形状错误拒绝',
+  p420Bad.text.slice(0, 220),
+)
+ok(
+  p420After === p420Before,
+  'P420b apply 被拒绝之前不许先存快照（多出来的快照会挤掉旧快照）',
+  `snapshots ${p420Before} -> ${p420After}`,
+)
+const p420Good = await call('memory_admin', { action: 'snapshot', apply: false })
+const p420GoodAfter = listSnapshots(ws).length
+ok(
+  p420Good.ok && p420GoodAfter === p420Before + 1,
+  'P420c 合法的 snapshot 调用仍会落一份快照（正对照）',
+  `ok=${p420Good.ok} snapshots ${p420Before} -> ${p420GoodAfter}`,
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 if (failed.length > 0) {
