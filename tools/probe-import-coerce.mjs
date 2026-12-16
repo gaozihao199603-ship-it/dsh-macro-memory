@@ -91,6 +91,29 @@ ok(
   JSON.stringify({ status: p502GoodDry.status, entries: p502GoodDry.entries, invalid: p502GoodDry.invalid }),
 )
 
-for (const d of [ws, ws2, home]) { try { rmSync(d, { recursive: true, force: true }) } catch {} }
+// ── P505：导入后 scope 与 visibility 两列必须保持一致 ─────────────────────────
+const ws505 = mkdtempSync(join(tmpdir(), 'probe-impc-ws505-'))
+const p505Text = [
+  JSON.stringify({ level: 'fact', content: 'P505A scope=workspace visibility=private', scope: 'workspace', visibility: 'private', owner: 'p505-owner' }),
+  JSON.stringify({ level: 'fact', content: 'P505B scope=private visibility=workspace', scope: 'private', visibility: 'workspace', owner: 'p505-owner' }),
+].join('\n') + '\n'
+const p505Dry = P.importJsonl({ workspace: ws505, text: p505Text, dryRun: true })
+const p505Res = P.importJsonl({ workspace: ws505, text: p505Text, dryRun: false, apply: p505Dry.stamp })
+const db505 = M.getDb(ws505, '.dsh-meow')
+const p505Rows = db505.db.prepare(`
+  SELECT f.content AS content, m.scope AS scope, m.visibility AS visibility
+  FROM fact f JOIN mem_owner m ON m.id = f.id
+  WHERE f.content LIKE 'P505%' ORDER BY f.content
+`).all()
+const p505A = p505Rows.find((r) => String(r.content).startsWith('P505A'))
+const p505B = p505Rows.find((r) => String(r.content).startsWith('P505B'))
+ok(
+  p505Res.inserted === 2 && p505A?.scope === 'workspace' && p505A?.visibility === 'workspace'
+    && p505B?.scope === 'private' && p505B?.visibility === 'private',
+  'P505 导入以 scope 为准，同时把 visibility 同步成同一档',
+  JSON.stringify({ inserted: p505Res.inserted, rows: p505Rows }),
+)
+
+for (const d of [ws, ws2, ws505, home]) { try { rmSync(d, { recursive: true, force: true }) } catch {} }
 console.log(fails.length === 0 ? 'ALL PASS' : 'FAILURES: ' + fails.length)
 if (fails.length !== 0) process.exitCode = 1

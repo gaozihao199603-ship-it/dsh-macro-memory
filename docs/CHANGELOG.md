@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 导入后 scope 与 visibility 两列可能互相矛盾（P505）
+> **一、病与改法。** `lib/macro/portability.js` 的 `importJsonl()` 先调用 `owners.record()` 规范化写入 scope/visibility，随后又用导入文件里的原始 `visibility` 执行 `UPDATE mem_owner SET ... visibility=?`：当文件同时给 `scope` 与 `visibility` 且不一致（如 `scope:workspace, visibility:private`）时，两列被写成矛盾状态。现在最终 `visibility` 直接同步为 `finalScope`，保持 `scope` 优先且两列一致。
+> **二、判据与读数。** `tools/probe-import-coerce.mjs` 末尾新增 P505：真实导入两条同时写冲突 scope/visibility 的记录，修前 mem_owner 两列分别为 workspace/private 与 private/workspace；修后两列分别都是 workspace/workspace 与 private/private。该支 16→17；相关 `probe-import-links`、`probe-export`、`probe-redact` 61/61 全过；全仓 211 支 / 9,315 条断言。
+> **三、影响面与回滚。** 只改导入写入归属旁表的最终 visibility 取值；导入格式、scope 优先级、owner 校验与导出不变。改前备份 `D:\备份\20261217-054918-p505-import-scope-visibility\`（`portability.js`、`probe-import-coerce.mjs`）。
+> **四、已知问题。** 旧文件里已写矛盾的 scope/visibility 仍会按 scope 生效，只是在重新导入时会被归一；不会产生无主 private。
+
 > **发版后维护（2026-12-17，未发版）** · 密钥审计日志轮转覆盖上一代（P504）
 > **一、病与改法。** `lib/macro/secret.js` 的 `recordSecretHits()` 在 `secret-hits.jsonl` 超过 256 KB 时只 `renameSync(file, `${file}.1`)`；Windows 上目标 `.1` 已存在会被直接覆盖，上一代审计记录丢失，只剩一代。现在新增 `rotateSecretHits()`：先清掉最老的 `.2`，已有 `.1` 改名到 `.2`，再把当前文件改名到 `.1`，最后追加新记录，保留两代。
 > **二、判据与读数。** `tools/probe-redact.mjs` 末尾新增 P504：在临时工作区放超过 256 KB 的当前日志和带 `{"gen":1}` 的旧 `.1`，调用 `recordSecretHits()` 后断言旧 `.1` 原样进 `.2`、当前旧内容进 `.1`、新记录写回当前文件。修前 FAIL（`second:""`，`.1` 长度 262160 被覆盖），修后 **61/61 ALL PASS**；相关 `probe-audit` 116/0 通过；全仓 211 支 / 9,314 条断言。

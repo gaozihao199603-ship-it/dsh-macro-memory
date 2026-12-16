@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P505 导入把 scope/visibility 写成矛盾
+
+- P505 病：`lib/macro/portability.js:963-969` 的 `importJsonl()` 在 `owners.record()` 规范化后，又用 `finalVisibility = e.visibility ?? saved...` 回写，导致导入文件同时给出冲突的 scope/visibility 时两列不一致。
+- 改法：`finalVisibility = finalScope`，最终以 `scope` 为准同步两列。
+- 判据：`tools/probe-import-coerce.mjs` 新增 P505（两条冲突记录真实导入后查 mem_owner）；修前两列矛盾 FAIL，修后两列一致 PASS；该支 16→17，全仓 211 支 / 9,315 条断言。
+- 备份：改前 `D:\备份\20261217-054918-p505-import-scope-visibility\`（`portability.js`、`probe-import-coerce.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P504 密钥审计日志轮转覆盖上一代
 
 - P504 病：`lib/macro/secret.js:67` 的 `recordSecretHits()` 在 `secret-hits.jsonl` 超过 256 KB 时只 `renameSync(file, file.1)`，Windows 上已有 `.1` 会被直接覆盖，上一代审计没了。
