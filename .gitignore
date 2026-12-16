@@ -54,3 +54,17 @@ _bench/zh/rows*.json
 # 审查期临时脚本与验证产物（2026-12-11 插件加固时建的，跑完即弃）。
 # 结论已写进 reports/，这里只剩 .mjs/.json 的试验现场；不挡的话每次 git status 都拖着一串未跟踪文件。
 .audit-tmp/
+
+# 历史计划与过程稿、根目录死产物：2026-12-16 归档出仓库，源码树和发版包不再携带
+# （DESIGN.md 保留：verify 的历史判据直接读它，不是可丢的发布物）
+/docs/PLAN-*.md
+!/docs/PLAN-0.6.md
+/docs/proto/
+/macro memory 0.4mac适配改版/
+/dsh-macro-memory-设计方案.md
+/meow-memory-原理分析.md
+/meow-memory-彻底剖析.md
+/meow-memory-改造就绪手册.md
+/.f34-head-index.mjs
+/migrate-v0-state.json
+/push.out

@@ -158,7 +158,7 @@ Windows 上每条写入跨毫秒，永远撞不上；Linux CI 连写三条落在
 - mac 产物的真机签名与公证、tap 仓库推送，这一版没有——脚本四步齐全（`codesign` → 自验 → `notarytool` → `staple` → `spctl`），但没有开发者账号照样能跑，只是别人第一次打开要右键「打开」。
 - CI 的真机矩阵只覆盖 ubuntu / macos / windows 的 Node 24；Node 22 不适用（`engines.node >= 24.0.0`）。
 
-这些都明码写在 [PLAN-UNIVERSAL.md](PLAN-UNIVERSAL.md) 里，做完一件划掉一件。
+这些都明码写在 PLAN-UNIVERSAL.md 里，做完一件划掉一件（该方案已归档，不随仓库发布）。
 
 ---
 

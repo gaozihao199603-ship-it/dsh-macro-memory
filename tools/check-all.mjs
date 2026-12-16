@@ -76,6 +76,7 @@ const STEPS = [
   ['tools/probe-evidence.mjs', 'W5 · F14 证据计数：命中行尾的 ` · 证据 N` 是真从星图取回来的度数——孤立印 0、连上一条两头都变 1 且与 memory_link(path) 对得上、一次检索只批量问星图一次（不问每条一发、上限 40）、关掉开关（evidenceCount:false）走热更新重建后整行消失且逐字节与名次都不变、查不到时不印而不是印 0'],
   ['tools/probe-slots.mjs', 'W5 · F1 写入端四槽位：切得出来才落库、落的是宏层自己的 memory_slots（vendor 的 fact 表没被加列）、写入回执与 memory_read 印同一行格式、短句「天是蓝的」整条进 body 一个字不加、删掉那一行就读不出（存量不迁移的实证）、同条重写是替换不是堆两行、短 id 前缀读得回而撞车不猜、neighbors=0 与给 budget 时槽位行都还在'],
   ['tools/probe-expiry.mjs', 'W6 · F9 新鲜度过期：显式 expires_hint 与只认截止语义的推断、历史日期不误判（0.48.0 的发布日期不是到期日）、宏层旁表 memory_expiry（vendor 表没加列）、读侧只提醒不删除、检索尾部点名过期条、融合榜把过期条压后但不移出、memory_update 改到期/清除到期且只改 project 不抹到期、expiry:false 时开关可关'],
+  ['tools/probe-anchors.mjs', '0.73.0 原文锚点与正文指纹：source_quote/source_ref 落 memory_anchors 旁表、≤200/≤200 截断与超限回执、read 回执并进正文（预算含它）、指纹对/对不上/无锚点三种姿态、update 改写刷新指纹且保留原话、dream 取代与巩固改写同步刷新、as_of 回溯不比指纹、导出/导入/复原/蓝图恢复带旁表、删行后读不到、空 workspace 不建库'],
   ['tools/probe-host.mjs', '真 cordis + 真 ToolsService + 真 SystemPrompt'],
   ['tools/probe-ambient.mjs', 'L0.5 现状快照：分层计数/规矩/新鲜待办/上限截断/空库坏库都不抛、库不存在时绝不建库、缓存与活开关、且 section 那份文字仍是静态的（动态内容只走 context，不然每轮打前缀缓存）'],
   ['tools/probe-ambient-view.mjs', '注入取数要能按 agent 算 hidden：别人的 private 不进这段，回执写明按谁看'],
@@ -388,6 +389,7 @@ const GROUPS = {
   ],
   "write": [
     "tools/probe-slots.mjs",
+    "tools/probe-anchors.mjs",
     "tools/probe-expiry.mjs",
     "tools/probe-merge.mjs",
     "tools/probe-supersede.mjs",

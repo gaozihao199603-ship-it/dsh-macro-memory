@@ -250,6 +250,7 @@ sequenceDiagram
 - `mem_owner`：归属（private/workspace/global）。
 - `memory_expiry`：过期提示。
 - `memory_slots`：结构化槽位。
+- `memory_anchors`：原文锚点（`quote` / `ref`）与正文指纹（`hash`，`sha256(正文)` 前 12 位，`saved_at`）；写入、改写、取代、巩固时刷新，蓝图发布清掉旧行、回滚还原，JSONL 覆盖导入清掉旧行。读到指纹对不上只报告不算改。
 - `memory_revisions`：改前留底。
 - 有效性、证据计数等旁路数据。
 

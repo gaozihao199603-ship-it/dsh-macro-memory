@@ -139,7 +139,7 @@
 
 背景：归属、过期、槽位、修订等是融合层需要的，但不属于 meow 的核心模型。
 
-决定：用 `mem_owner`、`memory_expiry`、`memory_slots`、`memory_revisions` 等旁表；vendor 七表保持原样。
+决定：用 `mem_owner`、`memory_expiry`、`memory_slots`、`memory_anchors`、`memory_revisions` 等旁表；vendor 七表保持原样。
 
 替代方案与代价：
 

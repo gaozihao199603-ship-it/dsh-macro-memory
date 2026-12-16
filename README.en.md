@@ -147,7 +147,7 @@ The plugin, MCP server, and CLI share the same local SQLite core. `MACRO_MEMORY_
 | --- | --- |
 | Tools exposed | 9 unified `memory_*` tools |
 | Resident prompt | 1,276 characters (about 0.4K tokens) |
-| Tool schema | 19,192 bytes |
+| Tool schema | 19,181 bytes |
 | Retrieval latency | 2.9 ms median on a 1,200-entry library (local, no LLM) |
 | Cold start | about 3.2 s |
 | Large library | about 29 ms per query on 2,000 entries |
@@ -173,7 +173,7 @@ The authoritative full documentation is in Chinese: [docs/SKELETON.md](https://g
 node build.mjs                              # rebuild client bundles
 node tools/skeleton.mjs                     # regenerate docs/SKELETON.md
 node tools/probe-fusion.mjs                 # focused probe for the fusion layer
-node tools/check-all.mjs                    # full self-check suite (209 probes)
+node tools/check-all.mjs                    # full self-check suite (210 probes)
 node tools/sync-trees.mjs --apply           # sync work tree to installed trees
 node verify.mjs                             # static + documentation consistency check
 ```

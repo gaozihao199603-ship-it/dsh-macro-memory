@@ -1,7 +1,7 @@
 {
   "note": "断言数与耗时基线：counts=每支自检脚本的 PASS 条数，ms=上次实测耗时，budgetMs=超时就杀的上限（约 4×ms，最低 30s），实际耗时超过 ms 的 1.5 倍只提醒不判红。故意增减断言、或确认某支本来就该这么慢之后，跑 node tools/check-all.mjs --update-baselines 重记。",
   "generatedBy": "tools/check-all.mjs --update-baselines",
-  "version": "0.72.0",
+  "version": "0.73.0",
   "counts": {
     "tools/check-client-bundle.mjs": 16,
     "tools/check-market.mjs": 55,
@@ -211,7 +211,8 @@
     "tools/probe-timestamps.mjs": 6,
     "tools/probe-scope-change.mjs": 24,
     "tools/probe-library-count.mjs": 4,
-    "tools/probe-consolidate-scope.mjs": 11
+    "tools/probe-consolidate-scope.mjs": 11,
+    "tools/probe-anchors.mjs": 24
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -422,7 +423,8 @@
     "tools/probe-timestamps.mjs": 1914,
     "tools/probe-scope-change.mjs": 5266,
     "tools/probe-library-count.mjs": 896,
-    "tools/probe-consolidate-scope.mjs": 1435
+    "tools/probe-consolidate-scope.mjs": 1435,
+    "tools/probe-anchors.mjs": 2667
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -633,6 +635,7 @@
     "tools/probe-timestamps.mjs": 30000,
     "tools/probe-scope-change.mjs": 30000,
     "tools/probe-library-count.mjs": 30000,
-    "tools/probe-consolidate-scope.mjs": 30000
+    "tools/probe-consolidate-scope.mjs": 30000,
+    "tools/probe-anchors.mjs": 30000
   }
 }

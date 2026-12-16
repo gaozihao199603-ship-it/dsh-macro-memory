@@ -213,6 +213,8 @@ function savePublishRevision(target, row, level, reason = 'blueprint-publish') {
 const SLOTS_TABLE = 'memory_slots'
 const SLOTS_COLUMNS = ['memory_id', 'level', 'subject', 'event', 'time', 'conclusion', 'saved_at']
 const EXPIRY_COLUMNS = ['memory_id', 'expires_at', 'hint', 'source', 'saved_at']
+const ANCHORS_TABLE = 'memory_anchors'
+const ANCHORS_COLUMNS = ['memory_id', 'quote', 'ref', 'hash', 'saved_at']
 function tableExists(target, name) {
   try {
     return Boolean(target.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name))
@@ -230,7 +232,7 @@ function sidecarOf(target, table, id) {
   }
 }
 function sidecarsOf(target, id) {
-  return { slots: sidecarOf(target, SLOTS_TABLE, id), expiry: sidecarOf(target, EXPIRY_TABLE, id) }
+  return { slots: sidecarOf(target, SLOTS_TABLE, id), expiry: sidecarOf(target, EXPIRY_TABLE, id), anchors: sidecarOf(target, ANCHORS_TABLE, id) }
 }
 function restoreSidecar(target, table, columns, id, row) {
   try {
@@ -255,6 +257,7 @@ function restoreSidecar(target, table, columns, id, row) {
 function restoreSidecars(target, id, snapshot) {
   restoreSidecar(target, SLOTS_TABLE, SLOTS_COLUMNS, id, snapshot?.slots ?? null)
   restoreSidecar(target, EXPIRY_TABLE, EXPIRY_COLUMNS, id, snapshot?.expiry ?? null)
+  restoreSidecar(target, ANCHORS_TABLE, ANCHORS_COLUMNS, id, snapshot?.anchors ?? null)
 }
 
 // [local-patch 2026-12-13 P74] 蓝图发布是第二个往 meow 主表写正文的人（见 AGENTS.md 不变量 1），
@@ -2029,6 +2032,7 @@ export function publishBlueprint(blueprintId, opts = {}) {
               before: row,
               beforeSlots: beforeSidecars.slots,
               beforeExpiry: beforeSidecars.expiry,
+              beforeAnchors: beforeSidecars.anchors,
               afterHash: rowDigest(after),
             })
             updatedCount += 1
@@ -2285,13 +2289,14 @@ export function rollbackPublish(blueprintId, publishId) {
       const contentChanged = String(item.before.content ?? '') !== String(current.content ?? '')
       const hasSidecarSnapshot =
         Object.prototype.hasOwnProperty.call(item, 'beforeSlots') ||
-        Object.prototype.hasOwnProperty.call(item, 'beforeExpiry')
+        Object.prototype.hasOwnProperty.call(item, 'beforeExpiry') ||
+        Object.prototype.hasOwnProperty.call(item, 'beforeAnchors')
       target
         .prepare(`UPDATE ${level} SET ${fields.map((f) => `${f} = ?`).join(', ')} WHERE id = ?`)
         .run(...fields.map((f) => item.before[f]), String(item.memoryId))
       if (contentChanged) {
         if (hasSidecarSnapshot) {
-          restoreSidecars(target, item.memoryId, { slots: item.beforeSlots ?? null, expiry: item.beforeExpiry ?? null })
+          restoreSidecars(target, item.memoryId, { slots: item.beforeSlots ?? null, expiry: item.beforeExpiry ?? null, anchors: item.beforeAnchors ?? null })
         } else {
           restoreSidecars(target, item.memoryId, null)
         }
