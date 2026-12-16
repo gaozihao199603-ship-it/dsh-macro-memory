@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P498 待补连线队列摘账锁忙被当成没有
+
+- P498 病：`lib/macro/links.js:266-277` 的 `dropPending()` 只回布尔，锁忙与「本来没有」都回 false；`lib/macro/defs/link.js:670-677` 的 unlink 分支 `if (!had) return r2.text` 不提示欠账仍在，下次读记忆会按旧欠账补回连线。
+- 改法：新增 `dropPendingEx()` 返回 `{ok, code, dropped, error?}`（`dropped`/`absent`/`busy`/`write-failed`/`invalid`），`dropPending()` 改为 `.dropped === true`；unlink 在 `!ok` 时返回警告，说明队列未撤、稍后重试，`write-failed` 也报错。
+- 判据：`tools/probe-link-pending.mjs` 新增 P498（排队后持锁 unlink）；修前回执「没有找到这条手工连线」且 left=1，修后含「待补队列」「没撤」且 left=1；该支 28→29 全过；`probe-debt-fix` 35/0、`probe-relink-pass` 21/0、`probe-offline-queue` 16/0、`probe-p3-sec` 22/0；全仓 211 支 / 9,303 条断言。
+- 备份：改前 `D:\备份\20261217-051610-p498-link-drop-busy\`（`links.js`、`defs/link.js`、`probe-link-pending.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P497 client 补交队列锁忙仍无锁写与假报排队
 
 - P497 病：`lib/core/client.js:57-97` 的 `withPendingQueueLock()` 等锁 2 秒超时直接 `return fn()`，无锁读改写 `pending.jsonl`；`sharedCall()` 的 `offline()` 与 `pending-left` 分支忽略 `enqueuePending()` 返回值，没排上也回 `queued:true` 并说「已经排进待补交队列」。

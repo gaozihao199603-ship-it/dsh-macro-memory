@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 待补连线队列摘账只回布尔，锁忙被当成「本来就没有」（P498）
+> **一、病与改法。** `lib/macro/links.js` 的 `dropPending()` 只返回布尔值，队列锁忙、写盘失败与「队列里本来没有这一对」都回 false；`lib/macro/defs/link.js` 的 `memory_link(unlink)` 用 `if (!had) return r2.text` 静默放行，用户看不到欠账没撤掉，下次读记忆还会自动补回连线。现在新增 `dropPendingEx()`，区分 `{ok:true,code:'absent'}`、`{ok:true,code:'dropped'}`、`{ok:false,code:'busy'|'write-failed'|'invalid'}`；unlink 在未撤掉时明确警告稍后重试，`dropPending()` 保留原布尔接口给旧调用方。
+> **二、判据与读数。** `tools/probe-link-pending.mjs` 新增 P498：先排一对，再持 `pending-links.jsonl.lock` 调 `memory_link(unlink)`；修前回执只说「没有找到这条手工连线」、队列仍留 1 条；修后回执含「待补队列」「没撤」，并保留欠账待重试。该支 28→29 全过；相关 `probe-debt-fix` 35/0、`probe-relink-pass` 21/0、`probe-offline-queue` 16/0、`probe-p3-sec` 22/0 全过；全仓 211 支 / 9,303 条断言。
+> **三、影响面与回滚。** 只改待补连线队列的摘账返回值与 unlink 回执；`queuePendingEx`、队列格式与正常摘账行为不变。改前备份 `D:\备份\20261217-051610-p498-link-drop-busy\`（`links.js`、`defs/link.js`、`probe-link-pending.mjs`）。
+> **四、已知问题。** `dropDeadPending` 与改指流程仍按布尔计数，锁忙时这一轮不摘/不改指，留待下一轮重试，不丢队列内容。
+
 > **发版后维护（2026-12-17，未发版）** · client 补交队列等锁超时无锁写，且回执会假称已排队（P497）
 > **一、病与改法。** `lib/core/client.js` 的 `withPendingQueueLock()` 等锁超过 2 秒后直接 `return fn()`，会在无锁状态读-改-写 `pending.jsonl`；`sharedCall()` 的离线分支与 pending-left 分支又忽略 `enqueuePending()` 的返回值，队列写失败仍回 `queued:true` 并打印「已经排进待补交队列」。现在锁超时走 `onBusy` 回调：`enqueuePending` 返回 false，`rewritePending` 与 `flushPending` 收尾跳过合并；`queueIt()` 返回真实入队结果，离线与 pending-left 的回执分别据实说明「没排上、不会自动补交」。
 > **二、判据与读数。** `tools/probe-offline-queue.mjs` 新增 H1/H2：外部持 `pending.jsonl.lock` 时直接调 `enqueuePending`，修前 `enqH:true` 且队列留下 `busy-1`；再持锁并对失联 serve 调 `sharedCall`，修前 `queued:true`、队列 1 条且文案含「已经排进」。修后 **16 passed / 0 failed**，H1/H2 均如实失败且队列为空；相关 `probe-serve` 31/31、`probe-append-torn` 6/6 全过。该支 14→16；全仓 211 支 / 9,302 条断言。新用例有两次 2 秒等锁，耗时 0.2s→4.2s（预算 30s）。

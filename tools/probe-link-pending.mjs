@@ -235,6 +235,25 @@ ok(
   JSON.stringify({ res496, kept496, fail496 }),
 )
 
+// P498：摘队列欠账时，锁忙不能被说成「原本就没有这一笔」。
+const lock498 = `${links.pendingPath()}.lock`
+try { rmSync(lock498, { force: true }) } catch {}
+const q498 = links.queuePendingEx(a, b, 'P498 锁忙撤账', '', ws)
+writeFileSync(lock498, 'other-owner', { flag: 'wx' })
+let text498 = ''
+try {
+  text498 = await say('memory_link', { action: 'unlink', a, b })
+} finally {
+  try { rmSync(lock498, { force: true }) } catch {}
+}
+const left498 = queued()
+ok(
+  q498?.ok === true && left498 === 1
+    && /没撤|没有撤|待补队列/.test(text498) && !/没有找到这条手工连线吗/.test(text498),
+  'P498 队列锁忙时 unlink 必须说清欠账没撤掉',
+  JSON.stringify({ q498, text498: text498.slice(0, 160), left498 }),
+)
+
 eng2.close()
 eng.close()
 try { rmSync(home, { recursive: true, force: true }) } catch {}
