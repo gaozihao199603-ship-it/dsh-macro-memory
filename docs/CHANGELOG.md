@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · private 改公开时历史清理失败仍会放行，旧草稿可能随历史泄露（P490）
+> **一、病与改法。** `lib/macro/revisions.js` 的 `dropPrivateEraHistory()` 把删除 `memory_revisions` / `memory_validity` 的异常静默吞掉；`lib/macro/defs/update.js` 的 `commitScope()` 先写新可见范围，再调清理，清理失败时仍回报「可见范围已改成 workspace」。现在删除放进同一事务并返回 `{ok, error}`；清理失败时 `commitScope()` 把归属回退为 private 并保留原 `private_since`，回执明说范围没有落盘；`lib/core/owner.js` 的 `record()` 新增可选 `privateSince`，让回退不把 private 起点重置。
+> **二、判据与读数。** `tools/probe-scope-change.mjs` 新增 P490a/b/c：用 `BEFORE DELETE ON memory_revisions` 触发器阻断私密旧稿清理，修前 A 回执仍称「已改成 workspace」、scope 变成 workspace、B 的 `memory_read history:true` 能读到旧稿；修后 P490a 回执含「没清掉」且范围保持 private，P490b B 看不到旧稿，P490c 撤掉触发器后重试成功清掉旧稿。该支 35→38，全部通过；相关 `probe-read-history`、`probe-restore-live`、`probe-revision-rotate`、`probe-revision-warn`、`probe-update-private`、`probe-private`、`probe-asof-scope`、`probe-consolidate-scope` 均全过；全仓 211 支 / 9,287 条断言。
+> **三、影响面与回滚。** 只改 private→公开的历史清理失败处理与 owner 记录的可选 private_since；正常清理成功路径、公开历史保留口径与其它可见性逻辑不变。改前备份 `D:\备份\20261217-042932-p490-history-scrub\`（`revisions.js`、`update.js`、`probe-scope-change.mjs`、`owner.js`）。
+> **四、已知问题。** 若回退 private 的归属写入也失败，范围已改而旧稿仍在，回执会明确警告并提示立刻检查留底表；此时需要人工把范围改回 private 或修好库。
+
 > **发版后维护（2026-12-17，未发版）** · 导出遇到期表读失败时静默丢掉到期日，且只读导出会新建表（P489）
 > **一、病与改法。** `lib/macro/expiry.js` 的 `readExpiries()` 用 `readyDb()` 读到期表：一方面它会 `CREATE TABLE IF NOT EXISTS memory_expiry`，让导出这种只读动作在旧库里新建表；另一方面查询异常被 catch 吞掉，返回空或部分 Map，导出时到期日静默丢失。现在改为先查 `sqlite_master`，没有 `memory_expiry` 直接按空处理且不建表；查询失败时 `strict: true` 抛出「到期表 memory_expiry 读不出来，导出暂停：…」，导出调用传 `strict: true`，其余读路径继续降级为空 Map。
 > **二、判据与读数。** `tools/probe-export.mjs` 新增 P489a/b/c：把 `memory_expiry` 换成引用缺失表的坏视图，修前导出成功但 `threw:false`；老库无到期表时修前导出会新建表 `hasTable:true`。修后 `probe-export` 88 条全过（85→88），相关 `probe-expiry`、`probe-list`（63/0）全过；全仓 211 支 / 9,284 条断言。

@@ -225,6 +225,46 @@ ok(
 )
 db473.close()
 
+// [local-patch 2026-12-17 P490] private→公开时旧历史清理失败，不能先把可见范围改了把留底露出去
+const ws490 = join(home, 'ws-p490-scope')
+mkdirSync(join(ws490, '.dsh-meow'), { recursive: true })
+await eng.trust(ws490)
+const A490 = { cwd: ws490, agentId: 'A', sessionId: 'sa490' }
+const B490 = { cwd: ws490, agentId: 'B', sessionId: 'sb490' }
+const dbFile490 = join(ws490, '.dsh-meow', 'memory.db')
+const sql490 = (q) => {
+  const d = new DatabaseSync(dbFile490)
+  try { return d.exec(q) } finally { d.close() }
+}
+const scalar490 = (q) => {
+  const d = new DatabaseSync(dbFile490)
+  try { return d.prepare(q).get() } finally { d.close() }
+}
+const w490 = await call('memory_remember', { content: 'P490 私密旧稿口令 OLD490AAA', project: 'p175s', keywords: ['P490历史'], importance: 2, scope: 'private' }, A490)
+const id490 = /id=([0-9a-z-]+)/.exec(w490.text)?.[1] ?? ''
+await call('memory_update', { id: id490, content: 'P490 当前正文 NEW490BBB' }, A490)
+sql490(`CREATE TRIGGER p490_block_rev_delete BEFORE DELETE ON memory_revisions WHEN OLD.memory_id = '${id490}' BEGIN SELECT RAISE(ABORT, 'P490 history scrub blocked'); END`)
+const blocked490 = await call('memory_update', { id: id490, scope: 'workspace' }, A490)
+const scope490 = scalar490(`SELECT scope FROM mem_owner WHERE id = '${id490}'`)?.scope ?? ''
+const bHist490 = await call('memory_read', { id: id490, history: true }, B490)
+ok(
+  blocked490.text.includes('没清掉') && !blocked490.text.includes('已改成 workspace') && scope490 === 'private',
+  'P490a 历史清理失败时不改可见范围',
+  JSON.stringify({ text: blocked490.text.slice(0, 240), scope: scope490 }),
+)
+ok(!bHist490.text.includes('OLD490AAA'), 'P490b 历史清理失败时别人的历史里看不到私密旧稿', bHist490.text.slice(0, 260))
+sql490('DROP TRIGGER p490_block_rev_delete')
+const retry490 = await call('memory_update', { id: id490, scope: 'workspace' }, A490)
+const bAfter490 = await call('memory_read', { id: id490, history: true }, B490)
+ok(
+  retry490.text.includes('已改成 workspace') &&
+    retry490.text.includes('旧版正文已清掉') &&
+    !bAfter490.text.includes('OLD490AAA') &&
+    bAfter490.text.includes('NEW490BBB'),
+  'P490c 留底表恢复后重试公开会清掉 private 旧稿',
+  JSON.stringify({ text: retry490.text.slice(0, 260), hist: bAfter490.text.slice(0, 220) }),
+)
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 await eng.close()

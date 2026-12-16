@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P490 private 改公开时历史清理失败仍放行
+
+- P490 病：`lib/macro/revisions.js:106-127` 的 `dropPrivateEraHistory()` 把 `memory_revisions` / `memory_validity` 删除异常静默吞掉；`lib/macro/defs/update.js:288-309` 的 `commitScope()` 先写新范围再清旧稿，清理失败仍回「可见范围已改成 workspace」，导致 B 可在历史里读到 private 旧稿。
+- 改法：`dropPrivateEraHistory()` 返回 `{revisions, validity, ok, error}`，删除放进 `db.tx()`，失败时计数归零并带错误；`commitScope()` 在 `!dropped.ok` 时用 `store.record(..., scope:'private', privateSince)` 回退并提示范围未改，回退也失败则明确警告；`lib/core/owner.js` 的 `record()` 新增 `privateSince` 选项并保留原 private 起点。
+- 判据：`tools/probe-scope-change.mjs` 新增 P490a/b/c（`BEFORE DELETE ON memory_revisions` 阻断清理、B 读历史、撤触发器重试）；修前 3 条 FAIL（范围被改、B 读过 OLD490AAA），修后全部 38 条 PASS；相关 `probe-read-history`、`probe-restore-live`、`probe-revision-rotate`、`probe-revision-warn`、`probe-update-private`、`probe-private`、`probe-asof-scope`、`probe-consolidate-scope` 全过；该支 35→38，全仓 211 支 / 9,287 条断言。
+- 备份：改前 `D:\备份\20261217-042932-p490-history-scrub\`（`revisions.js`、`update.js`、`probe-scope-change.mjs`、`owner.js`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P489 导出遇到期表读失败时静默丢掉到期日，且只读导出会新建表
 
 - P489 病：`lib/macro/expiry.js:401-429` 的 `readExpiries()` 调 `readyDb()`（`:315-319` 会 `CREATE TABLE IF NOT EXISTS memory_expiry`），且 catch 吞掉异常返回空/部分 Map；到期表坏、缺列或同名坏视图时导出成功但到期日静默消失，老库只读导出还会建出新表。
