@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 本区没有库时也挡别处 private（P461）
+> **一、病与改法。** `lib/macro/visibility.js` 的 `visibilityFor()` 在本工作区还没有 `memory.db`（或归属账打不开）时直接 `if (!store) return exec`，没有去算 `foreignPrivateIds()`；星图默认跨工作区扩散，新工作区第一次召回会把别的工作区 private 条目漏出来。现在无论本地 `store` 是否存在都先算别处的 private：`store` 为空且别处也没有 private 时才原样返回 `exec`；否则用 `buildVisibility(null, self, foreign)` 建一份隐藏集，并与调用方已有的 `visibility.hidden` 做并集、保留原 `scopes`。本地库存在时的旧路径不变。
+> **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 D1（本区无库时 `visibilityFor` 的 hidden 含别处 private）与 D2（已有 hidden/scopes 做并集、不丢），该支 11→13 条；单跑 `ALL PASS`，`probe-foreign-private` 18/18、`probe-private` 全过、`probe-p3-sec` 20 PASS / 0 FAIL。全仓 **211 支 / 9,222 条断言**。
+> **三、影响面与回滚。** 改 `lib/macro/visibility.js`、`tools/probe-fresh-visibility.mjs`、`tools/baselines.json` 与文档；只补本区无库时跨区 private 的隐藏集，有三段召回与本地库时的现有行为不变。改前备份 `D:\备份\20261217-021600-foreign-private-no-local-db\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-17，未发版）** · 补连队列失败不再一律冒充“队列已满”（P460）
 > **一、病与改法。** `lib/macro/links.js` 的 `queuePending()` 只返回 true/false，队列满、写盘失败和参数缺失在调用方眼里都是同一个 false；`linkflow.js` 与 `defs/link.js` 于是统一显示 `补连队列已满（500 条），这条没有排上`，写盘失败会被误报成满队列。现在新增 `queuePendingEx()`，返回 `{ ok, code }`（`queued` / `full` / `write-failed` / `invalid`），并新增 `pendingQueueFailText()` 按原因生成回执；旧 `queuePending()` 仍返回布尔值兼容既有调用。`linkflow.js` 五处补连分支与 `defs/link.js` 两处 action=link 分支改为检查返回值并如实说明失败原因，成功回执原样保留。
 > **二、判据与读数。** `tools/probe-link-pending.mjs` 新增 P323h：把 `DSH_HOME` 临时指到一个文件路径让写队列失败，断言 `queuePendingEx` 返回 `code==='write-failed'`、失败文案含“写入失败”且不含“队列已满”；该支 22→23 条，单跑 `ALL PASS`，`probe-fusion` 也全过。全仓 **211 支 / 9,220 条断言**。

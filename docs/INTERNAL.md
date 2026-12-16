@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P461 本区无库也挡别处 private
+
+- P461 病：`lib/macro/visibility.js` 的 `visibilityFor()` 以 `if (!store) return exec` 结束，本工作区没有 `memory.db`（或归属账读不出来）时不会调用 `foreignPrivateIds()`；星图默认跨工作区扩散，于是新工作区第一次召回会带上别的工作区 private 条目（P169 之前只修了 core 引擎，插件这一层漏了）。
+- 改法：`visibilityFor()` 先算 `dirName`、`store` 与 `foreign`；`if (!store && foreign.length === 0) return exec`；有 `foreign` 或本地库时都走 `buildVisibility(store, self, foreign)`（`store` 为 null 时 `buildVisibility` 收成空本地集），已有 `exec.visibility` 时 hidden 取并集、scopes 沿用原引用。注释带 `[local-patch 2026-12-17 P461]`。
+- 判据：`tools/probe-fresh-visibility.mjs` 新增 D1/D2（DSH_HOME 指临时家、wsB 无库，`visibilityFor(execB)` 的 hidden 含 wsA 的 private；旧 hidden/scopes 保留），该支 11→13 条，单跑 `ALL PASS`；`probe-foreign-private` 18/18、`probe-private` 全过、`probe-p3-sec` 20 PASS / 0 FAIL。全仓 **211 支 / 9,222 条断言**。
+- 改前备份：`D:\备份\20261217-021600-foreign-private-no-local-db\`（`lib/macro/visibility.js`、`tools/probe-fresh-visibility.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、`probe-words`/`verify`、备份后同步两棵实装树并跑 `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P460 补连队列失败原因码
 
 - P460 病：`lib/macro/links.js` 的 `queuePending()` 返回布尔值；队列满（`list.length >= PENDING_MAX`）、`writePending()` 写盘失败、缺端点参数三种情况都落到 false。`lib/macro/linkflow.js` 五处与 `lib/macro/defs/link.js` 两处调用方只看到 false，统一套用 `PENDING_FULL_TEXT`，把写盘失败误报成「补连队列已满（500 条），这条没有排上」。

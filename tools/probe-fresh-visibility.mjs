@@ -26,6 +26,7 @@ function check(name, ok, detail = '') {
 
 const { buildVisibility } = await import(pathToFileURL(at('lib', 'core', 'owner.js')).href)
 const { foreignPrivateIds, clearForeignPrivateCache } = await import(pathToFileURL(at('lib', 'core', 'foreign-private.js')).href)
+const { visibilityFor } = await import(pathToFileURL(at('lib', 'macro', 'visibility.js')).href)
 
 const foreignId = '0mxp169aa-11112222333344445555'
 const vis = buildVisibility(null, 'B', [foreignId])
@@ -55,6 +56,29 @@ const fromB = foreignPrivateIds({ home, cwd: wsB, meowDir: '.dsh-meow', fresh: t
 check('C1 B 视角读得到 A 的 private', fromB.includes(foreignId), fromB.join(','))
 const fromA = foreignPrivateIds({ home, cwd: wsA, meowDir: '.dsh-meow', fresh: true })
 check('C2 自己的库不算「别处」', !fromA.includes(foreignId))
+const oldHome = process.env.DSH_HOME
+process.env.DSH_HOME = home
+const execB = { agent: { id: 'B', session: { header: { cwd: wsB } } }, cwd: wsB }
+const visB = visibilityFor(execB, () => '.dsh-meow')
+check(
+  'D1 本工作区还没有库，插件可见性仍带上别处 private',
+  visB?.visibility?.hidden instanceof Set && visB.visibility.hidden.has(foreignId),
+  `hidden=${visB?.visibility?.hidden?.size}`,
+)
+const oldScopes = new Map([['kept', 'workspace']])
+const visMerged = visibilityFor(
+  { ...execB, visibility: { hidden: new Set(['old-hidden']), scopes: oldScopes } },
+  () => '.dsh-meow',
+)
+check(
+  'D2 本区无库时，已有 hidden/scopes 只做并集、不丢',
+  visMerged?.visibility?.hidden?.has(foreignId) &&
+    visMerged.visibility.hidden.has('old-hidden') &&
+    visMerged.visibility.scopes === oldScopes,
+  `hidden=${visMerged?.visibility?.hidden?.size}`,
+)
+if (oldHome === undefined) delete process.env.DSH_HOME
+else process.env.DSH_HOME = oldHome
 writeFileSync(join(home, 'storages', 'workspace.json'), '{bad json')
 clearForeignPrivateCache()
 let noThrow = true
