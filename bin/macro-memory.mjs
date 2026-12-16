@@ -1457,6 +1457,7 @@ async function cmdImport(args) {
       `预览：${r.entries} 条待导入 · ${r.dbPath}`,
       `  会写：    ${r.wouldInsert ?? '?'} 条`,
       `  会跳过：  ${r.skipped} 条${r.skipped > 0 ? `（同 id 已经在库里${args.overwrite === true ? '' : '；要替换加 --overwrite'}）` : ''}`,
+      (r.expiry ?? 0) > 0 ? `  到期日：  文件里 ${r.expiry} 条（真写时逐条写回到期表）` : '',
       `  印：      ${r.stamp}`,
       ...importRewriteNote(r),
       '',
@@ -1464,9 +1465,13 @@ async function cmdImport(args) {
     ].join('\n'))
     process.exit(0)
   }
+  const expTotal = Number(r.expiry ?? 0)
+  const expWritten = Math.max(0, Number(r.expiryWritten ?? 0))
+  const expMissing = Math.max(0, expTotal - expWritten)
   out([
     `导入完成：写进 ${r.inserted} 条 · 跳过 ${r.skipped} 条${r.replaced > 0 ? ` · 替换 ${r.replaced} 条` : ''} · 连线 ${r.links} 条${r.linkRemoved > 0 ? ` · 清掉旧连线 ${r.linkRemoved} 条` : ''}`,
     `  库：${r.dbPath}`,
+    expTotal > 0 ? `  到期日：  文件里 ${expTotal} 条 · 写回 ${expWritten} 条${expMissing > 0 ? ` · ${expMissing} 条没写进到期表（正文已导入，但到期提醒会缺失；修好到期表后可重试导入或单独更新到期时间）` : ''}` : '',
     r.secretNote,
     ...importRewriteNote(r),
     r.links > 0 ? '  连线已写进星图 sidecar，下一轮巡检（约 12 秒）会把它们收进图里。' : '',

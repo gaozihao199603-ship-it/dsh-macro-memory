@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · CLI 导入回执漏报到期日写回失败（P493）
+> **一、病与改法。** `lib/macro/portability.js` 导入正文后逐条调 `saveExpiry()`，到期表读不出来时失败只体现在 `report.expiryWritten` 少于 `report.expiry`；`bin/macro-memory.mjs` 的 `cmdImport` 原先完全不印这两个数，用户看到「导入完成」却不知道到期提醒没写进库。现在预览回执标明文件里到期日条数，成功回执列出「文件里 X 条 · 写回 Y 条」，失败时补「N 条没写进到期表（正文已导入，但到期提醒会缺失；修好到期表后可重试导入或单独更新到期时间）」。
+> **二、判据与读数。** `tools/probe-cli-flags.mjs` 新增 P493a–d：真实 SQLite 把 `memory_expiry` 换成引用缺失表的坏视图，修前 `P493b`、`P493c` 两条 FAIL（文本回执没有到期日行，51/53）；修后坏表下正文仍导入 1 条且报「写回 0 条 · 1 条没写进到期表」，健康表报「写回 1 条」且不报错，无到期日不硬塞行。该支 49→53，53/53 通过；相关 `probe-export`、`probe-expiry`、`probe-cli-exit` 13/13、`probe-cli-numbers` 36/36 全过；全仓 211 支 / 9,294 条断言。
+> **三、影响面与回滚。** 只改 CLI 导入的文本回执，不改导入内容、到期表写入、`report.expiry`/`expiryWritten` 数量或退出码；正文导入成功仍退 0。改前备份 `D:\备份\20261217-045044-p493-import-expiry-report\`（`bin/macro-memory.mjs`、`tools/probe-cli-flags.mjs`）。
+> **四、已知问题。** 到期表损坏时正文成功、到期日仍未写回，需要修好库后重试导入或单独更新到期时间；JSON 回执本来就带 `expiry`/`expiryWritten`，本次只补文本可读性。
+
 > **发版后维护（2026-12-17，未发版）** · meow 旧会话迁移并发共用固定 .migrated.tmp.zst（P492）
 > **一、病与改法。** `vendor/meow-memory/lib/index.js` 的 `processFile()` 迁移旧会话文件时把临时文件固定写为 `${file}.migrated.tmp.zst`；两个进程同时 `migrate-v0` 会共用同一临时文件，后写或改名让前者 `renameSync` 报 `ENOENT`，迁移日志记 `errors=1`、文件失败且整体不置 `migrated: true`。现在临时名带进程号、时间与随机后缀，rename 失败时只清理自己的临时文件。
 > **二、判据与读数。** `tools/probe-fusion.mjs` 新增 P492a/b：用临时 `DSH_HOME` 和一条旧格式 zstd 会话日志，两个子进程同时 `apply` 触发迁移；A 用 monkeypatch 在 rename 前停住并等 B 完成后放行。修前 `P492a FAIL`（A `errors=1`，`1 file(s) failed`）、P492b 因夹具断言检查了错误字段而红；修正断言后复测，A/B 都 `errors=0`、`filesMigrated=1`、迁移后文件含插件标记且不含旧 `"memory":` 字段、状态已记、迁移目录无任何 `.migrated.tmp.zst` 残留。该支 861→863，全过；相关 `probe-host` ALL PASS、`probe-trust` 21、`probe-dense` 55、`probe-snapshot` 64/64；全仓 211 支 / 9,290 条断言。

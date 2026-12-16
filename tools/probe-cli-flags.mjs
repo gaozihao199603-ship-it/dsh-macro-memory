@@ -16,7 +16,8 @@
  */
 import { root } from './_root.mjs'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -242,6 +243,42 @@ try {
     ok('P321e stats --json=true 输出仍是 JSON', j.code === 0 && j.text.trim().startsWith('{'), `code=${j.code} head=${j.text.trim().slice(0, 40)}`)
     const jb = run(c, ['stats', '--no-nebula', '--json'])
     ok('P321f 正对照：裸 --json 仍输出 JSON', jb.code === 0 && jb.text.trim().startsWith('{'), `code=${jb.code}`)
+  }
+
+  // 15) 导入回执不能瞒着到期日写回失败（P493）
+  {
+    const c = sandbox('p493a')
+    const seed = run(c, ['remember', 'P493 种子', '--project', '全局', '--keywords', 'p493', '--no-nebula'])
+    const dbPath = join(c.ws, '.dsh-meow', 'memory.db')
+    const db = new DatabaseSync(dbPath)
+    db.exec('DROP TABLE IF EXISTS memory_expiry; CREATE VIEW memory_expiry AS SELECT * FROM __p493_missing__')
+    db.close()
+    const file = join(c.ws, 'p493.jsonl')
+    const expAt = 1893456000000
+    writeFileSync(file, JSON.stringify({ id: 'p493expiry000000000000000000001', level: 'fact', content: 'P493 带到期日', project: '全局', importance: 2, keywords: ['p493'], expires_at: expAt }) + '\n', 'utf8')
+    const pv = run(c, ['import', file, '--no-nebula'])
+    const stamp = (pv.text.match(/--apply=([0-9a-f]{8})/) ?? [])[1] ?? ''
+    const ap = run(c, ['import', file, `--apply=${stamp}`, '--no-nebula'])
+    ok('P493a 到期表写不进去时正文仍导入', seed.code === 0 && ap.code === 0 && ap.text.includes('导入完成') && /写进\s*1\s*条/.test(ap.text), `seed=${seed.code} code=${ap.code} text=${ap.text.trim().replace(/\n/g, ' | ').slice(0, 260)}`)
+    ok('P493b 回执要说清到期日写回几条、几条没写进去', /到期日：/.test(ap.text) && /写回\s*0\s*条/.test(ap.text) && /1\s*条没写进到期表/.test(ap.text), ap.text.trim().replace(/\n/g, ' | ').slice(0, 300))
+
+    const healthy = sandbox('p493b')
+    run(healthy, ['remember', 'P493 健康种子', '--project', '全局', '--keywords', 'p493', '--no-nebula'])
+    const hfile = join(healthy.ws, 'p493.jsonl')
+    writeFileSync(hfile, JSON.stringify({ id: 'p493expiry000000000000000000002', level: 'fact', content: 'P493 健康带到期日', project: '全局', importance: 2, keywords: ['p493'], expires_at: expAt }) + '\n', 'utf8')
+    const hpv = run(healthy, ['import', hfile, '--no-nebula'])
+    const hstamp = (hpv.text.match(/--apply=([0-9a-f]{8})/) ?? [])[1] ?? ''
+    const hap = run(healthy, ['import', hfile, `--apply=${hstamp}`, '--no-nebula'])
+    ok('P493c 正对照：到期日写回成功时不报失败', hap.code === 0 && /到期日：/.test(hap.text) && /写回\s*1\s*条/.test(hap.text) && !/没写进到期表/.test(hap.text), hap.text.trim().replace(/\n/g, ' | ').slice(0, 260))
+
+    const noExp = sandbox('p493c')
+    run(noExp, ['remember', 'P493 无到期种子', '--project', '全局', '--keywords', 'p493', '--no-nebula'])
+    const nfile = join(noExp.ws, 'p493.jsonl')
+    writeFileSync(nfile, JSON.stringify({ id: 'p493expiry000000000000000000003', level: 'fact', content: 'P493 无到期', project: '全局', importance: 2, keywords: ['p493'] }) + '\n', 'utf8')
+    const npv = run(noExp, ['import', nfile, '--no-nebula'])
+    const nstamp = (npv.text.match(/--apply=([0-9a-f]{8})/) ?? [])[1] ?? ''
+    const nap = run(noExp, ['import', nfile, `--apply=${nstamp}`, '--no-nebula'])
+    ok('P493d 没有到期日的导入不硬塞到期行', nap.code === 0 && !/到期日：/.test(nap.text), nap.text.trim().replace(/\n/g, ' | ').slice(0, 220))
   }
 } finally {
   for (const d of made) {

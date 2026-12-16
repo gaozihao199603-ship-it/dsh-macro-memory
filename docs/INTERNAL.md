@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P493 CLI 导入回执漏报到期日写回失败
+
+- P493 病：`lib/macro/portability.js:975-983` 导入提交后逐条 `saveExpiry()`，失败只让 `report.expiryWritten` 少于 `report.expiry`；`bin/macro-memory.mjs` 的 `cmdImport` 原先预览和成功回执都不印这两个数，正文导入成功却看不到到期提醒丢失。
+- 改法：`cmdImport` 预览加 `到期日：文件里 N 条（真写时逐条写回到期表）`；成功回执加 `到期日：文件里 X 条 · 写回 Y 条`，有差额时写明 `N 条没写进到期表（正文已导入，但到期提醒会缺失；修好到期表后可重试导入或单独更新到期时间）`；不改导入逻辑与退出码。
+- 判据：`tools/probe-cli-flags.mjs` 新增 P493a–d；修前坏到期表下正文仍导入但回执无到期日行（51/53，P493b/c FAIL），修后 53/53 PASS；相关 `probe-export`、`probe-expiry`、`probe-cli-exit` 13/13、`probe-cli-numbers` 36/36 全过；该支 49→53，全仓 211 支 / 9,294 条断言。
+- 备份：改前 `D:\备份\20261217-045044-p493-import-expiry-report\`（`bin/macro-memory.mjs`、`tools/probe-cli-flags.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P492 meow 旧会话迁移并发共用固定 .migrated.tmp.zst
 
 - P492 病：`vendor/meow-memory/lib/index.js:2016-2052` 的 `processFile()` 写固定 `const tmpOut = file + ".migrated.tmp.zst"`，写后 rename；两个并发迁移（`ensureV0SessionsMigrated()` 在 apply 后异步跑）会互踩临时文件，后者改名/覆盖使前者 `renameSync` 抛 `ENOENT`，该文件迁移失败并让状态不落。
