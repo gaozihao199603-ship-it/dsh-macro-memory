@@ -1154,18 +1154,54 @@
     }
 
     // ---------------- 绘制 ----------------
+    let nebulaCache = null
+    let nebulaKey = ''
+    function paintNebula(g, sprite, cx, cy, size) {
+      g.save()
+      g.translate(cx, cy)
+      g.rotate(-0.62)
+      g.globalAlpha = 0.76
+      g.drawImage(sprite, -size / 2, -size / 2, size, size)
+      g.restore()
+    }
     function drawNebulaBackdrop(k) {
       const sprite = nebulaSprite()
       // 星云核跟着世界原点走：平移镜头时它像真正的星系一样留在原位
       const cx = state.w / 2 - state.cam.x * k
       const cy = state.h / 2 - state.cam.y * k
       const size = Math.max(state.w, state.h) * 1.42 * Math.min(1.25, Math.max(0.82, 0.9 + k * 0.1))
-      ctx.save()
-      ctx.translate(cx, cy)
-      ctx.rotate(-0.62)
-      ctx.globalAlpha = 0.76
-      ctx.drawImage(sprite, -size / 2, -size / 2, size, size)
-      ctx.restore()
+      const dpr = Number.isFinite(state.dpr) && state.dpr > 0 ? state.dpr : 1
+      const key = `${state.w}|${state.h}|${dpr}|${cx.toFixed(2)}|${cy.toFixed(2)}|${size.toFixed(2)}`
+      if (nebulaCache !== null && nebulaCache.key === key) {
+        ctx.save()
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.drawImage(nebulaCache.canvas, 0, 0)
+        ctx.restore()
+        return
+      }
+      // 镜头停住后的第一帧才把整幅底图烘进缓存：拖动时仍走直接绘制，不额外赔一次拷贝。
+      if (nebulaKey === key) {
+        try {
+          const cv = document.createElement('canvas')
+          cv.width = Math.max(1, Math.round(state.w * dpr))
+          cv.height = Math.max(1, Math.round(state.h * dpr))
+          const g = cv.getContext('2d')
+          if (g) {
+            g.setTransform(dpr, 0, 0, dpr, 0, 0)
+            paintNebula(g, sprite, cx, cy, size)
+            nebulaCache = { key, canvas: cv }
+            ctx.save()
+            ctx.setTransform(1, 0, 0, 1, 0, 0)
+            ctx.drawImage(cv, 0, 0)
+            ctx.restore()
+            return
+          }
+        } catch {
+          nebulaCache = null
+        }
+      }
+      paintNebula(ctx, sprite, cx, cy, size)
+      nebulaKey = key
     }
 
     function drawStars() {
