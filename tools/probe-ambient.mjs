@@ -57,6 +57,41 @@ function fakeDb(byLevel, { throwOn = [] } = {}) {
     },
   }
 }
+/** [local-patch 2026-12-17 P458] 带 p() 的替身：按 SQL 只回它点名的列，content 只在显式查询时返回。 */
+function fakePdb(byLevel, { throwOn = [] } = {}) {
+  const sqls = []
+  let listCalls = 0
+  return {
+    sqls,
+    get listCalls() { return listCalls },
+    list(level) {
+      listCalls += 1
+      return byLevel[level] ?? []
+    },
+    p(sql) {
+      sqls.push(sql)
+      const level = /FROM\s+([a-z]+)/i.exec(sql)?.[1]
+      if (!level || throwOn.includes(level)) throw new Error('boom')
+      return {
+        all(...args) {
+          const data = byLevel[level] ?? []
+          if (/SELECT id, content FROM/.test(sql)) {
+            const wanted = new Set(args.map(String))
+            return data.filter((r) => wanted.has(String(r.id))).map((r) => ({ id: r.id, content: r.content }))
+          }
+          const head = sql.split(' FROM ')[0]
+          return data.map((r) => {
+            const out = { id: r.id, created_at: r.created_at, updated_at: r.updated_at }
+            for (const key of ['importance', 'title', 'project', 'subcategory']) {
+              if (new RegExp(`\\b${key}\\b`).test(head)) out[key] = r[key]
+            }
+            return out
+          })
+        },
+      }
+    },
+  }
+}
 const row = (over = {}) => ({
   id: 'x',
   title: '标题',
@@ -506,6 +541,41 @@ const row = (over = {}) => ({
   check('P390c 现状串如实说明有一条过期被略过', txt390.includes('另有 1 条已过期'), txt390)
   db390.close?.()
   rmSync(ws, { recursive: true, force: true })
+}
+
+// ── [local-patch 2026-12-17 P458] 现状快照先读元数据，不整表读正文 ───────────
+{
+  const pdb = fakePdb({
+    rules: [row({ title: '元数据规矩', importance: 4 })],
+    fact: [row({ title: '隐藏正文', content: '很长很长的正文'.repeat(100) })],
+    project: [row({ title: '元数据项目', project: '甲' })],
+  })
+  const built = buildAmbient(pdb, { now: NOW })
+  const sqlText = pdb.sqls.join('\n')
+  const factSqls = pdb.sqls.filter((s) => /FROM fact\b/.test(s))
+  const listSqls = pdb.sqls.filter((s) => /FROM rules\b/.test(s) && /\btitle\b/.test(s))
+  const projectSqls = pdb.sqls.filter((s) => /FROM project\b/.test(s) && /\btitle\b/.test(s))
+  check(
+    'P458a 现状快照走元数据查询，不调用 db.list，也不为 fact 取正文',
+    built.total === 3 && built.rules[0].startsWith('元数据规矩') && built.projects[0].name === '甲' &&
+      pdb.listCalls === 0 && factSqls.length > 0 && !factSqls.some((s) => /\bcontent\b/.test(s)) &&
+      listSqls.length > 0 && projectSqls.length > 0 && !/SELECT id, content/.test(sqlText),
+    sqlText,
+  )
+
+  const pdb2 = fakePdb({
+    rules: [row({ title: '', content: '规则没有标题才回退正文', importance: 4 })],
+    project: [row({ title: null, content: '待办没有标题也回退正文', project: '乙', subcategory: 'todo', importance: 2 })],
+  })
+  const built2 = buildAmbient(pdb2, { now: NOW })
+  const contentSqls = pdb2.sqls.filter((s) => /SELECT id, content FROM/.test(s))
+  check(
+    'P458b 只有标题为空的 rules / project 才按 id 补查正文',
+    built2.rules[0].includes('规则没有标题') && built2.todos[0].includes('待办没有标题') &&
+      contentSqls.some((s) => /FROM rules\b/.test(s)) && contentSqls.some((s) => /FROM project\b/.test(s)) &&
+      !contentSqls.some((s) => /FROM fact\b/.test(s)),
+    contentSqls.join('\n'),
+  )
 }
 
 // ── 汇总 ───────────────────────────────────────────────────────────────────

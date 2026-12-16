@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P458 现状快照只读元数据
+
+- P458 病：`lib/macro/ambient.js` 的 `buildAmbient()` 每轮注入前逐层 `db.list(level,{status:'active'})`，`db.list` 发 `SELECT *`，七层全部正文进内存；其中 `soul/user/fact/lesson/topic` 只用条数与时间，`rules/project` 只需要标题等少量列（AUDIT-2026-12-12 P3-24）。
+- 改法：新增 `ambientRows(db, level)`：真实库有 `db.p` 时按层查 `id, created_at, updated_at`，`rules` 加 `importance,title`，`project` 加 `importance,project,subcategory,title`，`WHERE status='active'`；无 `p()` 的假 db 仍走 `db.list` 回退。新增 `fillTitlelessContent()`：只有 `rules`/`project` 的 `title` 为 null/undefined/'' 且行里没有 `content` 时才按 id 分批（500）查 `SELECT id, content FROM ... WHERE id IN (...)`，再把正文塞回行里；保留标题为空串时不回退正文的旧语义。
+- 判据：`tools/probe-ambient.mjs` 新增 P458a/P458b（90→92）。P458a 用只返回 SQL 点名列的 `fakePdb`：断言 `total===3`、规矩与项目名正确、`listCalls===0`、`fact` 的 SQL 不含 `content`、`rules`/`project` 的 SQL 含 `title`、全程没有 `SELECT id, content`；P458b 给空标题的 `rules` 与 `project` 行，断言分别发出补正文查询且输出含正文、且不对 `fact` 查询。先把旧 `ambient.js` 换回跑，两条都 FAIL（exit 1）；换回新文件后 92/92 PASS。
+- 改前备份：`D:\备份\20261217-020500-p458-ambient-meta\`（`lib/macro/ambient.js`、`tools/probe-ambient.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md` 与 `vendor/VENDOR.json`、更新文档/基线、同步两棵实装树，复跑 `verify` / `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P457 列表第一趟只读元数据
 
 - P457 病：`lib/macro/list.js` 的 `listPage()` 通过 `db.list(level, status)` 逐层读取，而 `db.list` 发的是 `SELECT *`，把七层全部正文读入内存后才过滤、排序、分页（AUDIT-2026-12-12 P3-24）。
