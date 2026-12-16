@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 归属查询合并隔离账，private 巩固摘要不再按公开落库（P471）
+> **一、病与改法。** `lib/core/owner.js` 的 `lookupOwners()` 只查 `mem_owner`，P468 把写入失败的 private 记进 `mem_owner_lost` 后，`ownerLookup()/ownersOf()` 仍把隔离账里的条目当成「没有归属」；`consolidateAfterWrite` 的 `anyPrivate` 因此算成 false，把含私密材料的巩固摘要按 `workspace` 落库、带进工作区。现在 `lookupOwners()` 合并两张表：主表优先，隔离行补成 `{scope:'private', visibility:'private', last_editor: owner}`；`ownerLookup()` 失败关闭语义保持不变。
+> **二、判据与读数。** `tools/probe-consolidate-scope.mjs` 新增 P471（15→16）：手工把一条 private 材料记进 `mem_owner_lost`（不写 `mem_owner`），再触发巩固摘要，断言摘要已落且其他 agent 的 `memory_search` 看不到私密正文和摘要；P468a 同步改为断言隔离行被读成 private。全仓 211 支 / 9,245 条断言。
+> **三、影响面与回滚。** 只改归属读侧查询；无隔离表/隔离表为空的库，查询主表与原有前缀匹配结果不变。旧库若缺 `mem_owner_lost`，`ensureTable()` 会补建空表；若建表失败仍按 `ownerLookup().ok=false` 失败关闭。改前备份 `D:\备份\20261217-030200-p471-owner-lookup-lost\`（`lib/core/owner.js`、`tools/probe-consolidate-scope.mjs`）。
+> **四、已知问题。** 隔离表只在主表写失败时产生，不会无故增加常规查询开销；主表与隔离表同时存在同一 id 时以主表为准。
+
 > **发版后维护（2026-12-17，未发版）** · 导出与覆盖导入也要认隔离归属账（P470）
 > **一、病与改法。** `lib/macro/portability.js` 的 `readHiddenIds()` 只查 `mem_owner`，默认导出漏藏 `mem_owner_lost` 里别人的 private；`readOwnerRows()` 只从 `mem_owner` 取元数据，导出隔离 private 时会丢 `owner/scope/visibility`；`dropSidecarRows()` 覆盖导入只清 `mem_owner`，旧隔离行会残留并继续隐藏新条目。现在隐藏按两表并集（单表缺失不挡另一张）、归属合并隔离行、覆盖导入清理两张归属表。
 > **二、判据与读数。** `tools/probe-export.mjs` 新增 P470a（bob 视角默认导出隐藏 `mem_owner_lost` 中 alice 的 private，`hiddenCount===1`）、P470b（alice 导出带出隔离行的 `owner/scope/visibility`）与 P470c（覆盖导入后旧 `mem_owner_lost` 行为 0），该支 74→77；全仓 211 支合计 9,241→9,244。相关 `probe-import-coerce`、`probe-import-links`、`probe-redact` 60/60、`probe-foreign-private` 25 均通过。

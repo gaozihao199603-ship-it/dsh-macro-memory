@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P471 归属查询合并隔离归属账
+
+- P471 病：`lib/core/owner.js` 的 `lookupOwners()` 只查 `mem_owner`；P468 把写入失败的 private 记进 `mem_owner_lost` 后，`ownerLookup()`/`ownersOf()` 仍看不到隔离行。`consolidateAfterWrite()` 的 `anyPrivate` 于是算成 false，含 private 材料的巩固摘要按 `workspace` 落库并可被其他 agent 搜到。
+- 改法：`lookupOwners()` 用同一前缀条件再查 `mem_owner_lost`，主表已有的 id 不覆盖，隔离行补成 `{ owner, scope:'private', visibility:'private', last_editor: owner }`；失败仍返回 `{ ok:false }` 失败关闭。
+- 判据：`tools/probe-consolidate-scope.mjs` 新增 P471（15→16）：手工写 `mem_owner_lost` 的 private 教材并触发巩固摘要，断言摘要落库且其他 agent 的 `memory_search` 看不到私密正文/摘要；P468a 改为断言隔离行被读成 private。相邻探针 `probe-scope-change` 27、`probe-export`、`probe-update-private` 26、`probe-foreign-private` 25、`probe-fresh-visibility` 16、`probe-consolidate` 29 全过。
+- 改前备份：`D:\备份\20261217-030200-p471-owner-lookup-lost\`（`lib/core/owner.js`、`tools/probe-consolidate-scope.mjs`）。
+- 收尾：全仓 211 支 / 9,245 条断言；版本仍 0.74.1 未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P470 导出与覆盖导入也认隔离归属账
 
 - P470 病：`lib/macro/portability.js` 的 `readHiddenIds()` 只读 `mem_owner`，默认导出漏藏 `mem_owner_lost` 中别人的 private；`readOwnerRows()` 只读 `mem_owner`，导出隔离 private 丢 `owner/scope/visibility`；`dropSidecarRows()` 覆盖导入只清 `mem_owner`，旧隔离行残留。

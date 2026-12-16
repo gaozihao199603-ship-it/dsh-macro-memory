@@ -130,13 +130,35 @@ try {
 }
 const sum468 = db367.p("SELECT id, status FROM topic WHERE project = 'p468' AND content LIKE '%巩固（%'").get()
 const own468 = sum468 ? owner468.ownersOf([sum468.id]) : new Map()
+const ownOne468 = own468.size === 1 ? [...own468.values()][0] : null
 const b468 = await call('memory_search', { query: 'P468', project: 'p468', status: 'all' }, B)
-ok(!!sum468 && sum468.status === 'archived' && own468.size === 0 && !b468.includes('巩固（') && !b468.includes(String(sum468.id ?? '')),
-  'P468a 私密巩固摘要归属没记上时自动归档，别人搜不到它', JSON.stringify({ status: sum468?.status, owners: own468.size, text: last468.slice(-260) }))
+ok(!!sum468 && sum468.status === 'archived' && ownOne468?.scope === 'private' && !b468.includes('巩固（') && !b468.includes(String(sum468.id ?? '')),
+  'P468a 私密巩固摘要归属没记上时自动归档，别人搜不到它', JSON.stringify({ status: sum468?.status, ownerScope: ownOne468?.scope, text: last468.slice(-260) }))
 
 const rows468 = db367.p("SELECT content FROM lesson WHERE project = 'p468'").all()
 ok(rows468.every((r) => !r.content.includes('已巩固进')) && last468.includes('私密归属这次没有记上') && last468.includes('没有给旧条追加巩固句'),
   'P468b 归属没记上时不再给旧条追加巩固句，回执说明原因', last468.slice(-320))
+
+// P471：隔离账 mem_owner_lost 里的 private 也是 private；ownerLookup 不能只认主表。
+const kw471 = ['P471', '潮汐', '巩固']
+const lost471Id = 'p471lost0001'
+const now471 = Date.now()
+db367.p("INSERT INTO lesson (id, title, content, importance, keywords, status, project, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
+  .run(lost471Id, null, 'P471 私密材料：潮汐观测站的暗号是蓝鲸四号', 2, JSON.stringify(kw471), 'active', 'p471', now471, now471)
+db367.p('INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at) VALUES (?,?,?,?,?,?)')
+  .run(lost471Id, 'A', 'private', 'lesson', now471, now471)
+let last471 = ''
+for (const body of [
+  'P471 公开材料一：潮汐观测站今天换班',
+  'P471 公开材料二：潮汐观测站的风速仪检修',
+  'P471 公开材料三：潮汐观测站的备用电池到货',
+]) {
+  last471 = await call('memory_remember', { content: body, level: 'lesson', project: 'p471', keywords: kw471, importance: 2, scope: 'workspace' }, A)
+}
+const sum471 = db367.p("SELECT id, content FROM topic WHERE project = 'p471' AND content LIKE '%巩固（%' ORDER BY created_at DESC").get()
+const b471 = await call('memory_search', { query: 'P471 潮汐 巩固', project: 'p471', status: 'all' }, B)
+ok(!!sum471 && last471.includes('已自动落一条巩固摘要') && !b471.includes('蓝鲸四号') && !b471.includes('巩固（'),
+  'P471 隔离账里的 private 材料不能把巩固摘要带进工作区', JSON.stringify({ sum: !!sum471, last: last471.slice(-200), b: b471.slice(0, 200) }))
 
 await eng.close()
 try { rmSync(home, { recursive: true, force: true }); rmSync(ws, { recursive: true, force: true }) } catch {}
