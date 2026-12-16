@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 导入无主 private 条目会让别人可见（P502）
+> **一、病与改法。** `lib/macro/portability.js` 的 `parseJsonl()` 只校验 owner/scope/visibility 类型，不要求 private 条目必须有 owner；`importJsonl()` 会把 `scope:'private', owner:null` 写进 `mem_owner`，而 `hiddenFor()` 只隐藏 owner 非空的 private 行，导入后其他 agent 反而能看见。现在校验生效范围为 private（`scope:'private'`，或 scope 缺省且 `visibility:'private'`）时必须带非空 owner，否则该行判 invalid、整批不写；带合法 owner 的 private 仍照常导入。
+> **二、判据与读数。** `tools/probe-import-coerce.mjs` 新增 P502a/b：两条无 owner 的 private（scope 写与只写 visibility 各一条）修前 `status:'dry-run', invalid:[]`，修后 `status:'invalid', invalid:2` 且都点名 owner；带 owner 的正对照仍为 `dry-run`、1 条可导入。该支 14→16；相关 `probe-import-links`、`probe-export`、`probe-redact` 60/60 全过；全仓 211 支 / 9,311 条断言。
+> **三、影响面与回滚。** 只改导入解析的归属校验；导出、正常导入、覆盖导入与 CLI 预览逻辑不变。改前备份 `D:\备份\20261217-053412-p502-import-private-owner\`（`portability.js`、`probe-import-coerce.mjs`）。
+> **四、已知问题。** 旧文件里若有故意写出的无主 private 行会被整批拒绝，需要补 owner 后重新导入；这是为了不让无主 private 落库后变成可见条目。
+
 > **发版后维护（2026-12-17，未发版）** · 到期旁表写不进/清不掉时回执仍报成功（P501）
 > **一、病与改法。** `lib/macro/expiry.js` 的 `expiryAfterWrite()` 忽略 `saveExpiry()` / `clearExpiry()` 的 `false` 返回值：显式过期时间写不进旁表时回执为空，清除失败时仍说「已清除这条的到期提醒」；`expiryAfterRestore()` 在恢复过期提醒失败时也返回成功句。现在所有保存/清理分支都检查返回值，失败时明确说「到期时间这次没记上」「这次没清掉到期提醒」「到期表写不进去」，不再谎报成功。
 > **二、判据与读数。** `tools/probe-expiry.mjs` 末尾新增 P501a/b：临时工作区把 `memory_expiry` 换成坏视图，`expiryAfterWrite` 显式保存与显式清除各测一次；修前 P501a 回执为空、P501b 仍说 `⏳ 已清除这条的到期提醒。`（2 FAIL），修后两者都给出失败警告并 **ALL PASS**。相关 `probe-expiry-only` 7/7、`probe-export` ALL PASS；该支 110→112，全仓 211 支 / 9,309 条断言。

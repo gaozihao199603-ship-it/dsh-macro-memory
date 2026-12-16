@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P502 无主 private 导入后可见
+
+- P502 病：`lib/macro/portability.js:651-669` 的 `parseJsonl()` 接受 `scope:'private'` 但 `owner:null`；`importJsonl()` 写入 `mem_owner` 的 owner 为空，而 `lib/core/owner.js` 的 `hiddenFor()` 只藏 owner 非空的 private，导致别的 agent 能看到这条“私密”记忆。
+- 改法：`metaErr` 校验里取小写后的 scope/visibility；生效范围为 private（`scope === 'private'` 或 scope 缺省且 `visibility === 'private'`）而 owner 缺失/为空时，判该行 invalid 并说明「scope 是 private 时必须给 owner…」；整批不写。带 owner 的 private 不变。
+- 判据：`tools/probe-import-coerce.mjs` 新增 P502a/b：两条无主 private 修前 dry-run/invalid 0、修后 invalid 2；带 owner 正对照通过。该支 14→16；`probe-import-links`、`probe-export`、`probe-redact` 60/60 全过；全仓 211 支 / 9,311 条断言。
+- 备份：改前 `D:\备份\20261217-053412-p502-import-private-owner\`（`portability.js`、`probe-import-coerce.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P501 到期旁表写失败仍报成功
 
 - P501 病：`lib/macro/expiry.js` 的 `expiryAfterWrite()` 在 `saveExpiry()` 返回 false 时直接返回空串，`clearExpiry()` 返回 false 时仍输出「已清除」；`expiryAfterRestore()` 同样忽略失败。

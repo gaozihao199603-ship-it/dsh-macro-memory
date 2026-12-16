@@ -71,6 +71,26 @@ const fiveOut = execFileSync(process.execPath, [join(root, 'bin', 'macro-memory.
 const fiveRows = (fiveOut.match(/^    第 \d+ 行：p322dup-0002$/gm) ?? []).length
 ok(fiveOut.includes('文件里同 id 重复：4 条') && fiveRows === 4 && !fiveOut.includes('没逐条列出'), 'P322b 正对照：重复 4 条时全部逐条列出', fiveOut.replace(/\n/g, ' | ').slice(-220))
 
+// ── P502：导入的 private 条目必须有 owner，否则藏不住 ───────────────────────
+const p502Bad = [
+  JSON.stringify({ level: 'fact', content: 'P502 私密但没有 owner', scope: 'private' }),
+  JSON.stringify({ level: 'fact', content: 'P502 只写 visibility=private 也没有 owner', visibility: 'private' }),
+].join('\n') + '\n'
+const p502BadDry = P.importJsonl({ workspace: ws, text: p502Bad, dryRun: true })
+ok(
+  p502BadDry.status === 'invalid' && (p502BadDry.invalid ?? []).length === 2
+    && (p502BadDry.invalid ?? []).every((x) => /owner/.test(String(x.why ?? ''))),
+  'P502a private 条目缺 owner 时整批拒绝（scope 或 visibility 写的都算）',
+  JSON.stringify({ status: p502BadDry.status, invalid: p502BadDry.invalid }),
+)
+const p502Good = JSON.stringify({ level: 'fact', content: 'P502 正对照：有主人的 private', scope: 'private', owner: 'p502-owner' }) + '\n'
+const p502GoodDry = P.importJsonl({ workspace: ws, text: p502Good, dryRun: true })
+ok(
+  p502GoodDry.status === 'dry-run' && p502GoodDry.entries === 1 && (p502GoodDry.invalid ?? []).length === 0,
+  'P502b 正对照：private 带合法 owner 仍可导入',
+  JSON.stringify({ status: p502GoodDry.status, entries: p502GoodDry.entries, invalid: p502GoodDry.invalid }),
+)
+
 for (const d of [ws, ws2, home]) { try { rmSync(d, { recursive: true, force: true }) } catch {} }
 console.log(fails.length === 0 ? 'ALL PASS' : 'FAILURES: ' + fails.length)
 if (fails.length !== 0) process.exitCode = 1
