@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.9 KB |
 | `lib/core` | 18 | 181.6 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 62 | 1261.9 KB |
+| `lib/macro` | 62 | 1264.0 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -76,8 +76,8 @@
 | `lib/macro/injectledger.js` | 49.7 | `parseInjectLog:181` `readInjectPanel:339` |
 | `lib/macro/ledgerroute.js` | 5.3 | `installLedgerRoute:73` |
 | `lib/macro/leverage.js` | 12.9 | `LEVERAGE_WINDOW_DEF:27` `leverageRows:60` `readLeveragePanel:150` |
-| `lib/macro/linkflow.js` | 32.9 | `LINK_NOTE:20` `LINKS_SCHEMA:23` `linkArgs:49` `normalizeLinks:85` `linkDropNote:95` `saysMissing:127` `LINK_AMBIGUOUS_LINE:140` `LINK_UNAVAILABLE_LINE:142` `LINK_MISSING_LINE:144` `LINK_HIDDEN_LINE:148` `FLUSH_LINKS_BUDGET_MS:158` `FLUSH_LINKS_LIMIT:159` `FLUSH_NOW_BUDGET_MS:160` `FLUSH_NOW_LIMIT:161` `POLL_STEP_MS:164` `createLinkFlow:171` |
-| `lib/macro/links.js` | 30.7 | `PENDING_REASONS:29` `REASON_ORDER:43` `reasonCounts:52` `PENDING_MAX:67` `PENDING_TTL_MS:69` `MISSING_GRACE_MS:84` `belongsToWorkspace:104` `hiddenPendingCount:115` `readPending:122` `queuePending:205` `dropPending:222` `pendingCount:235` `MIN_STEP_MS:254` `LINK_CALL_MS:265` `LINKS_PER_WRITE:275` `LINK_BATCH_MS:283` `isTimedOut:289` `describeMs:297` `withBudget:306` `flushPending:333` `pendingReport:440` `isLinkedText:507` `isSelfPairText:518` `saysMissingNodes:528` `isNotReady:542` `planFixDebts:579` `retargetPending:605` `dropDeadPending:621` |
+| `lib/macro/linkflow.js` | 33.5 | `LINK_NOTE:20` `LINKS_SCHEMA:23` `linkArgs:49` `normalizeLinks:85` `linkDropNote:95` `saysMissing:127` `LINK_AMBIGUOUS_LINE:140` `LINK_UNAVAILABLE_LINE:142` `LINK_MISSING_LINE:144` `LINK_HIDDEN_LINE:148` `FLUSH_LINKS_BUDGET_MS:158` `FLUSH_LINKS_LIMIT:159` `FLUSH_NOW_BUDGET_MS:160` `FLUSH_NOW_LIMIT:161` `POLL_STEP_MS:164` `createLinkFlow:171` |
+| `lib/macro/links.js` | 31.6 | `PENDING_REASONS:29` `REASON_ORDER:43` `reasonCounts:52` `PENDING_MAX:67` `PENDING_FULL_TEXT:69` `PENDING_TTL_MS:71` `MISSING_GRACE_MS:86` `belongsToWorkspace:106` `hiddenPendingCount:117` `readPending:124` `queuePending:207` `dropPending:229` `pendingCount:242` `MIN_STEP_MS:261` `LINK_CALL_MS:272` `LINKS_PER_WRITE:282` `LINK_BATCH_MS:290` `isTimedOut:296` `describeMs:304` `withBudget:313` `flushPending:340` `pendingReport:447` `isLinkedText:519` `isSelfPairText:530` `saysMissingNodes:540` `isNotReady:554` `planFixDebts:591` `retargetPending:617` `dropDeadPending:633` |
 | `lib/macro/list.js` | 20.4 | `LIST_LEVELS:24` `LIST_SORTS:25` `LIST_STATUSES:26` `LIST_DEFAULT_LIMIT:28` `LIST_MAX_LIMIT:29` `LIST_MAX_OFFSET:30` `LIST_PREVIEW_DEFAULT:31` `LIST_PREVIEW_MAX:32` `listPage:144` `libraryCounts:243` `renderListPage:330` `runList:359` `listModeNotes:364` |
 | `lib/macro/neighbor.js` | 61.3 | `NEIGHBOR_DEFAULT_MAX:25` `NEIGHBOR_DEFAULT_CHARS:27` `NEIGHBOR_MIN_QUERY:29` `NEIGHBOR_SEEN_MAX:31` `NEIGHBOR_SCAN_MAX:33` `NEIGHBOR_OFFTOPIC_KEEP:45` `NEIGHBOR_OFFTOPIC_SCORE:53` `NEIGHBOR_MIN_SCORE:60` `NEIGHBOR_TAIL_RESERVE:73` `NEIGHBOR_UNRELATED_MARK:79` `NEIGHBOR_SUSPECT_TURNS:92` `NEIGHBOR_SUSPECT_MAX:94` `NEIGHBOR_SUSPECT_DECAY:101` `NEIGHBOR_FIX_MAX:107` `NEIGHBOR_FIX_KEEP_DAYS:113` `NEIGHBOR_TURN_MAX_CHARS:123` `NEIGHBOR_TURN_MIN_BLOCK:131` `NEIGHBOR_SOLO_EDGE_SCORE:141` `appendNeighborLog:155` `neighborSourceIdOf:173` `readSuspectLedger:186` `clearSuspectEdge:244` `readNeighborFixLedger:270` `recordNeighborFix:334` `readNeighborFixes:361` `dropNeighborFix:379` `readSuspectPanel:409` `NEIGHBOR_TOOL:503` `NEIGHBOR_SOURCE_KIND:505` `neighborQueryOf:513` `neighborTokens:546` `injectedIdsOf:585` `injectedCharsOf:617` `neighborBlockOf:682` `createNeighborInjector:861` |
 | `lib/macro/panel.js` | 5.5 | `PANEL_BRAND:18` `panelHead:21` `panelText:28` `stripHead:39` `limitOf:59` `CARD_DETAIL_MAX:96` `cardTitle:98` |
@@ -125,7 +125,7 @@
 | `memory_admin` | `lib/macro/defs/admin.js:750` |
 | `memory_audit` | `lib/macro/defs/audit.js:971` |
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
-| `memory_link` | `lib/macro/defs/link.js:296` |
+| `memory_link` | `lib/macro/defs/link.js:297` |
 | `memory_project` | `lib/macro/defs/project.js:407` |
 | `memory_read` | `lib/macro/defs/read.js:45` |
 | `memory_remember` | `lib/macro/defs/remember.js:530` |
@@ -205,14 +205,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 942.7 |
+| `docs/CHANGELOG.md` | 944.3 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 332.5 |
+| `docs/EVAL-CLAIMS.md` | 332.8 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2561.9 |
+| `docs/INTERNAL.md` | 2563.1 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

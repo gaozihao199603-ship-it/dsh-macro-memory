@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 待补连线队列满时不挤旧账、不谎报已排队（P3-23）
+> **一、病与改法。** `lib/macro/links.js` 的补连队列上限 500 条，旧写法满员时把最老的欠账 `shift()` 掉换新条（AUDIT-2026-12-12 P3-23）；新条挤掉还没补的旧账，用户看不见。现在满队列直接拒绝新条、保留最老的欠账，`PENDING_FULL_TEXT` 统一说「补连队列已满（500 条），这条没有排上」；同一条记忆对再次排队仍只刷新原条目。`linkflow.js` 与 `defs/link.js` 的每个排队分支都检查返回值，拒收时不冒充「已排队」；`pendingReport` 写明队列已满、以及过期的条数。
+> **二、判据与读数。** `tools/probe-link-pending.mjs` 新增 P323pre 与 P323a–g 共 8 条（14→22）：满队列拒新条且留最老欠账、同条刷新不增条、面板显示满队列、`memory_link` 与 `memory_update links` 失败不冒充已排队、拒收后旧账仍在、面板点明过期条目；探针同时把 `DSH_HOME` 隔离到临时家目录。全仓 **211 支 / 9,205 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+> **三、影响面与回滚。** 改 `lib/macro/links.js`、`lib/macro/linkflow.js`、`lib/macro/defs/link.js`、`tools/probe-link-pending.mjs`、基线与文档；只影响补连队列满时的新请求与面板文案，已有欠账照常补连。改前备份 `D:\备份\20261217-012700-p3-23-pending-queue\`（三份原件）；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-17，未发版）** · 基线门禁收成一份口径（P2-19）
 > **一、病与改法。** `verify` 的 A16/A17 与 `doctor` 的「自检基线」段对同一份 `tools/baselines.json` 各写一遍覆盖、条数、耗时预算的判断，而且两边宽严不一：verify 要求预算 ≥ 上次实测两倍且 ≥ 30 秒，doctor 只检查预算非正，30 秒地板没有在体检里拦下来（AUDIT-2026-12-12 P2-19）。`tools/criteria.mjs` 新增 `BASELINE_BUDGET_FLOOR_MS = 30_000`、`BASELINE_BUDGET_FACTOR = 2` 与纯函数 `baselineGate({ listed, counts, budgets, lastMs, version, expectedVersion })`，统一算出版本一致、缺失计数、坏计数、缺失预算、缺失耗时、过紧预算、低于 30 秒的预算和合并后的 `budgetProblems`。`verify.mjs` 的 A16/A17 改读同一个函数（并新增一条判据确认两边都调用 `baselineGate`、30 秒地板与两倍宽裕能被打红）；`tools/doctor.mjs` 的「自检基线」段改读 `criteria.baselineGate()`，把 30 秒地板并入「每支都有耗时预算（不低于 30s）」，不再保留自己的一份手势判断。判定标签、输出行数与原有读数保持不变。
 > **二、判据与读数。** `verify.mjs` 的 A16/A17 不再手写 `missingCounts / bad / noBudget / tight / tooSmall`，改为 `criteriaGate.baselineGate(...)`；新增 1 条「verify 与 doctor 共用 criteria.baselineGate」判据（用 29,999ms / 40,000ms 对抗样本确认地板与两倍门槛真的会红）。全仓 **211 支 / 9,197 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。

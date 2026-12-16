@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P3-23 补连队列满时拒新条
+
+- P3-23 病：`lib/macro/links.js` 的待补连线队列上限 500，旧实现满员时 `shift()` 掉最老欠账给新条让位（AUDIT-2026-12-12 P3-23）；被挤掉的欠账无声消失，调用方还收到「已排队」式回执。
+- 改法：`queuePending` 满额时拒绝并返回 `false`，不再挤旧账（同一条记忆对仍刷新原条目）；新增 `PENDING_FULL_TEXT = 补连队列已满（500 条），这条没有排上`；`pendingReport` 写明满队列与过期条数；`lib/macro/linkflow.js`、`lib/macro/defs/link.js` 每个排队分支都检查返回值，拒收时不计数、不冒充已排队。
+- 判据：`tools/probe-link-pending.mjs` 新增 P323pre 与 P323a–g 共 8 条（14→22），并把 `DSH_HOME` 隔离到临时目录；全仓 **211 支 / 9,205 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+- 改前备份：`D:\备份\20261217-012700-p3-23-pending-queue\`（`lib/macro/links.js`、`lib/macro/linkflow.js`、`lib/macro/defs/link.js`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档、同步两棵实装树、复跑 `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P2-19 基线门禁收成一份口径
 
 - P2-19 病：`verify` 的 A16/A17 与 `doctor` 的「自检基线」段各写一遍 `baselines.json` 的覆盖、条数、耗时预算判断；verify 要求预算 ≥ 实测两倍且 ≥ 30s，doctor 只查预算非正，30s 地板在体检里漏掉（AUDIT-2026-12-12 P2-19）。

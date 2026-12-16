@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -14,6 +14,8 @@ const ok = (cond, name, extra = '') => {
 const home = mkdtempSync(join(tmpdir(), 'probe-linkp-'))
 const ws = mkdtempSync(join(tmpdir(), 'probe-linkp-ws-'))
 const ws2 = mkdtempSync(join(tmpdir(), 'probe-linkp-ws2-'))
+const oldDshHome = process.env.DSH_HOME
+process.env.DSH_HOME = home
 const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
 const links = await import(pathToFileURL(join(root, 'lib', 'macro', 'links.js')).href)
 const eng = await createMacroEngine({ dataDir: join(home, 'data'), homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
@@ -94,10 +96,55 @@ ok(/待补连线：0 条/.test(fix1) && Boolean(pendOf(c, d)), 'P401h A 工作�
 const audit1 = String((await eng.call('memory_audit', { scope: 'links' }, exec))?.text ?? '')
 ok(!audit1.includes(c.slice(0, 8)) && !audit1.includes(d.slice(0, 8)) && audit1.includes('不属于这个工作区'), 'P401i A 工作区体检不点名 B 的欠账', audit1.replace(/\n/g, ' | ').slice(-260))
 
+const active = links.readPending()
+const synthetic = []
+for (let i = 0; i < links.PENDING_MAX - active.length; i += 1) {
+  synthetic.push({ a: `p323-old-${i}`, b: `p323-to-${i}`, note: '旧账', ts: Date.now(), reason: links.PENDING_REASONS.notBuilt })
+}
+writeFileSync(links.pendingPath(), `${[...active, ...synthetic].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8')
+ok(links.readPending().length === links.PENDING_MAX, 'P323pre 夹具：队列正好满 500 条', String(links.readPending().length))
+const oldest = synthetic[0]
+const refused = links.queuePending('p323-new-a', 'p323-new-b', '', links.PENDING_REASONS.notBuilt)
+const afterRefuse = links.readPending()
+ok(
+  refused === false && afterRefuse.length === links.PENDING_MAX && afterRefuse.some((e) => e.a === oldest.a && e.b === oldest.b) && !afterRefuse.some((e) => e.a === 'p323-new-a'),
+  'P323a 队列满时拒绝新条，不挤掉最老欠账',
+  String(afterRefuse.length),
+)
+const refreshed = links.queuePending(oldest.a, oldest.b, '改过备注', links.PENDING_REASONS.slow)
+const afterRefresh = links.readPending()
+const refreshedRow = afterRefresh.find((e) => e.a === oldest.a && e.b === oldest.b)
+ok(
+  refreshed === true && afterRefresh.length === links.PENDING_MAX && refreshedRow?.note === '改过备注' && refreshedRow?.reason === links.PENDING_REASONS.slow,
+  'P323b 队列满时同一条仍可刷新，不加条不挤别人',
+  JSON.stringify(refreshedRow ?? null),
+)
+const fullPanel = links.pendingReport(3)
+ok(fullPanel.includes('队列已满（500 条）'), 'P323c 面板明说队列已满，新请求排不进来', fullPanel.slice(0, 180))
+const fullLink = await say('memory_link', { action: 'link', a, b })
+ok(fullLink.includes('补连队列已满') && !fullLink.includes('连线已排队'), 'P323d memory_link 满队列时不冒充已排队', fullLink.slice(0, 160))
+const fullUpdate = await say('memory_update', { id: a, links: [b] })
+ok(fullUpdate.includes('补连队列已满') && !fullUpdate.includes('关联已排队'), 'P323e 写记忆顺手连线满队列时也说清没排上', fullUpdate.slice(0, 200))
+const firstAfter = links.readPending()
+ok(
+  firstAfter.some((e) => e.a === oldest.a && e.b === oldest.b) && !firstAfter.some((e) => e.a === 'p323-new-a'),
+  'P323f 两次失败后最老欠账仍在、新条仍没进队',
+  String(firstAfter.length),
+)
+writeFileSync(links.pendingPath(), `${JSON.stringify({ a: 'p323-exp-a', b: 'p323-exp-b', note: '', ts: Date.now() - links.PENDING_TTL_MS - 1000, reason: '' })}\n`, 'utf8')
+const expiredPanel = links.pendingReport()
+ok(
+  links.readPending().length === 0 && expiredPanel.includes('已超过 7 天有效期'),
+  'P323g 过期条目不补，面板明确说出过期',
+  expiredPanel.replace(/\n/g, ' | ').slice(0, 200),
+)
+
 eng2.close()
 eng.close()
 try { rmSync(home, { recursive: true, force: true }) } catch {}
 try { rmSync(ws, { recursive: true, force: true }) } catch {}
 try { rmSync(ws2, { recursive: true, force: true }) } catch {}
+if (oldDshHome === undefined) delete process.env.DSH_HOME
+else process.env.DSH_HOME = oldDshHome
 console.log(fails.length === 0 ? 'ALL PASS' : 'FAILURES: ' + fails.length)
 if (fails.length !== 0) process.exitCode = 1
