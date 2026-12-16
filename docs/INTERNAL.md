@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P459 导入判重只查 id
+
+- P459 病：`lib/macro/portability.js` 的 `importJsonl()` 在预览与真写两处都 `for (const row of store.list(level))` 收集现有 id；`store.list` 读 `SELECT *`，导入前把七层所有正文装进内存（AUDIT-2026-12-12 P3-24）。
+- 改法：新增 `idsAtLevel(store, level)`：有 `store.p` 时 `SELECT id FROM <level>` 只取 id，失败或无 `p()` 回落 `store.list`；两处循环改用它，`known` / `levelsById` / `allLevelsById` 与后续覆盖、连线恢复逻辑不变。
+- 判据：`tools/probe-export.mjs` 新增 P459a（73→74）：临时真实库放一条既有条目，准备一旧一新 JSONL，包住 `store.list` 计数，依次 dry-run 与真写；断言 `listCalls===0`、`wouldInsert=1/skipped=1`、`inserted=1/skipped=1`。中间踩坑：第一版辅助函数误查 `store.db.p`，仍回落 `list`，实测 `listCalls=14` 判红；改 `store.p()` 后 `probe-export` 全过。全仓 **211 支 / 9,216 条断言**。
+- 改前备份：`D:\备份\20261217-020800-p459-import-ids\`（`lib/macro/portability.js`、`tools/probe-export.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、同步两棵实装树，复跑 `verify` / `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P458 现状快照只读元数据
 
 - P458 病：`lib/macro/ambient.js` 的 `buildAmbient()` 每轮注入前逐层 `db.list(level,{status:'active'})`，`db.list` 发 `SELECT *`，七层全部正文进内存；其中 `soul/user/fact/lesson/topic` 只用条数与时间，`rules/project` 只需要标题等少量列（AUDIT-2026-12-12 P3-24）。

@@ -470,6 +470,48 @@ check(
   `${p414CliFull.status} · ${(p414CliFull.stdout ?? '').slice(0, 220)}`,
 )
 
+// ---------- P459 导入/预览判重只读 id，不整表拉七层正文 ----------
+const wsP459 = join(home, 'ws-p459')
+const storeP459 = Meow.getDb(wsP459, '.dsh-meow')
+const p459ExistId = storeP459.insert({
+  level: 'fact',
+  content: 'P459 已在库里的条目',
+  project: 'p459',
+  importance: 2,
+  keywords: ['P459', '导入', '判重', 'id', '元数据', '正文', '整表读', '回退'],
+}).id
+const p459Text = [
+  JSON.stringify({ id: p459ExistId, level: 'fact', content: 'P459 已存在', project: 'p459', importance: 2, keywords: ['P459', '导入', '判重', 'id', '元数据', '正文', '整表读', '回退'] }),
+  JSON.stringify({ id: 'p459jjjj-0001', level: 'fact', content: 'P459 新条目', project: 'p459', importance: 2, keywords: ['P459', '导入', '判重', 'id', '元数据', '正文', '整表读', '回退'] }),
+].join('\n') + '\n'
+const p459SavedList = storeP459.list
+let p459ListCalls = 0
+storeP459.list = (...args) => {
+  p459ListCalls += 1
+  return p459SavedList.apply(storeP459, args)
+}
+let p459Dry = null
+let p459Real = null
+let p459Err = ''
+try {
+  p459Dry = P.importJsonl({ workspace: wsP459, text: p459Text, dryRun: true })
+  p459Real = P.importJsonl({ workspace: wsP459, text: p459Text, dryRun: false, apply: p459Dry.stamp })
+} catch (err) {
+  p459Err = String(err?.message ?? err)
+} finally {
+  storeP459.list = p459SavedList
+}
+check(
+  'P459a 预览与真写判重走 SELECT id，不调用 store.list 也不读七层正文',
+  p459Err === '' &&
+    p459ListCalls === 0 &&
+    p459Dry?.wouldInsert === 1 &&
+    p459Dry?.skipped === 1 &&
+    p459Real?.inserted === 1 &&
+    p459Real?.skipped === 1,
+  JSON.stringify({ err: p459Err, listCalls: p459ListCalls, dry: p459Dry && [p459Dry.wouldInsert, p459Dry.skipped], real: p459Real && [p459Real.inserted, p459Real.skipped] }),
+)
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}

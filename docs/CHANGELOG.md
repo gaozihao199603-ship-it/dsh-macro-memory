@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 导入/预览判重只查 id，不整表拉七层正文（P459）
+> **一、病与改法。** `lib/macro/portability.js` 的 `importJsonl()` 在 dry-run 和真写两条路径都用 `store.list(level)` 收集现有 id；`store.list()` 发 `SELECT *`，为了判重把七层全部正文读进内存（AUDIT-2026-12-12 P3-24）。现在新增 `idsAtLevel(store, level)`：真实 meow store 有 `store.p()` 时只查 `SELECT id FROM <level>`，无 `p()` 的替身或未建表层仍回退 `store.list(level)`；返回的 id 继续供 `known`、`levelsById`、`allLevelsById` 使用，导入/覆盖/连线恢复语义不变。
+> **二、判据与读数。** `tools/probe-export.mjs` 新增 P459a（73→74）：在真实临时库插入一条既有条目并准备“一条已存在 + 一条新条目”的 JSONL，包住 `store.list` 计数后依次调用 dry-run 与带印真写；断言 `listCalls===0`、预览 `wouldInsert=1 / skipped=1`、真写 `inserted=1 / skipped=1`。实测第一次因辅助函数误用 `store.db.p` 回退到旧路，`listCalls=14` 判红；改查 `store.p()` 后 `probe-export` 74 条全过。全仓 **211 支 / 9,216 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+> **三、影响面与回滚。** 改 `lib/macro/portability.js`、`tools/probe-export.mjs`、`tools/baselines.json` 与文档；只影响 `importJsonl` 的判重读取，预览/真写、覆盖导入、连线恢复与校验结果不变。改前备份 `D:\备份\20261217-020800-p459-import-ids\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 导出仍要写全文，自然读取正文；导入路径已不读正文。无。
+
 > **发版后维护（2026-12-17，未发版）** · 现状快照只读元数据，标题为空才补正文（P458）
 > **一、病与改法。** `lib/macro/ambient.js` 的 `buildAmbient()` 每轮注入前都要对七层 active 调用 `db.list()`，而 `db.list()` 发 `SELECT *`，把每条正文整表读进内存；实际上 `soul/user/fact/lesson/topic` 只贡献条数和更新时间，`rules` 与 `project` 也只需要标题、重要度、项目名与待办子类（AUDIT-2026-12-12 P3-24）。现在新增 `ambientRows(db, level)`：真实 meow 库有 `db.p` 时按层只查 `id, created_at, updated_at`，`rules` 多取 `importance,title`，`project` 多取 `importance,project,subcategory,title`；没有 `p()` 的替身仍回落 `db.list()`。只有 `rules`/`project` 的标题为空时才由 `fillTitlelessContent()` 按 id 分批补查正文，保证「标题优先、为空才用正文」的旧语义不变。
 > **二、判据与读数。** `tools/probe-ambient.mjs` 新增 P458a/P458b（90→92）：带 `p()` 的替身只返回 SQL 点名的列，断言 `buildAmbient` 不调用 `db.list`、不给 `fact` 查 `content`，且 `rules`/`project` 查询包含标题；另断言标题为空时对 `rules`/`project` 各发出 `SELECT id, content` 且输出含回退正文。修前两条都 FAIL；修后 `probe-ambient` 92/92 PASS。全仓 **211 支 / 9,215 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
