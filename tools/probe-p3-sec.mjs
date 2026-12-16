@@ -14,7 +14,7 @@ import { dirKeyOf } from '../lib/macro/store.js'
 import { recordSecretHits } from '../lib/macro/secret.js'
 import { normalizeWorkspacePath } from '../lib/core/trust.js'
 import { defaultDataDir, resolveDataDir } from '../lib/core/paths.js'
-import { installDaemon } from '../lib/core/daemon.js'
+import { daemonSpec, installDaemon } from '../lib/core/daemon.js'
 
 let pass = 0
 let fail = 0
@@ -135,6 +135,49 @@ check(
   check('P3-32 卸载没装过的服务也返回 0（可重复执行）', binSrc.includes('没有可卸载的'))
   const daemonSrc = read('lib/core/daemon.js')
   check('P3-32 installDaemon 的 ok 跟随 activated，不再恒为 true', /ok: activated, dryRun: false/.test(daemonSrc))
+}
+
+// ── P451 systemd Exec 行里的 $ 不能当变量展开 ───────────────────
+{
+  const spec = daemonSpec({
+    platform: 'linux',
+    home: '/home/t',
+    dataDir: '/data/$cash%dir',
+    cwd: '/work/$proj%x',
+    execPath: '/opt/node',
+    entryScript: '/app/$entry%file.js',
+    env: {},
+  })
+  const lines = spec.content.split('\n')
+  const exec = lines.find((l) => l.startsWith('ExecStart=')) || ''
+  const wd = lines.find((l) => l.startsWith('WorkingDirectory=')) || ''
+  check(
+    'P451a ExecStart 把 $ 写成 $$、% 写成 %%',
+    exec.includes('/app/$$entry%%file.js') &&
+      exec.includes('/data/$$cash%%dir') &&
+      exec.includes('/work/$$proj%%x') &&
+      !/(?<!\$)\$(?!\$)/.test(exec),
+    exec,
+  )
+  check(
+    'P451b WorkingDirectory 只转义 %，路径里的 $ 保持原样',
+    wd.includes('/work/$proj%%x') && !wd.includes('$$'),
+    wd,
+  )
+  const plain = daemonSpec({
+    platform: 'linux',
+    home: '/home/t',
+    dataDir: '/home/t/.dsh/meow',
+    cwd: '/home/t/work',
+    execPath: '/usr/bin/node',
+    entryScript: '',
+    env: {},
+  })
+  check(
+    'P451c 普通 Linux 路径的 ExecStart 输出不变',
+    plain.content.includes('ExecStart=/usr/bin/node serve --data-dir /home/t/.dsh/meow --cwd /home/t/work'),
+    '',
+  )
 }
 
 // ── P436 Windows 计划任务 /Run 失败不能算激活成功 ────────────────

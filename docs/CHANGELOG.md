@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · systemd Exec 行的字面 `$` 转义（P451）
+> **一、病与改法。** Linux 后台 daemon 的 systemd 单元里，`ExecStart=` 会对 `$VAR` / `${VAR}` 做环境变量展开，而 `systemdQuote` 只把 `%` 写成 `%%`；数据目录、工作区或入口脚本路径里含 `$` 时，systemd 会把它当变量名展开，服务起不来（AUDIT-2026-12-12 P3-26）。`lib/core/daemon.js` 把 Exec 参数的转义拆成 `systemdExecQuote()`：先把字面 `$` 写成 `$$`，再走原有 `systemdQuote()`（`%`→`%%`、必要时加引号）；`WorkingDirectory=` 不做环境变量展开，仍只用 `systemdQuote()`，避免路径被错误写成 `$$`。普通不含 `$` 的路径生成结果逐位不变。
+> **二、判据与读数。** `tools/probe-p3-sec.mjs` 新增 P451a–c 三条：ExecStart 的 `$`→`$$` / `%`→`%%`、WorkingDirectory 保留 `$`、普通 Linux 路径回归；17→20 条。全仓 **211 支 / 9,191 条断言**；`verify`、`doctor`、`skeleton --check` 全绿。
+> **三、影响面与回滚。** 仅改 `lib/core/daemon.js` 与 `tools/probe-p3-sec.mjs`、文档/基线；只影响 Linux systemd 单元渲染，macOS/Windows 与运行中的进程不受影响。改前备份 `D:\备份\20261217-011500-p451-systemd-dollar\`（`lib/core/daemon.js`、`tools/probe-p3-sec.mjs`）；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 无。
+
 > **0.74.1 里程碑** · 星图多路扩散（PPR）与安全收口（P443–P450）
 > **一、病与改法。** 借鉴 spatial-memory-engine 的个性化 PageRank，星图召回此前每条路径取最大增益、多路中等强度证据不会叠加；`nebula_recall` 现默认开启 PPR 多路径扩散（damping 0.85、最多 20 轮、子图封顶 500 节点；`NEBULA_PPR=0` 可回滚），直中得分不变，非直中按新旧支撑取大并保留少量 PPR-only 槽位，回执增加 `ppr` 统计与「多条关联共同支撑（PPR）」说明。同步完成七项安全收口：星图扩散不经过别人的 private 节点（P444）、Markdown 导出转义管道符与换行（P445）、蓝图回滚不重建指向缺失记忆的悬空树边（P446）、发布 journal 在目标库消失时隔离留证（P447）、HTTP 500 不回内部错误细节（P448）、蓝图预览透传 `dirName` 且发布历史默认不带全文备份（P449）、离线快照拦截蓝图与挂载入口的全部网络请求（P450）。0.74.1 修正：0.74.0 tag 的发布流水线在「骨架文档与源码同步」一步失败（发版前最后一次编辑 `docs/INTERNAL.md` 后未重生成 `docs/SKELETON.md`），本补丁版同步该文档读数，0.74.0 tag 保留不动。
 > **二、判据与读数。** 全仓 **211 支 / 9,188 条断言**；新增 `tools/probe-ppr.mjs` 19 条（默认/非法参数/多路反超/PPR-only 保留位/词面闸/跨工作区/500 节点封顶/开关源码/私有节点隔离）；`probe-regions` 49、`probe-blueprint` 66、`probe-blueprint-ui` 31、`probe-nebula` 161、`probe-entity` 34；统一工具 schema 合计 30,060 B 未增。`verify`、`doctor`、`skeleton --check` 全绿。

@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P451 systemd Exec 行 `$` 转义
+
+- P451 病：`lib/core/daemon.js` 的 `systemdQuote()` 只把 `%` 写成 `%%`，但 systemd `ExecStart=` 还会展开 `$VAR` / `${VAR}`；Linux 数据目录、工作区或入口路径含 `$` 时服务无法启动（AUDIT-2026-12-12 P3-26）。
+- 改法：新增 `systemdExecQuote()`，先 `String(arg).replace(/\$/g, () => '$$')` 再走 `systemdQuote()`；`renderLinuxUnit` 的 `programArgs` 改用它；`WorkingDirectory=` 不展开环境变量，继续用 `systemdQuote()`，避免路径里的 `$` 被误写成 `$$`。
+- 判据：`tools/probe-p3-sec.mjs` 新增 P451a–c，覆盖 `$`→`$$` / `%`→`%%`、WorkingDirectory 保持 `$`、普通路径输出不变；17→20 条。全仓 **211 支 / 9,191 条断言**。
+- 改前备份：`D:\备份\20261217-011500-p451-systemd-dollar\`（`lib/core/daemon.js`、`tools/probe-p3-sec.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、同步两棵实装树并跑 `verify` / `doctor`；本轮未发版。
+
 ## 0.74.1 · 星图多路扩散（PPR）与安全收口（P443–P450）（2026-12-17）
 
 - 本版合并 P443–P450，详见 `docs/CHANGELOG.md` 的 0.74.1 里程碑：星图召回默认接入个性化 PageRank 多路径扩散（`NEBULA_PPR=0` 可关闭），星图扩散跳过他人 private 节点，Markdown 导出转义管道符与换行，蓝图回滚跳过缺失记忆的悬空树边，发布 journal 缺库隔离，HTTP 500 不回内部错误原文，蓝图预览透传 `dirName` 且发布历史默认瘦身，离线快照拦截蓝图与挂载入口请求。
