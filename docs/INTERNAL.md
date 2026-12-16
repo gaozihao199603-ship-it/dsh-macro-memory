@@ -1,3 +1,10 @@
+## 0.72.0 · 反思产出入库、信任门可见化、星图收束与边界修复（P431–P441）（2026-12-16）
+
+- **发版记录（进行中，2026-12-16）：** 版本 `0.72.0`；包含 0.71.0 之后 P431–P441 等 12 个产品提交与 3 个 0.71.0 发版收尾提交；`docs/CHANGELOG.md` 已补 0.72.0 里程碑段；全量判据 **209 支 / 9,137 条断言**（0.71.0 基线 9,095，+42）；`bump-version --check`、`skeleton --check`、`release-notes --check` 已通过，发版记录字段待全量 `check-all`、commit/tag、Release/npm/formula/市场索引完成后补全。
+- **内容索引：** 本版逐项改法、红绿证与备份校验见本文件下方 P441–P431、星图维护段与 `reports/FIX-2026-12-12-P1.md`；公开里程碑原文见 `docs/CHANGELOG.md` 的 0.72.0 段。
+- **门面清理（用户 m79591）：** 中英文 README 删去「和 DSH 里的其它记忆插件怎么选」「和其它全局记忆方案差在哪」及英文对应两张对比表，并改写「多数记忆插件…」式导语，只保留宏记忆自身定位、优势与使用边界；中文目录移除对应两条锚点。备份 `D:\备份\20261216-155745-readme-cleanup`（README.md / README.en.md 原状态）。
+- **发版验收补丁：** 全量验收发现 `tools/param-audit.mjs` 的 `EXTRA['memory_remember']` 漏登 P431 的 `pattern_key`，已补登并注明 P431 出处；`verify.mjs` 原本用整行精确字符串核对这份白名单，已改为语义检查「`memory_remember` 白名单含 `supersedes`」，避免以后加参数就误红。`probe-admin-frac` 在首轮全量里因机器负载超时，单独重跑 3/3 通过。备份 `D:\备份\20261216-160300-fix-param-audit` 与 `D:\备份\20261216-162300-fix-verify-param-audit`。
+
 ## P441 · 导入跳过或丢弃的条目不再写星图连线（2026-12-16）
 
 - P441 病：`lib/macro/portability.js` 的 `importJsonl` 在提交后把解析出的全部 `parsed.entries` 传给 `restoreLinks`，而非只传真正写入的条目；已有条目在 `overwrite:false` 时跳过、或同一 JSONL 里重复 id 的后一行被丢弃时，它们的 `links` 仍会写进星图；`byId` 取重复行最后一行，还可能按错误层级挂边。

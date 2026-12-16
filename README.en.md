@@ -18,7 +18,7 @@ Current version **0.71.0** · [Changelog](https://github.com/hanhan9999999999999
 
 ## Why Macro Memory
 
-Most memory plugins answer "can it remember?". Macro Memory also answers **"can you trust what it remembers?"** — a governance layer for an agent's memory:
+Macro Memory goes beyond "can it remember?" to answer **"can you trust what it remembers?"** — a governance layer for an agent's memory:
 
 - **Token-efficient by design** — nine unified tools instead of a pile of per-plugin tools, a 1,276-character resident manual, and local retrieval at a 2.9 ms median. Memories are recalled on demand, not dumped into the prompt.
 - **Auditable** — every injection round records which entries were picked, how many characters each took, and which gate rejected the others. For any single memory you can inspect its first write, revision history, supersession chain, conflict candidates, and project provenance.
@@ -26,32 +26,15 @@ Most memory plugins answer "can it remember?". Macro Memory also answers **"can 
 - **No host lock-in** — the DSH plugin, any MCP host, and the CLI share one core, one schema, and one local database. Change hosts without losing memory.
 - **Local-first** — writes go to local SQLite only, with no upload and no required service or native dependency. Semantic embedding and reranking are optional; when unavailable, retrieval falls back to lexical search and says why.
 
-## How it compares in the DSH ecosystem
+## What Macro Memory focuses on
 
-Several memory plugins live in the DSH ecosystem, each with a different focus. This table describes positioning, not quality; all of these projects move quickly, so check their own READMEs for current details.
+Macro Memory makes a deliberate trade-off: it focuses on memory as an observable, accountable system. Panels and `memory_admin` show each injection round, every rejection reason, each consolidation, and each budget; snapshots and read-only comparisons cover a damaged library; revisions and supersession chains cover bad writes.
 
-| Project | Focus | A better fit for |
-| --- | --- | --- |
-| **Macro Memory** | Auditable, explainable, restorable **memory governance**: nine unified tools plus injection ledger, provenance, revisions, snapshots, and hard project isolation; one core for DSH, MCP, and CLI | Long-running coding projects where token cost and "what did it actually record, and why not the rest?" matter |
-| [dsh-mnemon](https://github.com/omdsh-dev/dsh-mnemon) | Composable memory + skills, multiple providers, Web UI configuration, illustrated onboarding | Users who want composable strategies, visual configuration, and many integrations |
-| [dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve) | An all-in-one suite of memory, todos, skill evolution, and sub-agent orchestration | Users who want several workflow capabilities installed and ready together |
-| [dsh-memory](https://github.com/FuRongJun-1999/dsh-memory) | A self layer, write review, personality continuity, and community | Users who care most about persona continuity and companionship |
-| [dsh-fish-memory](https://github.com/Yuuyuko-uu/dsh-fish-memory) | Lightweight long-term memory that naturally forgets through half-life decay | Users who prefer a light, organic memory metaphor and accept natural fading |
-| [dsh-meow-memory](https://github.com/Phant0Meow/dsh-meow-memory) | The upstream seven-layer memory core with rich mechanics and multilingual docs | Users who only need the memory core and original UI (Macro Memory bundles and extends this core) |
+Clear boundaries:
 
-Macro Memory makes a deliberate trade-off: it is not an "everything manager". It treats memory itself as an observable, accountable system. Panels and `memory_admin` show each injection round, every rejection reason, each consolidation, and each budget; snapshots and read-only comparisons cover a damaged library; revisions and supersession chains cover bad writes.
-
-### Compared with general-purpose memory projects
-
-| Project | Shape | Where data lives | Extra service required? |
-| --- | --- | --- | --- |
-| **Macro Memory** | DSH plugin / MCP server / CLI, one shared core | Local SQLite, one database per workspace | No; zero required dependencies (semantic embeddings are optional) |
-| mem0 | Extraction layer + vector store, SDK or cloud API | Vector store or cloud | Yes |
-| Letta (MemGPT) | Stateful agent runtime | Inside the agent server state | Yes |
-| Zep | Temporal knowledge-graph memory service | Server / cloud | Yes |
-| Basic Memory | Markdown notes + MCP | Local Markdown files | No |
-
-Three honest notes: it only stores **memory entries written by the agent** — it does not index your codebase; it is **single-machine, single-writer**, not a real-time shared store; and it **does not decide for you what is worth remembering** — the agent or you initiate writes, while Macro Memory enforces structure, merges, retrieval, and explanation.
+- It stores **memory entries written by the agent**; it does not index your codebase.
+- It is **single-machine, single-writer**, not a real-time shared store.
+- It **does not decide what is worth remembering** — the agent or you initiate writes, while Macro Memory enforces structure, merges, retrieval, and explanation.
 
 ## 60-second quick start
 

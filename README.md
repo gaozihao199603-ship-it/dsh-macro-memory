@@ -10,7 +10,7 @@
 
 ![version](https://img.shields.io/npm/v/dsh-macro-memory?color=3BAEF0) ![downloads](https://img.shields.io/npm/dm/dsh-macro-memory?color=3BAEF0) ![license](https://img.shields.io/npm/l/dsh-macro-memory?color=2BD9C3) ![node](https://img.shields.io/badge/node-%E2%89%A524-0B1B2B) ![mcp](https://img.shields.io/badge/MCP-2025--06--18-3BAEF0) ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2BD9C3) [![awesome-dsh-plugin](https://img.shields.io/badge/awesome--dsh--plugin-listed-2BD9C3)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 
-当前版本 **0.71.0** · [CHANGELOG](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/CHANGELOG.md) · [评测口径](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/EVAL-CLAIMS.md) · 一条命令试：`npx -y dsh-macro-memory mcp`
+当前版本 **0.72.0** · [CHANGELOG](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/CHANGELOG.md) · [评测口径](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/EVAL-CLAIMS.md) · 一条命令试：`npx -y dsh-macro-memory mcp`
 
 ![宏记忆](docs/images/hero.png)
 
@@ -18,7 +18,7 @@
 
 ## 为什么选宏记忆
 
-多数记忆插件解决「让它记住」；宏记忆多走一步，解决 **「敢不敢信它记住的东西」**——给 coding agent 的记忆加一层治理：
+宏记忆不只让 coding agent 记住，还解决 **「敢不敢信它记住的东西」**——给 coding agent 的记忆加一层治理：
 
 - **省上下文**：9 个统一工具替代 17 个零散工具，常驻手册只占 **1,276 字符**；本地检索 p50 **2.9 ms**，按需召回而不是把整库塞给模型。
 - **说得清**：每轮注入都留账——哪几条进了、各占多少字、被哪道闸挡下；单条记忆能查首次写入、版本沿革、取代链、同题冲突与项目来源。
@@ -26,38 +26,20 @@
 - **不锁宿主**：DSH 插件、任意 MCP 宿主与 CLI 读同一套 core、同一份 schema、同一个本地库；换宿主不丢记忆。
 - **本地优先**：默认只写本机 SQLite，不上传、不需要额外服务、零必需原生依赖；语义向量与重排是可选能力，装不上自动退回词法并说明原因。
 
-## 和 DSH 里的其它记忆插件怎么选
+## 宏记忆专注什么
 
-同一生态里的几个选择各有侧重，下面只写定位差异，不评优劣；各项目迭代很快，具体能力以各自官方 README 为准：
+**宏记忆的取舍很明确**：专注把记忆本身做成可观测、可追责的系统。你可以在面板与 `memory_admin` 里看到每轮注入、每条落选原因、每次整理和每份额度的账；库坏了有快照和只读比对，写错了有版本和取代链。
 
-| 项目 | 更偏向的定位 | 更适合谁 |
-| --- | --- | --- |
-| **宏记忆** | 可审计、可解释、可回滚的**记忆治理层**：9 个统一工具 + 注入账 / 来源账 / 版本留底 / 快照 / 项目硬隔离，DSH / MCP / CLI 共用一个 core | 需要长期跑项目、在意 token 开销与「它到底记了什么、为什么没记」的 coding agent 用户与团队 |
-| [dsh-mnemon](https://github.com/omdsh-dev/dsh-mnemon) | 组合式 memory + skills，多 provider、WebUI 配置、动图引导 | 想要可组合策略、可视化配置与更丰富接入面的人 |
-| [dsh-memory-evolve](https://github.com/csyangwen/dsh-memory-evolve) | 记忆 + 待办 + 技能进化 + 子代理调度的“全家桶”，强调工作流 | 想一次性把多种协同能力装齐、按场景开箱即用的人 |
-| [dsh-memory（灵枢）](https://github.com/FuRongJun-1999/dsh-memory) | 「她是谁」的自我层、写入复核、人格陪伴与社区 | 更看重人格连续性、自我认知与陪伴体验的人 |
-| [dsh-fish-memory](https://github.com/Yuuyuko-uu/dsh-fish-memory) | 「会淡忘」的轻量长期记忆，按半衰期自然降权 | 喜欢更轻、更有生命感的记忆隐喻、接受自然遗忘的人 |
-| [dsh-meow-memory](https://github.com/Phant0Meow/dsh-meow-memory) | 七层记忆内核上游，机制丰富、多语言文档 | 只需要记忆内核本身与原始 UI 的人（宏记忆内置并扩展了这一内核） |
+也把使用边界说清楚：
 
-**宏记忆的取舍很明确**：不追求「什么都能管」的全家桶，而是把记忆本身做成可观测、可追责的系统。你可以在面板与 `memory_admin` 里看到每轮注入、每条落选原因、每次整理和每份额度的账；库坏了有快照和只读比对，写错了有版本和取代链。
-
-### 和其它全局记忆方案差在哪
-
-| 方案 | 形态 | 数据落在哪 | 要额外跑服务吗 |
-| --- | --- | --- | --- |
-| **宏记忆** | DSH 插件 / MCP 服务器 / CLI，同一份 core | 本地 SQLite，每个工作区一份 | 不要，零必需依赖（语义向量为可选插件） |
-| mem0 | 记忆抽取层 + 向量库，SDK 或云 API | 向量库或云端 | 要 |
-| Letta（MemGPT） | 自带运行时的有状态 agent | agent server 的状态里 | 要 |
-| Zep | 时序知识图谱记忆服务 | 服务端 / Cloud | 要 |
-| Basic Memory | Markdown 笔记 + MCP | 本地 Markdown 文件 | 不要 |
-
-三句实话：它只记 **agent 写下的记忆条目**，不索引你的代码库；它是**单机单写者**，不做多人实时共享；它**不替用户决定什么值得记**——写入仍由 agent 或你发起，它负责约束、合并、检索和解释。
+- 它只记 **agent 写下的记忆条目**，不索引你的代码库；
+- 它是**单机单写者**，不做多人实时共享；
+- 它**不替用户决定什么值得记**——写入仍由 agent 或你发起，它负责约束、合并、检索和解释。
 
 ## 目录
 
 - [为什么选宏记忆](#为什么选宏记忆)
-- [和 DSH 里的其它记忆插件怎么选](#和-dsh-里的其它记忆插件怎么选)
-  - [和其它全局记忆方案差在哪](#和其它全局记忆方案差在哪)
+- [宏记忆专注什么](#宏记忆专注什么)
 - [60 秒上手](#60-秒上手)
 - [新工作区记忆暂停？发 `/meow-trust` 恢复](#新工作区记忆暂停发-meow-trust-恢复)
 - [先看账：它记了什么、花了多少、为什么没记](#先看账它记了什么花了多少为什么没记)
@@ -429,7 +411,7 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 
 | 项 | 当前 |
 | --- | --- |
-| 版本 | 0.71.0 |
+| 版本 | 0.72.0 |
 | 自证规模 | **209 支自检 / 9,137 条可执行断言** | `node tools/check-all.mjs` |
 | 手册 | 1,276 字符 |
 | 工具 schema | 9 个统一工具，宿主投影后 19,192 B；vendor 的 17 个原工具合计 29,998 B |

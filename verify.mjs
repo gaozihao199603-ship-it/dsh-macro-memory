@@ -9149,7 +9149,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   )
   check(
     '取代: 参数审计认这个参数（不给白名单就等于默默拒绝，调用方永远不知道它被丢了）',
-    auditSrc117.includes("'memory_remember': ['links', 'supersedes', 'expires_hint', 'scope']"),
+    /['"]memory_remember['"]\s*:\s*\[[^\]]*['"]supersedes['"][^\]]*\]/.test(auditSrc117),
   )
   check(
     '取代: 归一先去非字符串 / 空串 / 重复，再截 5 条，超出的原样报回（不许静默截断；非字符串要点名）',
