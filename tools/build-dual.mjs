@@ -57,7 +57,7 @@ const outArg = (() => {
 /** 通用包里要带的东西。多一项就多一份要维护的面；少一项装上去就缺件。 */
 const COPY = ['bin', 'lib', 'vendor', 'docs/images', 'docs/MAC.md', 'docs/CHANGELOG.md', 'README.md', 'LICENSE']
 /** 不该出现在任何 tarball 里的家底（自检脚本、内部笔记、规划稿）。 */
-const FORBIDDEN_IN_TARBALL = ['tools/', 'docs/INTERNAL.md', 'docs/PLAN-UNIVERSAL.md', 'docs/EVAL-CLAIMS.md', 'node_modules/']
+const FORBIDDEN_IN_TARBALL = ['tools/', 'docs/INTERNAL.md', 'docs/PLAN-UNIVERSAL.md', 'node_modules/']
 
 const TEMPLATE = path.join(ROOT, 'packages', 'macro-memory', 'package.json')
 

@@ -10,7 +10,7 @@ Close a session and the context resets: yesterday's release checklist, last week
 
 ![version](https://img.shields.io/npm/v/dsh-macro-memory?color=3BAEF0) ![downloads](https://img.shields.io/npm/dm/dsh-macro-memory?color=3BAEF0) ![license](https://img.shields.io/npm/l/dsh-macro-memory?color=2BD9C3) ![node](https://img.shields.io/badge/node-%E2%89%A524-0B1B2B) ![mcp](https://img.shields.io/badge/MCP-2025--06--18-3BAEF0) ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2BD9C3) [![awesome-dsh-plugin](https://img.shields.io/badge/awesome--dsh--plugin-listed-2BD9C3)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 
-Current version **0.70.0** · [Changelog](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/CHANGELOG.md) · [Evaluation claims](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/EVAL-CLAIMS.md) · Try it with one command: `npx -y dsh-macro-memory mcp`
+Current version **0.71.0** · [Changelog](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/CHANGELOG.md) · [Evaluation claims](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/EVAL-CLAIMS.md) · Try it with one command: `npx -y dsh-macro-memory mcp`
 
 ![Macro Memory](https://raw.githubusercontent.com/hanhan9999999999999999999/dsh-macro-memory/main/docs/images/hero.png)
 
@@ -150,7 +150,7 @@ The plugin, MCP server, and CLI share the same local SQLite core. `MACRO_MEMORY_
 | --- | --- |
 | Tools exposed | 9 unified `memory_*` tools |
 | Resident prompt | 1,267 characters (about 0.4K tokens) |
-| Tool schema | 19,050 bytes |
+| Tool schema | 19,080 bytes |
 | Retrieval latency | 2.9 ms median on a 1,200-entry library (local, no LLM) |
 | Cold start | about 3.2 s |
 | Large library | about 29 ms per query on 2,000 entries |

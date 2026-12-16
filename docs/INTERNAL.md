@@ -1,3 +1,13 @@
+## 0.71.0 · 全面审查 P280–P430（150 项）：多项目、短 id 与边界条件一次收口（2026-12-16）
+
+- **发版目标（2026-12-16）：** 版本 `0.71.0`；包含 0.70.0 之后 P280–P430（150 项）全部修复与文档；`docs/CHANGELOG.md` 已补 0.71.0 里程碑段；全量 **209 支 / 9,095 条断言**（0.70.0 基线 8,576，+519）。版本号已由 `bump-version` 落到 package.json、lib/index.js、tools/baselines.json、formula、README、EVAL-CLAIMS，并同步 README.en、docs/README、docs/GLOSSARY、docs/ONBOARDING 的当前版本文案。发版记录（提交、tag、Release、npm、formula、市场索引）在发版完成后补记。
+
+## P430 · 打包判据仍把已公开的 EVAL-CLAIMS 当内部笔记（2026-12-16）
+
+- P430 病：0.70.0 门面改版提交 `6bb75b0f` 把 `docs/EVAL-CLAIMS.md` 加入 `package.json files`，README、CHANGELOG 与 `verify.mjs` HZ16 都确认它随 dsh 包对外发布；但 `tools/build-dual.mjs:60` 的 `FORBIDDEN_IN_TARBALL` 与 `tools/probe-dual.mjs:146` 的 D8 正则仍把 `docs/EVAL-CLAIMS.md` 当禁止项，发版前 `probe-dual` D8 红：`漏 dsh-macro-memory-0.71.0.tgz:1`。
+- P430 改法（[local-patch 2026-12-16 P430]）：两处禁止清单删除 `docs/EVAL-CLAIMS.md`，仍禁止 `tools/`、`docs/INTERNAL.md`、`docs/PLAN-UNIVERSAL.md`、`node_modules/`；不改变包内容与断言数。
+- 判据：红证 `.analysis/r071-probe-dual.log`（D8 FAIL，11/12）；绿证 `.analysis/r071-probe-dual2.log`（ALL PASS，12/12，D8 洁净）。改前两脚本已备份到 `D:\备份\20261216-114621-release-0.71.0\repo-worktree\tools\`。
+
 ## P429 · 围栏块尾未限定行首，行中 end 会提前截断块（2026-12-16）
 
 - P429 病：`lib/core/fence.js:73` 的 `locateAll` 用 `new RegExp(END_AT_LINE).exec(inner)` 找块尾，没有 `^` 也没有 `m`；`END_AT_LINE` 本身只含标记文本，所以行中的 `<!-- macro-memory:end -->` 也会被当块尾。`begin` 已有行首锚点（P1-3），`end` 却漏了。块内出现行中结束标记时，`spliceBlock` 只替换到行中标记、把剩余块内容当外部正文留着；`stripBlock` 摘块后留下半截标记和中间文字。

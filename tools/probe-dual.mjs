@@ -143,7 +143,7 @@ if (tarOk) {
     if (tar.status === 0) {
       const bad = String(tar.stdout)
         .split('\n')
-        .filter((l) => /package\/tools\/|package\/docs\/(INTERNAL|PLAN-UNIVERSAL|EVAL-CLAIMS)\.md/.test(l))
+        .filter((l) => /package\/tools\/|package\/docs\/(INTERNAL|PLAN-UNIVERSAL)\.md/.test(l))
       if (bad.length > 0) leak += `${f}:${bad.length} `
     }
   }

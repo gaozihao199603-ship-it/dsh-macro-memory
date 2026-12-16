@@ -10,7 +10,7 @@
 
 ![version](https://img.shields.io/npm/v/dsh-macro-memory?color=3BAEF0) ![downloads](https://img.shields.io/npm/dm/dsh-macro-memory?color=3BAEF0) ![license](https://img.shields.io/npm/l/dsh-macro-memory?color=2BD9C3) ![node](https://img.shields.io/badge/node-%E2%89%A524-0B1B2B) ![mcp](https://img.shields.io/badge/MCP-2025--06--18-3BAEF0) ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2BD9C3) [![awesome-dsh-plugin](https://img.shields.io/badge/awesome--dsh--plugin-listed-2BD9C3)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 
-当前版本 **0.70.0** · [CHANGELOG](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/CHANGELOG.md) · [评测口径](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/EVAL-CLAIMS.md) · 一条命令试：`npx -y dsh-macro-memory mcp`
+当前版本 **0.71.0** · [CHANGELOG](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/CHANGELOG.md) · [评测口径](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/EVAL-CLAIMS.md) · 一条命令试：`npx -y dsh-macro-memory mcp`
 
 ![宏记忆](docs/images/hero.png)
 
@@ -335,7 +335,7 @@ npx -y dsh-macro-memory trust "/你的/项目目录"
 | 项 | 数值 | 说明 |
 | --- | --- | --- |
 | 常驻注入 | **1,267 字符** | 模型每轮看到的全部手册（0.2.x 为 4,085 字符） |
-| 工具 schema | **19,050 B** 宿主投影（9 个统一工具）；vendor 的 17 个原工具合计 29,998 B | 宿主投影按 `projectToolSchema` 序列化计字节；vendor 合计是两套原工具的静态 schema 下界（0.2.x 宿主投影为 56,759 B） |
+| 工具 schema | **19,080 B** 宿主投影（9 个统一工具）；vendor 的 17 个原工具合计 29,998 B | 宿主投影按 `projectToolSchema` 序列化计字节；vendor 合计是两套原工具的静态 schema 下界（0.2.x 宿主投影为 56,759 B） |
 | 每轮固定开销 | **约 0.4K token** | 按字符数折算 |
 | 检索延迟 | **2.9 ms**（p50） | 1,200 条库，Windows 11 本机 |
 | 冷启动首问 | **3.2 s** | 真库 2,660 条，含建表 0.4 s |
@@ -414,10 +414,10 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 
 | 项 | 当前 |
 | --- | --- |
-| 版本 | 0.70.0 |
+| 版本 | 0.71.0 |
 | 自证规模 | **209 支自检 / 9,095 条可执行断言** | `node tools/check-all.mjs` |
 | 手册 | 1,267 字符 |
-| 工具 schema | 9 个统一工具，宿主投影后 19,050 B；vendor 的 17 个原工具合计 29,998 B |
+| 工具 schema | 9 个统一工具，宿主投影后 19,080 B；vendor 的 17 个原工具合计 29,998 B |
 | 检索 | 2.9 ms（p50，1,200 条库） |
 | 排序取页 | 10,000 条 `ORDER BY created_at DESC LIMIT 10`：p95 0.02 ms（建索引前 0.50 ms，`SCAN` + 临时 B 树）；代价是库体积 +44% |
 | 冷启动 | 3.2 s（真库 2,660 条）；建表 0.4 s；落盘索引默认关（`MEOW_INDEX_DISK=on` 开启） |
