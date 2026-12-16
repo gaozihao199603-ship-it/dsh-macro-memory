@@ -3,7 +3,7 @@
 - 本版合并 P443–P450，详见 `docs/CHANGELOG.md` 的 0.74.1 里程碑：星图召回默认接入个性化 PageRank 多路径扩散（`NEBULA_PPR=0` 可关闭），星图扩散跳过他人 private 节点，Markdown 导出转义管道符与换行，蓝图回滚跳过缺失记忆的悬空树边，发布 journal 缺库隔离，HTTP 500 不回内部错误原文，蓝图预览透传 `dirName` 且发布历史默认瘦身，离线快照拦截蓝图与挂载入口请求。
 - 读数：全仓 **211 支 / 9,188 条断言**；`probe-ppr` 19、`probe-regions` 49、`probe-blueprint` 66、`probe-blueprint-ui` 31、`probe-nebula` 161、`probe-entity` 34；`verify`、`doctor`、`skeleton --check` 全绿。
 - 0.74.0 tag 的发布流水线因 `docs/SKELETON.md` 与发版前最后一次 `docs/INTERNAL.md` 编辑不同步而失败（三平台 test 均红在「骨架文档与源码同步」）；按发布规矩不移动已推 tag，改发本补丁版 `0.74.1`。
-- 发版记录：待 0.74.1 发布后补全（提交 / tag / Release / npm / 市场索引 / 总验收）。
+- 发版记录（2026-12-17，已完成）：提交 `4ebbb702` → annotated tag `v0.74.1`（Release https://github.com/hanhan9999999999999999999/dsh-macro-memory/releases/tag/v0.74.1 ，id 485158388，四平台二进制 + SHA256SUMS）→ npm `macro-memory@0.74.1` 与 `dsh-macro-memory@0.74.1` 均为 latest → formula checksums `72d18acd` → 市场索引 `85d04945`；`check-release`、`check-market`、`doctor` ALL PASS。`v0.74.0` tag 保留未发布（流水线因骨架不同步失败后取消）。
 
 ## 发版后维护（2026-12-16，未发版） · P450 离线快照蓝图入口拦截
 
