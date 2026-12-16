@@ -288,6 +288,25 @@ check(
   cleanPresentPanel.body.split('\n').find((one) => one.includes('首轮总上限')) ?? '',
 )
 
+// ── 十二、P419：省略 reason 沿用旧理由，显式空串才清掉 ─────────────────────────
+const wsReason = join(tmp, 'reason-ws')
+mkdirSync(join(wsReason, dir), { recursive: true })
+Budget.setInjectionBudget({ workspace: wsReason, dir, inject: { replay: 3000, reason: 'P419：先写理由' }, config })
+const setReasonB = Budget.setInjectionBudget({ workspace: wsReason, dir, inject: { project: 1200 }, config })
+const readReasonB = Meow.readRuntimeInjectBudget(wsReason, dir)
+check(
+  'P419a 省略 reason 再写预算时沿用旧理由，不在回执里偷偷消失',
+  readReasonB.reason === 'P419：先写理由' && setReasonB.body.includes('理由：P419：先写理由'),
+  `reason=${JSON.stringify(readReasonB.reason)} / ${setReasonB.body.split('\n').find((one) => one.includes('理由')) ?? '(无理由行)'}`,
+)
+const setReasonC = Budget.setInjectionBudget({ workspace: wsReason, dir, inject: { written: 700, reason: '' }, config })
+const readReasonC = Meow.readRuntimeInjectBudget(wsReason, dir)
+check(
+  'P419b 显式给空串 reason 才把旧理由清掉，回执也不再印理由',
+  readReasonC.reason === '' && !setReasonC.body.includes('理由：'),
+  `reason=${JSON.stringify(readReasonC.reason)}`,
+)
+
 console.log(`\n${fail === 0 ? 'ALL PASS' : `${fail} FAILURE(S)`} (${pass} pass, ${fail} fail)`)
 console.log(`临时目录：${tmp}`)
 process.exit(fail === 0 ? 0 : 1)

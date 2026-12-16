@@ -1,3 +1,11 @@
+## P419 · inject_budget 省略 reason 会把旧理由写成空串（2026-12-16）
+
+- 病：`lib/macro/injectbudget.js` 的 `setInjectionBudget` 无论调用方给不给 `reason`，都向 `writeRuntimeInjectBudget` 传 `typeof inject.reason === 'string' ? inject.reason : ''`；vendor 的 `vendor/meow-memory/lib/index.js:8965` 用 `meta.reason ?? base.reason` 保留旧理由，但 `''` 不是 nullish，于是只调数字、不重复写理由的第二次写入会把旧 reason 覆盖成空串，回执也不再印理由。
+- 改法（[local-patch 2026-12-16 P419]）：未提供字符串 `reason`（undefined/null）时向底层传 `undefined`，让 vendor 沿用旧理由；显式字符串（包括空串）仍原样写入，所以 `reason:''` 能明确清空。
+- 判据：`tools/probe-inject-budget.mjs` 新增 P419a–b——P419a 第一次带理由写 replay=3000，第二次只改 project=1200 且不给 reason，库内 reason 仍是旧值且回执印出旧理由；P419b 显式 `reason:''` 才把旧理由清空，回执不再印理由行。红证 `.analysis/p419-inject-budget-red.log` EXIT=1，P419a 失败（实测 reason=""、无理由行）；绿证 `.analysis/p419-inject-budget-green.log` EXIT=0，53 pass / 0 fail。
+- 相邻：`probe-arg-shape` 371 passed、`probe-audit` 106 pass / 0 fail、`probe-fusion` ALL PASS；三支全部 EXIT=0。
+- 读数：单支基线 `probe-inject-budget` 51→53（`.analysis/p419-baseline.log` 第 1 轮收敛），总 **209 支 / 9,069 条断言**（0.69.0 基线 8,239，+830）。
+
 ## P418 · applyLinks 溢出分支漏检歧义和缺失目标（2026-12-16）
 
 - 病：`lib/macro/linkflow.js` 的 `applyLinks` 在星图就绪时，前 `linksPerWrite` 条逐条 `resolveIdDetail`：`ambiguous`、`hidden`、`missing/gone` 都不连不排；但 `overflow` 与 `later`（超出单批条数或整批总时长）的循环只过滤 `hidden`，其余目标直接 `queuePending`。于是同一次写入里，第 13 条或超时后的不存在、撞前缀、已归档目标会被塞进全局补连队列，回执宣称「已排队」，实际永远补不上，还会占着队列展示和补连名额。
