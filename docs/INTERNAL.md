@@ -1,3 +1,11 @@
+## P403 · restore:1 恢复旧正文却不同步到期旁表（2026-12-16）
+
+- 病：`lib/macro/defs/update.js` 的 `restore:N` 分支从 `revisionContent` 取回旧正文并设 `reason='restore'`；随后 `touchedExpiry` 因正文变更是字符串而为真，但 `localEdit` 只认 patch/append/patch+append，restore 仍走 `expiryAfterWrite`，对恢复后的整篇正文重新推断到期。旧版若靠显式 `expires_hint` 记到期，restore 后旁表会丢；旧版本来无到期、新版后来加了到期，restore 后旁表也可能保留新到期。`memory_revisions` 表只存正文/层级/标题/reason/saved_at，没有到期快照。
+- 改法（[local-patch 2026-12-16 P403]）：`lib/macro/revisions.js` 新增 `memory_revision_expiry` 快照表与 `ensureRevisionExpiryTable` / `cleanupRevisionExpiry` / `snapshotOf`，`saveRevision` 在留底时记录当次旁表（无到期则 expires_at=0 的快照），轮转与 `dropPrivateEraHistory` 清孤儿；`revisionRecord` 返回 `{content, expirySnapshot}`，`revisionContent` 复用。`lib/macro/expiry.js` 新增 `restoreExpirySnapshot`：有到期快照按旧 at/hint/source 写回并提示，无到期快照清掉后来加的旁表并提示。`lib/macro/defs/update.js` 的 restore 分支读取 `revisionRecord` 的 `expirySnapshot`，同次显式 `expires_hint` 优先；没有快照的旧留底保持现有旁表不动并提示「这一版是旧留底，没有到期快照」。
+- 判据：`tools/probe-expiry.mjs` 在 P392 块后新增 P403a–e：显式到期 2026-12-31→整段改成 2026-12-20→`restore:1` 后正文与旁表都回 12-31（P403a/b）；无到期旧版→加 12-28→restore 后旁表清空（P403c）；删掉快照行的旧留底 restore 保留现有 12-20 且提示没有快照保持不动（P403d）；restore 同次显式 2026-12-25 时显式值优先（P403e）。红证 `.analysis/p403-expiry-red.log`：EXIT=1，1 FAILURE（P403b：restore 前 before 为 12-31 显式，改后 mid 为 12-20 inferred，restore 后 after=null）；绿证 `.analysis/p403-expiry-green.log`、`.analysis/p403-expiry-green2.log`：EXIT=0、ALL PASS。
+- 相邻：`probe-revision-rotate`、`probe-revision-warn`、`probe-update-private`、`probe-update-guard`、`probe-slots`、`probe-merge`、`probe-gold`、`probe-arg-shape` 367、`probe-core` 113/0、`probe-fusion` 全绿。
+- 读数：`node tools/check-all.mjs --only=probe-expiry --update-baselines` 第 1 轮收敛（`.analysis/p403-baseline.log`），`probe-expiry` 94→99；总 **209 支 / 9,009 条断言**（0.69.0 基线 8,239，+770）。备份、同步与提交在收尾时补记。
+
 ## P402 · 预计算缓存键补上检索开关与重排/稠密能力（2026-12-16）
 
 - 病：`lib/macro/precomputed.js` 的 `precomputedKey` 只看参数与 multiQuery / expiry / topicPages / evidenceCount / abstract；`surfaceConfig` 只把 `injectMaxChars` 从 meow 段并进工具配置。vendor `searchTool` 实际还按 `view?.()` 读取 bandExpose / hitWords / negationBoost / contextExpand / contextWindow / emptyGuard，重排（enabled / modelDir / modelReady / runtime / weight / cjk*）与稠密（state / model / dim / modelDirs）能力也会改变同一问句的结果；只改这些设置时第 4 次仍返回旧 `cached`，重排权重或稠密模型切换后也不重查。

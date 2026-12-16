@@ -315,6 +315,73 @@ check('E12 清除到期', String(u3).includes('清除') && !String(r6).includes(
   check('P392g 追加真正截止句仍记下到期', String(p392Due).includes('记下到期时间') && p392DueExp.expiry?.at === dayEnd(2026, 12, 31), `${String(p392Due).slice(0, 200)} | ${JSON.stringify(p392DueExp)}`)
 }
 
+// [local-patch 2026-12-16 P403] restore:N 要连「那一版当时的到期」一起退回：
+// 旧版正文没有截止句、当时靠显式 expires_hint 记过到期；新版写进别的截止日再 restore，
+// 旁表该回到旧版的到期，而不是按恢复后的正文重推或直接清掉。
+{
+  const p403Kw = ['P403', 'expiry', 'restore', '版本留底', '到期快照', '回退']
+  const p403First = 'P403 版本留底到期快照：第一版正文没有截止句。'
+  await run('memory_remember', { content: p403First, project: '过期探针-p403', keywords: p403Kw, importance: 2, expires_hint: '2026-12-31' })
+  const p403Row = db.p('SELECT id FROM fact WHERE content = ?').get(p403First)
+  const p403Before = expiry.readExpiry({ workspace: ws, dir, id: p403Row?.id ?? '' })
+  await run('memory_update', { id: p403Row?.id ?? '', content: 'P403 版本留底到期快照：第二版正文写 2026-12-20 到期。' })
+  const p403Mid = expiry.readExpiry({ workspace: ws, dir, id: p403Row?.id ?? '' })
+  const p403Back = await run('memory_update', { id: p403Row?.id ?? '', restore: 1 })
+  const p403BackRow = db.p('SELECT content FROM fact WHERE id = ?').get(p403Row?.id ?? '')
+  const p403After = expiry.readExpiry({ workspace: ws, dir, id: p403Row?.id ?? '' })
+  check('P403a restore 收回旧版正文', String(p403BackRow?.content ?? '') === p403First, `${String(p403Back).slice(0, 200)} | ${String(p403BackRow?.content ?? '').slice(0, 120)}`)
+  check(
+    'P403b restore 同时恢复旧版当时的到期提醒（不重推/不清掉）',
+    p403Before.expiry?.at === dayEnd(2026, 12, 31) && p403Mid.expiry?.at === dayEnd(2026, 12, 20) &&
+      p403After.expiry?.at === dayEnd(2026, 12, 31) && p403After.expiry?.source === 'explicit' && p403After.expiry?.hint === '2026-12-31',
+    `before=${JSON.stringify(p403Before.expiry)} mid=${JSON.stringify(p403Mid.expiry)} after=${JSON.stringify(p403After.expiry)}`,
+  )
+
+  const p403NoDue = 'P403 无到期旧版：普通正文没有截止句。'
+  await run('memory_remember', { content: p403NoDue, project: '过期探针-p403', keywords: p403Kw, importance: 2 })
+  const p403NoRow = db.p('SELECT id FROM fact WHERE content = ?').get(p403NoDue)
+  const p403NoStart = expiry.readExpiry({ workspace: ws, dir, id: p403NoRow?.id ?? '' })
+  await run('memory_update', { id: p403NoRow?.id ?? '', content: 'P403 无到期旧版：新版正文写 2026-12-28 到期。' })
+  const p403NoMid = expiry.readExpiry({ workspace: ws, dir, id: p403NoRow?.id ?? '' })
+  await run('memory_update', { id: p403NoRow?.id ?? '', restore: 1 })
+  const p403NoBackRow = db.p('SELECT content FROM fact WHERE id = ?').get(p403NoRow?.id ?? '')
+  const p403NoAfter = expiry.readExpiry({ workspace: ws, dir, id: p403NoRow?.id ?? '' })
+  check(
+    'P403c 旧版本来没有到期，restore 清掉后来加上的提醒',
+    p403NoStart.expiry === null && p403NoMid.expiry?.at === dayEnd(2026, 12, 28) &&
+      String(p403NoBackRow?.content ?? '') === p403NoDue && p403NoAfter.expiry === null,
+    `start=${JSON.stringify(p403NoStart.expiry)} mid=${JSON.stringify(p403NoMid.expiry)} after=${JSON.stringify(p403NoAfter.expiry)} | ${String(p403NoBackRow?.content ?? '').slice(0, 120)}`,
+  )
+
+  const p403Legacy = 'P403 旧留底无快照测试：第一版正文没有截止句。'
+  await run('memory_remember', { content: p403Legacy, project: '过期探针-p403', keywords: p403Kw, importance: 2, expires_hint: '2026-12-31' })
+  const p403LegacyRow = db.p('SELECT id FROM fact WHERE content = ?').get(p403Legacy)
+  await run('memory_update', { id: p403LegacyRow?.id ?? '', content: 'P403 旧留底无快照测试：第二版正文写 2026-12-20 到期。' })
+  db.p('DELETE FROM memory_revision_expiry WHERE memory_id = ?').run(p403LegacyRow?.id ?? '')
+  const p403LegacyBack = await run('memory_update', { id: p403LegacyRow?.id ?? '', restore: 1 })
+  const p403LegacyAfter = expiry.readExpiry({ workspace: ws, dir, id: p403LegacyRow?.id ?? '' })
+  const p403LegacyRowAfter = db.p('SELECT content FROM fact WHERE id = ?').get(p403LegacyRow?.id ?? '')
+  check(
+    'P403d 旧留底没有到期快照时不误清现有提醒，并在回执说明',
+    String(p403LegacyRowAfter?.content ?? '') === p403Legacy && p403LegacyAfter.expiry?.at === dayEnd(2026, 12, 20) &&
+      String(p403LegacyBack).includes('没有到期快照') && String(p403LegacyBack).includes('保持不动'),
+    `${String(p403LegacyBack).slice(-200)} | ${JSON.stringify(p403LegacyAfter.expiry)}`,
+  )
+
+  const p403Override = 'P403 同次显式提示优先：第一版正文没有截止句。'
+  await run('memory_remember', { content: p403Override, project: '过期探针-p403', keywords: p403Kw, importance: 2, expires_hint: '2026-12-31' })
+  const p403OverrideRow = db.p('SELECT id FROM fact WHERE content = ?').get(p403Override)
+  await run('memory_update', { id: p403OverrideRow?.id ?? '', content: 'P403 同次显式提示优先：第二版正文写 2026-12-20 到期。' })
+  const p403OverrideBack = await run('memory_update', { id: p403OverrideRow?.id ?? '', restore: 1, expires_hint: '2026-12-25' })
+  const p403OverrideAfter = expiry.readExpiry({ workspace: ws, dir, id: p403OverrideRow?.id ?? '' })
+  check(
+    'P403e restore 同次带 expires_hint 时以显式到期为准',
+    String(p403OverrideBack).includes('记下到期时间') && p403OverrideAfter.expiry?.at === dayEnd(2026, 12, 25) &&
+      p403OverrideAfter.expiry?.source === 'explicit',
+    `${String(p403OverrideBack).slice(-200)} | ${JSON.stringify(p403OverrideAfter.expiry)}`,
+  )
+}
+
 // ── F. 融合排序：过期压后但不消失 ────────────────────────────────────────────
 const hits = [
   { id: 'aaaaaaaa-1111', content: '旧', score: 9, updated_at: base },

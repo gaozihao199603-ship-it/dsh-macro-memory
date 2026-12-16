@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.9 KB |
 | `lib/core` | 18 | 178.3 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1220.3 KB |
+| `lib/macro` | 60 | 1226.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -66,7 +66,7 @@
 | `lib/macro/cost.js` | 10.1 | `recordCall:54` `costScope:103` `readCost:135` `costReport:230` `withCost:235` |
 | `lib/macro/dreamledger.js` | 83.6 | `workspaceOfExec:20` `supersedeCommandOf:742` `readDreamPanel:1229` |
 | `lib/macro/evidence.js` | 4.3 | `evidenceOn:17` `degreesOf:25` `degreeFor:48` `fetchDegrees:71` |
-| `lib/macro/expiry.js` | 18.8 | `expiryOn:23` `parseExpiryHint:157` `inferExpiry:218` `expiryOf:240` `expiryClockOf:253` `expiryStateOf:270` `expiryDateOf:284` `expiryNote:295` `saveExpiry:322` `clearExpiry:340` `readExpiry:355` `readExpiries:402` `expiryNoteFor:426` `expiryAfterWrite:434` |
+| `lib/macro/expiry.js` | 20.1 | `expiryOn:23` `parseExpiryHint:157` `inferExpiry:218` `expiryOf:240` `expiryClockOf:253` `expiryStateOf:270` `expiryDateOf:284` `expiryNote:295` `saveExpiry:322` `clearExpiry:340` `readExpiry:355` `readExpiries:402` `expiryNoteFor:426` `restoreExpirySnapshot:436` `expiryAfterWrite:459` |
 | `lib/macro/facade.js` | 4.2 | `createFacade:15` `wrapPlugin:127` |
 | `lib/macro/fakesites.js` | 4.9 | `EMPTY_DB_WAL_BYTES:15` `judgeEmptyDb:22` `judgeVersionDrift:45` `judgeConfigStale:65` `judgeMcpWorkspace:85` |
 | `lib/macro/fusion.js` | 10.1 | `RRF_K:10` `graphNodesOf:29` `uidOf:65` `fuseRanked:85` `routeOf:156` `fusedText:173` |
@@ -91,7 +91,7 @@
 | `lib/macro/reclaim.js` | 11.9 | `SESSIONS_DIR:25` `SESSIONS_ARCHIVE_DIR:27` `SESSIONS_KEEP_DAYS:29` `SESSIONS_MAX_FILES:31` `SESSIONS_PROTECT_MS:33` `sessionsRoot:42` `stampText:50` `sessionsArchiveRoot:62` `planSessionPrune:88` `applySessionPrune:168` `reclaimText:233` |
 | `lib/macro/redact.js` | 8.0 | `REDACT_MODES:17` `REDACT_TOOLS:23` `REDACT_RULE_COUNT:69` `scanSecrets:82` `redactText:114` `maybeRedact:151` |
 | `lib/macro/render.js` | 1.1 | `errText:9` `renderToolText:15` |
-| `lib/macro/revisions.js` | 15.9 | `dropPrivateEraHistory:54` `resyncValidityCurrent:78` `currentRow:115` `applyPatches:161` `appendTo:186` `shrinkGuard:198` `REWRITE_MIN:217` `rewriteGuard:219` `saveRevision:234` `revisionCount:273` `listRevisions:285` `revisionContent:306` `revisionNote:328` |
+| `lib/macro/revisions.js` | 19.5 | `dropPrivateEraHistory:106` `resyncValidityCurrent:131` `currentRow:168` `applyPatches:214` `appendTo:239` `shrinkGuard:251` `REWRITE_MIN:270` `rewriteGuard:272` `saveRevision:287` `revisionCount:353` `listRevisions:365` `revisionRecord:389` `revisionContent:410` `revisionNote:422` |
 | `lib/macro/secret.js` | 6.1 | `secretKindLabel:46` `recordSecretHits:62` `secretNote:87` `importSecretNote:115` |
 | `lib/macro/shared.js` | 8.3 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `hiddenHit:30` `shapeOf:52` `shapeArgError:60` `boolArg:74` `safeJson:86` `pick:95` `countParam:117` `neighborSection:150` `neighborGapNote:164` |
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
@@ -128,7 +128,7 @@
 | `memory_read` | `lib/macro/defs/read.js:43` |
 | `memory_remember` | `lib/macro/defs/remember.js:508` |
 | `memory_search` | `lib/macro/defs/search.js:1639` |
-| `memory_update` | `lib/macro/defs/update.js:92` |
+| `memory_update` | `lib/macro/defs/update.js:93` |
 
 ## 5. HTTP 路由面
 
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 900.1 |
+| `docs/CHANGELOG.md` | 900.9 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 314.5 |
+| `docs/EVAL-CLAIMS.md` | 315.1 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2462.3 |
+| `docs/INTERNAL.md` | 2464.8 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |
