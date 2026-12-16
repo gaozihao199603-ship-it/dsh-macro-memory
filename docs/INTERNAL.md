@@ -15,6 +15,14 @@
 - 备份：改前 `D:\备份\20261217-040258-p485-backup-tmp\`（`vendor/meow-memory/lib/index.js`、`tools/probe-snapshot.mjs`）。
 - 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
 
+## 发版后维护（2026-12-17，未发版） · P487 导出在归属账读失败时静默按公开/无归属处理
+
+- P487 病：`lib/macro/portability.js` 的 `readHiddenIds()` 在 `mem_owner` 存在但查询抛错时 catch 后返回空 Set；`readOwnerRows()` 对归属表失败也静默跳过。`mem_owner` 损坏、缺列或暂时锁住时，`exportMemories()` 会把别人的 private 当公开导出，`includePrivate` 或本人导出会丢失 owner/scope/visibility 元数据。
+- 改法：新增 `ownerTableExists()` 按 `sqlite_master` 名称判断对象是否存在（表或同名视图占名都算存在），区分对象缺失与读失败（状态检查失败也报错）；`readHiddenIds()` 主表/隔离表存在则失败抛出 `归属账 <表> 读不出来，导出暂停`，不存在则跳过；`readOwnerRows()` 仅在表存在时查询，主查询及隔离账回退都失败则抛错。老库无归属表照常导出。
+- 判据：`tools/probe-export.mjs` 新增 P487a/b/c/d，真实 `mem_owner` 先验证 bob 默认导出 entries=1/hidden=1；再 DROP 并建只有 id 列的 `mem_owner` 表，修前 `FAIL P487a ... leaked:true` / `FAIL P487b ... threw:false`（2/81 失败），修后报错；P487c 老库可用；P487d DROP 后建同名坏视图 `CREATE VIEW mem_owner AS SELECT 'x' AS id`，修前 threw=false、FAIL 1/82，收紧存在性判断后修后 threw=true（`no such column: scope`），83 条全过。相关 `probe-import-coerce`、`probe-import-links`、`probe-redact` 60/60、`probe-foreign-private` 28 全过；该支 79→83；全仓 211 支 / 9,279 条断言。
+- 备份：改前 `D:\备份\20261217-041156-p487-export-owner-read\`（`lib/macro/portability.js`、`tools/probe-export.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；下一步骨架/verify、两棵实装树同步、`doctor`、提交推送与记忆落账。
+
 ## 发版后维护（2026-12-17，未发版） · P484 星图缓存并发保存共用固定临时文件并误删活 .tmp
 
 - P484 病：`vendor/dsh-memory-nebula/lib/host/graphcache.js` 的 `saveGraphCache()` 写固定 `file + '.tmp'`，`prune()` 又删掉目录里所有 `.tmp`；两个进程并发保存同一签名缓存时共用同一临时文件，一侧 `rename` 会 `ENOENT`，且 `prune()` 可能删掉另一个正在写的 `.tmp`。

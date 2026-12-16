@@ -15,6 +15,12 @@
 > **三、影响面与回滚。** 只改 vendor meow 备份临时文件名与失败清理；备份触发条件（mtime 比较）、`VACUUM INTO` 语义与 `.bak` 覆盖顺序不变。改前备份 `D:\备份\20261217-040258-p485-backup-tmp\`（`vendor/meow-memory/lib/index.js`、`tools/probe-snapshot.mjs`）；`vendor/VENDOR.json` 已重记（meow 7225fcc385f7ef6f）。
 > **四、已知问题。** 并发备份仍是后完成者覆盖 `.bak`（最终只有一份一致备份）；另外 `index.js:18362` 的 dense cache meta 写 `.tmp` 仍为固定名，留待后续排查。
 
+> **发版后维护（2026-12-17，未发版）** · 导出在归属账读失败时曾静默按公开/无归属处理（P487）
+> **一、病与改法。** `lib/macro/portability.js` 的 `readHiddenIds()` 在 `mem_owner` 存在但查询抛错时 catch 后返回空 Set，`readOwnerRows()` 对归属表读取失败也静默跳过；归属表损坏、缺列或暂时锁住时，`exportMemories()` 会把别人的 private 当公开导出，`includePrivate` 或本人导出还会生成缺 owner/scope/visibility 元数据的备份。现在用 `ownerTableExists()` 区分表缺失与读失败：老库没有归属表照常导出；表在但状态检查、主查询或隔离账回退查询失败时抛「归属账 ... 读不出来，导出暂停」。
+> **二、判据与读数。** `tools/probe-export.mjs` 新增 P487a/b/c/d：先用真实 `mem_owner` 写入 alice 的 public 与 private，验证 bob 默认导出 entries=1/hidden=1；再把 `mem_owner` 换成只有 id 列的同名表，修前默认导出泄漏 private 且 includePrivate 静默返回（FAIL 2/81），修后两种导出都报错，而老库无 `mem_owner` 表仍照常导出；P487d 再把 `mem_owner` 换成同名坏视图，修前被当作表缺失放过、修后同样抛「归属账读不出来」，83 条全过。该支 79→83；相关 `probe-import-coerce` ALL PASS、`probe-import-links` ALL PASS、`probe-redact` 60/60、`probe-foreign-private` 28 passed/0 failed；全仓 211 支 / 9,279 条断言。
+> **三、影响面与回滚。** 只收紧导出与收集条目路径的归属表故障处理；正常导出与无归属表老库行为不变。改前备份 `D:\备份\20261217-041156-p487-export-owner-read\`（`portability.js`、`probe-export.mjs`）。
+> **四、已知问题。** 归属表暂时锁住或损坏时导出会直接失败，需要等库恢复或修复后重试；其它直接读取归属账的工具按各自的故障策略处理。
+
 > **发版后维护（2026-12-17，未发版）** · 星图缓存并发保存共用固定临时文件并误删活 .tmp（P484）
 > **一、病与改法。** `vendor/dsh-memory-nebula/lib/host/graphcache.js` 的 `saveGraphCache()` 写固定 `file + '.tmp'`，`prune()` 又会删掉目录里所有 `.tmp`；两个进程同时保存同一签名缓存时互踩同一临时文件，一侧 `rename` 会 `ENOENT`，且 `prune()` 可能删掉另一个正在写的临时文件。现在临时名带进程号、时间与随机后缀；write/rename 失败只清自己的临时文件；`prune()` 只清超过 10 分钟、明显是崩溃残留的 `.tmp`。
 > **二、判据与读数。** `tools/probe-nebula.mjs` 新增 P484 两条：两个子进程用 barrier 让 A 停在 rename 前、B 完成保存后 A 再 rename；修前 `aCode=1 ... ENOENT rename ...json.br.tmp -> ...json.br`（166/167 PASS），修后 **167/167 PASS**，两个写者都成功、无 `.tmp` 残留、`loadGraphCache` 能读出缓存。相关 `probe-nebula-routes` 4/4、`probe-nebula-hidden` 13/13、`probe-graph` ALL PASS；该支 165→167；全仓 211 支 / 9,272 条断言。

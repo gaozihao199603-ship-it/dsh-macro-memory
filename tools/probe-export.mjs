@@ -575,6 +575,77 @@ check(
   JSON.stringify({ entries: p476Bob.entries, hidden: p476Bob.hiddenCount, scope: p476Row?.scope, since: p476Row?.private_since }),
 )
 
+// P487：mem_owner 表存在但读不出来时，导出不能把别人的 private 当公开带出，也不能丢掉归属元数据。
+const wsP487 = join(home, 'ws-p487')
+const storeP487 = Meow.getDb(wsP487, '.dsh-meow')
+const p487Pub = storeP487.insert({ level: 'fact', content: 'P487 PUBLIC 公开条目', project: 'p487', importance: 2, keywords: ['P487', '公开', '导出', '归属', '故障'] }).id
+const p487Priv = storeP487.insert({ level: 'fact', content: 'P487 PRIVATE 鲸落坐标 99S', project: 'p487', importance: 2, keywords: ['P487', '私密', '导出', '归属', '故障'] }).id
+const own487 = O.createOwnerStore(storeP487)
+void own487.available
+const now487 = Date.now()
+storeP487.db.prepare('INSERT INTO mem_owner (id, owner, scope, visibility, level, created_at, updated_at, private_since) VALUES (?,?,?,?,?,?,?,?)').run(p487Pub, 'alice', 'workspace', 'workspace', 'fact', now487, now487, null)
+storeP487.db.prepare('INSERT INTO mem_owner (id, owner, scope, visibility, level, created_at, updated_at, private_since) VALUES (?,?,?,?,?,?,?,?)').run(p487Priv, 'alice', 'private', 'private', 'fact', now487, now487, now487)
+const p487Before = P.exportMemories({ workspace: wsP487, format: 'jsonl', selfId: 'bob' })
+storeP487.db.exec('DROP TABLE mem_owner; CREATE TABLE mem_owner (id TEXT PRIMARY KEY)')
+let p487Threw = false
+let p487Result = null
+let p487Err = ''
+try {
+  p487Result = P.exportMemories({ workspace: wsP487, format: 'jsonl', selfId: 'bob' })
+} catch (err) {
+  p487Threw = true
+  p487Err = String(err?.message ?? err)
+}
+check(
+  'P487a mem_owner 表存在但读不出来时，默认导出必须报错而不是把别人的 private 当公开',
+  p487Before.entries === 1 && p487Before.hiddenCount === 1 && p487Threw && /归属账|导出/.test(p487Err),
+  JSON.stringify({ before: { entries: p487Before.entries, hidden: p487Before.hiddenCount }, threw: p487Threw, err: p487Err, leaked: p487Result?.text?.includes('P487 PRIVATE') ?? false }),
+)
+let p487FullThrew = false
+let p487FullErr = ''
+try {
+  P.exportMemories({ workspace: wsP487, format: 'jsonl', selfId: 'bob', includePrivate: true })
+} catch (err) {
+  p487FullThrew = true
+  p487FullErr = String(err?.message ?? err)
+}
+check(
+  'P487b includePrivate 导出读不到归属账时也要报错，不能生成缺归属元数据的备份',
+  p487FullThrew && /归属账|导出/.test(p487FullErr),
+  JSON.stringify({ threw: p487FullThrew, err: p487FullErr }),
+)
+const wsP487c = join(home, 'ws-p487c')
+const storeP487c = Meow.getDb(wsP487c, '.dsh-meow')
+storeP487c.insert({ level: 'fact', content: 'P487 OLD DB 无归属表', project: 'p487', importance: 2, keywords: ['P487', '老库', '导出'] })
+let p487OldOk = false
+try {
+  const oldOut = P.exportMemories({ workspace: wsP487c, format: 'jsonl', selfId: 'bob' })
+  p487OldOk = oldOut.entries === 1 && oldOut.text.includes('P487 OLD DB')
+} catch {}
+check('P487c 老库没有 mem_owner 表时导出照常可用', p487OldOk, '')
+
+const wsP487d = join(home, 'ws-p487d')
+const storeP487d = Meow.getDb(wsP487d, '.dsh-meow')
+const p487dPriv = storeP487d.insert({ level: 'fact', content: 'P487 VIEW PRIVATE 鲸落坐标 77T', project: 'p487', importance: 2, keywords: ['P487', '视图', '私密', '导出', '故障'] }).id
+const own487d = O.createOwnerStore(storeP487d)
+void own487d.available
+const now487d = Date.now()
+storeP487d.db.prepare('INSERT INTO mem_owner (id, owner, scope, visibility, level, created_at, updated_at, private_since) VALUES (?,?,?,?,?,?,?,?)').run(p487dPriv, 'alice', 'private', 'private', 'fact', now487d, now487d, now487d)
+storeP487d.db.exec('DROP TABLE mem_owner; CREATE VIEW mem_owner AS SELECT \'x\' AS id')
+let p487dThrew = false
+let p487dErr = ''
+try {
+  P.exportMemories({ workspace: wsP487d, format: 'jsonl', selfId: 'bob' })
+} catch (err) {
+  p487dThrew = true
+  p487dErr = String(err?.message ?? err)
+}
+check(
+  'P487d mem_owner 被同名坏视图占名时同样不能当作没有归属表',
+  p487dThrew && /归属账|导出/.test(p487dErr),
+  JSON.stringify({ threw: p487dThrew, err: p487dErr }),
+)
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}
