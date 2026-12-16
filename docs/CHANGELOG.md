@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · private 归属记账失败时不再假装写入成功（P467）
+> **一、病与改法。** `lib/macro/defs/remember.js` 的 `memory_remember` 写完正文后调用 `recordOwnerFor(...)`，但不看返回值；归属账写失败（或没有 `mem_owner` 行）时，新条仍是 active，回执照旧说写入成功，而别的 agent 查询归属读不到 private 行，会把它当公开记忆搜到。现在 private 的归属记账失败会立即重试一次；仍失败时用 `memory_update` 把新条自动标成 `archived`，并明确说出「私密归属这次没有记上」、后续到期/链接/取代/巩固都没做以及恢复步骤；归档也失败时警告该条仍在 active、可能被搜到；取代分支跳过并说明原因，非 private 的归属失败只提示来源标签缺失。
+> **二、判据与读数。** `tools/probe-share.mjs` 新增 P467a（在 `mem_owner` 上挂 BEFORE INSERT 触发器让归属写入失败，断言 private 新条被归档、没有 owner 行、别的 agent 搜不到、回执含「私密归属这次没有记上」与「自动标成 archived」）与 P467b（撤掉触发器后用 `memory_update` 把该条改回 private 并设 active，断言 owner、scope、status 恢复），该支 69→71；`probe-consolidate-scope` 13/13、`probe-private`、`probe-foreign-private` 22 条、`probe-fresh-visibility` 16 条、`probe-scope-change` 27 条全过。全仓 **211 支 / 9,236 条断言**。
+> **三、影响面与回滚。** 改 `lib/macro/defs/remember.js`、`tools/probe-share.mjs`、`tools/baselines.json` 与文档；只在归属记账失败或 private 写入失败时改变回执与自动归档，正常写入、可见性与检索行为不变。改前备份 `D:\备份\20261217-023800-p467-private-owner-record\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 归属账持续写不进去时，private 新条会保持 archived（数据仍在库里，可用 memory_update 改回），不会冒充 active 公开保存；workspace 归属失败只少来源标签，不会自动归档。
+
 > **发版后维护（2026-12-17，未发版）** · 本工作区归属查询失败时保留隐藏集（P466）
 > **一、病与改法。** `lib/core/owner.js` 的 `hiddenFor()` 与 `scopeMapFor()` 在 `mem_owner` 建好后如果某次 SELECT 遇到瞬时锁库或 IO 失败，catch 直接返回空 Set/Map；`buildVisibility()` 会把这一轮的空 hidden/scopes 交给引擎，别 agent 的 private 在这一轮就从可见性里掉出。现在 `createOwnerStore()` 按 self 缓存上一次成功的 hidden，并保留上一次成功的 scope 表；建表重试失败或查询抛错时返回缓存副本，成功查询后更新缓存。此前从未成功读过的库仍返回空名单，不把整库隐藏。
 > **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 F1（首次 hiddenFor 返回 private 后把查询打成 `database is locked`，断言 hidden 仍含该 private id）与 F2（同故障下 scopeMapFor 仍保留 private/workspace 分段），该支 14→16；`probe-private`、`probe-foreign-private` 22 条、`probe-scope-change` 27 条全过。全仓 **211 支 / 9,234 条断言**。

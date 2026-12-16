@@ -1129,6 +1129,60 @@ check(
   JSON.stringify(hygieneSafe.items),
 )
 
+// P467：归属记账失败时，明确要 private 的新条目不能静默留在 active。
+{
+  const p467Trig = 'p467_block_owner_insert'
+  // S7 故意 DROP 过 mem_owner；这里先让新的 ownerStore 把表建回来，再注入写失败。
+  const p467Store = createOwnerStore(db)
+  if (!p467Store.available) throw new Error('P467 夹具没能重建 mem_owner')
+  db.p(`DROP TRIGGER IF EXISTS ${p467Trig}`).run()
+  db.p(`CREATE TRIGGER ${p467Trig} BEFORE INSERT ON mem_owner BEGIN SELECT RAISE(ABORT, 'p467 owner unavailable'); END`).run()
+  let p467 = null
+  try {
+    p467 = await eng.call(
+      'memory_remember',
+      {
+        content: 'P467 私密炮台词：记账失败时绝不能静默留下 active 的私密条目。',
+        level: 'fact',
+        scope: 'private',
+        keywords: ['P467私密炮台', 'p467'],
+        importance: 2,
+        project: 'share',
+      },
+      as('codex'),
+    )
+  } finally {
+    db.p(`DROP TRIGGER IF EXISTS ${p467Trig}`).run()
+  }
+  const p467Id = p467?.value?.id ?? /id=([0-9a-z][0-9a-z-]{5,})/.exec(String(p467?.text ?? ''))?.[1] ?? ''
+  const p467Row = p467Id ? db.p('SELECT status FROM fact WHERE id = ?').get(p467Id) : null
+  const p467Owners = p467Id ? store.ownersOf([p467Id]) : new Map()
+  const p467SeenByB = await eng.call('memory_search', { query: 'P467私密炮台', k: 5 }, as('claude'))
+  check(
+    'P467a 归属记账失败时 private 新条自动归档，回执明确说没记上且不冒充成功',
+    p467Id !== '' &&
+      p467Row?.status === 'archived' &&
+      p467Owners.size === 0 &&
+      String(p467?.text ?? '').includes('私密归属这次没有记上') &&
+      String(p467?.text ?? '').includes('自动标成 archived') &&
+      !String(p467SeenByB?.text ?? '').includes('P467 私密炮台词'),
+    JSON.stringify({ id: p467Id, status: p467Row?.status, owners: p467Owners.size, text: String(p467?.text ?? '').slice(0, 220) }),
+  )
+  const p467Fix = p467Id
+    ? await eng.call('memory_update', { id: p467Id, scope: 'private', status: 'active' }, as('codex'))
+    : null
+  const p467Fixed = p467Id ? store.ownersOf([p467Id]).get(p467Id) : null
+  const p467RowFixed = p467Id ? db.p('SELECT status FROM fact WHERE id = ?').get(p467Id) : null
+  check(
+    'P467b 归属账恢复后，用 update 把该条改回 private 并设 active 可正常修复',
+    p467Fixed?.owner === 'codex' &&
+      p467Fixed?.scope === 'private' &&
+      p467RowFixed?.status === 'active' &&
+      String(p467Fix?.text ?? '').includes('已更新'),
+    JSON.stringify({ owner: p467Fixed ?? null, status: p467RowFixed?.status, text: String(p467Fix?.text ?? '').slice(0, 160) }),
+  )
+}
+
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 await eng.close()
 process.exit(fail === 0 ? 0 : 1)

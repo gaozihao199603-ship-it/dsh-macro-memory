@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P467 private 归属记账失败自动归档
+
+- P467 病：`lib/macro/defs/remember.js` 的 `memory_remember` 写入后忽略 `recordOwnerFor(...)` 的布尔结果；归属记账失败（或 `mem_owner` 行不存在）时新条仍是 active，回执照旧称写入成功，而其他 agent 的 `ownersOf` 读不到 private 行，会把它当公开记忆搜到。P462/P463/P464/P466 修的是读取与查询失败，没覆盖「写入端的归属记账失败」。
+- 改法：写入拿到 `newId` 后记录 `ownerRecorded = recordOwnerFor(...)`，失败重试一次；仍失败则用 `normalizeScope(args.scope, args.level)==='private'` 判断并调用 `await flow.call('memory_update', { id: newId, status: 'archived' }, exec)`，再用 `currentRow(...)` 确认 status 确实是 archived。成功时回执说明「私密归属这次没有记上（归属账暂时写不进去/读不出来）」、「已自动标成 archived（id=...）」、后续链接/取代/巩固未做，并给出恢复步骤；归档失败时明确警告该条仍在 active、可能被搜到。取代分支附带「这次新写的是 private，不能冒险改旧条——它还没动」并保留 P464b 字面；非 private 归属失败只在回执追加来源标签提示。
+- 判据：`tools/probe-share.mjs` 末尾新增 P467a/b，用 `CREATE TRIGGER ... BEFORE INSERT ON mem_owner ... RAISE(ABORT)` 让归属写入失败，断言 private 新条被归档、`ownersOf([id])` 为空、别的 agent 搜索不含正文、回执含「私密归属这次没有记上」与「自动标成 archived」；撤掉触发器后用 `memory_update` 改回 private/active，断言 owner=codex、scope=private、status=active。该支 69→71；`probe-consolidate-scope` 13/13、`probe-private`、`probe-foreign-private` 22 条、`probe-fresh-visibility` 16 条、`probe-scope-change` 27 条全过；基线合计 9235，对外总断言 9,236。
+- 改前备份：`D:\备份\20261217-023800-p467-private-owner-record\`（`lib/macro/defs/remember.js`、`tools/probe-share.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、`probe-words`/`verify`，备份后同步两棵实装树并跑 `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P466 本工作区归属查询失败保留隐藏集
 
 - P466 病：`lib/core/owner.js` 的 `hiddenFor()` 与 `scopeMapFor()` 在建好 `mem_owner` 后，若某次查询抛错（瞬时锁库/IO），catch 直接返回空 Set/Map；`buildVisibility()` 会以这份空 hidden/scopes 跑这一轮，别的 agent 的 private 暂时从 hidden 掉出。P462 只修了建表失败后的冷却重试，没有覆盖建表成功后的查询失败。
