@@ -1,3 +1,11 @@
+## P405 · 蓝图发布留底缺到期快照且轮转留孤儿（2026-12-16）
+
+- 病：`vendor/dsh-memory-nebula/lib/host/blueprint.js` 的 `savePublishRevision` 在蓝图发布覆盖正文前直接往 `memory_revisions` 留底（第二个写者），但没有像 `lib/macro/revisions.js` 的 `saveRevision` 那样把当时 `memory_expiry` 写进 `memory_revision_expiry`，轮转删旧版后也没清快照表。后果：蓝图发布产生的留底走 `restore:N` 时被当成「没有快照的旧留底」，旧版当时的到期不能恢复；轮转后快照可成孤儿。
+- 改法（[local-patch 2026-12-16 P405]）：`blueprint.js` 的 `savePublishRevision` 在插入 `memory_revisions` 后取 `lastInsertRowid`，确保并创建 `memory_revision_expiry` 表（与 P403 同 schema 与索引），读取当前 `memory_expiry` 行（没有表/行也写 `expires_at=0` 的快照），插入快照；轮转删除旧 revision 后再按 `memory_id` 删除不在 `memory_revisions` 中的快照。快照写入失败不拦发布。
+- 判据：`tools/probe-blueprint.mjs` 末尾新增 P405：新建蓝图并首发，第二次发布（无 `memory_expiry`）后断言有 `expires_at=0` 的快照；给该记忆写入 2030-01-01 的到期行后第三次发布，断言最新留底快照的 `expires_at/hint/source` 与旁表一致；再连续发布三轮触发 3 版轮转，断言快照数等于留底数且没有 revision_id 落在 `memory_revisions` 之外的孤儿。红证 `.analysis/p405-blueprint-red.log`：EXIT=1，`no such table: memory_revision_expiry`；绿证 `.analysis/p405-blueprint-green.log`：EXIT=0，61 项全过。
+- 相邻：`probe-blueprint-ui`（31 条）、`probe-blueprint-validity`（9 条）、`probe-expiry`、`probe-revision-rotate`、`probe-revision-warn`、`probe-share`、`probe-update-guard` 全绿。
+- 读数：`node tools/check-all.mjs --only=probe-blueprint --update-baselines` 第 1 轮收敛（`.analysis/p405-baseline.log`），`probe-blueprint` 60→61；总 **209 支 / 9,011 条断言**（0.69.0 基线 8,239，+772）。备份、同步与提交在收尾时补记。
+
 ## P404 · 覆盖导入后版本到期快照成孤儿（2026-12-16）
 
 - 病：`lib/macro/portability.js` 的 `dropSidecarRows` 只清 `memory_slots / memory_expiry / memory_revisions / memory_validity`，漏掉 P403 新增的 `memory_revision_expiry`。`importJsonl` 在 `overwrite:true` 替换同 id 记忆时删旧记忆行与 `memory_revisions`，版本到期快照仍按 `memory_id` 留在旁表里。

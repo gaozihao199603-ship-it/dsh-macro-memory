@@ -136,6 +136,10 @@ function unmarkArchivedByBlueprint(blueprintId, memoryId) {
 // [0.62.11 · P1-2] 发布覆盖正文之前，先把旧正文落进 memory_revisions —— 那是
 // memory_update(restore:N) 读的表。蓝图是第二个写者，不留底就等于把退路抹掉。
 const REVISION_TABLE = 'memory_revisions'
+// [local-patch 2026-12-16 P405] 蓝图发布是 memory_revisions 的第二个写者：
+// 留底时也要把当时到期旁表写进 memory_revision_expiry，轮转时清掉孤儿快照。
+const REVISION_EXPIRY_TABLE = 'memory_revision_expiry'
+const EXPIRY_TABLE = 'memory_expiry'
 function savePublishRevision(target, row, level) {
   const body = String(row?.content ?? '')
   if (!row?.id || !body) return
@@ -152,14 +156,55 @@ function savePublishRevision(target, row, level) {
     .prepare(`SELECT content FROM ${REVISION_TABLE} WHERE memory_id = ? ORDER BY id DESC LIMIT 1`)
     .get(String(row.id))
   if (newest && String(newest.content ?? '') === body) return
-  target
+  const inserted = target
     .prepare(`INSERT INTO ${REVISION_TABLE} (memory_id, level, title, content, reason, saved_at) VALUES (?,?,?,?,?,?)`)
     .run(String(row.id), level, String(row.title ?? ''), body, 'blueprint-publish', Date.now())
+  try {
+    target.exec(`CREATE TABLE IF NOT EXISTS ${REVISION_EXPIRY_TABLE} (
+  revision_id INTEGER PRIMARY KEY,
+  memory_id TEXT NOT NULL,
+  expires_at INTEGER NOT NULL DEFAULT 0,
+  hint TEXT,
+  source TEXT,
+  saved_at INTEGER NOT NULL DEFAULT 0
+)`)
+    target.exec(`CREATE INDEX IF NOT EXISTS ${REVISION_EXPIRY_TABLE}_memory ON ${REVISION_EXPIRY_TABLE}(memory_id, revision_id DESC)`)
+    const revisionId = Number(inserted?.lastInsertRowid ?? 0)
+    if (revisionId > 0) {
+      const expiryExists = target.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(EXPIRY_TABLE)
+      const exp = expiryExists
+        ? target.prepare(`SELECT expires_at, hint, source, saved_at FROM ${EXPIRY_TABLE} WHERE memory_id = ?`).get(String(row.id))
+        : null
+      target
+        .prepare(
+          `INSERT OR REPLACE INTO ${REVISION_EXPIRY_TABLE} (revision_id, memory_id, expires_at, hint, source, saved_at) VALUES (?,?,?,?,?,?)`,
+        )
+        .run(
+          revisionId,
+          String(row.id),
+          Number(exp?.expires_at ?? 0),
+          String(exp?.hint ?? ''),
+          String(exp?.source ?? ''),
+          Number(exp?.saved_at ?? 0),
+        )
+    }
+  } catch {
+    // 到期快照写不进去时不拦发布，restore 会按旧留底口径保留现有到期。
+  }
   target
     .prepare(
       `DELETE FROM ${REVISION_TABLE} WHERE memory_id = ? AND id NOT IN (SELECT id FROM ${REVISION_TABLE} WHERE memory_id = ? ORDER BY id DESC LIMIT 3)`,
     )
     .run(String(row.id), String(row.id))
+  try {
+    target
+      .prepare(
+        `DELETE FROM ${REVISION_EXPIRY_TABLE} WHERE memory_id = ? AND revision_id NOT IN (SELECT id FROM ${REVISION_TABLE} WHERE memory_id = ?)`,
+      )
+      .run(String(row.id), String(row.id))
+  } catch {
+    // 老库没有快照表时无需清理。
+  }
 }
 
 // [local-patch 2026-12-13 P74] 蓝图发布是第二个往 meow 主表写正文的人（见 AGENTS.md 不变量 1），

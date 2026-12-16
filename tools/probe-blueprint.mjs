@@ -1591,6 +1591,65 @@ ok('P397 蓝图树按短唯一前缀解析当前节点与父子关系', () => {
   assert.deepEqual(treeOf({ workspace: wsP397, dir: '.dsh-meow', id: '0mp397aa' }).children, [], '撞车前缀不能猜一个节点')
 })
 
+// [local-patch 2026-12-16 P405] 蓝图发布是 memory_revisions 的第二个写者：
+// 留底时也要把当时到期旁表写进 memory_revision_expiry，轮转时清掉孤儿快照。
+ok('P405 蓝图发布留底也快照到期旁表并清轮转快照', () => {
+  const wsP405 = makeWorkspace('ws-p405')
+  const fileP405 = join(wsP405, '.dsh-meow', 'memory.db')
+  const bpP405 = blueprint.createBlueprint({ title: 'P405', project: 'p405', workspace: wsP405 }).blueprint.id
+  blueprint.upsertNode(bpP405, { title: '根', content: 'P405 第一版正文。', level: 'fact', keywords: 'P405' })
+  const pub1 = blueprint.publishBlueprint(bpP405)
+  const nodeId = blueprint.getBlueprint(bpP405).nodes[0].id
+  const memId = pub1.written[0].memoryId
+  assert.ok(memId, '第一次发布应当写出记忆 id')
+
+  const read405 = () => {
+    const db = new DatabaseSync(fileP405, { readOnly: true })
+    try {
+      const revs = db.prepare('SELECT id, content FROM memory_revisions WHERE memory_id = ? ORDER BY id DESC').all(memId)
+      const snaps = db.prepare('SELECT revision_id, memory_id, expires_at, hint, source FROM memory_revision_expiry WHERE memory_id = ?').all(memId)
+      return { revs, snaps }
+    } finally {
+      db.close()
+    }
+  }
+
+  blueprint.upsertNode(bpP405, { id: nodeId, content: 'P405 第二版正文。' })
+  blueprint.publishBlueprint(bpP405)
+  const noExpiry = read405()
+  assert.ok(noExpiry.revs.some((r) => String(r.content) === 'P405 第一版正文。'), `发布覆盖前应留底，实际：${JSON.stringify(noExpiry.revs)}`)
+  assert.equal(noExpiry.snaps.length, 1, `无到期也应留一笔 expires_at=0 的快照，实际：${JSON.stringify(noExpiry.snaps)}`)
+  assert.equal(Number(noExpiry.snaps[0].expires_at), 0, '无到期快照 expires_at 应为 0')
+
+  const now405 = new DatabaseSync(fileP405)
+  try {
+    now405.exec('CREATE TABLE IF NOT EXISTS memory_expiry (memory_id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, hint TEXT, source TEXT, saved_at INTEGER NOT NULL)')
+    now405.prepare('INSERT OR REPLACE INTO memory_expiry (memory_id, expires_at, hint, source, saved_at) VALUES (?,?,?,?,?)').run(memId, 4102444800000, '2030-01-01', 'explicit', 123456)
+  } finally {
+    now405.close()
+  }
+  blueprint.upsertNode(bpP405, { id: nodeId, content: 'P405 第三版正文。' })
+  blueprint.publishBlueprint(bpP405)
+  const withExpiry = read405()
+  const latestSnap = withExpiry.snaps.find((s) => Number(s.revision_id) === Math.max(...withExpiry.revs.map((r) => Number(r.id))))
+  assert.ok(latestSnap, `最新留底应有到期快照，实际：${JSON.stringify(withExpiry)}`)
+  assert.equal(Number(latestSnap.expires_at), 4102444800000, '快照应记录当时的 expires_at')
+  assert.equal(String(latestSnap.hint), '2030-01-01', '快照应记录当时的 hint')
+  assert.equal(String(latestSnap.source), 'explicit', '快照应记录当时的 source')
+
+  for (const v of ['第四版', '第五版', '第六版']) {
+    blueprint.upsertNode(bpP405, { id: nodeId, content: `P405 ${v}正文。` })
+    blueprint.publishBlueprint(bpP405)
+  }
+  const rotated = read405()
+  assert.ok(rotated.revs.length <= 3 && rotated.revs.length >= 1, `留底应轮转到最多 3 版，实际 ${rotated.revs.length}`)
+  const revIds = new Set(rotated.revs.map((r) => Number(r.id)))
+  assert.ok(rotated.snaps.every((s) => revIds.has(Number(s.revision_id))), `轮转后不得留有孤儿快照，实际：${JSON.stringify(rotated.snaps)}`)
+  assert.equal(rotated.snaps.length, rotated.revs.length, '每条留底应各有一笔到期快照')
+  blueprint.deleteBlueprint(bpP405)
+  blueprint.purgeBlueprint(bpP405)
+})
+
 const { closeStore } = await import(pathToFileURL(at('vendor', 'dsh-memory-nebula', 'lib', 'host', 'store.js')).href)
 closeStore()
 rmSync(tmp, { recursive: true, force: true })
