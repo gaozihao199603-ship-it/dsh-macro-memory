@@ -1,3 +1,11 @@
+## P407 · 蓝图回滚缺版本留底与有效期账（2026-12-16）
+
+- 病：`vendor/dsh-memory-nebula/lib/host/blueprint.js` 的 `rollbackPublish` 直接对七层主表 UPDATE 恢复正文、UPDATE 归档新建行，但不把被回滚掉的当前正文写进 `memory_revisions`，因此没有 `memory_revision_expiry` 到期快照；也不写 `memory_validity`。结果：回滚后用 `memory_update(restore:N)` 找不到被回滚掉的已发布版本；`as_of` 在回滚后仍返回被回滚的版本；新建行归档后 `as_of` 仍显示 active。
+- 改法（[local-patch 2026-12-16 P407]）：`savePublishRevision(target,row,level,reason='blueprint-publish')` 接受原因；回滚更新前以 `blueprint-rollback` 留底当前行（仍按当前 `memory_expiry` 写快照、轮转清孤儿），再 UPDATE 恢复；`saveValidityChange(target,prior,next,now,reason='blueprint')` 接受原因；回滚更新后与归档后都按前后语义差异写 `memory_validity`（开放版本 reason=`blueprint-rollback`）；版本账异常 try/catch 不拦回滚。
+- 判据：`tools/probe-blueprint.mjs` 新增 P407a（回滚前留底被替换的第二版并快照当时到期）与 P407b（回滚恢复第一版、归档新建行后 `memory_validity` 开放版本分别为第一版与 archived）。红证 `.analysis/p407-blueprint-red.log`：EXIT=1，P407a 实测留底仅第一版；绿证 `.analysis/p407-blueprint-green.log`：EXIT=0，63 项全过。
+- 相邻：`probe-blueprint-validity` 9/9、`probe-blueprint-ui` 31 条、`probe-expiry` ALL PASS、`probe-share` 69 PASS/0 FAIL 全绿。
+- 读数：`node tools/check-all.mjs --only=probe-blueprint --update-baselines` 第 1 轮收敛（`.analysis/p407-baseline.log`），`probe-blueprint` 61→63；总 **209 支 / 9,015 条断言**（0.69.0 基线 8,239，+776）。备份、同步与提交在收尾时补记。
+
 ## P406 · 合并覆盖留底缺到期快照且轮转留孤儿（2026-12-16）
 
 - 病：`vendor/meow-memory/lib/index.js` 的 `saveRevisionRow` 是 `memory_revisions` 的第三个写者（`memory_remember` 合并覆盖 `overwrite:true` 时以 `reason=merge-overwrite` 调用）。它插入留底后没有写 `memory_revision_expiry`，轮转删旧版也不清快照表；后果：合并覆盖后用 `memory_update(restore:1)` 退回旧正文时，旧版当时挂着的到期（例如显式 2026-12-31）丢失，只剩「无快照旧留底」的路径。

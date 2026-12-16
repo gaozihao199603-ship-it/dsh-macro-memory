@@ -140,7 +140,7 @@ const REVISION_TABLE = 'memory_revisions'
 // 留底时也要把当时到期旁表写进 memory_revision_expiry，轮转时清掉孤儿快照。
 const REVISION_EXPIRY_TABLE = 'memory_revision_expiry'
 const EXPIRY_TABLE = 'memory_expiry'
-function savePublishRevision(target, row, level) {
+function savePublishRevision(target, row, level, reason = 'blueprint-publish') {
   const body = String(row?.content ?? '')
   if (!row?.id || !body) return
   target.exec(`CREATE TABLE IF NOT EXISTS ${REVISION_TABLE} (
@@ -158,7 +158,7 @@ function savePublishRevision(target, row, level) {
   if (newest && String(newest.content ?? '') === body) return
   const inserted = target
     .prepare(`INSERT INTO ${REVISION_TABLE} (memory_id, level, title, content, reason, saved_at) VALUES (?,?,?,?,?,?)`)
-    .run(String(row.id), level, String(row.title ?? ''), body, 'blueprint-publish', Date.now())
+    .run(String(row.id), level, String(row.title ?? ''), body, String(reason), Date.now())
   try {
     target.exec(`CREATE TABLE IF NOT EXISTS ${REVISION_EXPIRY_TABLE} (
   revision_id INTEGER PRIMARY KEY,
@@ -272,7 +272,7 @@ function validityChanged(prior, next) {
   )
 }
 /** 调用方已在事务里：这里只发三条语句，不再自己 BEGIN。 */
-function saveValidityChange(target, prior, next, now) {
+function saveValidityChange(target, prior, next, now, reason = 'blueprint') {
   const want = String(prior?.id ?? '').trim()
   if (want === '') return false
   ensureValidityTable(target)
@@ -287,7 +287,7 @@ function saveValidityChange(target, prior, next, now) {
   }
   target
     .prepare(`INSERT INTO ${VALIDITY_TABLE} (memory_id, level, valid_from, valid_until, doc, reason, saved_at) VALUES (?,?,?,?,?,?,?)`)
-    .run(want, String(next.level ?? prior.level ?? ''), now, null, validityDocOf(next), 'blueprint', now)
+    .run(want, String(next.level ?? prior.level ?? ''), now, null, validityDocOf(next), String(reason), now)
   return true
 }
 
@@ -2189,6 +2189,14 @@ export function rollbackPublish(blueprintId, publishId) {
         target
           .prepare(`UPDATE ${level} SET status = 'archived', updated_at = ? WHERE id = ?`)
           .run(stamp, String(item.memoryId))
+        try {
+          const archived = target.prepare(`SELECT * FROM ${level} WHERE id = ?`).get(String(item.memoryId))
+          const priorDoc = validityRowOf(level, current)
+          const nextDoc = validityRowOf(level, archived)
+          if (validityChanged(priorDoc, nextDoc)) saveValidityChange(target, priorDoc, nextDoc, stamp, 'blueprint-rollback')
+        } catch {
+          /* 版本账写不进去时回滚照旧；正文与状态已经恢复 */
+        }
         // 归档是本图自己干的：登记下来，下次发布才允许把它拉回 active。
         try {
           markArchivedByBlueprint(blueprintId, item.memoryId)
@@ -2207,9 +2215,22 @@ export function rollbackPublish(blueprintId, publishId) {
         skipped += 1
         continue
       }
+      try {
+        savePublishRevision(target, current, level, 'blueprint-rollback')
+      } catch {
+        /* 留底写不进去时回滚照旧，不能让人困在被回滚的版本里 */
+      }
       target
         .prepare(`UPDATE ${level} SET ${fields.map((f) => `${f} = ?`).join(', ')} WHERE id = ?`)
         .run(...fields.map((f) => item.before[f]), String(item.memoryId))
+      try {
+        const restored = target.prepare(`SELECT * FROM ${level} WHERE id = ?`).get(String(item.memoryId))
+        const priorDoc = validityRowOf(level, current)
+        const nextDoc = validityRowOf(level, restored)
+        if (validityChanged(priorDoc, nextDoc)) saveValidityChange(target, priorDoc, nextDoc, stamp, 'blueprint-rollback')
+      } catch {
+        /* 版本账写不进去时回滚照旧；正文与状态已经恢复 */
+      }
       restoredRows += 1
     }
     target.exec('COMMIT')

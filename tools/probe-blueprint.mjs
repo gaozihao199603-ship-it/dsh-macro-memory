@@ -1650,6 +1650,74 @@ ok('P405 蓝图发布留底也快照到期旁表并清轮转快照', () => {
   blueprint.purgeBlueprint(bpP405)
 })
 
+// [local-patch 2026-12-16 P407] 蓝图回滚也改主表：回滚前把当前正文留底（含到期快照），
+// 并把恢复/归档写进 memory_validity，否则 as_of 在回滚后仍返回被回滚掉的版本。
+ok('P407a 蓝图回滚前留底被回滚掉的当前正文与到期快照', () => {
+  const wsP407a = makeWorkspace('ws-p407a')
+  const fileP407a = join(wsP407a, '.dsh-meow', 'memory.db')
+  const bpP407a = blueprint.createBlueprint({ title: 'P407a', project: 'p407a', workspace: wsP407a }).blueprint.id
+  const nodeP407a = blueprint.upsertNode(bpP407a, { title: '回滚留底', content: 'P407 第一版正文。', level: 'fact', project: 'p407a' }).nodes[0]
+  blueprint.publishBlueprint(bpP407a)
+  const memP407a = blueprint.getBlueprint(bpP407a).nodes[0].memoryId
+  blueprint.upsertNode(bpP407a, { id: nodeP407a.id, content: 'P407 第二版正文。' })
+  const pubP407a = blueprint.publishBlueprint(bpP407a)
+
+  const expDb = new DatabaseSync(fileP407a)
+  try {
+    expDb.exec('CREATE TABLE IF NOT EXISTS memory_expiry (memory_id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, hint TEXT, source TEXT, saved_at INTEGER NOT NULL)')
+    expDb.prepare('INSERT OR REPLACE INTO memory_expiry (memory_id, expires_at, hint, source, saved_at) VALUES (?,?,?,?,?)').run(memP407a, 4102444800000, '2030-01-01', 'explicit', 123456)
+  } finally {
+    expDb.close()
+  }
+  const rolled = blueprint.rollbackPublish(bpP407a, pubP407a.publishId)
+  assert.equal(rolled.restoredRows, 1, '应当恢复一条正文')
+
+  const check = new DatabaseSync(fileP407a, { readOnly: true })
+  try {
+    const content = check.prepare('SELECT content FROM fact WHERE id = ?').get(memP407a).content
+    assert.equal(content, 'P407 第一版正文。', '回滚后当前正文应为第一版')
+    const revs = check.prepare('SELECT id, content, reason FROM memory_revisions WHERE memory_id = ? ORDER BY id DESC').all(memP407a)
+    assert.ok(revs.some((r) => String(r.content) === 'P407 第二版正文。'), `回滚前应把被替换的第二版留底，实际：${JSON.stringify(revs)}`)
+    const newest = revs[0]
+    const snap = check.prepare('SELECT expires_at, hint, source FROM memory_revision_expiry WHERE revision_id = ?').get(newest.id)
+    assert.ok(snap, '最新留底应有一笔到期快照')
+    assert.equal(Number(snap.expires_at), 4102444800000, '应快照回滚当时的 expires_at')
+    assert.equal(String(snap.hint), '2030-01-01', '应快照回滚当时的 hint')
+  } finally {
+    check.close()
+  }
+  blueprint.deleteBlueprint(bpP407a)
+  blueprint.purgeBlueprint(bpP407a)
+})
+
+ok('P407b 蓝图回滚同步更新有效期账（恢复与归档）', () => {
+  const wsP407b = makeWorkspace('ws-p407b')
+  const fileP407b = join(wsP407b, '.dsh-meow', 'memory.db')
+  const bpP407b = blueprint.createBlueprint({ title: 'P407b', project: 'p407b', workspace: wsP407b }).blueprint.id
+  const nodeP407b = blueprint.upsertNode(bpP407b, { title: '回滚有效期', content: 'P407 第一版正文。', level: 'fact', project: 'p407b' }).nodes[0]
+  const pub1 = blueprint.publishBlueprint(bpP407b)
+  const memP407b = blueprint.getBlueprint(bpP407b).nodes[0].memoryId
+  blueprint.upsertNode(bpP407b, { id: nodeP407b.id, content: 'P407 第二版正文。' })
+  const pub2 = blueprint.publishBlueprint(bpP407b)
+
+  const openDoc = () => {
+    const db = new DatabaseSync(fileP407b, { readOnly: true })
+    try {
+      const row = db.prepare('SELECT doc FROM memory_validity WHERE memory_id = ? AND valid_until IS NULL ORDER BY id DESC LIMIT 1').get(memP407b)
+      return row ? JSON.parse(row.doc) : null
+    } finally {
+      db.close()
+    }
+  }
+  assert.equal(openDoc()?.content, 'P407 第二版正文。', '发布后开放版本应为第二版')
+  blueprint.rollbackPublish(bpP407b, pub2.publishId)
+  assert.equal(openDoc()?.content, 'P407 第一版正文。', '回滚后开放版本应回到第一版，as_of 才不会继续返回第二版')
+  blueprint.rollbackPublish(bpP407b, pub1.publishId)
+  assert.equal(openDoc()?.status, 'archived', '回滚新建发布并归档后，开放版本也应记录 archived')
+  blueprint.deleteBlueprint(bpP407b)
+  blueprint.purgeBlueprint(bpP407b)
+})
+
 const { closeStore } = await import(pathToFileURL(at('vendor', 'dsh-memory-nebula', 'lib', 'host', 'store.js')).href)
 closeStore()
 rmSync(tmp, { recursive: true, force: true })
