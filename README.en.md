@@ -150,7 +150,7 @@ The plugin, MCP server, and CLI share the same local SQLite core. `MACRO_MEMORY_
 | --- | --- |
 | Tools exposed | 9 unified `memory_*` tools |
 | Resident prompt | 1,267 characters (about 0.4K tokens) |
-| Tool schema | 19,080 bytes |
+| Tool schema | 19,192 bytes |
 | Retrieval latency | 2.9 ms median on a 1,200-entry library (local, no LLM) |
 | Cold start | about 3.2 s |
 | Large library | about 29 ms per query on 2,000 entries |

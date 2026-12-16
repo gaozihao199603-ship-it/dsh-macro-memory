@@ -117,7 +117,7 @@ function cleanState({ hygiene = '记忆体检：共 0 项（只诊断，不动�
   check('A1 第九工具已注册为 memory_audit', Boolean(audit), audit?.name ?? 'missing')
   check('A2 描述单行且不超过 200 字', typeof audit?.description === 'string' && !audit.description.includes('\n') && audit.description.length <= 200, `${audit?.description?.length ?? 0} 字`)
   check('A3 描述写明只读与结构化建议', /只读|零写入/.test(audit?.description ?? '') && /suggestedTool|建议/.test(audit?.description ?? ''), audit?.description ?? '')
-  check('A4 scope 七档枚举', JSON.stringify(audit?.parameters?.properties?.scope?.enum) === JSON.stringify(['all', 'budget', 'links', 'graph', 'snapshot', 'secret', 'project']), JSON.stringify(audit?.parameters?.properties?.scope?.enum))
+  check('A4 scope 八档枚举', JSON.stringify(audit?.parameters?.properties?.scope?.enum) === JSON.stringify(['all', 'budget', 'links', 'graph', 'snapshot', 'secret', 'project', 'patterns']), JSON.stringify(audit?.parameters?.properties?.scope?.enum))
   check('A5 scope 不是必填', !(audit?.parameters?.required ?? []).includes('scope'), JSON.stringify(audit?.parameters?.required ?? []))
   check('A6 有 limit 整型参数', audit?.parameters?.properties?.limit?.type === 'integer', audit?.parameters?.properties?.limit?.type ?? '')
 }
@@ -1153,6 +1153,248 @@ const wsD = join(tmp, 'ws-draft')
       !f274c.some((x) => x.code === 'secret_hits_capped'),
     JSON.stringify(f274c.map((x) => `${x.severity}:${x.code}·${x.evidence}`)),
   )
+}
+
+// ── 十五、lesson 模式候选（P431） ──────────────────────────────────────────────
+{
+  const p431Home = mkdtempSync(join(tmpdir(), 'macro-p431-home-'))
+  const p431Ws = mkdtempSync(join(tmpdir(), 'macro-p431-ws-'))
+  const p431PrevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = p431Home
+  try {
+    const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+    const eng431 = await createMacroEngine({ homeDir: p431Home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+    await eng431.trust(p431Ws)
+    const ex = (sessionId, agentId = 'p431-a') => ({ cwd: p431Ws, agentId, sessionId })
+    const text431 = (r) => String(r?.text ?? r ?? '')
+    try {
+      const remDef431 = eng431.def('memory_remember')
+      const audDef431 = eng431.def('memory_audit')
+      check(
+        'P431a schema 暴露 pattern_key，且 memory_audit 的 scope 含 patterns',
+        Boolean(remDef431?.parameters?.properties?.pattern_key) &&
+          remDef431.parameters.properties.pattern_key.type === 'string' &&
+          Array.isArray(audDef431?.parameters?.properties?.scope?.enum) &&
+          audDef431.parameters.properties.scope.enum.includes('patterns'),
+        `pattern_key=${Boolean(remDef431?.parameters?.properties?.pattern_key)} scopes=${JSON.stringify(audDef431?.parameters?.properties?.scope?.enum)}`,
+      )
+
+      const inv431 = text431(
+        await eng431.call(
+          'memory_remember',
+          { content: 'P431 非法键的课', level: 'lesson', project: 'P431', importance: 2, keywords: ['P431'], pattern_key: 'Bad Key!' },
+          ex('s1'),
+        ),
+      )
+      const fact431 = text431(
+        await eng431.call(
+          'memory_remember',
+          { content: 'P431 非 lesson 的条', level: 'fact', project: 'P431', importance: 2, keywords: ['P431'], pattern_key: 'wrong-level' },
+          ex('s1'),
+        ),
+      )
+      const fullKw431 = Array.from({ length: 24 }, (_, i) => `k${i + 1}`)
+      const cap431 = text431(
+        await eng431.call(
+          'memory_remember',
+          { content: 'P431 关键词满的课', level: 'lesson', project: 'P431', importance: 2, keywords: fullKw431, pattern_key: 'cap-check' },
+          ex('s1'),
+        ),
+      )
+      const badKw431 = text431(
+        await eng431.call(
+          'memory_remember',
+          { content: 'P431 keywords 不是数组', level: 'lesson', project: 'P431', importance: 2, keywords: 'P431', pattern_key: 'shape-check' },
+          ex('s1'),
+        ),
+      )
+      let db431 = null
+      try {
+        db431 = Meow.getDb(p431Ws, '.dsh-meow').db
+      } catch {
+        db431 = null
+      }
+      const count431 = (content) => {
+        try {
+          return db431 ? Number(db431.prepare('SELECT COUNT(*) AS n FROM lesson WHERE content = ?').get(content)?.n ?? 0) : -1
+        } catch {
+          return -1
+        }
+      }
+      const countFact431 = (content) => {
+        try {
+          return db431 ? Number(db431.prepare('SELECT COUNT(*) AS n FROM fact WHERE content = ?').get(content)?.n ?? 0) : -1
+        } catch {
+          return -1
+        }
+      }
+      check(
+        'P431b 非法 pattern_key 在写入前拒绝',
+        inv431.includes('这次没写') && count431('P431 非法键的课') === 0,
+        `receipt=${inv431.slice(0, 70)} rows=${count431('P431 非法键的课')}`,
+      )
+      check(
+        'P431c 非 lesson 不能带 pattern_key（不落库）',
+        fact431.includes('只给 level="lesson"') && count431('P431 非 lesson 的条') === 0 && countFact431('P431 非 lesson 的条') === 0,
+        `receipt=${fact431.slice(0, 70)} lessonRows=${count431('P431 非 lesson 的条')} factRows=${countFact431('P431 非 lesson 的条')}`,
+      )
+      check(
+        'P431d keywords 已满 24 个时拒绝，不静默丢标签',
+        cap431.includes('上限 24') && count431('P431 关键词满的课') === 0,
+        `receipt=${cap431.slice(0, 80)} rows=${count431('P431 关键词满的课')}`,
+      )
+      check(
+        'P431d2 keywords 不是数组时也拒绝，不写一条没标签的记忆',
+        badKw431.includes('keywords 数组') && count431('P431 keywords 不是数组') === 0,
+        `receipt=${badKw431.slice(0, 80)} rows=${count431('P431 keywords 不是数组')}`,
+      )
+
+      const w431 = []
+      const flakyTexts431 = [
+        'P431 锁的坑之一：台风天出门前要把阳台花盆搬回屋。',
+        'P431 锁的坑之二：给旧服务器换硬盘必须两个人先核对编号。',
+        'P431 锁的坑之三：煮海带汤之前记得先把干海带泡发三小时。',
+      ]
+      for (let i = 1; i <= 3; i += 1) {
+        w431.push(
+          text431(
+            await eng431.call(
+              'memory_remember',
+              {
+                content: flakyTexts431[i - 1],
+                level: 'lesson', project: 'P431', importance: 2,
+                keywords: ['P431', '锁'],
+                pattern_key: i === 2 ? ' Flaky-Lock ' : 'flaky-lock',
+              },
+              ex(i === 2 ? 's2' : 's1'),
+            ),
+          ),
+        )
+      }
+      const stored431 = db431
+        ? db431.prepare("SELECT keywords FROM lesson WHERE content LIKE 'P431 锁的坑%' ORDER BY rowid").all()
+        : []
+      const allTagged431 = stored431.length === 3 && stored431.every((r) => String(r.keywords).includes('pattern:flaky-lock'))
+      check(
+        'P431e pattern:key 真写进 keywords，前两条报进度、第三条跨 2 会话报规则候选',
+        allTagged431 &&
+          w431[0].includes('pattern:flaky-lock') &&
+          w431[0].includes('当前 1 条 lesson（跨 1 个会话）') &&
+          w431[1].includes('当前 2 条 lesson（跨 2 个会话）') &&
+          !w431[1].includes('晋升 rules') &&
+          w431[2].includes('当前 3 条 lesson（跨 2 个会话）') &&
+          w431[2].includes('晋升 rules'),
+        `tagged=${allTagged431}/${stored431.length} r3=${w431[2].split('\n').filter((l) => l.includes('pattern:')).join(' | ').slice(0, 140)}`,
+      )
+
+      const s431 = []
+      const singleTexts431 = [
+        'P431 同会话甲：自行车链条生锈了要先上油再骑。',
+        'P431 同会话乙：夏天阳台的多肉植物不要天天浇水。',
+        'P431 同会话丙：打印机卡纸时先关机再慢慢抽出纸张。',
+      ]
+      for (let i = 1; i <= 3; i += 1) {
+        s431.push(
+          text431(
+            await eng431.call(
+              'memory_remember',
+              {
+                content: singleTexts431[i - 1],
+                level: 'lesson', project: 'P431', importance: 2,
+                keywords: ['P431', '同会话'],
+                pattern_key: 'single-task',
+              },
+              ex('same-session'),
+            ),
+          ),
+        )
+      }
+      check(
+        'P431f 3 条都在同一会话：只报条数，不提名 rules 候选',
+        s431[2].includes('当前 3 条 lesson（跨 1 个会话）') && !s431[2].includes('晋升 rules'),
+        `r3=${s431[2].split('\n').filter((l) => l.includes('pattern:')).join(' | ').slice(0, 140)}`,
+      )
+
+      const outA431 = text431(await eng431.call('memory_audit', { scope: 'patterns' }, { cwd: p431Ws, agentId: 'p431-a' }))
+      const fA431 = jsonOf(outA431)?.findings ?? []
+      const hitLock431 = fA431.find((x) => x.code === 'lesson_pattern_candidate' && String(x.detail).includes('flaky-lock'))
+      check(
+        'P431g scope patterns 只列够阈值的模式候选，并带只读下一步',
+        Boolean(hitLock431) &&
+          fA431.every((x) => x.domain === 'patterns') &&
+          !fA431.some((x) => String(x.detail).includes('single-task')) &&
+          hitLock431?.suggestedTool === 'memory_read' &&
+          /只提名，没改层级/.test(String(hitLock431?.detail)) &&
+          /不会自动消项/.test(String(hitLock431?.verifyBy)),
+        JSON.stringify(fA431.map((x) => `${x.code}:${String(x.detail).slice(0, 50)}`)),
+      )
+
+      const hidden431 = []
+      const hiddenTexts431 = [
+        'P431 隐藏甲：雨后山路湿滑，下山一定要放慢脚步。',
+        'P431 隐藏乙：去海边捡贝壳前先看一眼潮汐表。',
+      ]
+      for (let i = 1; i <= 2; i += 1) {
+        hidden431.push(
+          await eng431.call(
+            'memory_remember',
+            {
+              content: hiddenTexts431[i - 1],
+              level: 'lesson', project: 'P431', importance: 2,
+              keywords: ['P431', '隐藏'],
+              pattern_key: 'hidden-pace',
+            },
+            ex(`hs${i}`, 'p431-a'),
+          ),
+        )
+      }
+      const priv431 = text431(
+        await eng431.call(
+          'memory_remember',
+          {
+            content: 'P431 隐藏丙：深夜里给小猫添水时动作要轻一点。',
+            level: 'lesson', project: 'P431', importance: 2,
+            keywords: ['P431', '隐藏'],
+            pattern_key: 'hidden-pace',
+            scope: 'private',
+          },
+          ex('hs3', 'p431-b'),
+        ),
+      )
+      const privId431 = (/id=([0-9a-z-]+)/i.exec(priv431) ?? [])[1] ?? ''
+      const outAPriv431 = text431(await eng431.call('memory_audit', { scope: 'patterns' }, { cwd: p431Ws, agentId: 'p431-a' }))
+      const outBPriv431 = text431(await eng431.call('memory_audit', { scope: 'patterns' }, { cwd: p431Ws, agentId: 'p431-b' }))
+      const fB431 = jsonOf(outBPriv431)?.findings ?? []
+      const hitHidden431 = fB431.find((x) => x.code === 'lesson_pattern_candidate' && String(x.detail).includes('hidden-pace'))
+      check(
+        'P431h 别人的 private lesson 不计数、不提名、不泄漏 id',
+        privId431 !== '' &&
+          !outAPriv431.includes(privId431) &&
+          !outAPriv431.includes('hidden-pace') &&
+          !outAPriv431.includes('跨 3 个会话'),
+        `privId=${privId431.length} aHas=${outAPriv431.includes('hidden-pace')}/${outAPriv431.includes(privId431)}`,
+      )
+      check(
+        'P431i 阳性对照：拥有 private 行的 agent 能看到 3 条跨 3 会话的候选',
+        Boolean(hitHidden431) &&
+          String(hitHidden431?.detail).includes('3 条 lesson') &&
+          String(hitHidden431?.detail).includes('跨 3 个会话') &&
+          String(hitHidden431?.evidence).includes(privId431),
+        `hit=${String(hitHidden431?.detail ?? '').slice(0, 80)} ev=${String(hitHidden431?.evidence ?? '').slice(0, 80)}`,
+      )
+    } finally {
+      try {
+        await eng431.close?.()
+      } catch {
+        /* 句柄留着也无所谓，临时目录交给系统清 */
+      }
+    }
+  } catch (e) {
+    check('P431 夹具启动', false, String(e?.message ?? e))
+  } finally {
+    if (p431PrevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = p431PrevHome
+  }
 }
 
 console.log(`\n${pass} pass / ${fail} fail`)
