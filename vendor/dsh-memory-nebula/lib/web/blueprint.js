@@ -261,7 +261,7 @@ async function resolveNodeConflict(payload, meta, err) {
   const current = server.nodes.find((node) => node.id === payload.id) || err.current || null
   const choice = await openModal({
     title: '这个节点已被另一处修改',
-    body: `<div class="ui-modal-message">你编辑期间，另一处已经保存过这个节点。选择要保留的版本；关闭弹窗会保留本地待发内容，但不会写入。</div>
+    html: `<div class="ui-modal-message">你编辑期间，另一处已经保存过这个节点。选择要保留的版本；关闭弹窗会保留本地待发内容，但不会写入。</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:46vh;overflow:auto;margin-top:12px">
         <div><strong>本地未保存</strong><pre style="white-space:pre-wrap;word-break:break-word;margin:6px 0;padding:8px;border:1px solid var(--line,#3a4a5a);border-radius:6px">${esc(conflictPreview(payload.content))}</pre></div>
         <div><strong>服务器当前</strong><pre style="white-space:pre-wrap;word-break:break-word;margin:6px 0;padding:8px;border:1px solid var(--line,#3a4a5a);border-radius:6px">${esc(conflictPreview(current && current.content))}</pre></div>

@@ -15,16 +15,25 @@ function asNode(body) {
   const d = doc()
   if (!d) return null
   if (!body) return null
-  // body 是字符串时按 HTML 注入：只能传静态模板，任何记忆正文/用户输入必须先经 esc()，
-  // 或者直接传 node。调用方见 blueprint.js 三处，都是模板 + esc。
+  // body 字符串只当纯文本：不会把记忆正文/用户输入当 HTML 解析。
   if (typeof body === 'string') {
     const wrap = d.createElement('div')
     wrap.className = 'ui-modal-copy'
-    wrap.innerHTML = body
+    wrap.textContent = body
     return wrap
   }
   if (body.nodeType === 1) return body
   return null
+}
+
+// 只有显式 html 入口才按 HTML 注入：调用方必须自己把动态内容 esc() 好。
+function asHtml(html) {
+  const d = doc()
+  if (!d || typeof html !== 'string' || html === '') return null
+  const wrap = d.createElement('div')
+  wrap.className = 'ui-modal-copy'
+  wrap.innerHTML = html
+  return wrap
 }
 
 function escapeHtml(value) {
@@ -51,7 +60,7 @@ function restoreFocus(el) {
  * 打开一个原生 <dialog>。
  * 返回 { dialog, result, close }；result 在用户点某个 action 时 resolve 那个 value。
  */
-export function openModal({ title = '', body = '', actions = [], onOpen, className = '' } = {}) {
+export function openModal({ title = '', body = '', html = '', actions = [], onOpen, className = '' } = {}) {
   const d = doc()
   if (!d) return { dialog: null, result: Promise.resolve(null), close() {} }
   const root = d.getElementById('modalRoot')
@@ -73,7 +82,7 @@ export function openModal({ title = '', body = '', actions = [], onOpen, classNa
   `
 
   const bodyBox = dialog.querySelector('.ui-modal-body')
-  const node = asNode(body)
+  const node = html !== '' ? asHtml(html) : asNode(body)
   if (node) bodyBox.appendChild(node)
 
   let settle
@@ -175,7 +184,7 @@ export async function confirmDialog({
 } = {}) {
   const modal = openModal({
     title,
-    body: `<p class="ui-modal-message">${escapeHtml(message)}</p>`,
+    html: `<p class="ui-modal-message">${escapeHtml(message)}</p>`,
     className: 'ui-modal-confirm',
     actions: [
       { label: cancelText, value: false, ghost: true },

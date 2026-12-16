@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 弹窗 HTML 改显式入口，body 字符串只当纯文本（P3-20）
+> **一、病与改法。** `vendor/dsh-memory-nebula/lib/web/ui.js` 的 `openModal` 把字符串 `body` 直接写进 `innerHTML`，属于约定式 HTML sink（AUDIT-2026-12-12 P3-20）：一旦调用方把记忆标题、正文或用户输入拼进字符串，就会变成同源脚本注入。现在 `asNode(body)` 对字符串只设 `textContent`；需要 HTML 时必须显式传 `html:`，由新增的 `asHtml(html)` 负责注入，调用方自己用 `esc()`/`escapeHtml()` 处理动态内容。`confirmDialog(message)` 与蓝图 `resolveNodeConflict()` 两处字符串模板已改为传 `html:`，传 DOM 节点的调用点保持原样。
+> **二、判据与读数。** `tools/probe-blueprint-ui.mjs` 新增 10g（`openModal` 走 `html !== '' ? asHtml(html) : asNode(body)`、`asNode` 用 `textContent = body` 且不再有 `innerHTML = body`、`asHtml` 存在、两处字符串调用点已改用 `html:`），基线 35→36；`probe-blueprint-ui` 单跑全过、`probe-blueprint` 66 条全过、`probe-words` 全过。全仓 **211 支 / 9,219 条断言**。
+> **三、影响面与回滚。** 改 `ui.js`、`blueprint.js`、`tools/probe-blueprint-ui.mjs`、`tools/baselines.json` 与文档；弹窗视觉、按钮与 DOM 节点调用不变，只有字符串 `body` 的语义从“按 HTML 解析”收紧为“纯文本”。改前备份 `D:\备份\20261217-020900-p3-20-modal-html\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 若以后有调用方把带标签的字符串留在 `body:` 里，它会被原样显示成文本；需要 HTML 的调用方应改用 `html:` 并自行转义动态内容。
+
 > **发版后维护（2026-12-17，未发版）** · 蓝图画布只渲染 600 个节点（P3-19）
 > **一、病与改法。** `vendor/dsh-memory-nebula/lib/web/blueprint-canvas.js` 的 `renderTree()` 把 `state.nodes` 全量生成节点 DOM、连线与同记忆虚线；蓝图节点一多，浏览器主线程会被成千上万个元素和 SVG path 拖死（AUDIT-2026-12-12 P3-19）。现在新增 `BLUEPRINT_NODE_CAP = 600` 与 `pickRenderNodes()`：选中节点与当前查找命中永远保留，它们的上级优先带入，其余节点按原顺序补到 600；布局、连线、同记忆虚线、节点 HTML 全部只处理截断后的 `shown`，`centerOn()` / `fit()` 也使用当轮实际布局。`blueprint.html` / `blueprint.css` 增加「只显示 N / 总数」提示，节点数不超过 600 时输出与旧版一致。
 > **二、判据与读数。** `tools/probe-blueprint-ui.mjs` 新增 10e（1000 节点截断为 600、选中 n900 与命中 n700 及其上级保留、小名额下两节点都保住）与 10f（渲染只接 `shown`、HTML/CSS 有截断提示），基线 33→35；`probe-blueprint-ui` 单跑全过、`probe-blueprint` 66 条全过。全仓 **211 支 / 9,218 条断言**。

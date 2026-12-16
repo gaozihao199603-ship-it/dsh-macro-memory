@@ -616,4 +616,14 @@ await ok('10f 画布只把截断后的节点接到 DOM，并显示截断提示',
   assert.match(read('blueprint.css'), /\.caphint\s*\{/)
 })
 
+await ok('10g 弹窗 body 字符串只当纯文本，HTML 只能走显式 html 入口', async () => {
+  const uiJs = read('ui.js')
+  assert.match(uiJs, /const node = html !== '' \? asHtml\(html\) : asNode\(body\)/)
+  assert.match(uiJs, /function asHtml\(html\)/)
+  assert.match(uiJs, /wrap\.textContent = body/)
+  assert.doesNotMatch(uiJs, /wrap\.innerHTML = body/)
+  assert.match(uiJs, /html: `<p class="ui-modal-message">/)
+  assert.match(read('blueprint.js'), /html: `<div class="ui-modal-message">你编辑期间/)
+})
+
 console.log('PASS ' + passed)

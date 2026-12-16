@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P3-20 弹窗 HTML 显式入口
+
+- P3-20 病：`vendor/dsh-memory-nebula/lib/web/ui.js` 的 `openModal({ body })` 把字符串 `body` 直接赋给 `wrap.innerHTML`，是约定式 HTML sink（AUDIT-2026-12-12 P3-20）；调用方一旦把记忆正文/用户输入拼进字符串，就会形成同源 XSS。
+- 改法：`asNode(body)` 对字符串改为 `wrap.textContent = body`，DOM 节点分支不变；新增 `asHtml(html)` 只服务显式 `html:` 参数，`openModal({ title, body, html, actions, ... })` 选择 `html !== '' ? asHtml(html) : asNode(body)`；`confirmDialog` 与 `blueprint.js` 的 `resolveNodeConflict` 两处字符串模板改传 `html:`（内容已转义/静态），其余传 DOM 节点的调用点保持 `body:`。
+- 判据：`tools/probe-blueprint-ui.mjs` 末尾新增 10g（三处表达式源码断言 + `asHtml` 存在 + 两处调用点改用 `html:`），基线 35→36；`probe-blueprint-ui` 单跑全过、`probe-blueprint` 66 条全过、`probe-words` 全过。全仓 **211 支 / 9,219 条断言**。
+- 改前备份：`D:\备份\20261217-020900-p3-20-modal-html\`（`ui.js`、`blueprint.js`、`probe-blueprint-ui.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md` 与 `vendor/VENDOR.json`、更新文档/基线、`verify`，同步两棵实装树并跑 `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P3-19 蓝图画布节点上限
 
 - P3-19 病：`vendor/dsh-memory-nebula/lib/web/blueprint-canvas.js` 的 `renderTree()` 直接为 `state.nodes` 每个节点建 DOM，并为全部父子关系生成 SVG 连线/同记忆虚线；节点数大时页面主线程卡顿（AUDIT-2026-12-12 P3-19）。
