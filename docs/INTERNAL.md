@@ -1,3 +1,12 @@
+## P440 · 未信任工作区的提示必须让用户看见 /meow-trust（2026-12-16）
+
+- P440 病：未信任工作区时，`vendor/meow-memory/lib/index.js:17329-17356` 的 `preStepInject` 只在首轮插入一条 `external-memory-notice`（`form:"notice"`，模型可见、UI 不渲染为普通消息），文案结尾「本提示只出现一次，无需回复」；模型收到后保持沉默，用户只看到「无需记忆/无需反思」，不知道需要输入 `/meow-trust` 才能读写记忆库。
+- 改法：`vendor/meow-memory/lib/prompts/{zh,en,pt-br}/external-memory-notice.md` 三语统一改为【必须先告诉用户】：收到提示后的第一条回复必须先用一句自然的话告诉用户，当前工作区自带未信任的外部记忆库（.dsh-meow/），记忆已暂停；若这是用户自己的项目，在输入框发送 `/meow-trust` 即可恢复、无需重启；若不认识则保持停用；不要静默，也不要只回「无需记忆/无需反思」。提示仍只注入一次，但要求模型在首条回复转达，不依赖前端 notice 渲染。
+- 判据：`tools/probe-trust.mjs` 新增 T9/T9b（中文）、T10/T10b（英文）、T11/T11b（葡语）：三语均含 `/meow-trust`、首条回复要求与禁回「无需记忆」，且不再出现「无需回复/needs no reply/não exige resposta」，13→19；红证 `.analysis/p440-red.log` 13 PASS / 6 FAIL，绿证 `.analysis/p440-green.log` 19/19。
+- 文档补全（用户 m78999）：README.md / README.en.md 新增「新工作区记忆暂停？发 `/meow-trust` 恢复」小节，写明未信任条件（工作区已有 `.dsh-meow/` 且本机未信任该路径）、现象（注入/检索/整理/读写/`memory_*` 工具全暂停，可能只看到「无需记忆/无需反思」，数据不删除）、恢复（DSH `/meow-trust`、CLI `trust`、立即生效无需重启）与安全边界；docs/OPERATIONS.md 3.1、docs/SECURITY.md 2、docs/GLOSSARY.md 信任门、docs/ONBOARDING.md 第 5 条及 docs/README.md 导航同步更新。顺带校正旧文档三处失实口径：OPERATIONS 3.1「未信任只能读」、GLOSSARY「只影响写，不影响读」、SECURITY 2.4「撤销后读仍可用」；代码中 DSH 未信任同时拒绝读写工具并暂停注入/整理，CLI/MCP 引擎也拒绝调用（`lib/core/engine.js:324-332`、`vendor/meow-memory/lib/index.js:17177-17190`）。
+- 读数：单支基线 `.analysis/p440-baseline.log` 第 1 轮收敛，`probe-trust` 13→19，全仓 **209 支 / 9,134 条断言**（0.71.0）。
+- 备份与校验：四树备份 `D:\备份\20261216-153401-sync-before-p440`（18 文件×4 树=72 份：repo-HEAD、repo-worktree、installed-vendor、installed-inst）；还原时用 repo-worktree 覆盖回仓库原路径、两棵实装树用对应 installed 备份覆盖，再跑 `node tools/make-vendor-manifest.mjs`、`node tools/skeleton.mjs`、`node tools/sync-trees.mjs --apply` 两轮并重跑 `verify` / `doctor`。校验：`node verify.mjs` ALL PASS（MT068 文档 9,134 / 实测 9,134，其它 7,095 + 本支 2,038 +1）；`skeleton.mjs --check` 同步；`sync-trees --apply` 两轮后三树 1,217 文件同名同大小、内容/时间差异 0（真机树多 11、装机树多 9）；`doctor.mjs` ALL PASS；`git diff --check` 无输出。
+
 ## P439 · 写入连线不再把已归档的完整 id 目标排进补连队列（2026-12-16）
 
 - P439 病：`lib/macro/linkflow.js` 的 `resolveIdDetail` 对长度 ≥36 的完整 id 在非 fresh 模式下直接回 `ok`，跳过状态检查；而 `applyLinks` 的当场连线分支（`resolveIdDetail(target.id, exec)`）与溢出/超时 `queueDeferred` 分支都没传 `fresh`。已归档的完整 id 目标因此被当成可用节点，调用 `nebula_link` 失败后以「星图还没建到它」排进补连队列，欠账永远连不上，回执也误导。

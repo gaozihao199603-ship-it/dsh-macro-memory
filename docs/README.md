@@ -6,7 +6,7 @@
 
 - 当前版本：`0.71.0`
 - 代码基线：`main` 分支
-- 自检规模：209 支脚本、9,128 条断言
+- 自检规模：209 支脚本、9,134 条断言
 - 适用运行时：Node.js ≥ 24（依赖内置 `node:sqlite`）
 
 ## 先读哪一份
@@ -15,7 +15,7 @@
 
 1. 仓库根目录的 [README.md](../README.md)：安装、九个工具、三张对外面、常见问题；英文入口见 [README.en.md](../README.en.md)。
 2. [MAC.md](MAC.md)：macOS 的路径、签名、后台常驻与真机检查清单。
-3. 遇到“为什么它没记住/没召回”，看 [OPERATIONS.md](OPERATIONS.md) 的排查顺序。
+3. 遇到“记忆像消失了 / 没注入 / 只回无需记忆或无需反思”，先看 [README.md](../README.md) 的「新工作区记忆暂停？发 `/meow-trust` 恢复」一节：常见原因是工作区自带 `.dsh-meow/` 但本机未信任；再按 [OPERATIONS.md](OPERATIONS.md) 3.1 的顺序排查。
 
 ### 我要改代码
 

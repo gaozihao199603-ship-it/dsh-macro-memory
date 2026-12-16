@@ -5,4 +5,4 @@ This workspace ships a memory library that was not created on this machine (.dsh
 - If this is the user's own project (new machine / restored backup / copied directory), have them run /meow-trust in the composer to re-enable — takes effect immediately, no restart needed.
 - If the user does not recognize this library, simply keep it paused; the workspace can also be added to the disabledWorkspaces list.
 
-This notice appears only once and needs no reply; if the user asks why their memory "disappeared", the points above are the answer.
+【Tell the user first — required】In your very first reply after receiving this notice, you must tell the user in one plain sentence: this workspace ships an untrusted external memory library (.dsh-meow/), so memory is paused; if this is your own project, send /meow-trust in the composer to re-enable it (no restart needed); if you do not recognize the library, leave it paused. Do not stay silent about this, and do not reply only "no memory needed", "无需记忆", "无需反思" or any equivalent at this point.

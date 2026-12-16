@@ -10,7 +10,7 @@
  * 库文件已经存在就不猜，要人显式 trust。
  */
 import { root } from './_root.mjs'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -101,6 +101,19 @@ try {
   } finally {
     await eng.close().catch(() => {})
   }
+
+  // T9：未信任工作区的提示必须要求模型对用户可见地说明 /meow-trust，不能只写「无需回复」
+  const zhNotice = readFileSync(join(root, 'vendor/meow-memory/lib/prompts/zh/external-memory-notice.md'), 'utf8')
+  ok('T9 中文提示要求首条回复告诉用户', zhNotice.includes('/meow-trust') && zhNotice.includes('第一条回复') && zhNotice.includes('告诉用户') && zhNotice.includes('无需记忆'))
+  ok('T9b 中文提示不再说无需回复', !/无需回复/.test(zhNotice))
+
+  const enNotice = readFileSync(join(root, 'vendor/meow-memory/lib/prompts/en/external-memory-notice.md'), 'utf8')
+  ok('T10 英文提示要求首条回复告诉用户', enNotice.includes('/meow-trust') && enNotice.includes('first reply') && enNotice.includes('must tell the user') && enNotice.includes('no memory needed'))
+  ok('T10b 英文提示不再说 needs no reply', !/needs no reply/i.test(enNotice))
+
+  const ptNotice = readFileSync(join(root, 'vendor/meow-memory/lib/prompts/pt-br/external-memory-notice.md'), 'utf8')
+  ok('T11 葡语提示要求首条回复告诉用户', ptNotice.includes('/meow-trust') && ptNotice.includes('primeira resposta') && ptNotice.includes('deve dizer ao usuário') && ptNotice.includes('无需记忆'))
+  ok('T11b 葡语提示不再说 não exige resposta', !/não exige resposta/i.test(ptNotice))
 } finally {
   try {
     rmSync(base, { recursive: true, force: true, maxRetries: 5 })

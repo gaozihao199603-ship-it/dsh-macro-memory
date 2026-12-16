@@ -59,6 +59,7 @@
 - [和 DSH 里的其它记忆插件怎么选](#和-dsh-里的其它记忆插件怎么选)
   - [和其它全局记忆方案差在哪](#和其它全局记忆方案差在哪)
 - [60 秒上手](#60-秒上手)
+- [新工作区记忆暂停？发 `/meow-trust` 恢复](#新工作区记忆暂停发-meow-trust-恢复)
 - [先看账：它记了什么、花了多少、为什么没记](#先看账它记了什么花了多少为什么没记)
 - [它适合谁](#它适合谁)
 - [它解决的四件事](#它解决的四件事)
@@ -106,6 +107,20 @@ memory_read({ id: '0mww…', neighbors: 6, budget: 1200 })
 ```
 
 不需要先建库，也不需要写 schema。DSH 插件直接用宿主库；独立 CLI / MCP 第一次 `memory_remember` 会在当前工作区建库。之后的检索、项目画像、星图和快照都从这一份库读。
+
+## 新工作区记忆暂停？发 `/meow-trust` 恢复
+
+**DSH 里如果记忆像“消失”了、没有注入，或整理/反思没有任何反应，先看这一条。** 当工作区里已经有 `.dsh-meow/`（例如从别的目录复制、换机器、旧项目自带或已有别人的记忆库），而这台机器还没信任该路径时，插件会把它当作**未信任的外部记忆库**：记忆注入、检索、整理、写入以及全部 `memory_*` 工具都会暂停。界面可能看起来像是“没有记忆”或只回「无需记忆/无需反思」；**已有数据不会因此删除**。CLI / MCP 引擎在未信任工作区同样拒绝读写。
+
+确认这是自己的项目后，在 DSH 输入框直接发送：
+
+```text
+/meow-trust
+```
+
+立即恢复，无需重启，也不需要重导数据。CLI / MCP 用户执行 `node bin/macro-memory.mjs trust --cwd <workspace>`（或 `npx -y dsh-macro-memory trust "<workspace>"`）；两边共用同一份信任名单。对不认识的仓库不要信任；把 `.dsh-meow/` 移走或换一个干净工作区即可保持停用。
+
+插件会在未信任提示里要求助手先用一条回复告诉用户怎么恢复。如果只看到「无需记忆/无需反思」却没人说明原因，先检查工作区是否处于未信任状态；确认是自己的项目就发 `/meow-trust`。细节见[安全](docs/SECURITY.md)的信任门与[运维](docs/OPERATIONS.md)的 3.1 节。
 
 ## 先看账：它记了什么、花了多少、为什么没记
 
@@ -340,7 +355,7 @@ npx -y dsh-macro-memory trust "/你的/项目目录"
 | 检索延迟 | **2.9 ms**（p50） | 1,200 条库，Windows 11 本机 |
 | 冷启动首问 | **3.2 s** | 真库 2,660 条，含建表 0.4 s |
 | 批量写入 | **29 ms / 2,000 条** | 事务包裹（逐条写入为 64 s） |
-| 自检规模 | **209 支 / 9,128 条断言** | `node tools/check-all.mjs` |
+| 自检规模 | **209 支 / 9,134 条断言** | `node tools/check-all.mjs` |
 
 LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分）：
 
@@ -380,7 +395,7 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 - **隐私**：其他 agent 的 `private` 条目不会进入检索候选池，`memory_read` 也读不到，回执会说明这是他人的 private 记忆；`memory_project` 的项目全景、`memory_admin({action:"why"})` 的来源解释、星图的 `nebula_recall` / `nebula_bridge` / `nebula_inspect` / `nebula_path` / `nebula_stats` / `nebula_hygiene` 走同一道滤——正文、id、种子、邻居、路径标题、枢纽和体检名单都不带出别人的私事；`nebula_link` 也不许替别人改私事连线。CLI/MCP 由 core 在每次调用前算好 `exec.visibility`；DSH 桌面端 0.47.0 起由 `lib/macro/visibility.js` 的 `withVisibility` 包住 9 个统一工具与兼容别名，按 `exec.agent.id` 和当前工作区现算 hidden，写入时把 owner/scope 记进 `mem_owner`；`memory_update` 只改 `last_editor`，不碰边界；合并写入未传 scope 时保留原边界，也不接管原 owner。0.48.0 起 `preStepInject` 的三条注入路径（首轮快照 / 每轮命中 / 压缩重放）与 `memory_admin({action:"dream"})` 的整理账也走同一份 hidden：private 正文、项目名、配对短 id 和分页 / 总数 / 项目分布一起按可见行算。`nebula_stats` 的节点/连接/工作区/会话总数仍是整张图的口径（含 private），回执会写明；`nebula_hygiene` 在有 private 时只按可见名单报数。
 - **出口脱敏**：记忆回执里「确认形态」的密钥（`sk-…` / `AKIA…` / `AIza…` / `ghp_…` / JWT / `Bearer …` / 连接串口令 / 私钥整块，共 14 类）在三档 `redactMode` 下打码，默认 `off`；`mark` 留前三位与 `[redacted:kind:tail4]` 指纹，`mask` 只留标签。只作用于**回执文本**——写库、导出、CLI 走原样，正文里已经落库的密钥它管不到。
 - **入库检测**：`memory_remember` / `memory_update` / `macro-memory import` 三条写路落库时拿同一张 14 类规则表扫一遍，命中就在回执里报「第几行像什么」，**正文一个字不改**（改了就毁了你的原话）；同时在 `.dsh-meow/secret-hits.jsonl` 留一行 `{ts,id,kinds,lines}` 当账，不记正文、不记密钥；没有 `memory.db` 的工作区不新建任何文件。整批导入只给一行汇总（这批几条命中、哪几类），逐条命中仍各记一笔账。`MACRO_SECRET_SCAN=off` 关掉。
-- **自证**：209 支探针、9,128 条可执行断言；每条判据都验证过「能被打红」，断言数下降即判红。
+- **自证**：209 支探针、9,134 条可执行断言；每条判据都验证过「能被打红」，断言数下降即判红。
 
 ## 边界与口径
 
@@ -415,7 +430,7 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 | 项 | 当前 |
 | --- | --- |
 | 版本 | 0.71.0 |
-| 自证规模 | **209 支自检 / 9,128 条可执行断言** | `node tools/check-all.mjs` |
+| 自证规模 | **209 支自检 / 9,134 条可执行断言** | `node tools/check-all.mjs` |
 | 手册 | 1,276 字符 |
 | 工具 schema | 9 个统一工具，宿主投影后 19,192 B；vendor 的 17 个原工具合计 29,998 B |
 | 检索 | 2.9 ms（p50，1,200 条库） |

@@ -5,4 +5,4 @@ Este workspace contém uma biblioteca de memória que não foi criada nesta máq
 - Se for um projeto do próprio usuário (máquina nova / backup restaurado / diretório copiado), basta executar /meow-trust no composer para reativar — efeito imediato, sem reiniciar.
 - Se o usuário não reconhecer esta biblioteca, basta mantê-la pausada; o workspace também pode ser adicionado à lista disabledWorkspaces.
 
-Este aviso aparece apenas uma vez e não exige resposta; se o usuário perguntar por que a memória "desapareceu", os pontos acima são a resposta.
+【Avise o usuário primeiro — obrigatório】Na sua primeira resposta após receber este aviso, você deve dizer ao usuário em uma frase simples: este workspace contém uma biblioteca de memória externa não confiável (.dsh-meow/), então a memória está pausada; se este for o seu próprio projeto, envie /meow-trust no composer para reativar (sem reiniciar); se você não reconhecer esta biblioteca, mantenha-a pausada. Não fique em silêncio sobre isso e não responda apenas "sem memória necessária", "无需记忆", "无需反思" ou equivalente neste momento.

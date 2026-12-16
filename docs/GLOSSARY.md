@@ -188,9 +188,9 @@ L0 越长，每轮固定成本越高；L2 不占常驻预算。
 
 ### 信任门（trust gate）
 
-写之前先确认“这个工作区是不是我们的”。默认 `auto`：没有库或只有本插件产物才可写；已有别人的库/文件则拒绝，直到 `trust`/`/meow-trust`。
+确认“这个工作区里已有的 `.dsh-meow/` 能不能用”。默认 `auto`：没有库或目录里只有本插件可忽略产物时自动信任；已有别人的库/文件则视为未信任外部记忆库，直到 `trust`/`/meow-trust` 才放行。
 
-只影响写，不影响读。
+未信任不是“只挡写”：DSH 会暂停记忆注入、检索、整理、写入和全部 `memory_*` 工具；CLI / MCP 引擎也直接拒绝读写。确认是自己的项目后执行 `/meow-trust` 或 `node bin/macro-memory.mjs trust --cwd <workspace>`，立即生效、无需重启，已有数据不删除。
 
 ### 信任标记（trust marker）
 
@@ -298,7 +298,7 @@ Model Context Protocol。本项目手写 stdio 实现，支持 2025-06-18 / 2025
 
 ### check-all
 
-总测试入口：固定顺序跑 209 支脚本、9,128 条断言；对 `tools/baselines.json` 对账；只读；Windows 上不用管道收子进程输出。
+总测试入口：固定顺序跑 209 支脚本、9,134 条断言；对 `tools/baselines.json` 对账；只读；Windows 上不用管道收子进程输出。
 
 ### 基线（baseline）
 

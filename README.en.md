@@ -80,6 +80,20 @@ memory_read({ id: '0mww…', neighbors: 6, budget: 1200 })
 
 No database setup or schema file is needed. The DSH plugin uses the host's library; a standalone CLI / MCP server creates a library in the current workspace on the first `memory_remember`. Search, project profiles, the graph, and snapshots all read from that one library.
 
+## New workspace shows no memories? Send `/meow-trust`
+
+**If memories seem to have vanished, nothing is injected, or reflection/dream never responds, check this first.** When a workspace already contains `.dsh-meow/` (copied from another directory, moved between machines, bundled with an old project, or someone else's memory library) and this machine has not trusted that path, the plugin treats it as an **untrusted external memory library**. Memory injection, retrieval, dreaming/reflection, writes, and all `memory_*` tools are paused. It may look like there is no memory, or the assistant may only say "nothing to remember / no reflection needed". **Existing data is not deleted.** The CLI / MCP engine likewise refuses reads and writes in an untrusted workspace.
+
+If this is your own project, confirm it by sending this in the DSH input box:
+
+```text
+/meow-trust
+```
+
+It takes effect immediately; no restart and no data re-import are needed. For CLI / MCP, run `node bin/macro-memory.mjs trust --cwd <workspace>` (or `npx -y dsh-macro-memory trust "<workspace>"`); both surfaces share the same trusted-workspace list. Do not trust repositories you do not recognize; remove `.dsh-meow/` or switch to a clean workspace to keep memory disabled there.
+
+The untrusted-workspace notice instructs the assistant to tell you how to recover in its first reply. If you only see "nothing to remember / no reflection needed" with no explanation, check whether the workspace is untrusted, and send `/meow-trust` if it is your project. See the trust gate in [Security](docs/SECURITY.md) and section 3.1 of [Operations](docs/OPERATIONS.md).
+
 ## Where to see what it remembers, spends, and skips
 
 Many people install it and only notice the tools, assuming there is no place to inspect history. Three ledgers are always available:
