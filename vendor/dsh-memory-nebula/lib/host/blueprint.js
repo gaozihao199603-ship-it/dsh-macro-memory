@@ -207,6 +207,56 @@ function savePublishRevision(target, row, level, reason = 'blueprint-publish') {
   }
 }
 
+// [local-patch 2026-12-16 P409] 槽位与到期是宏层按正文生成的旁表；蓝图直改正文时不归它重算，
+// 但旧解读/旧提醒必须失效，否则 memory_read 会把上一版正文的槽位与到期印在新正文上。
+// 发布快照带上当时的旁表行（没有就是 null），回滚恢复旧正文时一起还原；老快照没有这两项时保守清掉。
+const SLOTS_TABLE = 'memory_slots'
+const SLOTS_COLUMNS = ['memory_id', 'level', 'subject', 'event', 'time', 'conclusion', 'saved_at']
+const EXPIRY_COLUMNS = ['memory_id', 'expires_at', 'hint', 'source', 'saved_at']
+function tableExists(target, name) {
+  try {
+    return Boolean(target.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name))
+  } catch {
+    return false
+  }
+}
+function sidecarOf(target, table, id) {
+  try {
+    if (!tableExists(target, table)) return null
+    const row = target.prepare(`SELECT * FROM ${table} WHERE memory_id = ?`).get(String(id))
+    return row ?? null
+  } catch {
+    return null
+  }
+}
+function sidecarsOf(target, id) {
+  return { slots: sidecarOf(target, SLOTS_TABLE, id), expiry: sidecarOf(target, EXPIRY_TABLE, id) }
+}
+function restoreSidecar(target, table, columns, id, row) {
+  try {
+    if (!tableExists(target, table)) return
+    target.prepare(`DELETE FROM ${table} WHERE memory_id = ?`).run(String(id))
+    if (!row || typeof row !== 'object') return
+    const present = new Set(
+      target
+        .prepare(`PRAGMA table_info(${table})`)
+        .all()
+        .map((c) => String(c.name)),
+    )
+    const keys = columns.filter((k) => present.has(k) && Object.prototype.hasOwnProperty.call(row, k))
+    if (!keys.length) return
+    target
+      .prepare(`INSERT OR REPLACE INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`)
+      .run(...keys.map((k) => row[k]))
+  } catch {
+    // 旁表写不进去不拦发布/回滚；主正文已经恢复，旁表最坏是保持现状等宏层下次重写
+  }
+}
+function restoreSidecars(target, id, snapshot) {
+  restoreSidecar(target, SLOTS_TABLE, SLOTS_COLUMNS, id, snapshot?.slots ?? null)
+  restoreSidecar(target, EXPIRY_TABLE, EXPIRY_COLUMNS, id, snapshot?.expiry ?? null)
+}
+
 // [local-patch 2026-12-13 P74] 蓝图发布是第二个往 meow 主表写正文的人（见 AGENTS.md 不变量 1），
 // 但它原先只写 memory_revisions、不碰 memory_validity，于是 as_of 回溯看不到这次发布：
 // 从没被工具改过的条目没有版本账，validityAt() 退成「当前正文」（历史被静默改写）；
@@ -1942,6 +1992,7 @@ export function publishBlueprint(blueprintId, opts = {}) {
           const row = target.prepare(`SELECT * FROM ${level} WHERE id = ?`).get(existingId)
           if (row) {
             savePublishRevision(target, row, level)
+            const beforeSidecars = sidecarsOf(target, existingId)
             // [0.62.11 · P1-2] 覆盖正文是发布的本身目的，另外三样不是：
             // status 属于人的判断（写死 active 会把已归档/已失效的记忆静默复活、重回检索），
             // importance 只升不降（蓝图不该把人工调过的权重拍回默认 2），
@@ -1958,6 +2009,7 @@ export function publishBlueprint(blueprintId, opts = {}) {
             target
               .prepare(`UPDATE ${level} SET title = ?, content = ?, importance = ?, keywords = ?, status = ?, updated_at = ? WHERE id = ?`)
               .run(payload.title, payload.content, keepImportance, mergedKeywords, nextStatus, payload.updated_at, existingId)
+            if (String(row.content ?? '') !== payload.content) restoreSidecars(target, existingId, null)
             const after = target.prepare(`SELECT * FROM ${level} WHERE id = ?`).get(existingId)
             // [local-patch 2026-12-13 P74] 语义字段真的变了才记一版；记不上也不让这次发布失败
             // （版本账是保险，不是发布的前置条件——与 meow 的 db.update 同一口径）。
@@ -1968,7 +2020,17 @@ export function publishBlueprint(blueprintId, opts = {}) {
             } catch {
               // 版本账写不进去时，发布照旧；as_of 会退回旧口径，但记忆本身没丢。
             }
-            backups.push({ nodeId: node.id, memoryId: existingId, level, adopted: false, created: false, before: row, afterHash: rowDigest(after) })
+            backups.push({
+              nodeId: node.id,
+              memoryId: existingId,
+              level,
+              adopted: false,
+              created: false,
+              before: row,
+              beforeSlots: beforeSidecars.slots,
+              beforeExpiry: beforeSidecars.expiry,
+              afterHash: rowDigest(after),
+            })
             updatedCount += 1
           } else {
             id = null
@@ -2220,9 +2282,20 @@ export function rollbackPublish(blueprintId, publishId) {
       } catch {
         /* 留底写不进去时回滚照旧，不能让人困在被回滚的版本里 */
       }
+      const contentChanged = String(item.before.content ?? '') !== String(current.content ?? '')
+      const hasSidecarSnapshot =
+        Object.prototype.hasOwnProperty.call(item, 'beforeSlots') ||
+        Object.prototype.hasOwnProperty.call(item, 'beforeExpiry')
       target
         .prepare(`UPDATE ${level} SET ${fields.map((f) => `${f} = ?`).join(', ')} WHERE id = ?`)
         .run(...fields.map((f) => item.before[f]), String(item.memoryId))
+      if (contentChanged) {
+        if (hasSidecarSnapshot) {
+          restoreSidecars(target, item.memoryId, { slots: item.beforeSlots ?? null, expiry: item.beforeExpiry ?? null })
+        } else {
+          restoreSidecars(target, item.memoryId, null)
+        }
+      }
       try {
         const restored = target.prepare(`SELECT * FROM ${level} WHERE id = ?`).get(String(item.memoryId))
         const priorDoc = validityRowOf(level, current)

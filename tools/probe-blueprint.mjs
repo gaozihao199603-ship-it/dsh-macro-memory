@@ -12,6 +12,8 @@ import { spawn } from 'node:child_process'
 import { DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 import { treeNote, treeOf } from '../lib/macro/tree.js'
+import { readSlots, saveSlots, slotsOf } from '../lib/macro/slots.js'
+import { readExpiry, saveExpiry } from '../lib/macro/expiry.js'
 // 仓内路径只有一个出处：临时库建在系统 temp，被测引擎从 _root.mjs 拼。
 import { at } from './_root.mjs'
 
@@ -1718,7 +1720,62 @@ ok('P407b 蓝图回滚同步更新有效期账（恢复与归档）', () => {
   blueprint.purgeBlueprint(bpP407b)
 })
 
+// [local-patch 2026-12-16 P409] 蓝图发布/回滚直改正文时，宏层按正文生成的槽位与到期旁表
+// 必须跟着失效/恢复，否则 memory_read 会把旧正文的解读和提醒印在新正文上。
+ok('P409 蓝图发布清掉旧旁表，回滚恢复旧正文时带回旧旁表，元数据发布保留旁表', () => {
+  const wsP409 = makeWorkspace('ws-p409')
+  const fileP409 = join(wsP409, '.dsh-meow', 'memory.db')
+  const bpP409 = blueprint.createBlueprint({ title: 'P409', project: 'p409', workspace: wsP409 }).blueprint.id
+  const oldP409 = '小王 昨天 把 A 项目的构建脚本从 npm 换成了 pnpm，因为锁文件总是冲突'
+  const nodeP409 = blueprint.upsertNode(bpP409, {
+    title: '旁表跟随正文',
+    content: oldP409,
+    level: 'fact',
+    project: 'p409',
+  }).nodes[0]
+  const pubP409 = blueprint.publishBlueprint(bpP409)
+  const memP409 = pubP409.written[0].memoryId
+  const oldSlots = slotsOf(oldP409)
+  assert.ok(oldSlots, 'P409 夹具正文应能切出槽位')
+  assert.equal(saveSlots({ workspace: wsP409, id: memP409, level: 'fact', slots: oldSlots }), true)
+  assert.equal(
+    saveExpiry({ workspace: wsP409, id: memP409, at: 4102444800000, hint: '2030-01-01', source: 'explicit' }),
+    true,
+  )
+  const currentP409 = () => {
+    const db = new DatabaseSync(fileP409, { readOnly: true })
+    try {
+      return db.prepare('SELECT content FROM fact WHERE id = ?').get(memP409)?.content ?? ''
+    } finally {
+      db.close()
+    }
+  }
+
+  blueprint.upsertNode(bpP409, { id: nodeP409.id, keywords: ['P409', '槽位', '到期'] })
+  blueprint.publishBlueprint(bpP409)
+  assert.equal(currentP409(), oldP409, '只改元数据时正文不该变')
+  assert.equal(readSlots({ workspace: wsP409, id: memP409 }).slots?.event, oldSlots.event, '只改元数据时槽位应保留')
+  assert.equal(readExpiry({ workspace: wsP409, id: memP409 }).expiry?.at, 4102444800000, '只改元数据时到期应保留')
+
+  blueprint.upsertNode(bpP409, { id: nodeP409.id, content: '天是蓝的' })
+  const pubChange = blueprint.publishBlueprint(bpP409)
+  assert.equal(currentP409(), '天是蓝的', '发布应覆盖正文')
+  assert.equal(readSlots({ workspace: wsP409, id: memP409 }).missing, 'not-found', '正文换了，旧槽位必须消失')
+  assert.equal(readExpiry({ workspace: wsP409, id: memP409 }).missing, 'not-found', '正文换了，旧到期必须消失')
+
+  const rolled = blueprint.rollbackPublish(bpP409, pubChange.publishId)
+  assert.equal(rolled.restoredRows, 1, '回滚应恢复一条正文')
+  assert.equal(currentP409(), oldP409, '回滚应恢复旧正文')
+  assert.equal(readSlots({ workspace: wsP409, id: memP409 }).slots?.event, oldSlots.event, '回滚应恢复旧槽位')
+  assert.equal(readExpiry({ workspace: wsP409, id: memP409 }).expiry?.at, 4102444800000, '回滚应恢复旧到期')
+
+  blueprint.deleteBlueprint(bpP409)
+  blueprint.purgeBlueprint(bpP409)
+})
+
 const { closeStore } = await import(pathToFileURL(at('vendor', 'dsh-memory-nebula', 'lib', 'host', 'store.js')).href)
 closeStore()
+const meowP409 = await import(pathToFileURL(at('vendor', 'meow-memory', 'lib', 'index.js')).href)
+meowP409.closeAllDbs?.()
 rmSync(tmp, { recursive: true, force: true })
 console.log(`probe-blueprint: ${passed} 项判据全部通过`)

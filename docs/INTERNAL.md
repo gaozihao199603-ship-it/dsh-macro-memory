@@ -1,3 +1,11 @@
+## P409 · 蓝图发布与回滚改正文后旧槽位和旧到期仍留着（2026-12-16）
+
+- 病：`vendor/dsh-memory-nebula/lib/host/blueprint.js` 的发布（已有记忆）与回滚直接 UPDATE 七层主表正文，未同步 `memory_slots` 与 `memory_expiry`。发布后 `memory_read` 的槽位/到期还按旧文走；回滚恢复旧正文后，槽位与到期停在回滚前的新文，读侧再次对不上。只改关键词的元数据发布会造成无谓重算。
+- 改法（[local-patch 2026-12-16 P409]）：新增 `sidecarsOf` / `restoreSidecars` 等旁表读写助手（表存在才动，列白名单写入，异常不拦主流程）。发布前拍下 `beforeSlots` / `beforeExpiry` 放进 `backups`；正文确实变化才在 UPDATE 后清空旧旁表。回滚在正文变化时按快照恢复两条旁表，旧快照不含旁表字段则清掉；正文未变则保留现状。
+- 判据：`tools/probe-blueprint.mjs` 新增 P409：首次发布写旧槽位与旧显式到期 → 只改关键词发布保留旁表 → 改正文发布后 `readSlots` / `readExpiry` 都为 `not-found` → 回滚恢复旧正文时槽位与到期一并恢复。红证 `.analysis/p409-blueprint-red.log` EXIT=1（`正文换了，旧槽位必须消失` / `'' !== 'not-found'`）；绿证 `.analysis/p409-blueprint-green2.log` 64 项全部通过。
+- 相邻：`probe-slots` 35/35、`probe-expiry` ALL PASS、`probe-revision-rotate` 12、`probe-update-guard` 16、`probe-blueprint-ui` 31、`probe-blueprint-validity` 9/9、`probe-export` 全过。
+- 读数：单支基线 `probe-blueprint` 63→64，总 **209 支 / 9,023 条断言**（0.69.0 基线 8,239，+784）。备份、校验与提交在收尾时补记。
+
 ## P408 · 记忆合并拒换时槽位与到期仍按未入库入参重算（2026-12-16）
 
 - 病：`lib/macro/defs/remember.js` 在 `memory_remember` 上游返回后，直接拿 `args.content` 调 `expiryAfterWrite` 与 `slotsAfterWrite`。相似度 ≥0.8 的合并遇到更短的改写且未带 `overwrite:true` 时，vendor `applyMerge` 拒换正文（库里仍是旧版，只并关键词），回执却按新文重算：`memory_slots` 与写入回执写成新文槽位，`memory_read` 读到与正文不符的槽位；旧到期被新文里的截止句覆盖成推断值（如「明天要上线」），显式旧到期丢失。
