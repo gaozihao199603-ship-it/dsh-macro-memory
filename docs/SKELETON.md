@@ -22,10 +22,10 @@
 | --- | --- | --- |
 | `lib` | 2 | 312.9 KB |
 | `lib/core` | 18 | 193.8 KB |
-| `lib/dense` | 1 | 5.5 KB |
+| `lib/dense` | 1 | 5.6 KB |
 | `lib/macro` | 62 | 1283.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
-| `lib/rerank` | 4 | 49.5 KB |
+| `lib/rerank` | 4 | 49.7 KB |
 | `lib/ui` | 2 | 30.6 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1326.9 KB |
@@ -54,7 +54,7 @@
 | `lib/core/paths.js` | 5.0 | `APP_DIR_NAME:21` `defaultDataDir:33` `resolveDataDir:58` `dbDirOf:75` `detectHomeDir:96` `CONFIG_FILE:109` |
 | `lib/core/serve.js` | 21.9 | `startServe:126` `serveStats:533` |
 | `lib/core/trust.js` | 10.0 | `CREATION_IGNORE:35` `CREATION_PREFIX:52` `isCreationArtifact:55` `normalizeWorkspacePath:66` `markersDirOf:94` `markerPathOf:98` `readTrustMarker:104` `isTrusted:114` `trustWorkspace:120` `untrustWorkspace:142` `listTrusted:152` `ensureTrust:195` |
-| `lib/dense/provision.js` | 5.5 | `DENSE_REPO:24` `DENSE_FILES:31` `denseModelReady:40` `pickDenseDir:58` `provisionDense:95` |
+| `lib/dense/provision.js` | 5.6 | `DENSE_REPO:24` `DENSE_FILES:31` `denseModelReady:40` `pickDenseDir:58` `provisionDense:95` |
 | `lib/index.js` | 52.6 | `name:46` `version:47` `inject:48` `parseCjkWeight:51` `MACRO_DEFAULTS:60` `isVolatileRef:313` `readConfigRoot:321` `Config:344` `resolveConfig:435` `surfaceConfig:462` `apply:479` |
 | `lib/macro/ambient.js` | 21.5 | `AMBIENT_NAME:30` `AMBIENT_ORDER:32` `AMBIENT_MAX_CHARS:34` `AMBIENT_MAX_CHARS_HARD:41` `AMBIENT_TTL_MS:43` `AMBIENT_RULE_MAX:45` `AMBIENT_RULE_CHARS:47` `AMBIENT_PROJECT_MAX:49` `AMBIENT_TODO_MAX:51` `AMBIENT_TODO_CHARS:52` `AMBIENT_TODO_FRESH_DAYS:54` `AMBIENT_TAIL_MARK:56` `AMBIENT_WIDE_CHARS:64` `ambientAllowed:76` `ambientEnabledOf:117` `ambientCharsOf:122` `cutByCodePoint:142` `buildAmbient:224` `createAmbient:374` |
 | `lib/macro/anchors.js` | 6.1 | `QUOTE_MAX:31` `REF_MAX:33` `contentHashOf:35` `saveAnchor:65` `readAnchor:98` `anchorSavedNote:145` `anchorNote:154` |
@@ -111,7 +111,7 @@
 | `lib/macro/why.js` | 16.0 | `buildWhy:168` |
 | `lib/mcp/server.js` | 8.2 | `serveStdio:43` |
 | `lib/mcp/stdio.js` | 5.5 | `versionOf:27` `workspaceOf:37` `startMcp:62` `main:119` |
-| `lib/rerank/download.js` | 3.3 | `FILES:19` `CJK_REPO:28` `CJK_FILES:29` `downloadModel:57` |
+| `lib/rerank/download.js` | 3.5 | `FILES:19` `CJK_REPO:28` `CJK_FILES:29` `downloadModel:62` |
 | `lib/rerank/provider.js` | 29.5 | `defaultModelDir:29` `sharedModelRoot:46` `modelCandidates:58` `resolveModelDir:70` `defaultCjkModelDir:81` `cjkModelCandidates:90` `resolveCjkModelDir:100` `textModeOf:113` `pairText:121` `skipReasonOf:162` `pickRerankLang:180` `createRerank:186` `RERANK_DEPTH_FACTOR:554` `capRerankHits:555` |
 | `lib/rerank/runtime.js` | 9.8 | `MODEL_FILES:18` `SP_MODEL_FILES:27` `tokenizerKindOf:34` `modelFilePathOf:45` `modelFilesOf:58` `modelReady:61` `openRuntime:117` |
 | `lib/rerank/tokenizer.js` | 6.9 | `WordPieceTokenizer:109` |
@@ -205,14 +205,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1013.6 |
+| `docs/CHANGELOG.md` | 1015.3 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 353.2 |
+| `docs/EVAL-CLAIMS.md` | 353.7 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2622.9 |
+| `docs/INTERNAL.md` | 2624.1 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

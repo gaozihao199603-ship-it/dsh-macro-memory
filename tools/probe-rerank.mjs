@@ -13,12 +13,13 @@
 //
 // 跑法：node tools/probe-rerank.mjs   （不需要模型、不联网）
 import { createRequire } from 'node:module'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { at } from './_root.mjs'
 import { createRerank, defaultModelDir, inspectModelDir, modelCandidates, resolveModelDir, sharedModelRoot } from '../lib/rerank/provider.js'
-import { CJK_FILES, CJK_REPO } from '../lib/rerank/download.js'
+import { CJK_FILES, CJK_REPO, downloadModel } from '../lib/rerank/download.js'
 import { WordPieceTokenizer } from '../lib/rerank/tokenizer.js'
 
 const require = createRequire(import.meta.url)
@@ -672,6 +673,48 @@ check(
   withUnion.map((h) => h.id).join(',') === withoutUnion.map((h) => h.id).join(',') && providerCalls.length === 0,
   JSON.stringify({ withUnion: withUnion.map((h) => h.id).join(','), withoutUnion: withoutUnion.map((h) => h.id).join(','), providerCalls }),
 )
+
+{
+  const realFetch = globalThis.fetch
+  const dir = mkdtempSync(path.join(tmpdir(), 'macro-rerank-race-'))
+  const want = Buffer.alloc(4096, 0x61)
+  let callNo = 0
+  let releaseA = () => {}
+  const holdA = new Promise((resolve) => { releaseA = resolve })
+  globalThis.fetch = async () => {
+    const mine = ++callNo
+    return {
+      ok: true,
+      status: 200,
+      body: (async function* () {
+        if (mine === 1) {
+          yield want.subarray(0, 1000)
+          await holdA
+          yield want.subarray(1000)
+        } else {
+          yield want
+        }
+      })(),
+    }
+  }
+  try {
+    const aP = downloadModel({ dir, files: { 'weight.bin': 'weight.bin' } })
+    const bP = downloadModel({ dir, files: { 'weight.bin': 'weight.bin' } })
+    const b = await bP
+    releaseA()
+    const a = await aP
+    check('P494c 并发下载同一重排文件两个调用都成功', a.ok === true && b.ok === true, JSON.stringify({ a: a.reason ?? a.ok, b: b.reason ?? b.ok }))
+    const got = statSync(path.join(dir, 'weight.bin')).size
+    const left = readdirSync(dir).filter((f) => f.endsWith('.part'))
+    check('P494d 并发下载后重排文件完整且无 .part 残留', got === want.length && left.length === 0, JSON.stringify({ got, want: want.length, left }))
+  } catch (err) {
+    check('P494c 并发下载同一重排文件两个调用都成功', false, String(err?.message ?? err))
+    check('P494d 并发下载后重排文件完整且无 .part 残留', false, String(err?.message ?? err))
+  } finally {
+    globalThis.fetch = realFetch
+    try { rmSync(dir, { recursive: true, force: true }) } catch {}
+  }
+}
 
 console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILED'}  probe-rerank：${pass}/${pass + fail}`)
 process.exit(fail === 0 ? 0 : 1)

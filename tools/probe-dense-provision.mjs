@@ -34,11 +34,32 @@ const tmp = mkdtempSync(join(tmpdir(), 'dense-provision-'))
 const payloadOf = (rel) => Buffer.alloc(DENSE_FILES[rel].min, 0x61)
 let calls = []
 let mode = 'ok'
+let raceArrived = 0
+let raceWaiters = []
+const raceBarrier = () => new Promise((resolve) => {
+  raceArrived += 1
+  raceWaiters.push(resolve)
+  if (raceArrived === 2) {
+    const all = raceWaiters.splice(0)
+    for (const one of all) one()
+  }
+})
 const realFetch = globalThis.fetch
 globalThis.fetch = async (url) => {
   calls.push(url)
   const rel = String(url).split('/resolve/main/')[1]
   if (mode === '404') return { ok: false, status: 404, body: null }
+  if (mode === 'race' && rel === 'config.json') {
+    return {
+      ok: true,
+      status: 200,
+      body: (async function* () {
+        yield Buffer.alloc(DENSE_FILES[rel].min - 50, 0x61)
+        await raceBarrier()
+        yield Buffer.alloc(50, 0x62)
+      })(),
+    }
+  }
   const body = mode === 'short' ? Buffer.alloc(8, 0x61) : payloadOf(rel)
   return {
     ok: true,
@@ -100,6 +121,28 @@ try {
     resumed.ok === true && calls.length === 1 && calls[0].endsWith('onnx/model_quantized.onnx'),
     `calls=${calls.length}`
   )
+
+  console.log('\n── 并发下载 ──')
+  mode = 'race'
+  raceArrived = 0
+  raceWaiters = []
+  calls = []
+  const raceDir = join(tmp, 'race')
+  const [raceA, raceB] = await Promise.all([
+    provisionDense({ dir: raceDir, force: true }),
+    provisionDense({ dir: raceDir, force: true }),
+  ])
+  ok(
+    'P494a 并发下载同一模型目录两个调用都成功',
+    raceA.ok === true && raceB.ok === true,
+    JSON.stringify({ a: raceA.reason ?? raceA.ok, b: raceB.reason ?? raceB.ok })
+  )
+  ok(
+    'P494b 并发下载后模型完整且无 .part 残留',
+    denseModelReady(raceDir) && readdirSync(join(raceDir, 'onnx')).filter((f) => f.endsWith('.part')).length === 0 && readdirSync(raceDir).filter((f) => f.endsWith('.part')).length === 0,
+    JSON.stringify({ ready: denseModelReady(raceDir), left: readdirSync(raceDir).filter((f) => f.endsWith('.part')) })
+  )
+  mode = 'ok'
 
   console.log('\n── 引擎侧入口 ──')
   const Meow = await import('../vendor/meow-memory/lib/index.js')

@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 中文稠密/重排模型并发下载共用固定 .part（P494）
+> **一、病与改法。** `lib/dense/provision.js` 的 `fetchTo()` 与 `lib/rerank/download.js` 的 `fetchTo()` 都把下载临时文件固定为 `` `${dest}.part` ``。两个并发调用下载同一模型文件时会共用同一个临时文件：后开者截断/覆盖，或先完成者 rename 后另一侧 stat/rename 报 ENOENT，可能留下损坏的模型或让下载失败。现在两处临时名都带进程号、时间与随机后缀；`download.js` 的写入/重命名包进 try/catch，失败只清理本次临时文件。
+> **二、判据与读数。** `tools/probe-dense-provision.mjs` 新增 P494a/b（mock fetch 的 race barrier 并发 `provisionDense({dir,force:true})`）：修前 15/17（P494a/b FAIL，一侧报 empty body 或 rename ENOENT），修后 17/17 ALL PASS、无 `.part` 残留。`tools/probe-rerank.mjs` 新增 P494c/d（第一路写 1000 字节后挂起、第二路写满并 rename，再放行第一路）：修前 69/70（P494c a 侧 stat ENOENT），修后 70/70 ALL PASS、文件 4096 字节且无 `.part` 残留。相关 `probe-dense` 55/55；该两支共 +4 条；全仓 211 支 / 9,298 条断言。
+> **三、影响面与回滚。** 只改两套模型下载器的临时文件名与重排下载错误清理；下载 URL、文件清单、校验与重命名目标不变。改前备份 `D:\备份\20261217-045536-p494-model-download-race\`（`provision.js`、`download.js`、`probe-dense-provision.mjs`、`probe-rerank.mjs`）。
+> **四、已知问题。** 并发下载仍以后完成者覆盖目标文件（两份内容相同）；异常退出遗留的唯一 `.part` 不会被自动清理。
+
 > **发版后维护（2026-12-17，未发版）** · CLI 导入回执漏报到期日写回失败（P493）
 > **一、病与改法。** `lib/macro/portability.js` 导入正文后逐条调 `saveExpiry()`，到期表读不出来时失败只体现在 `report.expiryWritten` 少于 `report.expiry`；`bin/macro-memory.mjs` 的 `cmdImport` 原先完全不印这两个数，用户看到「导入完成」却不知道到期提醒没写进库。现在预览回执标明文件里到期日条数，成功回执列出「文件里 X 条 · 写回 Y 条」，失败时补「N 条没写进到期表（正文已导入，但到期提醒会缺失；修好到期表后可重试导入或单独更新到期时间）」。
 > **二、判据与读数。** `tools/probe-cli-flags.mjs` 新增 P493a–d：真实 SQLite 把 `memory_expiry` 换成引用缺失表的坏视图，修前 `P493b`、`P493c` 两条 FAIL（文本回执没有到期日行，51/53）；修后坏表下正文仍导入 1 条且报「写回 0 条 · 1 条没写进到期表」，健康表报「写回 1 条」且不报错，无到期日不硬塞行。该支 49→53，53/53 通过；相关 `probe-export`、`probe-expiry`、`probe-cli-exit` 13/13、`probe-cli-numbers` 36/36 全过；全仓 211 支 / 9,294 条断言。

@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P494 模型下载器并发共用固定 .part
+
+- P494 病：`lib/dense/provision.js` 与 `lib/rerank/download.js` 的 `fetchTo()` 都把临时文件写成固定 `${dest}.part`；并发下载同一文件时互相截断/覆盖，先完成者 rename 后另一侧 stat/rename 报 ENOENT，或模型被写坏。
+- 改法：两处 part 改为 `${dest}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2,8)}.part`；`download.js` 把 write/end/stat/rename 包进 try/catch，失败只 unlink 本次 part 后重抛；dense 既有 catch 已只清本次 part。
+- 判据：`tools/probe-dense-provision.mjs` 新增 P494a/b（15→17；修前 15/17，一侧 empty body/rename ENOENT），修后 17/17；`tools/probe-rerank.mjs` 新增 P494c/d（68→70；修前 69/70，P494c a 侧 stat ENOENT），修后 70/70；`probe-dense` 55/55；全仓 211 支 / 9,298 条断言。
+- 备份：改前 `D:\备份\20261217-045536-p494-model-download-race\`（`provision.js`、`download.js`、`probe-dense-provision.mjs`、`probe-rerank.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P493 CLI 导入回执漏报到期日写回失败
 
 - P493 病：`lib/macro/portability.js:975-983` 导入提交后逐条 `saveExpiry()`，失败只让 `report.expiryWritten` 少于 `report.expiry`；`bin/macro-memory.mjs` 的 `cmdImport` 原先预览和成功回执都不印这两个数，正文导入成功却看不到到期提醒丢失。
