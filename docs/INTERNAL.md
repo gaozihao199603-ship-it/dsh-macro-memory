@@ -1,3 +1,11 @@
+## P411 · 同 scope 更新被早退挡回（2026-12-16）
+
+- 病：`lib/macro/defs/update.js` 的 scope 分支在 owner 校验之后、scopeOnly 判定之前，对相同 `askedScope` 直接 return；且 owner 校验不看请求是否真改范围。结果是 private 条目带 `scope:'private'` 更新正文被「可见范围已经是 private，没有动」挡回，共享 workspace 条目由他人带 `scope:'workspace'` 更新正文被「只有写它的人能改边界」挡回，正文与其它字段都没送到上游。
+- 改法（[local-patch 2026-12-16 P411]）：先算 `sameScope = String(own?.scope ?? '') === askedScope`；sameScope 时只在 `scopeOnly` 返回原提示，非 scopeOnly 跳过 `commitScope` 继续主更新；只有不同 scope 才做 owner 校验、private 时期历史清理与延迟提交。P410 的 `targetId` 逻辑保留。
+- 判据：`tools/probe-update-private.mjs` 新增 P411a（A 对 private 条目带同 private 更新正文成功入库）、P411b（B 对共享 workspace 条目带同 workspace 更新正文成功入库）、P411c（只带同 private 仍回「已经是 private、没动」）。红证 `.analysis/p411-private-red.log` EXIT=1，2 FAIL（P411a/b）；绿证 `.analysis/p411-private-green.log` EXIT=0，20/20。
+- 相邻：`probe-update-guard` 16、`probe-expiry` ALL PASS、`probe-slots` 35/35、`probe-fusion` ALL PASS、`probe-share` 69/0、`probe-core` 113/0 全绿。
+- 读数：单支基线 `probe-update-private` 17→20，总 **209 支 / 9,030 条断言**（0.69.0 基线 8,239，+791）。备份、校验与提交在收尾时补记。
+
 ## P410 · 版本并存时 scope 落到没被覆盖的旧条上（2026-12-16）
 
 - 病：`lib/macro/defs/update.js` 在 `memory_update` 触发 `versionSplitUpdate` 时上游新建条目并返回新 id，但 `commitScope` 闭包固定使用调用前解析的旧 `fullId`：新版本没有 `mem_owner` 记录（默认 workspace、无 owner，别人能读），旧条反被改成 private；private 时期历史清理也只清旧条。

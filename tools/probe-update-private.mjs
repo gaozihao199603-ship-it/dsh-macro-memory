@@ -81,6 +81,18 @@ ok(scopeOf(oldP410) === 'workspace', 'P410c 没被覆盖的旧条保持原可见
 const readNewByB = text(await eng.call('memory_read', { id: newP410, neighbors: 0 }, B))
 ok(!readNewByB.includes('P410 新版本正文'), 'P410d 新版本设 private 后别的 agent 读不到正文', readNewByB.slice(0, 100))
 
+const rowContent = (id) => db.db.prepare('SELECT content FROM fact WHERE id = ?').get(id)?.content ?? ''
+const upd411a = text(await eng.call('memory_update', {
+  id: priv, content: 'P143 甲：P411 带同一个 private 再改一次', scope: 'private',
+}, A))
+ok(upd411a.includes('已更新') && rowContent(priv).includes('P411'), 'P411a 同 scope 的正文更新不该被“已经是 private”挡回', upd411a.slice(0, 120))
+const upd411b = text(await eng.call('memory_update', {
+  id: shared, content: 'P143 乙：P411 带同一个 workspace 再改一次', scope: 'workspace',
+}, B))
+ok(upd411b.includes('已更新') && rowContent(shared).includes('P411'), 'P411b 共享条目带同一个 workspace 也不该以“别人的边界”拒掉正文更新', upd411b.slice(0, 120))
+const sameOnly = text(await eng.call('memory_update', { id: priv, scope: 'private' }, A))
+ok(sameOnly.includes('已经是 private') && sameOnly.includes('没有动'), 'P411c 只改同一个 scope 仍说清“已经是 private、没动”（正对照）', sameOnly.slice(0, 100))
+
 let bad = 0
 for (const one of results) {
   if (one.ok) console.log(`PASS ${one.name}`)
