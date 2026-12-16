@@ -10,7 +10,7 @@
  * 队列与 serve.json 都落在临时目录，绝不碰真库。
  */
 import http from 'node:http'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -286,6 +286,50 @@ ok(
   JSON.stringify({ sent: resG.sent, queue: qG.map((e) => e.requestId) }),
 )
 await new Promise((resolve) => srvG.close(resolve))
+
+// ── H 队列锁被占用时：不许无锁写，也不许回执假装已经排队 ──────────────────────
+const dH = newDir('lock-busy')
+const lockH = `${client.pendingFilePath(dH)}.lock`
+writeFileSync(lockH, 'other-owner', { flag: 'wx' })
+let enqH = null
+try {
+  enqH = client.enqueuePending(dH, {
+    requestId: 'busy-1',
+    tool: 'memory_remember',
+    args: { content: '等锁时不能硬写' },
+    cwd: 'ws',
+  })
+} finally {
+  rmSync(lockH, { force: true })
+}
+ok(
+  'H1 等不到队列锁时 enqueuePending 如实回 false，不把新条目硬写进去',
+  enqH === false && client.pendingCount(dH) === 0,
+  JSON.stringify({ enqH, queue: client.readPending(dH).map((e) => e.requestId) }),
+)
+
+const dI = newDir('lock-busy-offline')
+const lockI = `${client.pendingFilePath(dI)}.lock`
+writeFileSync(lockI, 'other-owner', { flag: 'wx' })
+client.writeServeInfo(dI, { url: 'http://127.0.0.1:1', token: 'probe-token-1234', pid: 1 })
+let rI = null
+try {
+  rI = await client.sharedCall({
+    dataDir: dI,
+    tool: 'memory_remember',
+    args: { content: '离线时等锁也不能假称排队' },
+    cwd: 'ws',
+  })
+} finally {
+  rmSync(lockI, { force: true })
+}
+ok(
+  'H2 离线且排不上队时，回执不说「已经排进队列」',
+  rI?.refused === true && rI?.queued === false && client.pendingCount(dI) === 0
+    && /没有进队列|没排上|没排进/.test(String(rI?.text ?? ''))
+    && !/已经排进/.test(String(rI?.text ?? '')),
+  JSON.stringify({ queued: rI?.queued, pending: client.pendingCount(dI), text: String(rI?.text ?? '').slice(0, 120) }),
+)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail > 0) process.exitCode = 1

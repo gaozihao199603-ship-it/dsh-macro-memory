@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P497 client 补交队列锁忙仍无锁写与假报排队
+
+- P497 病：`lib/core/client.js:57-97` 的 `withPendingQueueLock()` 等锁 2 秒超时直接 `return fn()`，无锁读改写 `pending.jsonl`；`sharedCall()` 的 `offline()` 与 `pending-left` 分支忽略 `enqueuePending()` 返回值，没排上也回 `queued:true` 并说「已经排进待补交队列」。
+- 改法：`withPendingQueueLock(dataDir, fn, onBusy = () => null)` 超时走 onBusy；`enqueuePending` 返回 false，`rewritePending` 与 `flushPending` 合并返回 false；`queueIt()` 返回真实入队结果；`offline()` 按结果设 queued 并分别使用 `offlineText` / `offlineQueueFailText`；`pending-left` 按结果选 `backlogText` / `backlogQueueFailText`。
+- 判据：`tools/probe-offline-queue.mjs` 新增 H1/H2，修前 `14 passed, 2 failed`（H1 enqH:true 队列含 busy-1，H2 queued:true 队列 1 条且文案称已排队），修后 16 passed/0 failed；`probe-serve` 31/31、`probe-append-torn` 6/6；该支 14→16，全仓 211 支 / 9,302 条断言。
+- 备份：改前 `D:\备份\20261217-051132-p497-client-pending-lock-busy\`（`client.js`、`probe-offline-queue.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P496 待补队列等不到锁时无锁硬写
 
 - P496 病：`lib/macro/links.js:181-221` 的 `withPendingLock()` 等锁超过 2s 后 `return fn()`，不持锁做队列读-改-写；会覆盖并发写入的待补条目，而 `queuePendingEx()` 仍返回排队成功。

@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · client 补交队列等锁超时无锁写，且回执会假称已排队（P497）
+> **一、病与改法。** `lib/core/client.js` 的 `withPendingQueueLock()` 等锁超过 2 秒后直接 `return fn()`，会在无锁状态读-改-写 `pending.jsonl`；`sharedCall()` 的离线分支与 pending-left 分支又忽略 `enqueuePending()` 的返回值，队列写失败仍回 `queued:true` 并打印「已经排进待补交队列」。现在锁超时走 `onBusy` 回调：`enqueuePending` 返回 false，`rewritePending` 与 `flushPending` 收尾跳过合并；`queueIt()` 返回真实入队结果，离线与 pending-left 的回执分别据实说明「没排上、不会自动补交」。
+> **二、判据与读数。** `tools/probe-offline-queue.mjs` 新增 H1/H2：外部持 `pending.jsonl.lock` 时直接调 `enqueuePending`，修前 `enqH:true` 且队列留下 `busy-1`；再持锁并对失联 serve 调 `sharedCall`，修前 `queued:true`、队列 1 条且文案含「已经排进」。修后 **16 passed / 0 failed**，H1/H2 均如实失败且队列为空；相关 `probe-serve` 31/31、`probe-append-torn` 6/6 全过。该支 14→16；全仓 211 支 / 9,302 条断言。新用例有两次 2 秒等锁，耗时 0.2s→4.2s（预算 30s）。
+> **三、影响面与回滚。** 只改补交队列锁超时行为与 `sharedCall` 离线/旧账回执；正常入队、补交合并与去重路径不变。改前备份 `D:\备份\20261217-051132-p497-client-pending-lock-busy\`（`client.js`、`probe-offline-queue.mjs`）。
+> **四、已知问题。** 队列锁持续被占用时，离线写会明确失败而不再自动排队，调用方需要稍后重试；这比无锁覆盖或假报排队更可靠。
+
 > **发版后维护（2026-12-17，未发版）** · 待补队列等不到锁时无锁硬写，并发下仍会丢连线（P496）
 > **一、病与改法。** `lib/macro/links.js` 的 `withPendingLock()` 在 `openSync(lock,'wx')` 等锁超过 `PENDING_LOCK_WAIT_MS=2000` 后会直接 `return fn()`，不持锁执行队列的读-改-写；别的进程此时推进队列，旧快照写回就会盖掉新条目（或摘错条目），而调用方还收到「排队成功」。现在等锁超时改走 `onBusy()`：`queuePendingEx()` 返回 `{ok:false, code:'write-failed'}` 并写明「锁被另一个进程占用…这次没有入队」，`dropPending()` 与 `flushPending()` 的清理路径返回 false、不硬写。
 > **二、判据与读数。** `tools/probe-link-pending.mjs` 新增 P496：外部创建并持有 `pending-links.jsonl.lock`，调 `queuePendingEx('p496-a','p496-b',…)` 等锁超时；修前回 `{ok:true,code:'queued'}` 且队列多出 1 条（失败文案还误说「缺少端点」），修后回 `write-failed`、错误含「锁/占用/另一个进程」、`pendingQueueFailText` 含「没有排上」且队列没有新增。该支 27→28 全部 PASS；相关 `probe-offline-queue` 14、`probe-relink-pass` 21、`probe-debt-fix` 35、`probe-fixdebt-real-flow` 14、`probe-audit-hidden` 10、`probe-link-visibility` 10 全过；全仓 211 支 / 9,300 条断言。
