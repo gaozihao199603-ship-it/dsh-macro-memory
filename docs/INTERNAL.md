@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-16，未发版） · P445 Markdown 导出转义
+
+- P445 病：`exportReport({format:'md'})` 的表格单元格直接写入工作区/层级名，`|` 会拆列、换行会伪造表格行；枢纽/最强关联/孤岛列表的标题与 why 只截断不压平换行，会把列表项拆开。
+- 改法：`vendor/dsh-memory-nebula/lib/host/nebula.js` 的 `exportReport` 内新增 `mdCell`（换行→空格、`|`→`\|`）与 `mdInline`（换行→空格），用于工作区/层级表、范围名、枢纽、最强关联和孤岛行；JSON 导出不变。
+- 判据：`tools/probe-nebula.mjs` 新增 P332e（`ws|a\nb` → `\| ws\|a b \| 1 \|`，标题 `标题|x\ny` 不保留原始换行），160→161 条；全仓 **211 支 / 9,181 条断言**。
+- 备份：`D:\备份\20261216-231900-md-export-escape\`（原 `nebula.js` 与 `probe-nebula.mjs`）。
+- 收尾待办：重生成骨架与 vendor 账本、备份并同步两棵实装树、复跑 verify/doctor 与全量 check-all，提交推送；未发版。
+
 ## 发版后维护（2026-12-16，未发版） · P444 扩散不经过 private 节点
 
 - P444 病：`nebula_recall` 的召回先扩散、之后才由 `filterRecallResult` 过滤 private 命中；别人的 private 节点仍可在 `recall()` 中当种子或一跳/多跳桥梁，旧 max 扩散分数与 PPR 多路流量都会被污染（`chain` 只能在事后删单条链路，管不住多路径累加）。

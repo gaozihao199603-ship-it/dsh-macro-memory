@@ -1729,6 +1729,8 @@ export class Nebula extends EventEmitter {
    * @param {{format?:'md'|'json', scope?:'all'|'ws', ws?:string, limit?:number}} [opts]
    */
   exportReport(opts = {}) {
+    const mdCell = (v) => String(v ?? '').replace(/\r?\n/g, ' ').replace(/\|/g, '\\|')
+    const mdInline = (v) => String(v ?? '').replace(/\r?\n/g, ' ')
     const format = String(opts.format || 'md').toLowerCase()
     const limit = Math.max(10, Math.min(2000, Number(opts.limit) || 200))
     const g = this.graph
@@ -1857,7 +1859,7 @@ export class Nebula extends EventEmitter {
 
     const stamp = new Date().toLocaleString('zh-CN', { hour12: false })
     const L = []
-    L.push(`# 宏记忆 · 星图导出${allowed ? ' · ' + rawScope : ''} · ${stamp}`)
+    L.push(`# 宏记忆 · 星图导出${allowed ? ' · ' + mdInline(rawScope) : ''} · ${stamp}`)
     L.push('')
     L.push(`节点 ${stats.nodes} · 连接 ${stats.edges} · 工作区 ${stats.workspaces} · 会话 ${stats.sessions} · 平均连接 ${stats.avgDegree}`)
     L.push('')
@@ -1866,7 +1868,7 @@ export class Nebula extends EventEmitter {
     L.push('| 工作区 | 记忆 |')
     L.push('| --- | ---: |')
     for (const [ws, n] of Object.entries(stats.byWorkspace || {}).sort((a, b) => b[1] - a[1])) {
-      L.push(`| ${ws} | ${n} |`)
+      L.push(`| ${mdCell(ws)} | ${n} |`)
     }
     L.push('')
     L.push('## 层级')
@@ -1874,13 +1876,13 @@ export class Nebula extends EventEmitter {
     L.push('| 层级 | 记忆 |')
     L.push('| --- | ---: |')
     for (const [lv, n] of Object.entries(stats.byLevel || {}).sort((a, b) => b[1] - a[1])) {
-      L.push(`| ${lv} | ${n} |`)
+      L.push(`| ${mdCell(lv)} | ${n} |`)
     }
     L.push('')
     L.push(`## 枢纽（连接最多的 ${top.length} 条）`)
     L.push('')
     top.forEach((n, i) => {
-      L.push(`${i + 1}. 【${n.level}·${n.wsTitle}】${clip(n.title || n.label, 80)} —— 连接 ${n.degree}`)
+      L.push(`${i + 1}. 【${mdInline(n.level)}·${mdInline(n.wsTitle)}】${mdInline(clip(n.title || n.label, 80))} —— 连接 ${n.degree}`)
     })
     L.push('')
     L.push('## 最强关联')
@@ -1890,12 +1892,12 @@ export class Nebula extends EventEmitter {
       const b = byIndex.get(e.t)
       if (!a || !b) continue
       const why = (e.why || []).map((x) => x.label || x.k).filter(Boolean).slice(0, 2).join('；')
-      L.push(`- ${clip(a.title || a.label, 40)} ⇄ ${clip(b.title || b.label, 40)} · w=${e.w.toFixed(2)} · ${e.type}${why ? ' · ' + why : ''}`)
+      L.push(`- ${mdInline(clip(a.title || a.label, 40))} ⇄ ${mdInline(clip(b.title || b.label, 40))} · w=${e.w.toFixed(2)} · ${mdInline(e.type)}${why ? ' · ' + mdInline(why) : ''}`)
     }
     L.push('')
     L.push(`## 孤岛（${orphans.length} 条）`)
     L.push('')
-    for (const n of orphans.slice(0, 60)) L.push(`- 【${n.level}·${n.wsTitle}】${clip(n.title || n.label, 70)}`)
+    for (const n of orphans.slice(0, 60)) L.push(`- 【${mdInline(n.level)}·${mdInline(n.wsTitle)}】${mdInline(clip(n.title || n.label, 70))}`)
     if (orphans.length > 60) L.push(`- …还有 ${orphans.length - 60} 条`)
     return { format: 'md', text: L.join('\n'), stats }
   }

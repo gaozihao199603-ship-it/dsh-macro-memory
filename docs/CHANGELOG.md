@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-16，未发版）** · 星图 Markdown 导出不被管道符和换行拆表（P445）
+> **一、病与改法。** 星图 `exportReport({format:'md'})` 的工作区/层级表格直接把名字塞进单元格，标题/说明也只做截断不处理换行——名字里带 `|` 会拆列、带换行会伪造行，列表标题换行会把一条拆成多条。现在 `vendor/dsh-memory-nebula/lib/host/nebula.js` 的导出用 `mdCell`（换行→空格、`|`→`\|`）写表格，用 `mdInline`（换行→空格）写标题、边说明、范围名和列表项。
+> **二、判据与读数。** `tools/probe-nebula.mjs` 新增 P332e：工作区名 `ws|a\nb` 必须输出为 `| ws\|a b | 1 |`，列表标题 `标题|x\ny` 不能保留原始换行；160→161 条。全仓 **211 支 / 9,181 条断言**（0.73.0 基线 9,161 + `probe-ppr` 19 + P445 1）。
+> **三、影响面与回滚。** 只改导出字符串的 Markdown 渲染，JSON 导出与数据库不动；改前备份 `D:\备份\20261216-231900-md-export-escape\`（原 `nebula.js`、`probe-nebula.mjs`），按同名路径覆盖还原。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-16，未发版）** · 星图扩散不经过别人的 private 节点（P444）
 > **一、病与改法。** `nebula_recall` 先完成扩散、之后才由 `filterRecallResult` 删除 private 命中，但别人的 private 节点仍能当种子或一跳/多跳桥梁：旧 max 扩散会让可见条目经由私有节点获得能量（虽有 chain 后置过滤，分数与排序已被污染），PPR 多路累加更会在单链之外汇集私有节点的流量。`vendor/dsh-memory-nebula/lib/host/recall.js` 的 `recall()` 新增可选 `opts.isHidden` 判定，种子列表、旧扩散的 `from`/`to` 与 `pprSpread` 的子图 BFS 统一跳过隐藏节点；`vendor/dsh-memory-nebula/lib/index.js` 的 `nebula_recall` 把 `exec.visibility.hidden` 包装成判定传进去。不传该判定（库内默认）时回执逐字节不变，工具 schema 不加参数。
 > **二、判据与读数。** `tools/probe-ppr.mjs` 16→19：P17 隐藏节点不进 PPR 子图且不经它扩散给可见条、P18 关闭 PPR 时旧扩散同样被阻断（阳性对照不隐藏则可达）、P19 工具层接线源码判据；相关 `probe-entity` 34 条、`probe-recall-fold` 8 条、`probe-toolsize` 全绿。全仓 **211 支 / 9,180 条断言**（0.73.0 的 210 支 / 9,161 + `probe-ppr` 19）。

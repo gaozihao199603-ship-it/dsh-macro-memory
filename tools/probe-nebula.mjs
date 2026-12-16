@@ -891,6 +891,17 @@ check(
     typeof none.error === 'string' && none.error.includes('这个范围里没有记忆'),
     `error=${none.error}`,
   )
+  nb.graph.stats.byWorkspace = { 'ws|a\nb': 1 }
+  nb.graph.stats.byLevel = { 'fact': 5 }
+  nb.graph.nodes[0].title = '标题|x\ny'
+  nb.graph.nodes[0].label = '标题|x\ny'
+  const md = nb.exportReport({ format: 'md' })
+  check(
+    'P332e Markdown 导出转义表格管道符与换行，列表标题不拆行',
+    md.text.includes('| ws\\|a b | 1 |') && !md.text.split('\n').some((l) => l === 'b | 1 |' || l.startsWith('| ws|a')) &&
+    md.text.includes('标题|x y') && !md.text.includes('标题|x\ny'),
+    `hasCell=${md.text.includes('| ws\\|a b | 1 |')}`,
+  )
 }
 
 // ── 4.10 跨工作区同项目桥按项目成员判断（P333）─────────────────────────────
