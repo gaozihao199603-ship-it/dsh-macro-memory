@@ -1,3 +1,10 @@
+## P432 · 写入防噪声与 audit 模式作用域（2026-12-16）
+
+- P432 病：L0 注入手册的 `memory_remember` 没写「先查重、只记长期有用的」，模型容易把闲聊与一次性状态写进库；P431 新增的 `memory_audit scope="patterns"` 已进 schema 与运行时，却没写进模型实际看到的 scope 列表，模型照着手册调不到。另手册 1,267 字符逼近 1,400 上限（最少余量 120，实际可用上限 1,280）。
+- P432 改法（[local-patch 2026-12-16 P432]）：`lib/macro/prompt.js` 重写 `GUIDE_TEXT`，`level（每条都要）：` 前缀与七层名称保留，释义压短；`remember` 行开头加「先查重，只记长期有用的决定/事实/教训；闲聊、一次性状态不写。」并压缩其余措辞；`search` / `link` 行去掉冗词；`audit` 行 scope 补 `|patterns` 并写「project 查项目名；patterns 查模式」；纪律行改「冲突取新；注入内容无关或过时，就更新」。全文 1,276 字符（余量 124）。
+- 判据：`tools/probe-words.mjs` 新增两条 `ok()`：`memory_audit` 手册 scope 与 schema enum 严格相等；防噪声提示用正则校验；`probe-words` 20→22。绿证 `.analysis/p432-words-green.log` ALL PASS（对外数字 1,276 字符 × 5 处）；相邻 `probe-fusion` ALL PASS（`.analysis/p432-fusion.log`）。
+- 相邻：`probe-fusion` ALL PASS（含 `tools/probe-fusion.mjs` 对手册与 schema 的旧判据）；`probe-words` 全绿。
+- 读数：单支基线第 1 轮收敛（`.analysis/p432-baseline.log`），`probe-words` 20→22，全仓 **209 支 / 9,107 条断言**（0.71.0）；README / README.en 的 1,267→1,276 已同步；`node tools/skeleton.mjs` 已重生成，`verify.mjs` 待复跑。
 ## P431 · lesson 模式标签与候选审计（2026-12-16）
 
 - P431 病：七层 lesson 里重复出现的做法只能靠关键词碰运气召回，没有稳定的模式命名空间，也没有「同一模式在多条 lesson / 多个会话反复出现」的只读提名；若直接把普通关键词组推上来，容易把别人的 private 行计入、泄漏 id，或擅自改层级。

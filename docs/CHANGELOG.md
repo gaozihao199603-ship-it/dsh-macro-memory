@@ -9,6 +9,9 @@
 > **三、影响面与回滚。** 改动集中在 `lib/core/`、`lib/macro/`、`vendor/meow-memory/lib/index.js`、`vendor/dsh-memory-nebula/lib/`、`bin/macro-memory.mjs`、`tools/` 与文档；不动 SQLite 表结构，不改召回打分公式。逐条备份保存在 `D:\备份\<时间戳>-sync-before-p<N>`，单条回滚按报告同名路径覆盖，整体回滚可用 `git revert` 对应提交。
 > **四、已知问题。** 无。
 
+> **发版后维护（2026-12-16，未发版）** · 写入防噪声与 audit 模式作用域（P432）
+> 注入手册补两处漂移：`memory_remember` 提醒先查重、只记长期有用的决定/事实/教训，闲聊与一次性状态不写；`memory_audit` 的 scope 列表补上 P431 的 `patterns`，并写明 project 查项目名、patterns 查模式。手册压紧措辞后常驻 **1,276 字符**（上限 1,400，留 124 字符余量）；`probe-words` 新增两条口径断言（audit scope 枚举与 schema 完全一致、防噪声提示必须出现），20→22，全仓 **209 支 / 9,107 条断言**；未发版。
+
 > **发版后维护（2026-12-16，未发版）** · lesson 模式标签与候选审计（P431）
 > 借鉴 self-improving-agent 的模式晋升：`memory_remember` 为 lesson 新增可选 `pattern_key`（2–40 位小写字母/数字/点/下划线/连字符，以字母或数字开头），只在该 lesson 的 keywords 没有 `pattern:<key>` 时追加该标签（不建旁表，导出/导入/检索天然带着）；非 lesson、非法键、keywords 非数组或关键词已满 24 个时在写入前整次拒绝，不落库。`memory_audit` 新增只读 `scope:"patterns"`：仅统计 active 的 lesson，按 `pattern:<key>` 分组，≥3 条且跨 ≥2 个 `source_session` 才列为晋升 rules 的候选，别人的 private 行不计数也不泄漏 id；只提名、给 `memory_read` 下一步，绝不自动改层级。`pattern_key` 描述与 `memory_audit` 描述收紧，9 个统一工具 schema 体积 19,192 B。判据：`probe-audit` 106→116（新增 P431a–i、d2：schema/拒绝落库/标签写入/同会话不提名/跨会话提名/private 过滤/owner 阳性对照），全量 **209 支 / 9,105 条断言**；未发版。
 

@@ -6,7 +6,7 @@
 
 对话一关，上下文清零：昨天定下的发布流程、上周踩过的坑、你说过「别再问第二遍」的偏好，下一轮全要重讲一遍。宏记忆是给 coding agent 用的本地优先长期记忆层：把值得留下的写进本地 SQLite，下一轮按需召回；同时把每一次「为什么被召回、为什么没被召回、花了多少字符、被谁改过」都写成可查的账。
 
-**9 个统一 `memory_*` 工具 · 常驻注入 1,267 字符 · 检索 p50 2.9 ms · 每个工作区一份本地库 · 可接 DSH / Codex / Claude Code / Cursor / 任意 MCP 宿主。**
+**9 个统一 `memory_*` 工具 · 常驻注入 1,276 字符 · 检索 p50 2.9 ms · 每个工作区一份本地库 · 可接 DSH / Codex / Claude Code / Cursor / 任意 MCP 宿主。**
 
 ![version](https://img.shields.io/npm/v/dsh-macro-memory?color=3BAEF0) ![downloads](https://img.shields.io/npm/dm/dsh-macro-memory?color=3BAEF0) ![license](https://img.shields.io/npm/l/dsh-macro-memory?color=2BD9C3) ![node](https://img.shields.io/badge/node-%E2%89%A524-0B1B2B) ![mcp](https://img.shields.io/badge/MCP-2025--06--18-3BAEF0) ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2BD9C3) [![awesome-dsh-plugin](https://img.shields.io/badge/awesome--dsh--plugin-listed-2BD9C3)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 
@@ -20,7 +20,7 @@
 
 多数记忆插件解决「让它记住」；宏记忆多走一步，解决 **「敢不敢信它记住的东西」**——给 coding agent 的记忆加一层治理：
 
-- **省上下文**：9 个统一工具替代 17 个零散工具，常驻手册只占 **1,267 字符**；本地检索 p50 **2.9 ms**，按需召回而不是把整库塞给模型。
+- **省上下文**：9 个统一工具替代 17 个零散工具，常驻手册只占 **1,276 字符**；本地检索 p50 **2.9 ms**，按需召回而不是把整库塞给模型。
 - **说得清**：每轮注入都留账——哪几条进了、各占多少字、被哪道闸挡下；单条记忆能查首次写入、版本沿革、取代链、同题冲突与项目来源。
 - **不容易脏**：七层 SQLite + 项目硬隔离 + 逐字重复合并 + 整段包含换代 + 到期提醒 + 版本留底 + 快照恢复；体检会把重复、同题旧账、凑数、超重、孤岛等问题列成清单。
 - **不锁宿主**：DSH 插件、任意 MCP 宿主与 CLI 读同一套 core、同一份 schema、同一个本地库；换宿主不丢记忆。
@@ -136,7 +136,7 @@ memory_read({ id: '0mww…', neighbors: 6, budget: 1200 })
    memory_admin({ action: 'cost' })
    ```
 
-   `inject_budget` 看五段运行时额度的默认值、当前覆盖与生效值；`budget` 看逐条记忆的注入额度账（估算与 `dream-debug.log` 实测对账）；`cost` 看最近工具调用的参数 / 结果字数、耗时与成功率。`inject` 在 `injectLeverage` 开启时还会追加「最划算 / 白花」条目。注入账按**真实字符数**记录（常驻手册 1,267 字符，约 0.4K token；具体 token 随模型分词器而异），不会拿估算值冒充实测。
+   `inject_budget` 看五段运行时额度的默认值、当前覆盖与生效值；`budget` 看逐条记忆的注入额度账（估算与 `dream-debug.log` 实测对账）；`cost` 看最近工具调用的参数 / 结果字数、耗时与成功率。`inject` 在 `injectLeverage` 开启时还会追加「最划算 / 白花」条目。注入账按**真实字符数**记录（常驻手册 1,276 字符，约 0.4K token；具体 token 随模型分词器而异），不会拿估算值冒充实测。
 
 ## 它适合谁
 
@@ -334,13 +334,13 @@ npx -y dsh-macro-memory trust "/你的/项目目录"
 
 | 项 | 数值 | 说明 |
 | --- | --- | --- |
-| 常驻注入 | **1,267 字符** | 模型每轮看到的全部手册（0.2.x 为 4,085 字符） |
+| 常驻注入 | **1,276 字符** | 模型每轮看到的全部手册（0.2.x 为 4,085 字符） |
 | 工具 schema | **19,192 B** 宿主投影（9 个统一工具）；vendor 的 17 个原工具合计 29,998 B | 宿主投影按 `projectToolSchema` 序列化计字节；vendor 合计是两套原工具的静态 schema 下界（0.2.x 宿主投影为 56,759 B） |
 | 每轮固定开销 | **约 0.4K token** | 按字符数折算 |
 | 检索延迟 | **2.9 ms**（p50） | 1,200 条库，Windows 11 本机 |
 | 冷启动首问 | **3.2 s** | 真库 2,660 条，含建表 0.4 s |
 | 批量写入 | **29 ms / 2,000 条** | 事务包裹（逐条写入为 64 s） |
-| 自检规模 | **209 支 / 9,105 条断言** | `node tools/check-all.mjs` |
+| 自检规模 | **209 支 / 9,107 条断言** | `node tools/check-all.mjs` |
 
 LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分）：
 
@@ -380,7 +380,7 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 - **隐私**：其他 agent 的 `private` 条目不会进入检索候选池，`memory_read` 也读不到，回执会说明这是他人的 private 记忆；`memory_project` 的项目全景、`memory_admin({action:"why"})` 的来源解释、星图的 `nebula_recall` / `nebula_bridge` / `nebula_inspect` / `nebula_path` / `nebula_stats` / `nebula_hygiene` 走同一道滤——正文、id、种子、邻居、路径标题、枢纽和体检名单都不带出别人的私事；`nebula_link` 也不许替别人改私事连线。CLI/MCP 由 core 在每次调用前算好 `exec.visibility`；DSH 桌面端 0.47.0 起由 `lib/macro/visibility.js` 的 `withVisibility` 包住 9 个统一工具与兼容别名，按 `exec.agent.id` 和当前工作区现算 hidden，写入时把 owner/scope 记进 `mem_owner`；`memory_update` 只改 `last_editor`，不碰边界；合并写入未传 scope 时保留原边界，也不接管原 owner。0.48.0 起 `preStepInject` 的三条注入路径（首轮快照 / 每轮命中 / 压缩重放）与 `memory_admin({action:"dream"})` 的整理账也走同一份 hidden：private 正文、项目名、配对短 id 和分页 / 总数 / 项目分布一起按可见行算。`nebula_stats` 的节点/连接/工作区/会话总数仍是整张图的口径（含 private），回执会写明；`nebula_hygiene` 在有 private 时只按可见名单报数。
 - **出口脱敏**：记忆回执里「确认形态」的密钥（`sk-…` / `AKIA…` / `AIza…` / `ghp_…` / JWT / `Bearer …` / 连接串口令 / 私钥整块，共 14 类）在三档 `redactMode` 下打码，默认 `off`；`mark` 留前三位与 `[redacted:kind:tail4]` 指纹，`mask` 只留标签。只作用于**回执文本**——写库、导出、CLI 走原样，正文里已经落库的密钥它管不到。
 - **入库检测**：`memory_remember` / `memory_update` / `macro-memory import` 三条写路落库时拿同一张 14 类规则表扫一遍，命中就在回执里报「第几行像什么」，**正文一个字不改**（改了就毁了你的原话）；同时在 `.dsh-meow/secret-hits.jsonl` 留一行 `{ts,id,kinds,lines}` 当账，不记正文、不记密钥；没有 `memory.db` 的工作区不新建任何文件。整批导入只给一行汇总（这批几条命中、哪几类），逐条命中仍各记一笔账。`MACRO_SECRET_SCAN=off` 关掉。
-- **自证**：209 支探针、9,105 条可执行断言；每条判据都验证过「能被打红」，断言数下降即判红。
+- **自证**：209 支探针、9,107 条可执行断言；每条判据都验证过「能被打红」，断言数下降即判红。
 
 ## 边界与口径
 
@@ -415,8 +415,8 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 | 项 | 当前 |
 | --- | --- |
 | 版本 | 0.71.0 |
-| 自证规模 | **209 支自检 / 9,105 条可执行断言** | `node tools/check-all.mjs` |
-| 手册 | 1,267 字符 |
+| 自证规模 | **209 支自检 / 9,107 条可执行断言** | `node tools/check-all.mjs` |
+| 手册 | 1,276 字符 |
 | 工具 schema | 9 个统一工具，宿主投影后 19,192 B；vendor 的 17 个原工具合计 29,998 B |
 | 检索 | 2.9 ms（p50，1,200 条库） |
 | 排序取页 | 10,000 条 `ORDER BY created_at DESC LIMIT 10`：p95 0.02 ms（建索引前 0.50 ms，`SCAN` + 临时 B 树）；代价是库体积 +44% |

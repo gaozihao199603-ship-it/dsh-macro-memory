@@ -6,7 +6,7 @@
 
 Close a session and the context resets: yesterday's release checklist, last week's trap, the preference you said "don't ask me twice", all of it has to be repeated next time. Macro Memory is a local-first memory layer for coding agents. It writes what is worth keeping into a local SQLite database, recalls it on demand, and keeps a ledger of **why each memory was injected, why it was not, how many characters it cost, and who changed it**.
 
-**9 unified `memory_*` tools · 1,267 characters of always-on prompt · 2.9 ms median retrieval · one local database per workspace · works with DSH, Codex, Claude Code, Cursor, and any MCP host.**
+**9 unified `memory_*` tools · 1,276 characters of always-on prompt · 2.9 ms median retrieval · one local database per workspace · works with DSH, Codex, Claude Code, Cursor, and any MCP host.**
 
 ![version](https://img.shields.io/npm/v/dsh-macro-memory?color=3BAEF0) ![downloads](https://img.shields.io/npm/dm/dsh-macro-memory?color=3BAEF0) ![license](https://img.shields.io/npm/l/dsh-macro-memory?color=2BD9C3) ![node](https://img.shields.io/badge/node-%E2%89%A524-0B1B2B) ![mcp](https://img.shields.io/badge/MCP-2025--06--18-3BAEF0) ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2BD9C3) [![awesome-dsh-plugin](https://img.shields.io/badge/awesome--dsh--plugin-listed-2BD9C3)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 
@@ -20,7 +20,7 @@ Current version **0.71.0** · [Changelog](https://github.com/hanhan9999999999999
 
 Most memory plugins answer "can it remember?". Macro Memory also answers **"can you trust what it remembers?"** — a governance layer for an agent's memory:
 
-- **Token-efficient by design** — nine unified tools instead of a pile of per-plugin tools, a 1,267-character resident manual, and local retrieval at a 2.9 ms median. Memories are recalled on demand, not dumped into the prompt.
+- **Token-efficient by design** — nine unified tools instead of a pile of per-plugin tools, a 1,276-character resident manual, and local retrieval at a 2.9 ms median. Memories are recalled on demand, not dumped into the prompt.
 - **Auditable** — every injection round records which entries were picked, how many characters each took, and which gate rejected the others. For any single memory you can inspect its first write, revision history, supersession chain, conflict candidates, and project provenance.
 - **Hard to pollute** — seven-layer SQLite, hard project isolation, exact-duplicate merges, whole-passage supersession, expiry reminders, revision history, and snapshot restore. A hygiene scan reports duplicates, stale same-topic entries, padding, oversized entries, islands, and more.
 - **No host lock-in** — the DSH plugin, any MCP host, and the CLI share one core, one schema, and one local database. Change hosts without losing memory.
@@ -109,7 +109,7 @@ Many people install it and only notice the tools, assuming there is no place to 
    memory_admin({ action: 'cost' })
    ```
 
-   `inject_budget` shows defaults, overrides, and effective values for the five runtime budget segments. `budget` shows per-memory injection spending, reconciling estimated upper bounds against the measured `dream-debug.log`. `cost` shows recent tool-call argument/result characters, latency, and success rate. When `injectLeverage` is enabled, `inject` also appends "worth it / wasted" entries. The injection ledger records **actual characters** (the resident manual is 1,267 characters, about 0.4K tokens; exact token counts depend on the model tokenizer) — estimates are never presented as measurements.
+   `inject_budget` shows defaults, overrides, and effective values for the five runtime budget segments. `budget` shows per-memory injection spending, reconciling estimated upper bounds against the measured `dream-debug.log`. `cost` shows recent tool-call argument/result characters, latency, and success rate. When `injectLeverage` is enabled, `inject` also appends "worth it / wasted" entries. The injection ledger records **actual characters** (the resident manual is 1,276 characters, about 0.4K tokens; exact token counts depend on the model tokenizer) — estimates are never presented as measurements.
 
 ## The nine tools
 
@@ -149,7 +149,7 @@ The plugin, MCP server, and CLI share the same local SQLite core. `MACRO_MEMORY_
 | Metric | Reading |
 | --- | --- |
 | Tools exposed | 9 unified `memory_*` tools |
-| Resident prompt | 1,267 characters (about 0.4K tokens) |
+| Resident prompt | 1,276 characters (about 0.4K tokens) |
 | Tool schema | 19,192 bytes |
 | Retrieval latency | 2.9 ms median on a 1,200-entry library (local, no LLM) |
 | Cold start | about 3.2 s |

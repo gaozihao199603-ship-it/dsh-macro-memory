@@ -104,6 +104,10 @@ const modeEnum = byName.memory_search.parameters.properties.mode.enum
 const modesInGuide = modeTokens(GUIDE_TEXT)
 ok(modesInGuide.every((m) => modeEnum.includes(m)) && modeEnum.filter((m) => m !== 'local').every((m) => modesInGuide.includes(m)), '手册：memory_search 的 mode 每个非默认值都被手册提到、且都能用', modeEnum.join('/'))
 
+const auditScopeInGuide = (GUIDE_TEXT.match(/memory_audit（scope=([a-z|]+)）/) ?? [])[1] ?? ''
+const auditScopeEnum = byName.memory_audit.parameters.properties.scope.enum.join('|')
+ok(auditScopeInGuide === auditScopeEnum, '手册：memory_audit 的 scope 与 schema 枚举一致', auditScopeInGuide === auditScopeEnum ? auditScopeInGuide : '手册=' + auditScopeInGuide + ' schema=' + auditScopeEnum)
+
 const levelNames = LEVELS.join('/')
 const levelsInGuide = levelTokens(GUIDE_TEXT)
 ok(
@@ -117,6 +121,9 @@ ok(subInGuide, '手册：project 子类与 PROJECT_SUBCATEGORIES 一致', PROJEC
 
 const statusEnum = byName.memory_update.parameters.properties.status.enum.join('|')
 ok(GUIDE_TEXT.includes(statusEnum), '手册：memory_update 的 status 与 schema 枚举一致', statusEnum)
+
+const antiNoiseOk = /先查重[^。\n]*只记长期有用的决定\/事实\/教训[^。\n]*一次性状态不写/.test(GUIDE_TEXT)
+ok(antiNoiseOk, '手册：memory_remember 写明先查重、只记长期有用的内容（防噪声）', antiNoiseOk ? '已写入' : '缺少先查重/一次性状态不写')
 
 const kindEnum = byName.memory_admin.parameters.properties.kind.enum
 const kindWords = (ACTIONS.hygiene.hint.match(/（([^）]+)）/) ?? [])[1] ?? ''
