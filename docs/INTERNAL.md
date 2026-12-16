@@ -1,3 +1,11 @@
+## P415 · 改范围后的版本账丢掉语义字段（2026-12-16）
+
+- 病：`lib/macro/revisions.js` 的 `currentRow` 只返回 `id/level/title/content/status`；`resyncValidityCurrent` 在 private→workspace 清理 private 时期历史后重建 `memory_validity` 当前区间时，用手写对象只写 `id/level/title/content/status/project`，把 `keywords/project/importance/corrected` 等字段丢掉。结果 `memory_search(project + as_of)` 会把旧版按无项目过滤掉，`memory_read(as_of)` 的显示也不带项目。
+- 改法（[local-patch 2026-12-16 P415]）：`currentRow` 返回完整规范化行（importance/keywords/corrected/project/subcategory/goal/source_session/hit_count/created_at/updated_at/last_accessed_at）；`resyncValidityCurrent` 不再手写 doc，直接调用 vendor 的 `validityDocOf(row)`，并把该函数加入 `vendor/meow-memory/lib/index.js` 的导出表供融合层复用，避免两边字段清单漂移。
+- 判据：`tools/probe-scope-change.mjs` 新增 P415a–e——重建的当前版本保留项目归属、关键词、重要性；改范围后 `memory_search(project + as_of)` 仍搜得到，`memory_read(as_of)` 仍显示项目。红证 `.analysis/p415-scope-red.log` EXIT=1，5 FAIL（doc.project 为空、keywords/importance 为 undefined、项目回溯无结果）；绿证 `.analysis/p415-scope-green.log` EXIT=0，24 passed。
+- 相邻：`probe-read-history`（10/10）、`probe-update-private`（20）、`probe-expiry` ALL PASS、`probe-slots`（35/35）、`probe-update-guard`（16）、`probe-share`（69/0）、`probe-core`（113/0）、`probe-export`、`probe-supersede`（48）、`probe-validity`（14）、`probe-blueprint-validity`（9/9）、`probe-chain-asof`、`probe-asof-scope`、`probe-arg-shape`（367）、`probe-blueprint`（64）全绿。
+- 读数：单支基线 `probe-scope-change` 19→24，总 **209 支 / 9,052 条断言**（0.69.0 基线 8,239，+813）。备份、校验与提交在收尾时补记。
+
 ## P414 · 导出漏掉可见范围过滤（2026-12-16）
 
 - 病：`docs/SECURITY.md:133/220` 明确「导出默认按当前可见范围；需要完整导出时要显式确认」，但 `lib/macro/portability.js` 的 `collectEntries`/`exportMemories` 没有 hidden/selfId 参数，`bin/macro-memory.mjs cmdExport` 也没有视角与完整导出开关；默认导出会把别的 agent 的 `private` 条目一起写进文件，回执只报总条数，不交代视角与遗漏。

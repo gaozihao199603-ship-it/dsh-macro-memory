@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.9 KB |
 | `lib/core` | 18 | 178.3 KB |
 | `lib/dense` | 1 | 5.5 KB |
-| `lib/macro` | 60 | 1235.6 KB |
+| `lib/macro` | 60 | 1236.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
@@ -91,7 +91,7 @@
 | `lib/macro/reclaim.js` | 11.9 | `SESSIONS_DIR:25` `SESSIONS_ARCHIVE_DIR:27` `SESSIONS_KEEP_DAYS:29` `SESSIONS_MAX_FILES:31` `SESSIONS_PROTECT_MS:33` `sessionsRoot:42` `stampText:50` `sessionsArchiveRoot:62` `planSessionPrune:88` `applySessionPrune:168` `reclaimText:233` |
 | `lib/macro/redact.js` | 8.0 | `REDACT_MODES:17` `REDACT_TOOLS:23` `REDACT_RULE_COUNT:69` `scanSecrets:82` `redactText:114` `maybeRedact:151` |
 | `lib/macro/render.js` | 1.1 | `errText:9` `renderToolText:15` |
-| `lib/macro/revisions.js` | 19.5 | `dropPrivateEraHistory:106` `resyncValidityCurrent:131` `currentRow:168` `applyPatches:214` `appendTo:239` `shrinkGuard:251` `REWRITE_MIN:270` `rewriteGuard:272` `saveRevision:287` `revisionCount:353` `listRevisions:365` `revisionRecord:389` `revisionContent:410` `revisionNote:422` |
+| `lib/macro/revisions.js` | 20.3 | `dropPrivateEraHistory:106` `resyncValidityCurrent:131` `currentRow:164` `applyPatches:221` `appendTo:246` `shrinkGuard:258` `REWRITE_MIN:277` `rewriteGuard:279` `saveRevision:294` `revisionCount:360` `listRevisions:372` `revisionRecord:396` `revisionContent:417` `revisionNote:429` |
 | `lib/macro/secret.js` | 6.1 | `secretKindLabel:46` `recordSecretHits:62` `secretNote:87` `importSecretNote:115` |
 | `lib/macro/shared.js` | 8.3 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `hiddenHit:30` `shapeOf:52` `shapeArgError:60` `boolArg:74` `safeJson:86` `pick:95` `countParam:117` `neighborSection:150` `neighborGapNote:164` |
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
@@ -203,14 +203,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 906.9 |
+| `docs/CHANGELOG.md` | 907.5 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 319.7 |
+| `docs/EVAL-CLAIMS.md` | 320.2 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2485.5 |
+| `docs/INTERNAL.md` | 2487.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

@@ -113,6 +113,19 @@ const restore4 = hist4.text.split('可 restore 的旧版')[1] ?? ''
 ok(!restore4.includes('P179 私密草稿'), 'P179b 老库条目改成 workspace 后，私密草稿不许进可退旧版', hist4.text.slice(0, 220))
 ok(back4.text.includes('旧版正文已清掉'), 'P179c 老库条目的回执也要说清清掉了旧版', back4.text.slice(0, 220))
 
+// [local-patch 2026-12-16 P415] 清理 private 历史后重建的「当前版本」必须拿完整语义字段，
+// 不能拿 currentRow 的精简视图把 project / keywords / importance 等从版本账里抹掉。
+const asOf415 = new Date(Date.now() + 60_000).toISOString()
+let doc415 = {}
+try { doc415 = JSON.parse(String(scalar(`SELECT doc FROM memory_validity WHERE memory_id = '${id3}' ORDER BY id DESC LIMIT 1`)?.doc ?? '{}')) } catch { doc415 = {} }
+ok(doc415.project === 'p175s', 'P415a 重建的当前版本保留项目归属', JSON.stringify({ project: doc415.project, keywords: doc415.keywords, importance: doc415.importance }))
+ok(Array.isArray(doc415.keywords) && doc415.keywords.includes('历史'), 'P415b 重建的当前版本保留关键词', String(doc415.keywords))
+ok(Number(doc415.importance) === 2, 'P415c 重建的当前版本保留重要性', String(doc415.importance))
+const scoped415 = await call('memory_search', { query: 'P177 私密草稿', project: 'p175s', as_of: asOf415, k: 10 }, B)
+ok(scoped415.text.includes('P177 私密草稿'), 'P415d 改范围后按项目回溯仍能搜到这条', scoped415.text.slice(0, 260))
+const read415 = await call('memory_read', { id: id3, as_of: asOf415 }, B)
+ok(read415.text.includes('项目：p175s'), 'P415e 改范围后 as_of 读取仍显示项目', read415.text.slice(0, 260))
+
 const failed = results.filter((one) => !one.cond)
 for (const one of results) console.log(`${one.cond ? 'PASS' : 'FAIL'} ${one.name}${one.cond || one.extra === '' ? '' : `  <-- ${one.extra}`}`)
 await eng.close()

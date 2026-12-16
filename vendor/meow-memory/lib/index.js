@@ -19066,6 +19066,7 @@ export {
   ensureValidityTable,
   validityHistory,
   validityAt,
+  validityDocOf,
   VALIDITY_TABLE,
   PLUGIN_SOURCE,
   PROJECT_SUBCATEGORIES,

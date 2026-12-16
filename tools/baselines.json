@@ -209,7 +209,7 @@
     "tools/probe-lifecycle-times.mjs": 11,
     "tools/probe-fresh-visibility.mjs": 11,
     "tools/probe-timestamps.mjs": 6,
-    "tools/probe-scope-change.mjs": 19,
+    "tools/probe-scope-change.mjs": 24,
     "tools/probe-library-count.mjs": 4,
     "tools/probe-consolidate-scope.mjs": 11
   },
@@ -420,7 +420,7 @@
     "tools/probe-lifecycle-times.mjs": 942,
     "tools/probe-fresh-visibility.mjs": 472,
     "tools/probe-timestamps.mjs": 1914,
-    "tools/probe-scope-change.mjs": 5264,
+    "tools/probe-scope-change.mjs": 5266,
     "tools/probe-library-count.mjs": 896,
     "tools/probe-consolidate-scope.mjs": 1435
   },
