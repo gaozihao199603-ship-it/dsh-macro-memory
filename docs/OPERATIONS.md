@@ -239,7 +239,7 @@ node bin/macro-memory.mjs snapshot --list --cwd <workspace>
 ### 4.2 导出（跨机器/跨版本）
 
 ```bash
-node bin/macro-memory.mjs export --cwd <workspace> --out memory-export.json
+node bin/macro-memory.mjs export --cwd <workspace> --to memory-export.json
 ```
 
 导出是无损的：条目、层专属字段、`read_count`、连线都在。导入：
@@ -251,6 +251,9 @@ node bin/macro-memory.mjs import memory-export.json --cwd <workspace> --apply
 规则：
 
 - 先预览，再 `--apply`。
+- 导出默认按当前 agent 的可见范围：别的 agent 的 `private` 不进入文件；回执会写出视角与未导出条数。
+- 需要完整导出（含别人的 `private`）时显式加 `--include-private`，文件按敏感数据保管。
+- `--agent <name>` 指定导出视角；库函数 `exportMemories` 未传 `selfId` 时仍保持全量兼容，CLI 才应用默认过滤。
 - 重复导入会跳过，不会翻倍。
 - 坏文件整批不写；不会写一半。
 - 导入前先快照；导入不是合并，是覆盖/补齐，按命令提示确认。
@@ -311,7 +314,7 @@ memory.db-shm
 
 ```bash
 node bin/macro-memory.mjs snapshot --cwd <workspace>
-node bin/macro-memory.mjs export --cwd <workspace> --out pre-upgrade.json
+node bin/macro-memory.mjs export --cwd <workspace> --to pre-upgrade.json
 node bin/macro-memory.mjs doctor
 ```
 

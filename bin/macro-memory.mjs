@@ -162,6 +162,7 @@ update / forget 选项：
   --level <层>        export 只要某几层（逗号分隔，如 fact,lesson）
   --project <项目>    export 只要某个项目
   --no-links          export 不带星图手工连线
+  --include-private   export 完整导出（含别的 agent 的 private；默认按当前 agent 的可见范围）
   --overwrite         import 时同 id 已存在就替换（默认跳过）
   --apply=<印>        import 真写（印来自预览那一步；裸 --apply 不认）
   --dry-run           只打印要做什么，不写盘（migrate / import / serve --install-agent）
@@ -169,7 +170,7 @@ update / forget 选项：
   --install-agent     serve：装成用户级后台服务（launchd / systemd --user / 计划任务）
   --uninstall-agent   serve：卸掉后台服务（只删服务定义，不碰记忆库）
   --open              ui：打开系统默认浏览器
-  --agent <名字>      这次调用自报的名字（remember/update/search 等都认；不给就用配置里的 agent.id）
+  --agent <名字>      这次调用自报的名字（remember/update/search/export 等都认；不给就用配置里的 agent.id）
   --label <名字>      init / trust 时写进配置的 agent 标签
   --force             snapshot now：库没变也打一份；serve：明知上一个 serve 还答得动也要接管（危险）
   --version           只打版本号就退出（脚本里判断装的是哪一版）
@@ -213,7 +214,7 @@ const COMMAND_USAGE = {
   ui: 'macro-memory ui [--port N] [--open]',
   doctor: 'macro-memory doctor',
   snapshot: 'macro-memory snapshot <list|now|diff|restore> [参数]',
-  export: 'macro-memory export [--format jsonl|md] [--to 文件]',
+  export: 'macro-memory export [--format jsonl|md] [--to 文件] [--agent 名字] [--include-private]',
   import: 'macro-memory import <文件> [--apply=印] [--overwrite]',
   stats: 'macro-memory stats',
 }
@@ -308,6 +309,7 @@ const BOOLEAN = new Set([
   'expand', 'no-expand', 'pack', 'no-pack', 'dedupe', 'no-dedupe', 'rrf', 'no-rrf',
   'explain', 'no-explain', 'band-keep', 'no-band-keep', 'no-profile', 'no-links', 'overwrite',
   'agents', 'dry-run', 'force', 'open', 'profile', 'install-agent', 'uninstall-agent',
+  'include-private',
 ])
 // 全部认识的参数（命令共用一张表，不做逐命令白名单：合法参数用错命令只当没用到，
 // 这里只拦「根本不存在」的写法）。没有这张表时 `--stauts stale` 会被静默当成
@@ -1337,6 +1339,8 @@ async function cmdExport(args) {
   }
   const levels = split.levels
   const project = textArg('project', '一个非空项目名（多项目用英文逗号分隔）') ?? ''
+  const agentId = engineOptions(args).agentId
+  const includePrivate = args['include-private'] === true
   const r = P.exportMemories({
     workspace: cwd,
     dir,
@@ -1345,6 +1349,8 @@ async function cmdExport(args) {
     ...(levels === undefined ? {} : { levels }),
     project,
     withLinks: args['no-links'] !== true,
+    selfId: agentId,
+    includePrivate,
   })
   if (!r.exists) {
     out(`这个工作区还没有记忆库：${r.dbPath}\n（先 remember 一条，或确认 --cwd 指对了）`)
@@ -1354,9 +1360,13 @@ async function cmdExport(args) {
   const to = toArg !== undefined ? toArg : (typeof args._[0] === 'string' ? args._[0] : '')
   const saved = to === '' ? null : P.writeExportFile(to, r.text)
   const layers = Object.entries(r.byLevel).map(([k, v]) => `${k} ${v}`).join(' / ') || '空'
+  const viewText = includePrivate
+    ? '完整导出（--include-private：含别的 agent 的 private）'
+    : `agent=${agentId}${r.hiddenCount > 0 ? `（别人的 private 未导出 ${r.hiddenCount} 条；完整导出加 --include-private）` : '（按当前可见范围，没有隐藏条目）'}`
   const summary = [
     `导出（${format}）· 工作区 ${cwd}`,
     `  库：      ${r.dbPath}`,
+    `  视角：    ${viewText}`,
     `  条目：    ${r.entries} 条${status === 'all' ? '' : `（只导 ${status}）`}${project === '' ? '' : `（只导项目 ${project}）`} · ${layers}${r.unknownLevels?.length > 0 ? `\n  层名：    有 ${r.unknownLevels.join('、')} 不认识，跳过了——这一份里没有它们` : ''}`,
     `  连线：    ${r.links} 条${r.linkDropped > 0 ? `（另有 ${r.linkDropped} 条另一端不在导出范围里，没带出去）` : ''}${r.linkError ? `（星图读不了：${r.linkError}）` : ''}`,
     `  内容：    ${r.bytes.toLocaleString('en-US')} B${saved ? ` → ${saved.file}` : '（打到屏幕）'}`,
@@ -1369,6 +1379,9 @@ async function cmdExport(args) {
       dbPath: r.dbPath,
       format,
       status,
+      viewAgent: agentId,
+      includePrivate,
+      hiddenCount: r.hiddenCount,
       entries: r.entries,
       byLevel: r.byLevel,
       links: r.links,

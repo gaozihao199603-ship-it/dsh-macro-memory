@@ -1,3 +1,11 @@
+## P414 · 导出漏掉可见范围过滤（2026-12-16）
+
+- 病：`docs/SECURITY.md:133/220` 明确「导出默认按当前可见范围；需要完整导出时要显式确认」，但 `lib/macro/portability.js` 的 `collectEntries`/`exportMemories` 没有 hidden/selfId 参数，`bin/macro-memory.mjs cmdExport` 也没有视角与完整导出开关；默认导出会把别的 agent 的 `private` 条目一起写进文件，回执只报总条数，不交代视角与遗漏。
+- 改法（[local-patch 2026-12-16 P414]）：`portability.js` 新增只读 `readHiddenIds(store, selfId)`（只查 `mem_owner` 的 `scope='private' AND owner IS NOT NULL AND owner <> selfId`，无表/异常返回空集，不建表不写库）；`collectEntries` 接受 `hidden`，用 `hiddenHit` 过滤并返回 `hiddenCount`；`exportMemories` 接受 `selfId` / `includePrivate` / `hidden`，默认在传了 selfId 且库存在时计算 hidden，`includePrivate` 优先清空过滤，未传 `selfId` 的旧调用仍全量兼容。`bin/macro-memory.mjs` 增 `--include-private` 布尔旗标与帮助，`cmdExport` 从 `engineOptions(args).agentId` 取视角，传 `selfId`/`includePrivate`，文本回执增「视角」行（未导出 N 条 / 完整导出），`--json` 增 `viewAgent`/`includePrivate`/`hiddenCount`。`docs/OPERATIONS.md` 两处 `--out` 改 `--to`，补可见范围、`--include-private`、`--agent` 说明。
+- 判据：`tools/probe-export.mjs` 新增 P414a–e——`selfId:'bob'` 导出不含 alice 的 private 且 `hiddenCount:1`；`selfId:'alice'`、`{selfId:'bob',includePrivate:true}` 与未传 selfId 均导出 2 条且 hiddenCount 0；CLI `--agent bob` 默认不导出并印「未导出 1 条」与 `--include-private`；`--agent alice` 能导出；`--agent bob --include-private` 完整导出并印「完整导出」。红证 `.analysis/p414-export-red.log` EXIT=1，4/72 FAIL；绿证 `.analysis/p414-export-green.log` EXIT=0，ALL PASS。
+- 相邻：`probe-cli-flags`（49）、`probe-import-coerce`、`probe-import-links`、`probe-core`（113）、`probe-share`（69）、`probe-arg-shape`（367）全绿。
+- 读数：单支基线 `probe-export` 68→73，总 **209 支 / 9,047 条断言**（0.69.0 基线 8,239，+808）。备份、校验与提交在收尾时补记。
+
 ## P413 · 覆盖导入残留旧星图连线（2026-12-16）
 
 - 病：`lib/macro/portability.js` 的 `importJsonl` 覆盖同一 id 时删七层、清旁表（P412 已含 `mem_owner`/`memory_tree`），但不碰 `$DSH_HOME/memory-nebula/nebula.db` 的 `links` 表；`restoreLinks`（约 :908 起）只执行 `INSERT ... ON CONFLICT DO UPDATE`，从不删除旧边，且 `pairs.length === 0` 提前返回，连 sidecar 都不打开。结果：被覆盖条目换了正文或新文件 `links:[]`，旧星图关系仍留在新条目上；改连别的目标时旧边也不消失。

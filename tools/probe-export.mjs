@@ -400,6 +400,76 @@ const p412BareDone = P.importJsonl({ workspace: wsJ, text: p412Bare, overwrite: 
 const p412OwnerLeft = Number(storeJ.db.prepare('SELECT COUNT(*) AS n FROM mem_owner WHERE id = ?').get(p412PubId)?.n ?? 0)
 check('P412f 覆盖导入不带归属时旧归属不残留', p412BareDone.replaced === 1 && p412OwnerLeft === 0, JSON.stringify({ replaced: p412BareDone.replaced, ownerLeft: p412OwnerLeft }))
 
+// ---------- P414 导出默认按当前 agent 可见范围；完整导出需显式 --include-private ----------
+// docs/SECURITY.md 写了「导出默认按当前可见范围；需要完整导出时要显式确认」，
+// 但 exportMemories 从不接收身份/可见范围，CLI 也没有完整导出开关，别人的 private 一直全量出门。
+const p414Base = P.exportMemories({ workspace: wsJ, format: 'jsonl' })
+const p414Bob = P.exportMemories({ workspace: wsJ, format: 'jsonl', selfId: 'bob' })
+const p414Alice = P.exportMemories({ workspace: wsJ, format: 'jsonl', selfId: 'alice' })
+const p414Full = P.exportMemories({ workspace: wsJ, format: 'jsonl', selfId: 'bob', includePrivate: true })
+const p414Rows = (text) => text.split('\n').filter(Boolean).map((line) => JSON.parse(line))
+const p414BobRows = p414Rows(p414Bob.text)
+check(
+  'P414a 默认按当前 agent 隐藏别人的 private 并报未导出条数',
+  p414Bob.entries === 1 &&
+    p414Bob.hiddenCount === 1 &&
+    !p414BobRows.some((r) => r.id === p412PrivId) &&
+    p414BobRows.some((r) => r.id === p412PubId),
+  JSON.stringify({ entries: p414Bob.entries, hiddenCount: p414Bob.hiddenCount, ids: p414BobRows.map((r) => r.id) }),
+)
+check(
+  'P414b 本人视角与显式完整导出包含 private，无身份调用保持全量',
+  p414Alice.entries === 2 &&
+    p414Alice.hiddenCount === 0 &&
+    p414Rows(p414Alice.text).some((r) => r.id === p412PrivId) &&
+    p414Full.entries === 2 &&
+    p414Full.hiddenCount === 0 &&
+    p414Rows(p414Full.text).some((r) => r.id === p412PrivId) &&
+    p414Base.entries === 2 &&
+    p414Base.hiddenCount === 0,
+  JSON.stringify({ alice: [p414Alice.entries, p414Alice.hiddenCount], full: [p414Full.entries, p414Full.hiddenCount], base: [p414Base.entries, p414Base.hiddenCount] }),
+)
+const p414Bin = join(root, 'bin', 'macro-memory.mjs')
+const p414Env = { ...process.env, DSH_HOME: home }
+const p414Read = (file) => {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch {
+    return ''
+  }
+}
+const p414FileBob = join(home, 'p414-bob.jsonl')
+const p414CliBob = spawnSync(process.execPath, [p414Bin, 'export', '--cwd', wsJ, '--agent', 'bob', '--to', p414FileBob], { env: p414Env, encoding: 'utf8' })
+const p414BobText = p414Read(p414FileBob)
+check(
+  'P414c CLI --agent bob 默认不导出别人的 private，并说明未导出条数与完整导出开关',
+  p414CliBob.status === 0 &&
+    !p414BobText.includes('P412 PRIVATE') &&
+    p414BobText.includes('P412 BARE') &&
+    /未导出 1 条/.test(p414CliBob.stdout ?? '') &&
+    /--include-private/.test(p414CliBob.stdout ?? ''),
+  `${p414CliBob.status} · ${(p414CliBob.stdout ?? '').slice(0, 220)}`,
+)
+const p414FileAlice = join(home, 'p414-alice.jsonl')
+const p414CliAlice = spawnSync(process.execPath, [p414Bin, 'export', '--cwd', wsJ, '--agent', 'alice', '--to', p414FileAlice], { env: p414Env, encoding: 'utf8' })
+const p414AliceText = p414Read(p414FileAlice)
+check(
+  'P414d CLI --agent alice 能看到自己的 private',
+  p414CliAlice.status === 0 && p414AliceText.includes('P412 PRIVATE') && p414AliceText.includes('P412 BARE') && !/未导出 \d+ 条/.test(p414CliAlice.stdout ?? ''),
+  `${p414CliAlice.status} · ${(p414CliAlice.stdout ?? '').slice(0, 220)}`,
+)
+const p414FileFull = join(home, 'p414-full.jsonl')
+const p414CliFull = spawnSync(process.execPath, [p414Bin, 'export', '--cwd', wsJ, '--agent', 'bob', '--include-private', '--to', p414FileFull], { env: p414Env, encoding: 'utf8' })
+const p414FullText = p414Read(p414FileFull)
+check(
+  'P414e CLI --include-private 显式完整导出包含别人的 private',
+  p414CliFull.status === 0 &&
+    p414FullText.includes('P412 PRIVATE') &&
+    p414FullText.includes('P412 BARE') &&
+    /完整导出/.test(p414CliFull.stdout ?? ''),
+  `${p414CliFull.status} · ${(p414CliFull.stdout ?? '').slice(0, 220)}`,
+)
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}
