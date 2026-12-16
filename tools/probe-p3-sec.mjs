@@ -76,6 +76,19 @@ check(
   const a = dirKeyOf('E:\\proj\\sub')
   const b = dirKeyOf('e:/proj/sub')
   check('P3-21 E:\\proj\\sub 与 e:/proj/sub 是同一个快照目录', a === b, `${a} vs ${b}`)
+  const base = dirKeyOf('E:/proj/sub', { path: true })
+  const variants = ['E:\\proj\\sub\\', 'e:/proj/./sub', 'E:/proj/other/../sub', 'E://proj//sub/']
+  check(
+    'P3-21b 尾斜杠、点段和重复斜杠也归一成同一个快照目录',
+    variants.every((v) => dirKeyOf(v, { path: true }) === base),
+    variants.map((v) => `${v}→${dirKeyOf(v, { path: true })}`).join(' | '),
+  )
+  const snapSrc = read('lib/macro/snapshot.js')
+  check(
+    'P3-21c 快照与版本目录都走 path:true，且不同目录仍各有各的 key',
+    (snapSrc.match(/dirKeyOf\(workspace, \{ path: true \}\)/g) || []).length >= 2 &&
+      dirKeyOf('E:/proj/sub', { path: true }) !== dirKeyOf('E:/proj/sub2', { path: true }),
+  )
 }
 
 // ── P3-22 已核对：不是缺陷 ──────────────────────────────────────

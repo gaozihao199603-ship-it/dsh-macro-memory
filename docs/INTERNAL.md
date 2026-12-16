@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P474 工作区路径归一化
+
+- P474 病：`lib/macro/store.js` 的 `dirKeyOf()` 只统一了斜杠与盘符大小写，尾斜杠、重复斜杠和 `.`/`..` 段仍算出不同 key；同一工作区用 `E:\proj\`、`E:/proj`、`E:/a/../proj` 会得到不同快照/版本目录，`snapshot list` 只看到一部份。
+- 改法：`dirKeyOf()` 增加 `path:true`，内部 `normalizePathText()` 用 `posix.normalize` 归一工作区路径并保留 UNC 前导双斜杠与盘符根；`snapshotDir`、`versionDir`、`neighborSuspectPath`、`neighborFixesPath` 都传 `path:true`，session id 的调用不传、语义不变。
+- 判据：`tools/probe-p3-sec.mjs` 新增 P3-21b/c（20→22）：`E:\proj\sub\`、`e:/proj/./sub`、`E:/proj/other/../sub`、`E://proj//sub/` 与 `E:/proj/sub` 同 key，不同目录仍不同，且快照/版本目录源码都传 `path:true`。该支 22/0 PASS，`probe-snapshot` 62/62 ALL PASS。
+- 改前备份：`D:\备份\20261217-031000-p474-workspace-key\`（`lib/macro/store.js`、`lib/macro/snapshot.js`、`tools/probe-p3-sec.mjs`）。
+- 收尾：全仓 211 支 / 9,255 条断言；版本仍 0.74.1 未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P473 归属统计合并隔离账
 
 - P473 病：`lib/core/owner.js` 的 `agents()` 与 `census()` 只查 `mem_owner`，P468 隔离账里的 private 条目在归属概览、共享矩阵和 agent 统计里消失；`engine.census()` 与 census 接口的总数、private 数、owner 数偏少。

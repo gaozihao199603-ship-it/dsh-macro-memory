@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 工作区路径先归一，快照不再分成两份（P474）
+> **一、病与改法。** `lib/macro/store.js` 的 `dirKeyOf()` 虽把反斜杠改斜杠、盘符小写，却没收掉尾斜杠、重复斜杠和 `.`/`..` 段：同一个工作区用 `E:\proj\`、`E:/proj`、`E:/a/../proj` 会算出不同 key，快照和版本目录各落一份，`snapshot list` 只看到其中一份。现在 `dirKeyOf()` 增加 `path:true` 选项，用 `posix.normalize` 归一（保留 UNC 前导双斜杠和盘符根），`snapshotDir`/`versionDir`/`neighborSuspectPath`/`neighborFixesPath` 统一传入；session id 调用保持原样。
+> **二、判据与读数。** `tools/probe-p3-sec.mjs` 新增 P3-21b/c（20→22）：尾斜杠、点段、重复斜杠与基准目录得到同一 key，不同目录仍不同，且快照与版本目录源码都传 `path:true`。该支 22/0 PASS，`probe-snapshot` 62/62 ALL PASS。全仓 211 支 / 9,255 条断言。
+> **三、影响面与回滚。** 只改工作区目录键与路径归一处；旧 key 下的快照仍在磁盘上，但升级后清单不会再列出（与 P3-21 首次改 key 的取舍一致）。改前备份 `D:\备份\20261217-031000-p474-workspace-key\`（`lib/macro/store.js`、`lib/macro/snapshot.js`、`tools/probe-p3-sec.mjs`）。
+> **四、已知问题。** 已有快照目录不会自动改名迁入新 key；需要找回旧份时按文件名手动查看。
+
 > **发版后维护（2026-12-17，未发版）** · 归属概览与 agent 统计合并隔离账（P473）
 > **一、病与改法。** `lib/core/owner.js` 的 `agents()` 与 `census()` 仍只查主表 `mem_owner`；P468 把归属写入失败的 private 条目放进 `mem_owner_lost` 后，这些条目从归属概览、共享矩阵和 agent 统计中消失，`engine.census()` 返回的总数/private 数/owner 数都偏少。现在 `agents()` 用 `UNION ALL` 合并两张表并按 id 去重（主表优先），`census()` 先通过 `sqlite_master` 只读检查表是否存在再合并分组，不建表；老库没有隔离表时仍只统计主表。概览页口径文案同步写明含 `mem_owner_lost`。
 > **二、判据与读数。** `tools/probe-scope-change.mjs` 新增 P473a-d（31→35）：造一条主表条目与两条隔离 private 条目并塞入一条同 id 的隔离脏行，断言 `census()` 计入总数/范围/层/owner 数且同 id 不双算、`agents()` 与 `engine.census()` 同样看到隔离账；删掉隔离表后 `census()` 仍只统计主表且不会重新建表。全仓 211 支 / 9,253 条断言。
