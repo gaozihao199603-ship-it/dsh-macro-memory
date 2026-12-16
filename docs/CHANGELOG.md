@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 别处库/注册表读失败时不丢已挡的 private（P465）
+> **一、病与改法。** `lib/core/foreign-private.js` 的 `foreignPrivateIds()` 在别的工作区库读失败（缺失、损坏或断电）时直接 `continue`，随后把新的 `files` 写回缓存，丢掉此前已缓存的 private id；注册表读取失败时还会 `cache.delete(key)`。这两种故障都会让已经挡住的别处 private 从 hidden 掉出。现在库缺失或重读失败时回退到 `known.ids`，并保留旧版本条目让下次继续重试；注册表读失败但有缓存时返回缓存里的全部 id，不再删除缓存。
+> **二、判据与读数。** `tools/probe-foreign-private.mjs` 新增 P465 前置及 P465a（库暂时不在仍保留旧名单）、P465b（库损坏重读失败仍保留旧名单）、P465c（注册表坏掉也不丢缓存里的隐藏集合），该支 18→22；`probe-fresh-visibility` 14 条、`probe-p3-sec` 20 PASS / 0 FAIL、`probe-private`、`probe-fusion` 全过。全仓 **211 支 / 9,232 条断言**。
+> **三、影响面与回滚。** 改 `lib/core/foreign-private.js`、`tools/probe-foreign-private.mjs`、`tools/baselines.json` 与文档；只在读失败路径回退旧名单，正常读库、fresh 重扫与新登记工作区行为不变。改前备份 `D:\备份\20261217-023300-foreign-private-failure\`；回滚按同名路径覆盖或 `git revert` 本轮提交。
+> **四、已知问题。** 从未成功读到过的新库/新注册表没有旧名单可回退，仍只能跳过；已有缓存会在瞬时故障期间维持隐藏，等库恢复后按版本重新核对。
+
 > **发版后维护（2026-12-17，未发版）** · 归属账读不出来时巩固与取代都收手（P464）
 > **一、病与改法。** `lib/macro/defs/remember.js` 的 `consolidateAfterWrite` 用 `store.ownersOf(ids)` 判断材料里有没有 private；这个 Map 在归属表读失败时也是空的，于是含 private 的巩固摘要会按 `workspace` 落库。`markSuperseded` 的 `ownerScopeOf` 也把读失败折成 `''`，private 新条取代时可能把可见性未知的旧条当公开旧条继续改。现在巩固前改为严格 `ownerLookup()`：`!ok` 就直接返回「归属账暂时读不出来…这次没有自动落巩固摘要」，不写摘要；`markSuperseded` 改用 `ownerScopeQuery()`，旧条可见性读失败时回「…还没动」并跳过该条。`ownerScopeOf` 保留原返回值给其余调用方。
 > **二、判据与读数。** `tools/probe-consolidate-scope.mjs` 新增 P464a（彻底删掉 `mem_owner` 并用缺表 VIEW 让读失败；写含 private 材料后断言没有新摘要、回执说明没落）与 P464b（同故障下 private 新条点名取代公开旧条，断言旧条正文未变、回执含「归属账暂时读不出来」「还没动」），该支 11→13；单跑 `ALL PASS`，`probe-consolidate` 29 条、`probe-supersede` 48 条、`probe-update-private` 26 条、`probe-private` 全过。全仓 **211 支 / 9,228 条断言**。

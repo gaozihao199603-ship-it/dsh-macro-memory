@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P465 别处库/注册表读失败保留旧 private 名单
+
+- P465 病：`lib/core/foreign-private.js` 的 `foreignPrivateIds()` 逐工作区读库，`readPrivateIds(file)` 抛错就 `list = null; continue`，而结尾 `cache.set(key,{files})` 用这次只成功读到的文件重写缓存，丢掉该文件上一次的 `known.ids`；库文件暂时缺失（`version==='|-'`）同样直接丢掉。注册表读取失败时 `cache.delete(key); return []`，也会清掉已有隐藏名单。结果是一次瞬时锁库/坏文件/坏注册表就会让别处 private 从 hidden 掉出。
+- 改法：注册表解析失败时，若 `hit` 存在则遍历 `hit.files` 返回缓存里的全部 id（不清缓存），没有缓存才返回 `[]`。逐工作区改 `entry`：库缺失 `entry = known ?? null`；`fresh` 强制重读抛错时 `entry = known ?? null`；成功读到才写 `{version, ids: list}`。`files.set(file, entry)` 与 `ids.push(...entry.ids)` 只在有 entry 时执行；失败保留旧版本条目，下次版本仍不匹配会继续重试。正常读库、缓存命中、新登记工作区逻辑不变。
+- 判据：`tools/probe-foreign-private.mjs` 末尾新增隔离的 `home465/wsA465/wsB465` 夹具（DatabaseSync 建 `mem_owner` 并插 `p465private1/private`）；先读出 `base465`，再 `renameSync` 移走库断言 P465a 仍含旧 id；重建库并清缓存后覆写坏字节断言 P465b 仍含旧 id；再重建库、清缓存读一次后把 `workspace.json` 写坏，断言 P465c 仍含旧 id。新增 4 条（22-18），单跑 `22 passed, 0 failed`；`probe-fresh-visibility` 14 条、`probe-p3-sec` 20 PASS / 0 FAIL、`probe-private`、`probe-fusion` 全过。全仓 **211 支 / 9,232 条断言**。
+- 改前备份：`D:\备份\20261217-023300-foreign-private-failure\`（`lib/core/foreign-private.js`、`tools/probe-foreign-private.mjs`）。
+- 收尾：重生成 `docs/SKELETON.md`、更新文档/基线、`probe-words`/`verify`，备份后同步两棵实装树并跑 `doctor`；本轮未发版。
+
 ## 发版后维护（2026-12-17，未发版） · P464 巩固/取代遇归属账读失败收手
 
 - P464 病：`lib/macro/defs/remember.js` 的 `consolidateAfterWrite`（:330 起）用 `store.ownersOf(ids)` 的 Map 判断 `anyPrivate`，归属表读失败时也是空 Map，含 private 材料的小标题会随巩固摘要按 `workspace` 落库；`markSuperseded`（:414 起）用 `ownerScopeOf(store,v.id)` 判旧条可见性，读失败返回 `''`，private 新条可能继续改可见性未知的旧条。

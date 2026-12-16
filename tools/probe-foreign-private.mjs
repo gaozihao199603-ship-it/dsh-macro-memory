@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 import { at } from './_root.mjs'
 
@@ -156,6 +157,47 @@ check(
     && /只有 `private` 是硬边界/.test(decisionsDoc)
     && /不是检索硬边界/.test(glossaryDoc),
 )
+
+// P465：别处库/注册表暂时读不到时，已经缓存的 private 名单不能丢。
+const home465 = fs.mkdtempSync(path.join(os.tmpdir(), 'p465-'))
+const wsA465 = path.join(home465, 'wsA')
+const wsB465 = path.join(home465, 'wsB')
+fs.mkdirSync(path.join(home465, 'storages'), { recursive: true })
+fs.mkdirSync(path.join(wsA465, '.dsh-meow'), { recursive: true })
+fs.mkdirSync(wsB465, { recursive: true })
+const reg465 = path.join(home465, 'storages', 'workspace.json')
+fs.writeFileSync(reg465, JSON.stringify({ tables: { workspaces: { a: { path: wsA465 }, b: { path: wsB465 } } } }))
+const db465 = path.join(wsA465, '.dsh-meow', 'memory.db')
+const make465 = () => {
+  fs.rmSync(db465, { force: true })
+  const db = new DatabaseSync(db465)
+  db.exec('CREATE TABLE mem_owner (id TEXT PRIMARY KEY, scope TEXT)')
+  db.prepare('INSERT INTO mem_owner (id, scope) VALUES (?, ?)').run('p465private1', 'private')
+  db.close()
+}
+make465()
+clearForeignPrivateCache()
+const base465 = foreignPrivateIds({ home: home465, cwd: wsB465, fresh: true })
+check('P465 前置：别的工作区 private 能读到', base465.includes('p465private1'), base465.join(','))
+
+fs.renameSync(db465, `${db465}.away`)
+const gone465 = foreignPrivateIds({ home: home465, cwd: wsB465, fresh: true })
+check('P465a 别处库暂时不在时保留上次名单', gone465.includes('p465private1'), gone465.join(','))
+fs.renameSync(`${db465}.away`, db465)
+
+clearForeignPrivateCache()
+foreignPrivateIds({ home: home465, cwd: wsB465, fresh: true })
+fs.writeFileSync(db465, 'not a sqlite database')
+const broken465 = foreignPrivateIds({ home: home465, cwd: wsB465, fresh: true })
+check('P465b 别处库损坏重读失败时仍保留旧名单', broken465.includes('p465private1'), broken465.join(','))
+
+make465()
+clearForeignPrivateCache()
+foreignPrivateIds({ home: home465, cwd: wsB465, fresh: true })
+fs.writeFileSync(reg465, '{not json')
+const regBroken465 = foreignPrivateIds({ home: home465, cwd: wsB465 })
+check('P465c 注册表暂时读不出也不丢已缓存的隐藏集合', regBroken465.includes('p465private1'), regBroken465.join(','))
+clearForeignPrivateCache()
 
 let failed = 0
 for (const one of results) {
