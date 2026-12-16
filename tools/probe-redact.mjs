@@ -274,6 +274,7 @@ for (const [id, text] of CLEAN) {
 {
   const S = await import(pathToFileURL(join(root, 'lib', 'macro', 'secret.js')).href)
   const { secretNote, importSecretNote, recordSecretHits } = S
+  const Meow = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
 
   // R36a：12 条含密样本必须逐类认出，行号不许是 0；命中结果里不许出现原文。
   let found = 0
@@ -378,6 +379,11 @@ for (const [id, text] of CLEAN) {
       `正文一致=${sent?.content === body} 回执长度=${out.length}`,
     )
   } finally {
+    try {
+      Meow.closeAllDbs?.()
+    } catch {
+      /* 假 flow 也会经 currentRow 打开临时库；不先关，Windows 上删目录会 EPERM */
+    }
     rmSync(tmpCwd, { recursive: true, force: true })
   }
 
@@ -386,7 +392,6 @@ for (const [id, text] of CLEAN) {
   // insertMany）分别只在 updateTool 与 legacy 迁移里被调用，前者已被 update.js 覆盖，
   // 后者搬的是本机既有旧文件、没有新增外泄面——这里把「只有这两处」钉成判据。
   const P = await import(pathToFileURL(join(root, 'lib', 'macro', 'portability.js')).href)
-  const Meow = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
   const dirtyBody = `第一条正常\nOPENAI_API_KEY=${SECRETS[0][1]}`
   const wsImp = mkdtempSync(join(tmpdir(), 'probe-secret-import-'))
   try {
@@ -516,6 +521,107 @@ for (const [id, text] of CLEAN) {
       !p282e.includes('没列'),
     `note=${JSON.stringify(p282e.slice(0, 120))}`,
   )
+
+  // [local-patch 2026-12-16 P428] 合并拒换时库里仍是旧正文，入库检测必须扫库中那一版；
+  // 不许拿没入库的新正文报密钥、写 secret-hits.jsonl；overwrite 真替换时照常检测。
+  {
+    const p428Home = mkdtempSync(join(tmpdir(), 'probe-secret-p428-home-'))
+    const p428Ws = mkdtempSync(join(tmpdir(), 'probe-secret-p428-ws-'))
+    const p428PrevHome = process.env.DSH_HOME
+    process.env.DSH_HOME = p428Home
+    const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+    const eng428 = await createMacroEngine({ homeDir: p428Home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+    await eng428.trust(p428Ws)
+    const exec428 = { cwd: p428Ws, agentId: 'p428', sessionId: 'p428' }
+    const text428 = (r) => String(r?.text ?? r ?? '')
+    const p428Old =
+      'Before every deployment we must verify that the complete backup directory has been copied to the backup drive with a clear date and task name, confirm that every file size matches exactly, check the database snapshot opens normally, review the rollback instructions with another engineer, remove temporary files after testing, ensure the monitoring dashboard is available, make sure alert messages reach the on-call phone, and record every step in the team document. Nobody may publish without a successful backup or skip validation during a busy release window, because production and testing must follow the same careful process every single time.'
+    const p428New = p428Old.replace(
+      'review the rollback instructions with another engineer, remove temporary files after testing, ',
+      `api_key: ${SECRETS[0][1]}, `,
+    )
+    try {
+      const p428Base = await eng428.call(
+        'memory_remember',
+        { content: p428Old, project: 'P428-秘密', keywords: ['P428', '合并', '密钥'], importance: 2, level: 'fact' },
+        exec428,
+      )
+      const p428Id = (/id=([0-9a-z-]+)/i.exec(text428(p428Base)) ?? [])[1] ?? ''
+      const p428Merge = text428(
+        await eng428.call(
+          'memory_remember',
+          { content: p428New, project: 'P428-秘密', keywords: ['P428', '合并', '密钥'], importance: 2, level: 'fact' },
+          exec428,
+        ),
+      )
+      const p428Db = Meow.getDb(p428Ws, '.dsh-meow').db
+      const p428Keep = p428Db.prepare('SELECT content FROM fact WHERE id = ?').get(p428Id)?.content ?? ''
+      const p428Sidecar = join(p428Ws, '.dsh-meow', 'secret-hits.jsonl')
+      ok(
+        'P428a 合并拒换：库中正文仍是旧版（红测前提）',
+        p428Id !== '' && p428Keep === p428Old && p428Merge.includes('内容没换'),
+        `id=${p428Id.length} merge=${p428Merge.slice(0, 60)}`,
+      )
+      ok(
+        'P428b 合并拒换时，回执不许扫描未入库的新正文报「入库检测」',
+        p428Merge.includes('内容没换') &&
+          !p428Merge.includes('⚠ 入库检测') &&
+          !p428Merge.includes('OpenAI'),
+        `merge=${JSON.stringify(p428Merge.slice(0, 140))}`,
+      )
+      ok(
+        'P428c 合并拒换时，不许给未入库的新正文写 secret-hits sidecar',
+        !existsSync(p428Sidecar),
+        `exists=${existsSync(p428Sidecar)}`,
+      )
+
+      const p428Overwrite = text428(
+        await eng428.call(
+          'memory_remember',
+          {
+            content: p428New,
+            project: 'P428-秘密',
+            keywords: ['P428', '合并', '密钥'],
+            importance: 2,
+            level: 'fact',
+            overwrite: true,
+          },
+          exec428,
+        ),
+      )
+      const p428Now = p428Db.prepare('SELECT content FROM fact WHERE id = ?').get(p428Id)?.content ?? ''
+      const p428Raw = existsSync(p428Sidecar) ? readFileSync(p428Sidecar, 'utf8') : ''
+      ok(
+        'P428d 阳性对照：overwrite 真替换正文时照常报入库检测并写 sidecar',
+        p428Now === p428New &&
+          p428Overwrite.includes('入库检测') &&
+          p428Overwrite.includes('第 1 行') &&
+          !p428Overwrite.includes(SECRETS[0][1]) &&
+          p428Raw.includes('openai') &&
+          !p428Raw.includes(SECRETS[0][1]),
+        `stored=${p428Now === p428New} note=${p428Overwrite.includes('入库检测')} sidecar=${p428Raw.length}`,
+      )
+    } finally {
+      try {
+        await eng428.close?.()
+      } catch {
+        /* 关闭失败也继续清理临时目录 */
+      }
+      if (p428PrevHome === undefined) delete process.env.DSH_HOME
+      else process.env.DSH_HOME = p428PrevHome
+      try {
+        Meow.closeAllDbs?.()
+      } catch {
+        /* 临时目录清理前强关一次，关不掉不妨碍删目录 */
+      }
+      try {
+        rmSync(p428Ws, { recursive: true, force: true })
+        rmSync(p428Home, { recursive: true, force: true })
+      } catch {
+        /* Windows 上星图句柄未释时删临时目录会 EPERM，留给系统清理，不影响断言 */
+      }
+    }
+  }
 }
 
 console.log('')

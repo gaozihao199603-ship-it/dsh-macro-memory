@@ -1,3 +1,11 @@
+## P428 · 合并拒换后误扫未入库正文报入库检测（2026-12-16）
+
+- P428 病：`lib/macro/defs/remember.js` 在拿到 `newId`（可能是新 id，也可能合并到已有条目）后调 `secretNote`，传入的是本次 `args.content`。同一 project 的内容重复度 ≥80%、新正文更短且 `overwrite:false` 时，`applyMerge` 的 `holdContent` 会保留旧正文、回执写「内容没换」，但入库检测仍扫描并记录了没入库的新正文，误报「⚠ 入库检测」并给旧 id 写 `secret-hits.jsonl`。`memory_update` 的 sidecar 检测用的是实际更新后的正文且有失败守卫，同病不存在。
+- P428 改法（[local-patch 2026-12-16 P428]）：`lib/macro/defs/remember.js:685-692` 的 `secretNote` 改用 `storedContent`（`writeRow.content` 在变更前的实际正文），与 `contentKept` 判定同源；`overwrite:true` 真替换时 `storedContent` 就是新正文，检测、警告与 sidecar 照常。
+- 判据：`tools/probe-redact.mjs` 新增 P428a–d（真实 `createMacroEngine`，英文长文基线 + 较短且含 OpenAI 密钥的变体触发合并拒换）：合并拒换回执不含「⚠ 入库检测」/「OpenAI」、不出现 sidecar；`overwrite:true` 阳性对照正文被替换、回执带「⚠ 入库检测」/「第 1 行」、sidecar 只记 kinds/lines 不含原文。红证 `.analysis/p428-redact-red.log`：passed 58 / failed 2（P428b/c）；绿证 `.analysis/p428-redact-green.log`：`probe-redact` 60/60 ALL PASS。
+- 相邻：`probe-update-private` 26 passed、`probe-import-coerce` ALL PASS、`probe-expiry` ALL PASS、`probe-fusion` ALL PASS、`probe-arg-shape` 374 passed、`probe-core` 113 PASS / 0 FAIL。
+- 读数：单支基线第 1 轮收敛（`.analysis/p428-baseline.log`），`probe-redact` 56→60，总 **209 支 / 9,093 条断言**（0.69.0 基线 8,239，+854）。
+
 ## P427 · 连接在响应结束前断开时 requestOnce 永不结算（2026-12-16）
 
 - P427 病：`lib/core/client.js` 的 `requestOnce()` 只监听 `res.on('data')`/`res.on('end')` 与 `req.on('error')`。服务端发完响应头和一部分正文后销毁 socket 时，`res` 收不到 `end`，`req` 也可能不报错；Promise 既不 resolve 也不 reject，`http.request` 的 `timeout` 不再触发，调用方（sharedCall/discover）永久挂起。
