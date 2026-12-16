@@ -553,7 +553,20 @@ export function recoverPublishJournal() {
       removePublishJournal()
       return { ok: true, recovered: false, already: true, publishId }
     }
-    if (!existsSync(dbPath)) throw bad(`发布 journal 指向的记忆库不存在：${dbPath}`, 409)
+    if (!existsSync(dbPath)) {
+      // 目标工作区库都没了，无法核验也无法补记；和蓝图被物理清除一样隔离留证，
+      // 否则这份全局 journal 会让每一次 publishBlueprint 都先在这里 409。
+      db.exec('COMMIT')
+      settled = true
+      const orphan = quarantinePublishJournal('目标记忆库不存在')
+      return {
+        ok: true,
+        recovered: false,
+        quarantined: Boolean(orphan),
+        reason: '目标记忆库不存在',
+        file: orphan?.file || null,
+      }
+    }
     const target = new DatabaseSync(dbPath)
     try {
       target.exec('PRAGMA busy_timeout = 5000')

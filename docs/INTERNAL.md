@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-16，未发版） · P447 journal 目标库缺失隔离
+
+- P447 病：`recoverPublishJournal()` 遇到 journal 指向的记忆库不存在时直接抛 409、不隔离也不清理；`publishBlueprint()` 每次先调用恢复，旧 journal 会让所有后续发布永久 409。
+- 改法：`vendor/dsh-memory-nebula/lib/host/blueprint.js` 在该分支先 `COMMIT` sidecar 事务，再 `quarantinePublishJournal('目标记忆库不存在')` 改名为 `.orphan-*` 留证，返回 `quarantined/reason/file`，不阻塞后续发布。
+- 判据：`tools/probe-blueprint.mjs` 新增 P447（缺库 journal → 恢复不抛错、quarantined=true、reason 正确、原 journal 移走、orphan 存在 → 当场发布成功且 orphan 仍在），65→66 条。
+- 读数：全仓 **211 支 / 9,183 条断言**（P446 的 9,182 + 1）；改前备份 `D:\备份\20261216-233203-blueprint-journal-missing-db\`（原 `blueprint.js`、`probe-blueprint.mjs`）。
+- 收尾待办：重生成骨架与 vendor 账本、更新基线、备份并同步两棵实装树、复跑 verify/doctor，提交推送；未发版。
+
 ## 发版后维护（2026-12-16，未发版） · P446 蓝图回滚过滤悬空树边
 
 - P446 病：`rollbackPublish` 按 `backup.edges` 无条件重建 `memory_tree`；发布后被删掉的记忆会留下 child_id 或 parent_id 不存在的悬空边，读树时被当成真实父子关系。

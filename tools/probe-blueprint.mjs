@@ -963,6 +963,40 @@ ok('发布 journal：蓝图已永久删除时隔离 journal，后续发布不被
   blueprint.purgeBlueprint(nid)
 })
 
+ok('发布 journal：目标记忆库不存在时隔离 journal，不挡后续发布', () => {
+  const w = makeWorkspace('ws-journal-missing-db')
+  const jid = blueprint.createBlueprint({ title: '缺失库 journal', project: 'journal', workspace: w }).blueprint.id
+  blueprint.upsertNode(jid, { title: '缺失库节点', content: '等会儿还要正常发布。', level: 'fact', project: 'journal' })
+  const journalFile = join(process.env.DSH_HOME, 'memory-nebula', 'publish-journal.json')
+  writeFileSync(
+    journalFile,
+    JSON.stringify({
+      v: 1,
+      phase: 'target-committed',
+      publishId: 'pub_probe_missing_db',
+      blueprintId: jid,
+      dbPath: join(w, '.dsh-meow', 'gone.db'),
+      ts: Date.now() + 1000,
+      written: [{ nodeId: 'probe-node', memoryId: 'p447missing-0001', level: 'fact' }],
+      edges: [],
+    }),
+  )
+  let out = null
+  assert.doesNotThrow(() => {
+    out = blueprint.recoverPublishJournal()
+  }, '目标库不存在时恢复只能隔离留证，不能抛错堵住后续发布')
+  assert.equal(out.quarantined, true, '无法重放的 journal 必须隔离')
+  assert.equal(out.reason, '目标记忆库不存在')
+  assert.equal(existsSync(journalFile), false, '隔离后原 journal 不能继续堵住发布')
+  assert.ok(out.file && existsSync(out.file), 'orphan 文件要留在盘上，现场可查')
+
+  const next = blueprint.publishBlueprint(jid, { expectedRevision: blueprint.previewPublish(jid).revision })
+  assert.equal(next.ok, true, '隔离后后续发布必须能继续')
+  assert.equal(existsSync(out.file), true, '后续发布不能顺手删掉 orphan 证据')
+  if (out.file) rmSync(out.file, { force: true })
+  blueprint.deleteBlueprint(jid)
+  blueprint.purgeBlueprint(jid)
+})
 
 await okAsync('发布 journal：另一个进程正在发布时，恢复必须等锁再读，不能删别人的 ready journal', async () => {
   const journalFile = join(process.env.DSH_HOME, 'memory-nebula', 'publish-journal.json')

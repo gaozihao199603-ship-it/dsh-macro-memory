@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-16，未发版）** · 蓝图发布 journal 不会因目标记忆库消失而堵死后续发布（P447）
+> **一、病与改法。** `recoverPublishJournal()` 遇到 journal 指向的记忆库不存在时直接抛 409、不隔离也不清理；`publishBlueprint()` 每次先调用恢复，于是旧 journal 会让所有后续发布永久 409。现在 `vendor/dsh-memory-nebula/lib/host/blueprint.js` 在该分支先提交 sidecar 事务，再把 journal 改名为 `.orphan-*` 留证，返回 `quarantined: true` 与 `reason: '目标记忆库不存在'`，后续发布不再被挡。
+> **二、判据与读数。** `tools/probe-blueprint.mjs` 新增 P447：写一份 `dbPath` 指向已删除库的 journal，确认恢复不抛错、返回 quarantined/reason/orphan 文件、原 journal 已移走，随后当场发布成功且 orphan 仍在；65→66 条。全仓 **211 支 / 9,183 条断言**（0.73.0 基线 9,161 + `probe-ppr` 19 + P445 1 + P446 1 + P447 1）。
+> **三、影响面与回滚。** 仅改 `recoverPublishJournal()` 的缺库分支与返回形状（新增 quarantined 场景），不改 journal 格式、其它 409 分支与目标库数据；改前备份 `D:\备份\20261216-233203-blueprint-journal-missing-db\`（原 `blueprint.js`、`probe-blueprint.mjs`），按同名路径覆盖还原。
+> **四、已知问题。** 无。
+
 > **发版后维护（2026-12-16，未发版）** · 蓝图回滚不重建指向缺失记忆的树边（P446）
 > **一、病与改法。** 蓝图回滚按发布快照重建 `memory_tree` 时，把每条历史边无条件写回：发布之后被删掉的记忆会留下 child_id 或 parent_id 指向空节点的悬空边，读树时还会被当作真实父子关系。现在 `vendor/dsh-memory-nebula/lib/host/blueprint.js` 的 `rollbackPublish` 在重建边之前先收集七层记忆表仍在的 id，只写回 child 存在且 parent 为空或也存在的边，其余计入回执新增的 `skippedEdges`。
 > **二、判据与读数。** `tools/probe-blueprint.mjs` 新增 P446：三层树两次发布后删掉中间记忆再回滚，验证 `restoredEdges=1`、`skippedEdges=2`、目标库只剩有效根边、`treeOf` 不会把缺失的子当成真实子节点；64→65 条。全仓 **211 支 / 9,182 条断言**（0.73.0 基线 9,161 + `probe-ppr` 19 + P445 1 + P446 1）。
