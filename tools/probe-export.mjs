@@ -324,6 +324,82 @@ check('P318g 正对照：合法 --level 仍只导 fact 层', p318g.code === 0 &&
 const p318h = runExport('--to')
 check('P318h export --to 缺值要报错，不许改打屏幕', p318h.code === 1 && /--to/.test(p318h.out) && /缺值/.test(p318h.out) && !p318h.out.includes('P318-ALPHA'), `${p318h.code} · ${p318h.out.slice(0, 160)}`)
 
+// ---------- P412 归属旁表随导出/导入走，覆盖导入清旧树边 ----------
+const O = await import(pathToFileURL(join(root, 'lib', 'core', 'owner.js')).href)
+const wsJ = join(home, 'ws-j')
+const wsK = join(home, 'ws-k')
+const storeJ = Meow.getDb(wsJ, '.dsh-meow')
+const p412PrivId = storeJ.insert({ level: 'fact', content: 'P412 PRIVATE 私密条目', project: 'p412', importance: 3, keywords: ['P412', '归属', '私密', '导出', '导入', '旁表', 'owner', 'scope'] }).id
+const p412PubId = storeJ.insert({ level: 'fact', content: 'P412 PUBLIC 公开条目', project: 'p412', importance: 2, keywords: ['P412', '归属', '公开', '导出', '导入', '旁表', 'owner', 'scope'] }).id
+const ownJ = O.createOwnerStore(storeJ)
+ownJ.record(p412PrivId, { owner: 'alice', scope: 'private', visibility: 'private', level: 'fact', editor: 'alice' })
+ownJ.record(p412PubId, { owner: 'bob', scope: 'workspace', visibility: 'workspace', level: 'fact', editor: 'carol' })
+const p412Since = base + 999
+storeJ.db.prepare('UPDATE mem_owner SET private_since = ? WHERE id = ?').run(p412Since, p412PrivId)
+storeJ.db.exec(`CREATE TABLE IF NOT EXISTS memory_tree (
+  child_id TEXT NOT NULL,
+  parent_id TEXT NOT NULL DEFAULT '',
+  blueprint_id TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (child_id, parent_id, blueprint_id)
+)`)
+const insTree = storeJ.db.prepare('INSERT INTO memory_tree (child_id, parent_id, blueprint_id, created_at) VALUES (?, ?, ?, ?)')
+insTree.run(p412PrivId, 'p412-old-parent', 'bp-p412', 1001)
+insTree.run('p412-old-child', p412PrivId, 'bp-p412', 1001)
+insTree.run('p412-keep-child', 'p412-keep-parent', 'bp-p412', 1001)
+const p412Out = P.exportMemories({ workspace: wsJ, format: 'jsonl' })
+const p412Rows = p412Out.text.split('\n').filter(Boolean).map((line) => JSON.parse(line))
+const p412PrivRow = p412Rows.find((r) => r.id === p412PrivId)
+const p412PubRow = p412Rows.find((r) => r.id === p412PubId)
+check(
+  'P412a 导出带上归属与可见范围字段',
+  p412PrivRow?.owner === 'alice' &&
+    p412PrivRow?.scope === 'private' &&
+    p412PrivRow?.visibility === 'private' &&
+    p412PrivRow?.last_editor === 'alice' &&
+    p412PrivRow?.private_since === p412Since &&
+    p412PubRow?.owner === 'bob' &&
+    p412PubRow?.scope === 'workspace' &&
+    p412PubRow?.last_editor === 'carol',
+  JSON.stringify({ priv: p412PrivRow && [p412PrivRow.owner, p412PrivRow.scope, p412PrivRow.visibility, p412PrivRow.last_editor, p412PrivRow.private_since], pub: p412PubRow && [p412PubRow.owner, p412PubRow.scope, p412PubRow.last_editor] }),
+)
+const p412Pre = P.importJsonl({ workspace: wsK, text: p412Out.text, overwrite: true })
+const p412Done = P.importJsonl({ workspace: wsK, text: p412Out.text, overwrite: true, dryRun: false, apply: p412Pre.stamp })
+const storeK = Meow.getDb(wsK, '.dsh-meow')
+let p412OwnerK = null
+try {
+  p412OwnerK = storeK.db.prepare('SELECT owner, scope, visibility, last_editor, private_since FROM mem_owner WHERE id = ?').get(p412PrivId)
+} catch {
+  p412OwnerK = null
+}
+check(
+  'P412b 导入恢复归属、边界、最后编辑者与 private_since',
+  p412Done.inserted === 2 &&
+    p412OwnerK?.owner === 'alice' &&
+    p412OwnerK?.scope === 'private' &&
+    p412OwnerK?.visibility === 'private' &&
+    p412OwnerK?.last_editor === 'alice' &&
+    Number(p412OwnerK?.private_since) === p412Since,
+  JSON.stringify({ inserted: p412Done.inserted, owner: p412OwnerK }),
+)
+const ownK = O.createOwnerStore(storeK)
+check(
+  'P412c 导入后私密边界跟着条目走',
+  ownK.hiddenFor('bob').has(p412PrivId) && !ownK.hiddenFor('alice').has(p412PrivId) && !ownK.hiddenFor('bob').has(p412PubId),
+  JSON.stringify({ bobHides: [...ownK.hiddenFor('bob')], aliceHides: [...ownK.hiddenFor('alice')] }),
+)
+const p412Back = P.exportMemories({ workspace: wsK, format: 'jsonl' }).text
+check('P412d 归属随 JSONL 回导后逐字节一致', p412Back === p412Out.text, '')
+const p412Over = P.importJsonl({ workspace: wsJ, text: p412Out.text, overwrite: true, dryRun: false, apply: P.importStamp({ text: p412Out.text, dbPath: P.portableDbPath({ workspace: wsJ }) }) })
+const p412Edges = storeJ.db.prepare('SELECT child_id, parent_id FROM memory_tree ORDER BY child_id, parent_id').all()
+const p412Touched = p412Edges.filter((e) => e.child_id === p412PrivId || e.parent_id === p412PrivId).length
+const p412Keep = p412Edges.some((e) => e.child_id === 'p412-keep-child' && e.parent_id === 'p412-keep-parent')
+check('P412e 覆盖导入清旧树边且不动别的边', p412Over.replaced === 2 && p412Touched === 0 && p412Keep, JSON.stringify({ replaced: p412Over.replaced, touched: p412Touched, edges: p412Edges }))
+const p412Bare = `${JSON.stringify({ id: p412PubId, level: 'fact', content: 'P412 BARE 覆盖后没有归属字段', project: 'p412', importance: 2, keywords: ['P412', '覆盖', '无归属', '甲', '乙', '丙', '丁', '戊'] })}\n`
+const p412BareDone = P.importJsonl({ workspace: wsJ, text: p412Bare, overwrite: true, dryRun: false, apply: P.importStamp({ text: p412Bare, dbPath: P.portableDbPath({ workspace: wsJ }) }) })
+const p412OwnerLeft = Number(storeJ.db.prepare('SELECT COUNT(*) AS n FROM mem_owner WHERE id = ?').get(p412PubId)?.n ?? 0)
+check('P412f 覆盖导入不带归属时旧归属不残留', p412BareDone.replaced === 1 && p412OwnerLeft === 0, JSON.stringify({ replaced: p412BareDone.replaced, ownerLeft: p412OwnerLeft }))
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}

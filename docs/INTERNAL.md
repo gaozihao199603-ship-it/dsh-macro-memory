@@ -1,3 +1,11 @@
+## P412 · 可搬运层丢归属旁表、覆盖导入留旧树边（2026-12-16）
+
+- 病：`lib/macro/portability.js` 的 `JSONL_KEYS`（约 :38-66）、`normalizeEntry`、`collectEntries` 只导出七层主表字段加 `expires_at`，不带 `mem_owner` 的 `owner/scope/visibility/last_editor/private_since`；`parseJsonl` 与 `importJsonl` 也不认这些字段。把带 private 条目的 JSONL 导进新库后，`mem_owner` 没有对应行，读侧按「没有归属记录」处理，私密条目对别的 agent 默认可读。覆盖导入的 `dropSidecarRows`（:591 起）只清 `memory_slots/memory_expiry/memory_revisions/memory_revision_expiry/memory_validity`，旧 `mem_owner` 行和旧 `memory_tree` 父子边会继续挂在新正文上。这违反 `docs/ARCHITECTURE.md:501` 的「旁表字段要纳入导出/导入」与 `docs/SECURITY.md:109-113` 的归属旁表合同。
+- 改法（[local-patch 2026-12-16 P412]）：① `JSONL_KEYS` 增 `owner/scope/visibility/last_editor/private_since`，`normalizeEntry` 补空值；② 新增只读 `readOwnerRows(store, ids)` 分批直查 `mem_owner`（导出不建表；private 的 `private_since` 缺失时按 owner 行 created_at/updated_at 兜底），`collectEntries` 把五项挂上条目；③ `parseJsonl` 严格校验归属字段（owner/last_editor 必须是字符串，scope/visibility 必须属 `SCOPES`，private_since 必须正数），任何一行不合法整批拒绝；④ `importJsonl` 在事务内 `store.insert` 后用 `createOwnerStore(store).record` 恢复归属并经 UPDATE 对齐 `owner/scope/visibility/last_editor/private_since`，写不进归属即抛错回滚；⑤ `dropSidecarRows` 增加删 `mem_owner`（id）和 `memory_tree`（child_id 或 parent_id 等于该 id），别的树边不动。
+- 判据：`tools/probe-export.mjs` 新增 P412a–f——导出带五项归属字段；新库导入后归属/边界/last_editor/private_since 原样；`hiddenFor('bob')` 挡私密而 owner 本人可见；再导出逐字节一致；覆盖导入清旧树边且保留旁观边；覆盖导入不带归属时不残留旧 `mem_owner` 行。红证 `.analysis/p412-export-red.log` EXIT=1，5/67 FAIL（a/b/c/e/f）；绿证 `.analysis/p412-export-green.log` EXIT=0，68/68 ALL PASS。
+- 相邻：`probe-share` 69/0、`probe-scope-change` 19、`probe-foreign-private` 18/0、`probe-fresh-visibility` 11/0、`probe-supersede` 48、`probe-blueprint` 64、`probe-core` 113/0 全绿。
+- 读数：单支基线 `probe-export` 62→68，总 **209 支 / 9,036 条断言**（0.69.0 基线 8,239，+797）。备份、校验与提交在收尾时补记。
+
 ## P411 · 同 scope 更新被早退挡回（2026-12-16）
 
 - 病：`lib/macro/defs/update.js` 的 scope 分支在 owner 校验之后、scopeOnly 判定之前，对相同 `askedScope` 直接 return；且 owner 校验不看请求是否真改范围。结果是 private 条目带 `scope:'private'` 更新正文被「可见范围已经是 private，没有动」挡回，共享 workspace 条目由他人带 `scope:'workspace'` 更新正文被「只有写它的人能改边界」挡回，正文与其它字段都没送到上游。
