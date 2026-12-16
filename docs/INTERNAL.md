@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P480 同一秒并发强制快照撞到同一文件
+
+- P480 病：`takeSnapshot()` 与 `archiveVersion()` 的临时路径固定为 `${file}.tmp`，目标名只靠一次 `existsSync` 选择，同一秒两个进程强制快照会共用临时文件并写到同一个目标文件，后写覆盖前写。
+- 改法：新增 `reserveSnapshotFile()`（`openSync(..., "wx")` 预留目标）与 `snapshotTmpOf()`（进程号+随机后缀临时名）；`takeSnapshot(force)`/`archiveVersion()` 逐个尝试候选目标预留，抢不到顺延；失败清理只删除自己的预留文件与临时文件。
+- 判据：`tools/probe-snapshot.mjs` 新增 P480，用两个子进程在同一毫秒并发调用 `takeSnapshot(force:true)`，修前两份回执指向同一个文件，修后两边 `taken` 且文件不同；该支 62→63，全仓 211 支 / 9,267 条断言。
+- 备份：改前 `D:\备份\20261217-034200-p480-snapshot-race\`（`snapshot.js`、`probe-snapshot.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P479 待补连线的路径写法变体不能拆成两个工作区
 
 - P479 病：`lib/macro/links.js` 的 `normWorkspace()` 只做 `trim()`；`belongsToWorkspace()`、`queuePendingEx()` 去重与 `dropPending()` 按区摘除都以原始字符串比较，同一工作区的 `E:\ws`、`e:/ws/`、`E:/ws/./` 互不相等，待补连线会分给别区、重复入队或摘不掉。

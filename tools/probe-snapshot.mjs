@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 探针：记忆库快照（0.6.68）
  *
  * 为什么要有这一支：9.267 那次事故里，插件的记忆库被一个开发脚本用自己的空壳 fixture 盖掉，
@@ -23,6 +23,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { spawn } from 'node:child_process'
 
 // W 段的夹具版本号（历史值，与插件当前版本无关）
 const V_A = '0.0.2'
@@ -580,6 +581,65 @@ const V_B = '0.0.1'
   // 面板：compare=false 时也要把文件头坏掉的那份标出来
   const panel = S.readSnapshotPanel({ workspace: bws, dir: '.dsh-meow', compare: false })
   ok('S30 面板不对比时也标「文件头不是 SQLite」', panel.body.includes('文件头不是 SQLite'), panel.body.split('\n').slice(-6).join(' | '))
+}
+
+// ── P480 同一秒并发强制快照：临时文件与目标文件名都不能撞 ─────────────────────
+{
+  const croot = mkdtempSync(join(tmpdir(), 'macro-probe-p480-'))
+  const cws = join(croot, 'ws')
+  mkdirSync(cws, { recursive: true })
+  const cdb = join(cws, 'memory.db')
+  writeFileSync(cdb, 'x')
+  const barrier = join(croot, 'barrier')
+  mkdirSync(barrier, { recursive: true })
+  const snapUrl = pathToFileURL(join(root, 'lib', 'macro', 'snapshot.js')).href
+  const childCode = (tag) => `
+    import { takeSnapshot } from ${JSON.stringify(snapUrl)}
+    import { existsSync, writeFileSync } from 'node:fs'
+    import { join } from 'node:path'
+    const wait = new Int32Array(new SharedArrayBuffer(4))
+    const meow = {
+      memoryDbPath: () => ${JSON.stringify(cdb)},
+      getDb: () => ({
+        vacuumInto(tmp) {
+          writeFileSync(join(${JSON.stringify(barrier)}, 'arrive-${tag}'), '1')
+          const start = Date.now()
+          while (!(existsSync(join(${JSON.stringify(barrier)}, 'arrive-a')) && existsSync(join(${JSON.stringify(barrier)}, 'arrive-b')))) {
+            if (Date.now() - start > 8000) throw new Error('barrier timeout')
+            Atomics.wait(wait, 0, 0, 10)
+          }
+          writeFileSync(tmp, 'snap-${tag}')
+        },
+      }),
+    }
+    const r = takeSnapshot({ workspace: ${JSON.stringify(cws)}, dir: '.dsh-meow', force: true, now: 1900000000000, keep: 5, meow })
+    console.log(JSON.stringify({ result: r, file: r.file ?? '', status: r.status, error: r.error ?? '' }))
+  `
+  const run = (tag) => new Promise((resolve) => {
+    const ch = spawn(process.execPath, ['--input-type=module', '-e', childCode(tag)], {
+      env: { ...process.env, DSH_HOME: join(croot, 'home') },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let out = ''
+    let err = ''
+    ch.stdout.on('data', (d) => { out += String(d) })
+    ch.stderr.on('data', (d) => { err += String(d) })
+    ch.on('close', (code) => {
+      let json = null
+      try { json = JSON.parse(out.trim().split(/\r?\n/).pop()) } catch {}
+      resolve({ tag, code, json, err })
+    })
+  })
+  const [ra, rb] = await Promise.all([run('a'), run('b')])
+  const rows = [ra, rb]
+  const files = rows.map((x) => x.json?.file ?? '').filter(Boolean)
+  ok(
+    'P480 同一秒并发强制快照都成功，且各自落到不同文件',
+    rows.every((x) => x.code === 0 && x.json?.status === 'taken') &&
+      files.length === 2 && new Set(files).size === 2 && files.every((f) => existsSync(f)),
+    JSON.stringify(rows.map((x) => ({ tag: x.tag, code: x.code, status: x.json?.status, error: x.json?.error, file: x.json?.file, stderr: x.err.slice(-200) }))),
+  )
+  try { rmSync(croot, { recursive: true, force: true }) } catch {}
 }
 
 // 句柄不关，Windows 上删不掉临时目录（EPERM）；关完也可能被别的进程短暂占着，
