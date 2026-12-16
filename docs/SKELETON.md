@@ -21,14 +21,14 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 312.9 KB |
-| `lib/core` | 18 | 179.1 KB |
+| `lib/core` | 18 | 179.4 KB |
 | `lib/dense` | 1 | 5.5 KB |
 | `lib/macro` | 61 | 1253.1 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.5 KB |
 | `lib/ui` | 2 | 30.5 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
-| `vendor/dsh-memory-nebula` | 48 | 1311.3 KB |
+| `vendor/dsh-memory-nebula` | 48 | 1311.5 KB |
 | `vendor/meow-memory` | 2 | 1218.7 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
@@ -41,7 +41,7 @@
 | `lib/core/breadcrumb.js` | 6.6 | `BREADCRUMB_REL:26` `BREADCRUMB_CAP:27` `HEARTBEAT_MS:28` `breadcrumbFile:37` `makeBreadcrumbs:56` |
 | `lib/core/client.js` | 22.3 | `SERVE_FILE:27` `PENDING_FILE:29` `DEDUP_WINDOW:35` `DEAD_FILE:39` `serveFilePath:46` `pendingFilePath:50` `readServeInfo:55` `writeServeInfo:68` `removeServeInfo:98` `makeRequestId:110` `request:165` `discover:199` `enqueuePending:234` `readPending:249` `rewritePending:258` `pendingCount:273` `deadLetterCount:281` `appendDeadLetter:297` `readOnlyOfflineText:311` `flushPending:329` `modeNote:392` `offlineText:397` `backlogText:411` `sharedCall:425` |
 | `lib/core/config.js` | 8.2 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:133` `saveConfig:157` |
-| `lib/core/daemon.js` | 15.7 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:314` `daemonStatus:392` |
+| `lib/core/daemon.js` | 16.0 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:142` `installDaemon:257` `uninstallDaemon:316` `daemonStatus:395` |
 | `lib/core/dbbroken.js` | 1.4 | `isDbBrokenError:11` `dbBrokenHelp:16` |
 | `lib/core/engine.js` | 32.2 | `DEFAULT_TOOL_WAIT_MS:38` `CORE_NAME:41` `makeExec:50` `createMacroEngine:115` |
 | `lib/core/fence.js` | 8.3 | `FENCE_BEGIN:14` `FENCE_END:15` `FENCE_VERSION:16` `detectEol:38` `renderBlock:47` `locateAll:66` `locate:93` `spliceBlock:102` `stripBlock:161` `looksEmpty:172` |
@@ -204,14 +204,14 @@
 | `docs/ARCHITECTURE.md` | 25.9 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 921.4 |
+| `docs/CHANGELOG.md` | 924.1 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 327.1 |
+| `docs/EVAL-CLAIMS.md` | 327.5 |
 | `docs/GLOSSARY.md` | 15.8 |
-| `docs/INTERNAL.md` | 2522.8 |
+| `docs/INTERNAL.md` | 2528.7 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

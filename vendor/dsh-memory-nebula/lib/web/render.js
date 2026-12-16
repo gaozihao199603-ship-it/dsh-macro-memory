@@ -1558,12 +1558,15 @@
         // 万条图：一万个光点叠在一起会把整片烧成白色。按密度压低单点亮度，
         // 让「一团」看起来是颗粒，而不是一块发光的墙。
         const dense = state.nodes.length > 3000 ? 0.085 : 1
+        const focused = isSel || isHl
+        // 大图模式只压普通点；悬停/选中的焦点必须豁免，否则会从 0.62 的实心点掉成 0.085 的光晕。
+        const denseScale = focused ? 1 : dense
         // 四档不透明度：命中 1.0 / 一跳 0.45 / 其余 0.14；没有命中集时普通点仍是 0.82。
         // 原来这里是 0.62（压暗）/ 1 / 0.9（一跳）/ 0.82（常态）——「压暗」和「一跳」之间
         // 只差 0.28，四千个点时看不出焦点在哪。三级衰减要一眼能分出来，中间必须留大空档。
-        const intensity = (dim ? 0.14 : isSel || isHl ? 1 : nearHl ? 0.45 : 0.86) * rev * (0.72 + 0.28 * Math.min(1, k)) * dense
+        const intensity = (dim ? 0.14 : focused ? 1 : nearHl ? 0.45 : 0.86) * rev * (0.72 + 0.28 * Math.min(1, k)) * denseScale
         // 光晕别随 k 无限放大：拉远时一堆光晕叠起来会把整片烧成白的
-        const glow = r * (1.7 + 1.5 * Math.min(1, k)) * (isSel || isHl ? 1.5 : nearHl ? 1.25 : 1) * (state.nodes.length > 3000 ? 0.62 : 1)
+        const glow = r * (1.7 + 1.5 * Math.min(1, k)) * (focused ? 1.5 : nearHl ? 1.25 : 1) * (state.nodes.length > 3000 && !focused ? 0.62 : 1)
         // 光点贴图缓存：同一层级色的发光小球只画一次，之后全是 drawImage
         // （原来每帧给 900+ 个节点各建两个径向渐变，缩放时明显卡）
         const bigGraph = state.nodes.length > 3000

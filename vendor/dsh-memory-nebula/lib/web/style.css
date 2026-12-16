@@ -19,11 +19,11 @@ html, body {
 /* 深空星云底：2D 画布在深色档只清成透明，WebGL 也是透明底，两边一起露出这层。
    纯 CSS 渐变，静态合成一次，不跟每帧的节点绘制抢 GPU；浅色档不套用。 */
 html[data-theme='dark'] body {
-  background-color: #05050e;
+  background-color: #030405;
   background-image:
-    radial-gradient(ellipse 68% 58% at 30% 18%, rgba(50, 66, 152, 0.14), transparent 72%),
-    radial-gradient(ellipse 58% 52% at 76% 82%, rgba(76, 44, 126, 0.11), transparent 74%),
-    linear-gradient(165deg, #090918 0%, #060612 48%, #04040b 100%);
+    radial-gradient(ellipse 70% 60% at 28% 10%, rgba(150, 160, 170, 0.055), transparent 70%),
+    radial-gradient(ellipse 60% 55% at 78% 90%, rgba(120, 130, 145, 0.035), transparent 74%),
+    linear-gradient(165deg, #07090c 0%, #040609 52%, #020304 100%);
   background-position: center;
   background-size: auto;
   background-repeat: no-repeat;
@@ -92,7 +92,7 @@ html[data-theme='dark'] body {
 #vignette {
   position: absolute; inset: 0; pointer-events: none;
   background:
-    radial-gradient(ellipse 92% 88% at 50% 48%, transparent 58%, rgba(2, 1, 8, 0.42) 100%);
+    radial-gradient(ellipse 92% 88% at 50% 48%, transparent 58%, rgba(0, 0, 0, 0.45) 100%);
   opacity: 0.9;
 }
 html[data-theme='light'] #vignette { display: none; }

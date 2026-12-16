@@ -16,9 +16,11 @@
  */
 import { root } from './_root.mjs'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { installDaemon } from '../lib/core/daemon.js'
+import { serveFilePath, writeServeInfo } from '../lib/core/client.js'
 
 const bin = join(root, 'bin', 'macro-memory.mjs')
 
@@ -44,8 +46,8 @@ function sandbox(tag = 'numbers') {
   return { home, ws }
 }
 
-function run(ctx, argv) {
-  const env = { ...process.env, DSH_HOME: ctx.home }
+function run(ctx, argv, extraEnv = {}) {
+  const env = { ...process.env, DSH_HOME: ctx.home, ...extraEnv }
   try {
     const text = execFileSync(process.execPath, [bin, '--cwd', ctx.ws, ...argv], {
       encoding: 'utf8',
@@ -228,6 +230,35 @@ try {
     const c = sandbox()
     const r = run(c, ['project', '*', '--limit', '5', '--budget', '0', '--no-nebula'])
     ok('N30 project --limit / --budget 合法', r.code === 0, `code=${r.code}`)
+  }
+
+  // ── P436 卸载被活进程拒绝时，CLI 要传回失败而不是谎报成功 ─────────────
+  {
+    const c = sandbox('agent')
+    const dataDir = join(c.ws, 'data')
+    const isoEnv = process.platform === 'win32'
+      ? { USERPROFILE: c.home, APPDATA: join(c.home, 'AppData', 'Roaming'), LOCALAPPDATA: join(c.home, 'AppData', 'Local') }
+      : { HOME: c.home, XDG_CONFIG_HOME: join(c.home, '.config') }
+    const childEnv = { ...isoEnv, MACRO_MEMORY_DAEMON_SKIP_OS: '1' }
+    installDaemon({ platform: process.platform, dataDir, home: c.home, env: { ...process.env, ...isoEnv }, skipOs: true })
+    writeServeInfo(dataDir, { url: 'http://127.0.0.1:1', token: 'live-token-123', pid: process.pid, version: 'x' })
+
+    const rj = run(c, ['serve', '--uninstall-agent', '--data-dir', dataDir, '--json'], childEnv)
+    let json = null
+    try { json = JSON.parse(rj.text.trim()) } catch {}
+    ok('P436c 卸载被活 serve 拒绝时 CLI 退 1', rj.code === 1, `code=${rj.code}`)
+    ok(
+      'P436d --json 带 ok=false、livePid 和 error，发现文件仍在',
+      Boolean(json) && json.ok === false && json.livePid === process.pid &&
+        /pid/.test(String(json.error ?? '')) && existsSync(serveFilePath(dataDir)),
+      `json=${JSON.stringify(json)}`,
+    )
+    const rp = run(c, ['serve', '--uninstall-agent', '--data-dir', dataDir], childEnv)
+    ok(
+      'P436e 普通输出不谎称已卸载、说清失败并退 1',
+      rp.code === 1 && !has(rp, '已卸载') && has(rp, 'serve') && has(rp, 'pid'),
+      `code=${rp.code} out=${rp.text.slice(0, 140)}`,
+    )
   }
 } finally {
   for (const d of made) {

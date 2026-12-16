@@ -1,3 +1,27 @@
+## P437 · 大图焦点不被密度系数压暗（2026-12-16）
+
+- P437 病：2D 渲染在节点数 >3000 时用 dense=0.085 压低单点亮度；普通节点走实心圆（alpha 0.62），但 state.highlight 命中后 isHl=true 改走精灵分支（globalAlpha=intensity，含 dense=0.085），glow 再乘 0.62，导致鼠标悬停/选中焦点从 0.62 的可见点掉到约 0.085，真实大库中反而变暗近乎消失。小图（64 节点）复现不到，只有 >3000 节点命中。
+- P437 改法：vendor/dsh-memory-nebula/lib/web/render.js 增加 focused = isSel || isHl、denseScale = focused ? 1 : dense；intensity 对焦点不再乘 dense；glow 的 >3000 缩放加 !focused 条件。普通点密度压缩保留，焦点强度 1、光晕 1.5 倍。
+- 判据：tools/probe-nebula.mjs 5.7 两条（主判据 judgeDenseFocus + 抽掉修复的阴性对照）；红证 .analysis/p437-red.log 158/160 PASS、2 FAIL，绿证 .analysis/p437-green.log 160/160 PASS；3074 节点合成悬停 centerMax 219→240，修复后截图 C:\Users\Administrator\Downloads\nebula-shots\p437-fixed-dense-hover-crop.png 可见焦点星，修复前 p437-dense-hover-crop.png 不可见；相邻 probe-hull 21/21、probe-regions 45/45、probe-nebula-routes 4/4、probe-client-ui、check-client-bundle、probe-ui 19/19、probe-blueprint-ui 全 PASS。
+- 读数：单支基线 .analysis/p437-baseline.log 第 1 轮收敛，probe-nebula 158→160，全仓 **209 支 / 9,121 条断言**（0.71.0）。
+- 备份与校验：四树备份 `D:\备份\20261216-150120-sync-before-p436-black-p437`（19 文件×4 树=76 份：repo-HEAD、repo-worktree、installed-vendor、installed-inst）；还原时用 repo-worktree 覆盖回仓库原路径、两棵实装树用对应 installed 备份覆盖，再跑 `node tools/make-vendor-manifest.mjs`、`node tools/skeleton.mjs`、`node tools/sync-trees.mjs --apply` 两轮并重跑 `verify` / `doctor`。校验：`node verify.mjs` ALL PASS（MT068 文档 9,121 / 实测 9,121，其它 7,082 + 本支 2,038 +1）；`skeleton.mjs --check` 同步；`sync-trees --apply` 两轮后三树 1,217 文件同名同大小、内容/时间差异 0（真机树多 11、装机树多 9）；`doctor.mjs` ALL PASS；`git diff --check` 无输出。
+
+## 星图视觉：深黑配色（2026-12-16，未发版）
+
+- 需求：用户 m77518「这页面 我觉得深紫色不好看 弄成就深黑色吧？」。
+- 改法：tokens.css 深色 --canvas #05070a、--panel-solid #0d1014、--overlay #12161c、--chrome rgba(13,16,21,.88)、--fg1 #eef1f5、--fg2 #b0b8c3、--fg3 #8b95a3、--fg4 #646e7c、--line1 rgba(170,185,205,.17)、--line2 rgba(190,205,225,.30)、--hover/.press 中性灰、--bg-2 #090b0f、--panel rgba(13,16,21,.86)；style.css 深色 body 底色 #030405 加 rgba(150,160,170,.055)/rgba(120,130,145,.035) 两层极淡中性径向光与 #07090c→#040609→#020304 线性，vignette 四周 rgba(0,0,0,.45)；浅色主题不动，交互与 2D 缓存逻辑不变。
+- 判据：probe-nebula 当时 158/158；截图 v5-black.png；probe-hull 21/21、probe-client-ui、check-client-bundle 全 PASS；impeccable 既有 5 条告警与本次无关。
+- 读数：无新增断言，基线仍 **209 支 / 9,119 条**（当时 P436 已并入）。
+- 备份与校验：深黑改前/同步前四树备份 `D:\备份\20261216-144643-sync-before-p436-black`（7 文件×4 树=28 份）；收尾四树备份 `D:\备份\20261216-150120-sync-before-p436-black-p437`（19 文件×4 树=76 份）。校验：`node verify.mjs` ALL PASS（MT068 文档 9,121 / 实测 9,121，其它 7,082 + 本支 2,038 +1）；`skeleton.mjs --check` 同步；`sync-trees --apply` 两轮后三树 1,217 文件同名同大小、内容/时间差异 0（真机树多 11、装机树多 9）；`doctor.mjs` ALL PASS；`git diff --check` 无输出。
+
+## P436 · daemon 激活失败与卸载被拒不再谎报成功（2026-12-16）
+
+- P436 病：lib/core/daemon.js 的 Windows 安装分支执行 schtasks /Create 成功后无条件 activated=true，不检查随后的 /Run 返回码；CLI serve --uninstall-agent 忽略 uninstallDaemon 返回的 ok/error/livePid，服务仍活着、发现文件没删也打印「已卸载」并退 0；install --json 也缺 ok。
+- P436 改法：daemon.js 支持 opts.run 注入并传给 readTaskAction/uninstallDaemon；Windows 安装只有 start.status===0 才 activated=true，否则 warning 带 /Run 错误并 ok=false；CLI uninstall --json 带 ok 与可选 livePid/error，普通输出在 res.ok===false 时说明卸载未完成与原因并 process.exit(1)，install --json 带 ok。
+- 判据：tools/probe-p3-sec.mjs 15→17（P436a/b：Windows /Run 失败 activated=false/ok=false+warning；成功才 activated=true 且调用了 /Run；非 Windows 做源级判据），tools/probe-cli-numbers.mjs 33→36（P436c/d/e：活 serve 拒绝时 exit 1；JSON ok=false/livePid/error 且发现文件仍在；普通输出不谎称已卸载）；日志 .analysis/p436-p3-{red,green}.log、.analysis/p436-cli-{red,green}.log。
+- 读数：.analysis/p436-baseline.log 第 1 轮收敛，probe-p3-sec 17、probe-cli-numbers 36，全仓 **209 支 / 9,119 条断言**（当时；P437 后在本次收尾合为 9,121）。
+- 备份与校验：P436 同步前四树备份 `D:\备份\20261216-144643-sync-before-p436-black`（7 文件×4 树=28 份）；收尾四树备份 `D:\备份\20261216-150120-sync-before-p436-black-p437`（19 文件×4 树=76 份）；还原时用 repo-worktree 覆盖回原路径、两棵实装树用对应 installed 备份覆盖，再跑 `node tools/make-vendor-manifest.mjs`、`node tools/skeleton.mjs`、`node tools/sync-trees.mjs --apply` 两轮并重跑 `verify` / `doctor`。校验：`node verify.mjs` ALL PASS（MT068 文档 9,121 / 实测 9,121，其它 7,082 + 本支 2,038 +1）；`skeleton.mjs --check` 同步；`sync-trees --apply` 两轮后三树 1,217 文件同名同大小、内容/时间差异 0（真机树多 11、装机树多 9）；`doctor.mjs` ALL PASS；`git diff --check` 无输出。
+
 ## P435 · 邻域去重不再误伤同前缀兄弟（2026-12-16）
 
 - P435 病：`lib/macro/neighbor.js` 的 `neighborBlockOf` 过滤 `skip` 时用 `sameId(one, bare)`，而 `sameId` 对任意 ≥8 位 id 只比较前 8 位；P363 让短 id 在撞前缀时最短取 9 位，`skip` 又同时含当前会话完整 id 与消息历史里的 8/9 位唯一短前缀，于是跳过一条会把只在第 9 位不同的兄弟条一起跳过，造成邻域漏条。

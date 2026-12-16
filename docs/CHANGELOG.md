@@ -9,6 +9,15 @@
 > **三、影响面与回滚。** 改动集中在 `lib/core/`、`lib/macro/`、`vendor/meow-memory/lib/index.js`、`vendor/dsh-memory-nebula/lib/`、`bin/macro-memory.mjs`、`tools/` 与文档；不动 SQLite 表结构，不改召回打分公式。逐条备份保存在 `D:\备份\<时间戳>-sync-before-p<N>`，单条回滚按报告同名路径覆盖，整体回滚可用 `git revert` 对应提交。
 > **四、已知问题。** 无。
 
+> **发版后维护（2026-12-16，未发版）** · 大图悬停/选中焦点不再被密度系数压暗（P437）
+> 节点数超过 3000 时，2D 星图用 dense=0.085 压低单点亮度，普通点走 alpha 0.62 的实心圆；悬停或选中的点因 isHl/isSel 改走精灵分支，globalAlpha 直接吃 intensity（含 dense=0.085），光晕半径再乘 0.62，结果在真实大库（>3000 节点）里一聚焦反而几乎消失。修复：新增 focused=isSel||isHl，intensity 只对非焦点乘 dense（denseScale=focused?1:dense），光晕缩放同样豁免焦点；普通点保密度压缩，焦点强度恢复 1、光晕保持 1.5 倍。probe-nebula 新增 5.7 两条断言（主判据+抽掉修复的阴性对照），158→160；红证 .analysis/p437-red.log（158/160，2 FAIL）、绿证 .analysis/p437-green.log（160/160），3074 节点合成悬停 centerMax 219→240、截图 p437-fixed-dense-hover-crop.png；相邻 probe-hull 21/21、probe-regions 45/45、probe-routes 4/4、client-ui、check-client-bundle、ui 19/19、blueprint-ui 全 PASS。全仓 **209 支 / 9,121 条断言**（P436 与深黑配色同批收口）；未发版。
+
+> **发版后维护（2026-12-16，未发版）** · 星图深色主题改为中性深黑
+> 用户反馈紫蓝底「深紫色不好看，弄成深黑色吧？」。tokens.css 深色 --canvas #05070a、--panel-solid #0d1014、--overlay #12161c、--fg1 #eef1f5 等全部去紫；style.css 深色 body 改 #030405 底 + 两层极淡中性径向光（alpha .055/.035）+ #07090c→#040609→#020304 线性，vignette 改纯黑 .45；浅色纸感主题不动，2D/3D/螺旋共用新底色，交互与渲染逻辑不进热路径。备份 D:\备份\20261216-144643-sync-before-p436-black（7 文件×4）；probe-nebula 158/158，sync-trees×2 与 doctor ALL PASS；断言数未变 **209 支 / 9,119 条**；未发版。
+
+> **发版后维护（2026-12-16，未发版）** · daemon 激活失败与卸载被拒不再谎报成功（P436）
+> 两处同一类病：daemon 的 Windows 安装分支把 schtasks /Create 成功当成已启动，不检查随后 /Run 的返回码就报 activated=true；CLI serve --uninstall-agent 又忽略 uninstallDaemon 的 ok/error/livePid，服务仍活着、发现文件没删也打印「已卸载」并退 0。现在 daemon 支持 opts.run 注入（readTaskAction 也接），只有 /Run status=0 才 activated=true，否则写 warning 并 ok=false；uninstall 的 JSON 带 ok 与 livePid/error，CLI 非 JSON 失败明确说未完成并 process.exit(1)，install --json 也带 ok。probe-p3-sec 15→17（P436a/b）、probe-cli-numbers 33→36（P436c/d/e），红绿证 .analysis/p436-*-{red,green}.log；全仓 **209 支 / 9,119 条断言**；未发版。
+
 > **发版后维护（2026-12-16，未发版）** · 邻域去重不再误伤同前缀兄弟（P435）
 > `lib/macro/neighbor.js` 的 `neighborBlockOf` 用 `skip.some((one) => sameId(one, bare))` 过滤已注入条目；P363 后短 id 最短 9 位才能区分同前缀兄弟，但 `sameId` 对任意 ≥8 位只比前 8 位，导致 `skip` 里是 9 位唯一短前缀或完整 id 时把共享前 8 位的兄弟一起跳过、邻域漏条。现在 `skip` 用 `Set`，判断改走 `hasSameId(skip, bare)`（8 位旧键继续按前 8 位兼容，9 位以上只按前缀关系匹配）；`probe-neighbor` 新增 P435a/P435b（9 位唯一短前缀与完整 id 两种 skip 都只跳过对应条），157→159，全仓 **209 支 / 9,114 条断言**；未发版。
 

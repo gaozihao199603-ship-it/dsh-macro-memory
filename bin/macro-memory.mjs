@@ -1679,10 +1679,25 @@ async function cmdServeAgent(args) {
   if (args['uninstall-agent'] === true) {
     const res = uninstallDaemon(common)
     if (args.json === true) {
-      out(JSON.stringify({ dryRun: res.dryRun, kind: res.kind, servicePath: res.servicePath, removed: res.removed, stopped: res.stopped }))
+      out(JSON.stringify({
+        ok: res.ok,
+        dryRun: res.dryRun,
+        kind: res.kind,
+        servicePath: res.servicePath,
+        removed: res.removed,
+        stopped: res.stopped,
+        ...(Number.isFinite(res.livePid) ? { livePid: res.livePid } : {}),
+        ...(res.error ? { error: res.error } : {}),
+      }))
     } else if (res.dryRun) {
       out(`（演练，没动任何东西）将卸载 ${res.kind} 服务：${res.servicePath}`)
       for (const line of fmtCmds(res.spec)) out(`  ${line}`)
+    } else if (res.ok === false) {
+      out([
+        `卸载 ${res.kind} 服务未完成：${res.servicePath}（文件已删=${res.removed}，进程已停=${res.stopped}）`,
+        `  原因：${res.error ?? '未知错误'}`,
+        '记忆库原样保留：只删服务定义与发现文件，一条记忆都不动。',
+      ].join('\n'))
     } else if (res.removed || res.stopped) {
       out([
         `已卸载 ${res.kind} 服务：${res.servicePath}（文件已删=${res.removed}，进程已停=${res.stopped}）`,
@@ -1692,12 +1707,12 @@ async function cmdServeAgent(args) {
       // [local-patch 2026-12-13 P3-32] 没装过不是失败：卸载命令要可以重复执行。
       out(`没有可卸载的 ${res.kind} 服务（${res.servicePath} 不存在）：无需处理，记忆库未动。`)
     }
-    process.exit(res.dryRun || res.removed || res.stopped ? 0 : 0)
+    process.exit(res.ok === false ? 1 : 0)
   }
 
   const res = installDaemon(common)
   if (args.json === true) {
-    out(JSON.stringify({ dryRun: res.dryRun, kind: res.kind, servicePath: res.servicePath, activated: res.activated, warning: res.warning }))
+    out(JSON.stringify({ ok: res.ok, dryRun: res.dryRun, kind: res.kind, servicePath: res.servicePath, activated: res.activated, warning: res.warning }))
   } else if (res.dryRun) {
     out(`（演练，没写盘）将安装 ${res.kind} 服务：${res.servicePath}`)
     out('')

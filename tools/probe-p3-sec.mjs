@@ -14,6 +14,7 @@ import { dirKeyOf } from '../lib/macro/store.js'
 import { recordSecretHits } from '../lib/macro/secret.js'
 import { normalizeWorkspacePath } from '../lib/core/trust.js'
 import { defaultDataDir, resolveDataDir } from '../lib/core/paths.js'
+import { installDaemon } from '../lib/core/daemon.js'
 
 let pass = 0
 let fail = 0
@@ -134,6 +135,45 @@ check(
   check('P3-32 卸载没装过的服务也返回 0（可重复执行）', binSrc.includes('没有可卸载的'))
   const daemonSrc = read('lib/core/daemon.js')
   check('P3-32 installDaemon 的 ok 跟随 activated，不再恒为 true', /ok: activated, dryRun: false/.test(daemonSrc))
+}
+
+// ── P436 Windows 计划任务 /Run 失败不能算激活成功 ────────────────
+{
+  const daemonSrc = read('lib/core/daemon.js')
+  if (process.platform === 'win32') {
+    const dtmp = fs.mkdtempSync(path.join(os.tmpdir(), 'macro-p436-'))
+    try {
+      const calls = []
+      const fakeRun = (runOk) => (cmd, argv) => {
+        calls.push(argv.join(' '))
+        if (argv.includes('/Query')) return { status: 1, stdout: '', stderr: '' }
+        if (argv.includes('/Run')) return runOk
+          ? { status: 0, stdout: '', stderr: '' }
+          : { status: 1, stdout: '', stderr: 'Access is denied.' }
+        return { status: 0, stdout: '', stderr: '' }
+      }
+      const bad = installDaemon({ platform: 'win32', dataDir: dtmp, home: dtmp, run: fakeRun(false), env: process.env })
+      check(
+        'P436a Windows /Run 失败时 activated=false、ok=false 并给出警告',
+        bad.ok === false && bad.activated === false && /Access is denied|Run/.test(String(bad.warning)) && fs.existsSync(bad.servicePath),
+        `ok=${bad.ok} activated=${bad.activated} warning=${String(bad.warning ?? '').slice(0, 60)}`,
+      )
+      const good = installDaemon({ platform: 'win32', dataDir: dtmp, home: dtmp, run: fakeRun(true), env: process.env })
+      check(
+        'P436b Windows /Run 成功才 activated=true、ok=true 且真的调用了 /Run',
+        good.ok === true && good.activated === true && calls.some((c) => c.includes('/Run')),
+        `ok=${good.ok} activated=${good.activated}`,
+      )
+    } finally {
+      fs.rmSync(dtmp, { recursive: true, force: true })
+    }
+  } else {
+    check(
+      'P436a 源级：Windows 分支使用 /Run 返回码并用它设置 activated',
+      /const start = run\(spec\.installCmd\[1\]\[0\], spec\.installCmd\[1\]\[1\]\)[\s\S]{0,160}if \(start\.status === 0\)/.test(daemonSrc),
+    )
+    check('P436b 源级：激活失败会写入 warning', /warning = String\(start\.stderr/.test(daemonSrc))
+  }
 }
 
 console.log(`\n${pass} PASS / ${fail} FAIL`)

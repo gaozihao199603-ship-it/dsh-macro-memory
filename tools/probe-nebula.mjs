@@ -1162,6 +1162,22 @@ const forceJudge = (s) => {
   )
 }
 
+// ── 5.7 大图模式（>3000 节点）焦点不能被 dense 压暗（P437）──────────────────
+{
+  const judgeDenseFocus = (js) =>
+    /const focused = isSel \|\| isHl/.test(js) &&
+    /const denseScale = focused \? 1 : dense/.test(js) &&
+    /Math\.min\(1, k\)\) \* denseScale/.test(js) &&
+    /state\.nodes\.length > 3000 && !focused \? 0\.62 : 1/.test(js)
+  check('大图模式悬停/选中节点亮度豁免 dense，焦点不会反而变暗', judgeDenseFocus(renderSrc))
+  const brokenDense = renderSrc.replace('const denseScale = focused ? 1 : dense', 'const denseScale = dense')
+  check(
+    '阴性对照：焦点亮度重新乘回 dense 判据会红',
+    brokenDense !== renderSrc && !judgeDenseFocus(brokenDense),
+    brokenDense === renderSrc ? 'mutate-miss' : '',
+  )
+}
+
 // ── 汇总 ───────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('---')
