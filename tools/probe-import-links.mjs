@@ -65,6 +65,28 @@ const onlyFact = P.exportMemories({ workspace: ws, format: 'jsonl', levels: ['fa
 const all = P.exportMemories({ workspace: ws, format: 'jsonl' })
 ok(onlyFact.linkDropped >= 0 && onlyFact.linkDropped > all.linkDropped, 'J5 只导出一层时丢掉的边比全导多，且数量出现在回执里', JSON.stringify({ only: onlyFact.linkDropped, all: all.linkDropped }))
 
+// P413 覆盖导入同一个 id 换了正文/连线：旧星图连线也要清掉，不能挂在新条目上
+const p413Link = (x, y) => edgeRows().some((e) => (e.a.endsWith(x) && e.b.endsWith(y)) || (e.a.endsWith(y) && e.b.endsWith(x)))
+const k413 = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']
+doImport([
+  { level: 'fact', id: 'p413aaaa-0001', content: 'P413 夹具甲：旧连线一端', keywords: k413, importance: 2 },
+  { level: 'fact', id: 'p413bbbb-0002', content: 'P413 夹具乙：旧连线另一端，准备被覆盖', links: ['p413aaaa-0001'], keywords: k413, importance: 2 },
+  { level: 'fact', id: 'p413cccc-0003', content: 'P413 夹具丙：无关边的一端', keywords: k413, importance: 2 },
+  { level: 'fact', id: 'p413dddd-0004', content: 'P413 夹具丁：无关边的另一端', links: ['p413cccc-0003'], keywords: k413, importance: 2 },
+])
+ok(p413Link('p413aaaa-0001', 'p413bbbb-0002') && p413Link('p413cccc-0003', 'p413dddd-0004'), 'P413 前置：旧边与无关边都在', JSON.stringify(edgeRows().slice(-4)))
+const p413Overwrite = (objs) => {
+  const text = objs.map(line).join('\n') + '\n'
+  const dry = P.importJsonl({ workspace: ws, text, dryRun: true })
+  return P.importJsonl({ workspace: ws, text, overwrite: true, dryRun: false, apply: dry.stamp })
+}
+const r413a = p413Overwrite([{ level: 'fact', id: 'p413bbbb-0002', content: 'P413 夹具乙：覆盖后的新正文，不再连甲', keywords: k413, importance: 2 }])
+ok(!p413Link('p413aaaa-0001', 'p413bbbb-0002'), 'P413a 覆盖导入换掉正文后，旧星图连线清掉', JSON.stringify(edgeRows().slice(-4)))
+ok(r413a.linkRemoved === 1, 'P413b 回执说明清掉了几条旧连线', JSON.stringify({ removed: r413a.linkRemoved }))
+ok(p413Link('p413cccc-0003', 'p413dddd-0004'), 'P413c 无关条目的星图连线保持不动', JSON.stringify(edgeRows().slice(-4)))
+const r413b = p413Overwrite([{ level: 'fact', id: 'p413bbbb-0002', content: 'P413 夹具乙：覆盖后的新正文，改连丙', links: ['p413cccc-0003'], keywords: k413, importance: 2 }])
+ok(!p413Link('p413aaaa-0001', 'p413bbbb-0002') && p413Link('p413bbbb-0002', 'p413cccc-0003') && p413Link('p413cccc-0003', 'p413dddd-0004') && r413b.links === 1, 'P413d 覆盖后按新文件重建连线，旧边不残留、新边写入、无关边保留', JSON.stringify({ links: r413b.links, removed: r413b.linkRemoved, rows: edgeRows().slice(-5) }))
+
 // J6 sidecar 坏了：导入照旧成功，但要说清连线没写进去
 const boom = mkdtempSync(join(tmpdir(), 'probe-links-bad-'))
 writeFileSync(join(boom, 'memory-nebula-placeholder'), '', 'utf8')

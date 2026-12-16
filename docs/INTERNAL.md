@@ -1,3 +1,11 @@
+## P413 · 覆盖导入残留旧星图连线（2026-12-16）
+
+- 病：`lib/macro/portability.js` 的 `importJsonl` 覆盖同一 id 时删七层、清旁表（P412 已含 `mem_owner`/`memory_tree`），但不碰 `$DSH_HOME/memory-nebula/nebula.db` 的 `links` 表；`restoreLinks`（约 :908 起）只执行 `INSERT ... ON CONFLICT DO UPDATE`，从不删除旧边，且 `pairs.length === 0` 提前返回，连 sidecar 都不打开。结果：被覆盖条目换了正文或新文件 `links:[]`，旧星图关系仍留在新条目上；改连别的目标时旧边也不消失。
+- 改法（[local-patch 2026-12-16 P413]）：`importJsonl` 建 `allLevelsById` 记录各 id 实际所在层级，覆盖时把旧层级与新层级都收进 `replaceNodes`；事务提交后把 `replace` 传给 `restoreLinks`。`restoreLinks` 先按 `meow:<workspaceKey>:<level>:<id>` 构造替换节点，打开 sidecar 后执行 `DELETE FROM links WHERE a = ? OR b = ?`，再按文件 entries 写入新连线；没有新连线但需要清旧边时也照常打开 sidecar。删除条数记入 `removed`/`linkRemoved`，CLI import 回执打印「清掉旧连线 N 条」并说明旧关系不会挂到新条目上。
+- 判据：`tools/probe-import-links.mjs` 新增 P413 前置和 P413a–d——覆盖导入后旧边清掉、`linkRemoved === 1`、无关条目的连线保留、再次覆盖按新文件重建连线且旧边不残留。红证 `.analysis/p413-import-links-red.log` EXIT=1，3/17 FAIL（a/b/d）；绿证 `.analysis/p413-import-links-green.log` EXIT=0，ALL PASS。
+- 相邻：`probe-export`（68 条）、`probe-import-coerce`、`probe-link-visibility`（10）、`probe-graph`、`probe-fusion` 全绿。
+- 读数：单支基线 `probe-import-links` 13→19，总 **209 支 / 9,042 条断言**（0.69.0 基线 8,239，+803）。备份、校验与提交在收尾时补记。
+
 ## P412 · 可搬运层丢归属旁表、覆盖导入留旧树边（2026-12-16）
 
 - 病：`lib/macro/portability.js` 的 `JSONL_KEYS`（约 :38-66）、`normalizeEntry`、`collectEntries` 只导出七层主表字段加 `expires_at`，不带 `mem_owner` 的 `owner/scope/visibility/last_editor/private_since`；`parseJsonl` 与 `importJsonl` 也不认这些字段。把带 private 条目的 JSONL 导进新库后，`mem_owner` 没有对应行，读侧按「没有归属记录」处理，私密条目对别的 agent 默认可读。覆盖导入的 `dropSidecarRows`（:591 起）只清 `memory_slots/memory_expiry/memory_revisions/memory_revision_expiry/memory_validity`，旧 `mem_owner` 行和旧 `memory_tree` 父子边会继续挂在新正文上。这违反 `docs/ARCHITECTURE.md:501` 的「旁表字段要纳入导出/导入」与 `docs/SECURITY.md:109-113` 的归属旁表合同。

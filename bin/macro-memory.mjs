@@ -1452,11 +1452,12 @@ async function cmdImport(args) {
     process.exit(0)
   }
   out([
-    `导入完成：写进 ${r.inserted} 条 · 跳过 ${r.skipped} 条${r.replaced > 0 ? ` · 替换 ${r.replaced} 条` : ''} · 连线 ${r.links} 条`,
+    `导入完成：写进 ${r.inserted} 条 · 跳过 ${r.skipped} 条${r.replaced > 0 ? ` · 替换 ${r.replaced} 条` : ''} · 连线 ${r.links} 条${r.linkRemoved > 0 ? ` · 清掉旧连线 ${r.linkRemoved} 条` : ''}`,
     `  库：${r.dbPath}`,
     r.secretNote,
     ...importRewriteNote(r),
     r.links > 0 ? '  连线已写进星图 sidecar，下一轮巡检（约 12 秒）会把它们收进图里。' : '',
+    r.linkRemoved > 0 ? `  覆盖导入清掉旧连线 ${r.linkRemoved} 条（旧正文的关系不会继续挂在新条目上）。` : '',
     r.linkFromLibrary > 0 ? `  其中 ${r.linkFromLibrary} 条的对面是库里已经有的记忆（不在这次文件里）。` : '',
     Array.isArray(r.linkMissing) && r.linkMissing.length > 0
       ? `  有 ${r.linkMissing.length} 条连线接不上：对面那条在文件和库里都找不到（${r.linkMissing.slice(0, 3).map((m) => m.peer).join('、')}${r.linkMissing.length > 3 ? '…' : ''}）`
