@@ -211,7 +211,7 @@
 | `docs/DEVELOPMENT.md` | 14.0 |
 | `docs/EVAL-CLAIMS.md` | 329.4 |
 | `docs/GLOSSARY.md` | 16.1 |
-| `docs/INTERNAL.md` | 2540.3 |
+| `docs/INTERNAL.md` | 2541.5 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |
