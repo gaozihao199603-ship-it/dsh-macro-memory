@@ -624,6 +624,33 @@ for (const [id, text] of CLEAN) {
   }
 }
 
+// ── P504：密钥审计日志轮转保留两代，上一代 .1 不能被直接覆盖 ─────────────────
+{
+  const ws504 = mkdtempSync(join(tmpdir(), 'probe-secret-rot-'))
+  try {
+    mkdirSync(join(ws504, '.dsh-meow'), { recursive: true })
+    writeFileSync(join(ws504, '.dsh-meow', 'memory.db'), '')
+    const file504 = join(ws504, '.dsh-meow', 'secret-hits.jsonl')
+    writeFileSync(file504, 'x'.repeat(256 * 1024 + 16))
+    writeFileSync(file504 + '.1', '{"gen":1}\n')
+    const S504 = await import(pathToFileURL(join(root, 'lib', 'macro', 'secret.js')).href)
+    const r504 = S504.recordSecretHits({
+      workspace: ws504, dir: '.dsh-meow', id: 'p504',
+      hits: [{ kind: 'openai', line: 1 }], kinds: ['openai'],
+    })
+    const second504 = existsSync(file504 + '.2') ? readFileSync(file504 + '.2', 'utf8') : ''
+    const first504 = existsSync(file504 + '.1') ? readFileSync(file504 + '.1', 'utf8') : ''
+    const cur504 = existsSync(file504) ? readFileSync(file504, 'utf8') : ''
+    ok(
+      'P504 审计日志轮转保留两代（旧 .1 移到 .2，当前移到 .1，新记录写回当前）',
+      Boolean(r504) && second504 === '{"gen":1}\n' && first504.startsWith('xxxx') && cur504.includes('"id":"p504"'),
+      JSON.stringify({ r: Boolean(r504), second: second504.slice(0, 20), firstLen: first504.length, cur: cur504.slice(-80) }),
+    )
+  } finally {
+    rmSync(ws504, { recursive: true, force: true })
+  }
+}
+
 console.log('')
 if (fail > 0) {
   console.log(`FAILED  passed ${pass} / failed ${fail}`)

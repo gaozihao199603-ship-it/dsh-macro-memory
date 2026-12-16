@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 密钥审计日志轮转覆盖上一代（P504）
+> **一、病与改法。** `lib/macro/secret.js` 的 `recordSecretHits()` 在 `secret-hits.jsonl` 超过 256 KB 时只 `renameSync(file, `${file}.1`)`；Windows 上目标 `.1` 已存在会被直接覆盖，上一代审计记录丢失，只剩一代。现在新增 `rotateSecretHits()`：先清掉最老的 `.2`，已有 `.1` 改名到 `.2`，再把当前文件改名到 `.1`，最后追加新记录，保留两代。
+> **二、判据与读数。** `tools/probe-redact.mjs` 末尾新增 P504：在临时工作区放超过 256 KB 的当前日志和带 `{"gen":1}` 的旧 `.1`，调用 `recordSecretHits()` 后断言旧 `.1` 原样进 `.2`、当前旧内容进 `.1`、新记录写回当前文件。修前 FAIL（`second:""`，`.1` 长度 262160 被覆盖），修后 **61/61 ALL PASS**；相关 `probe-audit` 116/0 通过；全仓 211 支 / 9,314 条断言。
+> **三、影响面与回滚。** 只改审计日志轮转保留两代；日志格式、256 KB 阈值、记录字段、命中检测与回执不变。改前备份 `D:\备份\20261217-054446-p504-secret-rotation\`（`secret.js`、`probe-redact.mjs`）。
+> **四、已知问题。** 超过两代的更旧日志会被 `.2` 轮转清掉；轮转失败时本次 sidecar 写入返回 null，但入库检测提示仍照常给出。
+
 > **发版后维护（2026-12-17，未发版）** · 隔离账不记最后编辑者，touch 对空行也报成功（P503）
 > **一、病与改法。** `lib/core/owner.js` 的隔离账 `mem_owner_lost` 原先没有 `last_editor` 列，`lookupOwners()` 的隔离分支把 `last_editor` 硬填成 owner；`record()` 写隔离行时也不保存编辑者。`touch()` 只更新主账 `mem_owner`，更新 0 行仍返回 true。现在隔离账建表/老库迁移都带 `last_editor` 并回填 owner，`record()` 写入真实 `editor ?? own`，`lookupOwners()` 优先读 `last_editor`，`touch()` 同时更新主表与隔离账，只有真的改到行才返回 true。
 > **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 P503a/b：真实 SQLite 建无 `last_editor` 的老隔离账（owner A），`createOwnerStore()` 迁移后 `touch(id,{editor:'B'})` 应把隔离行的 `last_editor` 改成 B、`ownerLookup` 也返回 B；再对不存在的 id 调 `touch` 应返回 false。修前 `ready=true touched=true editor=A row=undefined`、P503b `touched=true` 两条 FAIL，修后 **21/21 ALL PASS**。相关 `probe-consolidate-scope` 16/16、`probe-export` ALL PASS、`probe-foreign-private` 28/28；该支 19→21，全仓 211 支 / 9,313 条断言。

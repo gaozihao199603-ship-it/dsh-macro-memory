@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P504 密钥审计日志轮转覆盖上一代
+
+- P504 病：`lib/macro/secret.js:67` 的 `recordSecretHits()` 在 `secret-hits.jsonl` 超过 256 KB 时只 `renameSync(file, file.1)`，Windows 上已有 `.1` 会被直接覆盖，上一代审计没了。
+- 改法：新增 `rotateSecretHits(file)`，先移除 `.2`、把 `.1` 移到 `.2`、当前移 `.1` 再追加；`secret.js` 导入 `rmSync`。
+- 判据：`tools/probe-redact.mjs` 新增 P504（大当前文件 + 旧 `.1` 标记 `{"gen":1}`），修前 FAIL（`.2` 不存在、`.1` 被当前大文件覆盖），修后 **61/61 ALL PASS**；`probe-audit` 116/0 通过；该支 60→61，全仓 211 支 / 9,314 条断言。
+- 备份：改前 `D:\备份\20261217-054446-p504-secret-rotation\`（`secret.js`、`probe-redact.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P503 隔离账不记最后编辑者，touch 空更新仍报成功
 
 - P503 病：`lib/core/owner.js:45-53` 的 `CREATE_LOST_SQL` 没有 `last_editor`；`lookupOwners()` 的 lost 分支只能填 `last_editor: row.owner`；`touch()` 只 `UPDATE mem_owner` 并无条件返回 true，只在隔离账里的 private 行既记不到真正最后编辑者，空更新也报成功。
