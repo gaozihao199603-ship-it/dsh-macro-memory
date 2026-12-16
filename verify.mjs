@@ -4246,9 +4246,10 @@ const neutral = optLines.some((l) => l.includes('cwd: neutralCwd') || /cwd:\s*st
     'same-regex',
   )
   check(
-    'as: 写入路径真的接上了：off 连检索都不打、suggest 只加字、apply 才走 markSuperseded（复用同一个处置通道）',
+    'as: 写入路径真的接上了：off 连检索都不打、suggest 只加字、apply 才走 markSuperseded（合并拒换时跳过取代）',
     remSrcAs.includes('const autoMode = supersedeMode(config)') &&
-      remSrcAs.includes("if (autoMode !== 'off' && newId)") &&
+      remSrcAs.includes("if (autoMode !== 'off' && newId && !contentKept)") &&
+      remSrcAs.includes('else if (contentKept)') &&
       remSrcAs.includes('skipIds: [...sup.ids, ...sup.extra]') &&
       remSrcAs.includes('lead: supersedeApplyLead(cands)') &&
       supSrcAs.includes('internal: true'),

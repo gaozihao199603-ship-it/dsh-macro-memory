@@ -472,6 +472,52 @@ check('E12 清除到期', String(u3).includes('清除') && !String(r6).includes(
   )
 }
 
+// [local-patch 2026-12-16 P424] 合并拒换时新正文没入库：supersedes 也不许动旧条，
+// 更不许拿没入库的 args.content 写取代句；overwrite 真换成功时才照常取代。
+{
+  const p424Target = 'P424 待取代旧条：珊瑚灯塔的交接记录保存在三楼柜子。'
+  const p424Target2 = 'P424 阳性对照旧条：潮汐钟的维护手册放在二楼抽屉。'
+  await run('memory_remember', { content: p424Target, project: 'P424-取代', keywords: ['P424', '待取代', '珊瑚'], importance: 2 })
+  await run('memory_remember', { content: p424Target2, project: 'P424-阳性', keywords: ['P424', '阳性对照', '潮汐'], importance: 2 })
+  const p424T1 = db.p('SELECT id FROM fact WHERE content = ?').get(p424Target)?.id ?? ''
+  const p424T2 = db.p('SELECT id FROM fact WHERE content = ?').get(p424Target2)?.id ?? ''
+  const p424Long = 'P424 合并专用基线：发布之前一定先备份：把整个目录复制到备份盘的日期任务名子目录，确认字节数一致再动代码，确认配置文件都在，确认回滚步骤写清楚，确认临时文件都清理，确认日志留在团队文档，备份没有成功就不许上线，也不许只备份配置文件，也不许跳过校验直接发布，这条规矩对测试和生产一样适用。'
+  const p424Short = p424Long.replace('，确认临时文件都清理，确认日志留在团队文档', '') + ' 明天要上线。'
+  await run('memory_remember', { content: p424Long, project: 'P424-合并', keywords: ['P424', '合并拒换', '备份'], importance: 2 })
+  const p424Base = db.p('SELECT id FROM fact WHERE content = ?').get(p424Long)?.id ?? ''
+  const p424Write = String(await run('memory_remember', { content: p424Short, project: 'P424-合并', keywords: ['P424', '合并拒换', '上线'], importance: 2, supersedes: [p424T1] }))
+  const p424BaseNow = db.p('SELECT content FROM fact WHERE id = ?').get(p424Base)
+  const p424T1Now = db.p('SELECT status, content FROM fact WHERE id = ?').get(p424T1)
+  check(
+    'P424a 合并拒换：库里正文仍是旧版（红测前提）',
+    p424T1 !== '' && p424BaseNow?.content === p424Long && p424Write.includes('内容没换'),
+    `base=${String(p424BaseNow?.content ?? '').slice(0, 30)} write=${p424Write.slice(0, 140)}`,
+  )
+  check(
+    'P424b 合并拒换时 supersedes 的旧条必须保持 active（新正文没入库，谈不上取代）',
+    p424T1Now?.status === 'active',
+    `status=${String(p424T1Now?.status)}`,
+  )
+  check(
+    'P424c 合并拒换时旧条正文不许被追加「已被取代」',
+    !String(p424T1Now?.content ?? '').includes('已被取代'),
+    String(p424T1Now?.content ?? '').slice(-120),
+  )
+  check(
+    'P424d 回执要说清取代没做，而不是声称已标 stale',
+    p424Write.includes('取代') && (p424Write.includes('没做') || p424Write.includes('没有动')) && !p424Write.includes('已标 stale'),
+    p424Write.slice(-260),
+  )
+  const p424Write2 = String(await run('memory_remember', { content: p424Short, project: 'P424-合并', keywords: ['P424', '合并拒换', '上线'], importance: 2, overwrite: true, supersedes: [p424T2] }))
+  const p424BaseNow2 = db.p('SELECT content FROM fact WHERE id = ?').get(p424Base)
+  const p424T2Now = db.p('SELECT status, content FROM fact WHERE id = ?').get(p424T2)
+  check(
+    'P424e 阳性对照：overwrite 真换正文后，旧条才标 stale 并指向这条新正文',
+    p424BaseNow2?.content === p424Short && p424T2Now?.status === 'stale' && String(p424T2Now?.content ?? '').includes('已被取代'),
+    `base=${String(p424BaseNow2?.content ?? '').slice(0, 40)} target=${String(p424T2Now?.status)} / ${String(p424T2Now?.content ?? '').slice(-120)}`,
+  )
+}
+
 // ── F. 融合排序：过期压后但不消失 ────────────────────────────────────────────
 const hits = [
   { id: 'aaaaaaaa-1111', content: '旧', score: 9, updated_at: base },

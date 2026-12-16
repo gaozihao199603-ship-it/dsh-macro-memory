@@ -1,3 +1,11 @@
+## P424 · 合并拒换时仍把旧条标成被未入库的新结论取代（2026-12-16）
+
+- 病：`lib/macro/defs/remember.js:642-660` 的 `contentKept` 已识别「这次并进已有条目但正文拒换、库里仍是旧版」，`:716-734` 的显式 `supersedes` 与 `:739` 的 `autoSupersede: apply` 却只判断 `newId` 是否存在：上游回传被合并的旧条目 id，`markSuperseded` 便拿未入库的 `args.content` 当新条首行，把目标旧条改成 stale 并追加「已被取代」，让旧结论退位给一个没写进去的新结论。
+- 改法（[local-patch 2026-12-16 P424]）：显式取代块增加 `else if (contentKept)`，说明并入已有条目时正文没换、旧条一条都没动，并提示要真替换正文再取代就带 `overwrite:true` 重写；自动取代条件加上 `!contentKept`，拒换时完全跳过。真替换正文时两条路仍照常执行。
+- 判据：`tools/probe-expiry.mjs` 新增 P424a–e——a 先确认合并拒换后库里仍是旧正文且回执含「内容没换」；b 被取代目标仍是 active；c 目标正文没有「已被取代」句；d 回执说明取代没做且不出现「已标 stale」；e 阳性对照：`overwrite:true` 真替换后目标才变 stale。红证 `.analysis/p424-expiry-red.log` EXIT=1（3 FAILURES：b status=stale、c 被追加取代句、d 回执声称已标 stale）；绿证 `probe-expiry` ALL PASS。
+- 相邻：`probe-supersede` 48 passed、`probe-merge` ALL PASS、`probe-slots` 35/35、`probe-fusion` ALL PASS。
+- 读数：单支基线 `probe-expiry` 104→109（`.analysis/p424-baseline.log` 第 1 轮收敛），总 **209 支 / 9,083 条断言**（0.69.0 基线 8,239，+844）。
+
 ## P422 · scope 放宽后 visibility 留下旧值，非法参数还能写归属（2026-12-16）
 
 - 病：`lib/core/owner.js:129-160` 的 `record` 在已有条目只传 `scope` 时保留旧 `visibility`；`lib/macro/defs/remember.js:653-661` 的 `recordOwnerFor` 与 `lib/core/engine.js:236-248` 的 `recordOwnership` 又把不在工具 schema 的 `args.visibility` 传进去（`lib/macro/defs/argnotes.js:17-24` 明说 visibility 不是工具参数）。读侧 `hiddenFor` 与导出 `readHiddenIds` 只认 `scope`，于是先 private 再 `memory_update({scope:'workspace'})` 会留下 `scope=workspace, visibility=private`，导出/导入带着自相矛盾的归属；调用参数里硬塞 `visibility:'private'` 也能污染旁表。
