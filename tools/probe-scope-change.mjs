@@ -10,6 +10,7 @@ const home = mkdtempSync(join(tmpdir(), 'p175-scope-home-'))
 const ws = mkdtempSync(join(tmpdir(), 'p175-scope-ws-'))
 process.env.DSH_HOME = home
 const { createMacroEngine } = await import(pathToFileURL(at('lib', 'core', 'engine.js')).href)
+const { ownerStoreFor } = await import(pathToFileURL(at('lib', 'macro', 'visibility.js')).href)
 const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
 await eng.trust(ws)
 const A = { cwd: ws, agentId: 'A', sessionId: 'sa' }
@@ -263,6 +264,49 @@ ok(
     bAfter490.text.includes('NEW490BBB'),
   'P490c 留底表恢复后重试公开会清掉 private 旧稿',
   JSON.stringify({ text: retry490.text.slice(0, 260), hist: bAfter490.text.slice(0, 220) }),
+)
+
+// [local-patch 2026-12-17 P500] private→公开时复用已读到的 private_since，别让第二次读失败清光公开历史
+const ws500 = join(home, 'ws-p500-scope')
+mkdirSync(join(ws500, '.dsh-meow'), { recursive: true })
+await eng.trust(ws500)
+const A500 = { cwd: ws500, agentId: 'A', sessionId: 'sa500' }
+const B500 = { cwd: ws500, agentId: 'B', sessionId: 'sb500' }
+const wait500 = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const w500 = await call('memory_remember', {
+  content: 'P500 公开起点 BASE500', level: 'fact', project: 'p175s', keywords: ['P500历史'], importance: 2, scope: 'workspace',
+}, A500)
+const id500 = /id=([0-9a-z-]+)/.exec(w500.text)?.[1] ?? ''
+await call('memory_update', { id: id500, content: 'P500 公开旧稿 KEEP500AA' }, A500)
+await wait500(25)
+await call('memory_update', { id: id500, scope: 'private' }, A500)
+await wait500(25)
+await call('memory_update', { id: id500, content: 'P500 私密草稿 SECRET500BB' }, A500)
+await wait500(25)
+await call('memory_update', { id: id500, content: 'P500 私密二稿 SECRET500CC' }, A500)
+const store500 = ownerStoreFor(A500, () => '.dsh-meow')
+const lookup500 = typeof store500.ownerLookup === 'function' ? store500.ownerLookup([id500]) : { map: new Map() }
+const since500 = Number(lookup500.map.get(id500)?.private_since ?? 0)
+ok(
+  since500 > 0,
+  'P500b 严格归属查询已经把 private_since 带回来，不用再单独读一次',
+  JSON.stringify({ since500, row: lookup500.map.get(id500) ?? null }),
+)
+const origSince500 = store500.privateSinceOf
+store500.privateSinceOf = () => 0
+let scoped500 = { ok: false, text: '' }
+try {
+  scoped500 = await call('memory_update', {
+    id: id500, scope: 'workspace', content: 'P500 公开新稿 FINAL500DD',
+  }, A500)
+} finally {
+  store500.privateSinceOf = origSince500
+}
+const bHist500 = await call('memory_read', { id: id500, history: true }, B500)
+ok(
+  bHist500.text.includes('BASE500') && !bHist500.text.includes('SECRET500BB') && !bHist500.text.includes('SECRET500CC'),
+  'P500a 第二次读 private_since 变成 0 时，private 前的公开历史要留着、private 草稿要清掉',
+  JSON.stringify({ scoped: scoped500.text.slice(0, 180), hist: bHist500.text.slice(0, 280) }),
 )
 
 const failed = results.filter((one) => !one.cond)

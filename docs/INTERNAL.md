@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P500 private_since 二读归零清掉公开历史
+
+- P500 病：`lib/core/owner.js` 的 `lookupOwners()` 主表 SELECT 漏 `private_since`，`lib/macro/defs/update.js` 的 `commitScope()` 另调 `store.privateSinceOf()`；该读取失败返回 0 时，private→公开的 `dropPrivateEraHistory({since:0})` 会清掉全部旧版，包括 private 之前的公开历史。
+- 改法：`lookupOwners()` 主查询补 `private_since`；`commitScope()` 改为 `const fromLookup = Number(own?.private_since ?? 0) || 0; const privateSince = fromLookup > 0 ? fromLookup : store.privateSinceOf(fullId)`。
+- 判据：`tools/probe-scope-change.mjs` 新增 P500a/b（公开 BASE500 历史 + private 草稿；把 `privateSinceOf` 模拟为 0 后改回 workspace，B 仍见 BASE500、不见私密草稿；严格归属查询已带 private_since）。修前 P500a/b 均 FAIL，修后 **40/40 PASS**；相关 `probe-private`、`probe-update-private` 26/26、`probe-consolidate-scope` 16/16、`probe-fresh-visibility` 19/19 全过；该支 38→40，全仓 211 支 / 9,307 条断言。
+- 备份：改前 `D:\备份\20261217-052620-p500-private-since-reuse\`（`owner.js`、`update.js`、`probe-scope-change.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P499 改指先删旧再排新导致失败丢欠账
 
 - P499 病：`lib/macro/links.js:666-679` 的 `retargetPending()` 对每条改指先 `dropPending()` 写盘、再 `queuePending()` 写盘；第二次写盘失败（磁盘错误/写队列失败）时旧欠账已删、新欠账未入队，且 `runFixDebt()` 仍按 `verdict.retarget` 列出改指条目。

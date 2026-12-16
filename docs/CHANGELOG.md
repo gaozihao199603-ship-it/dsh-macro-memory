@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · private_since 第二次读取返回 0 会把公开历史一起清掉（P500）
+> **一、病与改法。** `lib/core/owner.js` 的 `lookupOwners()` 主表查询漏带 `private_since`，`lib/macro/defs/update.js` 的 `commitScope()` 只能再调一次 `privateSinceOf()`；该次读取失败返回 0 时，`dropPrivateEraHistory({since:0})` 会把 private 之前的公开历史也全部删掉。现在主查询带回 `private_since`，`commitScope()` 优先复用 `own.private_since`，缺失时才回退读取。
+> **二、判据与读数。** `tools/probe-scope-change.mjs` 新增 P500a/b：先造公开旧稿→改 private→写私密草稿，断言 `ownerLookup` 已返回 `private_since>0`；再把 `privateSinceOf` 模拟成返回 0 后改回 workspace，B 的历史仍能看到 `BASE500` 且看不到私密草稿。修前 `FAIL P500b since500:0`、`FAIL P500a`（公开历史被清空），修后 **40/40 PASS**（38→40）；相关 `probe-private`、`probe-update-private` 26/26、`probe-consolidate-scope` 16/16、`probe-fresh-visibility` 19/19 全过；全仓 211 支 / 9,307 条断言。
+> **三、影响面与回滚。** 只改归属查询多取一列及 `commitScope()` 的取值来源；可见范围语义、历史清理时刻与隔离账回退不变。改前备份 `D:\备份\20261217-052620-p500-private-since-reuse\`（`owner.js`、`update.js`、`probe-scope-change.mjs`）。
+> **四、已知问题。** 若主表和隔离表里的 `private_since` 都确实缺失，仍按 0 走多清策略，优先避免私密旧稿泄露。
+
 > **发版后维护（2026-12-17，未发版）** · 待补连线改指先删旧再排新，第二次写盘失败会丢欠账（P499）
 > **一、病与改法。** `lib/macro/links.js` 的 `retargetPending()` 对每条改指先 `dropPending()` 写一次盘，再 `queuePending()` 写一次盘；第二次写盘失败时旧端点已经从队列删掉、新端点没排上，用户的连线欠账就丢了，而且回执仍可能把未完成的改指列出来。现在新增 `retargetPendingEx()`，在同一把锁内一次读改写、一次 `writePending` 完成整批改指；写失败不改盘上旧队列，并返回实际完成/失败明细。`dropDeadPendingEx()` 返回实际摘除与失败项，`runFixDebt()` 只列真正完成的改指/摘除并提示失败条数。
 > **二、判据与读数。** `tools/probe-debt-fix.mjs` 新增 P499：临时队列放 `MEM_P499A→MEM_OLDTARGET`，拦截 `fs.renameSync` 让第二次写盘抛 EIO；修前第一次 drop 成功、第二次 queue 失败导致旧账消失且新账不在；修后只写一次盘，变成 `MEM_P499A→MEM_NEWTARGET`。P499b 让唯一一次写盘失败，断言旧欠账原样保留且 `retargetPending` 回 0。该支 **37 PASS / 0 FAIL**（35→37）；相关 `probe-link-pending`、`probe-relink-pass` 21/0、`probe-offline-queue` 16/0、`probe-arg-shape` 374/0 全过；全仓 211 支 / 9,305 条断言。
