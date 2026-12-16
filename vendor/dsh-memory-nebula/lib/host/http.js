@@ -1383,7 +1383,12 @@ export function registerRoutes(webServer, nebula, log = () => {}, info = {}) {
       // 引擎抛的错误带 status（比如「找不到这两条记忆」= 404）就照用，
       // 其余才是真·服务器错误。以前一律 500，前端只能显示「加载失败」。
       const status = Number(err?.status) || 500
-      if (status >= 500) log(`接口 ${route} 出错：${err?.stack || err}`)
+      // 500 的原始 message 可能带绝对路径、SQLite 表名/列名或内部对象；细节只进服务端日志。
+      if (status >= 500 && err?.expose !== true) {
+        log(`接口 ${route} 出错（${status}）：${err?.stack || err}`)
+        return sendJson(req, res, status, { error: '服务内部错误，细节已记入日志' })
+      }
+      if (status >= 500) log(`接口 ${route} 出错（${status}）：${err?.stack || err}`)
       const payload = { error: String(err?.message || err) }
       // 只有显式挂上的结构化信息才出网：冲突时前端要拿当前版本，普通 500 不泄露内部对象。
       if (err?.code) payload.code = String(err.code)

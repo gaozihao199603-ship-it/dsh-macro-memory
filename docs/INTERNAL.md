@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-16，未发版） · P448 HTTP 500 不回内部错误原文
+
+- P448 病：`vendor/dsh-memory-nebula/lib/host/http.js` 的统一 catch 对所有错误都把 `err.message` 原样放进响应；500 原始异常常带绝对路径、SQLite 表名/列名或内部对象（AUDIT-2026-12-12 P3-4）。
+- 改法：`status >= 500` 且 `err.expose !== true` 时只写服务端日志，响应统一为 `{ error: '服务内部错误，细节已记入日志' }`；4xx 与显式 `err.expose` 仍带可读文案与 code/current/revision。
+- 判据：`tools/probe-regions.mjs` 新增两条真 HTTP 判据——`GET /overview`（stub 无引擎）500 只回统一文案、`POST /blueprint/publish {}` 仍 400「需要 id」；45→47 条。
+- 读数：全仓 **211 支 / 9,185 条断言**（P447 的 9,183 + 2）；改前备份 `D:\备份\20261216-233844-P448-http-error\`（`http.js`、`probe-regions.mjs`、`vendor/VENDOR.json`）。
+- 收尾待办：重生成骨架与 vendor 账本、更新基线、备份并同步两棵实装树、复跑 verify/doctor，提交推送；未发版。
+
 ## 发版后维护（2026-12-16，未发版） · P447 journal 目标库缺失隔离
 
 - P447 病：`recoverPublishJournal()` 遇到 journal 指向的记忆库不存在时直接抛 409、不隔离也不清理；`publishBlueprint()` 每次先调用恢复，旧 journal 会让所有后续发布永久 409。

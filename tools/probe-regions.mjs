@@ -129,6 +129,10 @@ for (const [label, body] of bad) {
 }
 r = await call('PUT', '/star/regions', '{"workspace":')
 ok('坏 JSON 400', r.status === 400, r)
+r = await call('GET', '/overview')
+ok('500 不泄露内部错误原文', r.status === 500 && r.json?.error === '服务内部错误，细节已记入日志', r)
+r = await call('POST', '/blueprint/publish', {})
+ok('4xx 仍带可读错误文案', r.status === 400 && r.json?.error === '需要 id', r)
 r = await call('DELETE', '/star/regions?workspace=ws-a')
 ok('DELETE 缺 project 400', r.status === 400, r)
 
