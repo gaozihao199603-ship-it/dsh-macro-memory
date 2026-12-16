@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 主表归属恢复后旧隔离行不能继续遮（P476）
+> **一、病与改法。** `hiddenFor()`、`portability.readHiddenIds()`、`foreign-private.readPrivateIds()` 只要在 `mem_owner_lost` 看到 private 行就隐藏，不看主表 `mem_owner` 是否已有同 id 且 scope 已恢复为 workspace/global；主表更新成功但删除旧隔离行失败（或两步之间崩溃）时，隔离行会永久把已公开的条目继续遮住，导出与跨工作区召回也被误挡。现在三处读侧对隔离表都加 `NOT EXISTS (SELECT 1 FROM mem_owner m WHERE m.id = ...)`（`readPrivateIds` 无主表时仍回落旧查询），主表优先于残留隔离行，`hiddenFor/scopeMapFor/ownerLookup/agents/census` 口径一致。
+> **二、判据与读数。** `tools/probe-fresh-visibility.mjs` 新增 P476a（`hiddenFor/scopeMapFor/ownerLookup` 均以主表 workspace 为准），该支 16→17；`probe-foreign-private.mjs` 新增 P476b（跨工作区不隐藏主表为 workspace 的同 id），25→26；`probe-export.mjs` 新增 P476c（bob 导出不隐藏，alice 导出 scope/visibility 为 workspace），78→79。修前三条均 FAIL，修后全绿；全仓 211 支 / 9,259 条断言。
+> **三、影响面与回滚。** 只改三个读侧对残留隔离行的优先级，不改变“主表没有记录时隔离 private 仍要隐藏”的行为。改前备份 `D:\备份\20261217-031700-p476-lost-shadow\`（`lib/core/owner.js`、`lib/core/foreign-private.js`、`lib/macro/portability.js`、三个探针）。
+> **四、已知问题。** 主表一旦有同 id 行，就完全忽略隔离行；如果主表行本身是脏数据（例如 workspace 但实际从未公开过），仍需人工清理归属表。
+
 > **发版后维护（2026-12-17，未发版）** · 隔离 private 的起始时间跟着导出来（P475）
 > **一、病与改法。** `lib/macro/portability.js` 的 `readOwnerRows()` 合并 `mem_owner_lost` 时写死 `NULL AS private_since`；从隔离账导出的 private 条目丢了私密起点，导入后 `private_since` 退回创建时间，之后改回 workspace 可能误清更早的公开历史（P472 只修了本库读侧）。现在优先读 `mem_owner_lost` 真实的 `private_since` 列，老库没有该列时 `read()` 的回退 SQL 仍返回 NULL 兼容。
 > **二、判据与读数。** `tools/probe-export.mjs` 的 P470 夹具给隔离账插入 `private_since = created_at - 5000`，新增 P475 断言导出 JSONL 的 `private_since` 不退回创建时间；修前 FAIL（got≠want），修后 PASS。该支 77→78，全仓 211 支 / 9,256 条断言；`probe-import-coerce`、`probe-import-links`、`probe-redact` 全过。

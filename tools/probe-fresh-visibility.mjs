@@ -160,6 +160,27 @@ check(
   `before=${p466ScopesBefore.size} after=${p466ScopesAfter.size}`,
 )
 
+// P476：主表优先——主表已有 workspace/global 行时，残留的隔离账 private 不能继续挡人。
+const dir476 = mkdtempSync(join(tmpdir(), 'p476-'))
+const db476 = new DatabaseSync(join(dir476, 'memory.db'))
+const store476 = createOwnerStore(db476)
+const ready476 = store476.available
+db476.exec("INSERT INTO mem_owner (id, owner, scope, visibility, level, created_at, updated_at, private_since) VALUES ('p476shared','A','workspace','workspace','fact',1,1,NULL)")
+db476.exec("INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at, private_since) VALUES ('p476shared','A','private','fact',1,1,1)")
+const hidden476 = store476.hiddenFor('B')
+const scopes476 = store476.scopeMapFor()
+const look476 = store476.ownerLookup(['p476shared'])
+check(
+  'P476a hiddenFor/scopeMap/ownerLookup 都以主表为准，不被残留隔离行遮住',
+  ready476 &&
+    hidden476.has('p476shared') === false &&
+    scopes476.get('p476shared') === 'workspace' &&
+    look476.ok === true &&
+    look476.map.get('p476shared')?.scope === 'workspace',
+  `hidden=${hidden476.has('p476shared')} scope=${scopes476.get('p476shared')} lookup=${look476.map.get('p476shared')?.scope}`,
+)
+db476.close()
+
 const failed = results.filter((one) => !one.ok)
 console.log(`\n${failed.length === 0 ? 'ALL PASS' : 'FAILURES'} — ${results.length - failed.length} passed, ${failed.length} failed`)
 process.exit(failed.length === 0 ? 0 : 1)

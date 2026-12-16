@@ -238,6 +238,29 @@ check(
 )
 clearForeignPrivateCache()
 
+// P476：主表已有 workspace/global 时，残留的隔离账 private 不能继续把这条跨工作区藏住。
+const home476 = fs.mkdtempSync(path.join(os.tmpdir(), 'p476-foreign-'))
+const wsA476 = path.join(home476, 'wsA')
+const wsB476 = path.join(home476, 'wsB')
+fs.mkdirSync(path.join(home476, 'storages'), { recursive: true })
+fs.mkdirSync(path.join(wsA476, '.dsh-meow'), { recursive: true })
+fs.mkdirSync(wsB476, { recursive: true })
+fs.writeFileSync(
+  path.join(home476, 'storages', 'workspace.json'),
+  JSON.stringify({ tables: { workspaces: { a: { path: wsA476 }, b: { path: wsB476 } } } }),
+)
+const db476file = path.join(wsA476, '.dsh-meow', 'memory.db')
+const db476 = new DatabaseSync(db476file)
+const store476 = createOwnerStore(db476)
+store476.available
+db476.exec("INSERT INTO mem_owner (id, owner, scope, visibility, level, created_at, updated_at, private_since) VALUES ('p476workspace','A','workspace','workspace','fact',1,1,NULL)")
+db476.exec("INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at, private_since) VALUES ('p476workspace','A','private','fact',1,1,1)")
+db476.close()
+clearForeignPrivateCache()
+const got476 = foreignPrivateIds({ home: home476, cwd: wsB476, meowDir: '.dsh-meow', fresh: true })
+check('P476b 跨工作区读 private 时主表优先，不被残留隔离行挡住 workspace', got476.includes('p476workspace') === false, got476.join(','))
+clearForeignPrivateCache()
+
 let failed = 0
 for (const one of results) {
   if (!one.ok) failed += 1

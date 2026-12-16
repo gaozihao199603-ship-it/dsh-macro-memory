@@ -552,6 +552,29 @@ check(
   JSON.stringify({ replaced: p470Done.replaced, lostLeft: p470LostLeft }),
 )
 
+// P476：导出隐藏与归属元数据都必须主表优先，主表已有 workspace 行时残留隔离行不能盖过它。
+const wsP476 = join(home, 'ws-p476')
+const storeP476 = Meow.getDb(wsP476, '.dsh-meow')
+const p476Id = storeP476.insert({ level: 'fact', content: 'P476 MAIN WINS 公开条目', project: 'p476', importance: 2, keywords: ['P476', '主表优先', '隔离'] }).id
+const own476 = O.createOwnerStore(storeP476)
+void own476.available
+const now476 = Date.now()
+storeP476.db
+  .prepare('INSERT INTO mem_owner (id, owner, scope, visibility, level, created_at, updated_at, private_since) VALUES (?,?,?,?,?,?,?,NULL)')
+  .run(p476Id, 'alice', 'workspace', 'workspace', 'fact', now476, now476)
+storeP476.db
+  .prepare('INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at, private_since) VALUES (?,?,?,?,?,?,?)')
+  .run(p476Id, 'alice', 'private', 'fact', now476, now476, now476)
+const p476Bob = P.exportMemories({ workspace: wsP476, format: 'jsonl', selfId: 'bob' })
+const p476Alice = P.exportMemories({ workspace: wsP476, format: 'jsonl', selfId: 'alice' })
+const p476Row = p476Alice.text.split('\n').filter(Boolean).map((line) => JSON.parse(line)).find((r) => r.id === p476Id)
+check(
+  'P476c 导出隐藏与归属元数据以主表为准，残留隔离行不遮 workspace',
+  p476Bob.entries === 1 && p476Bob.hiddenCount === 0 && p476Bob.text.includes('P476 MAIN WINS') &&
+    p476Row?.scope === 'workspace' && p476Row?.visibility === 'workspace' && (p476Row?.private_since === null || p476Row?.private_since === undefined),
+  JSON.stringify({ entries: p476Bob.entries, hidden: p476Bob.hiddenCount, scope: p476Row?.scope, since: p476Row?.private_since }),
+)
+
 console.log(failures === 0 ? 'PASS 导出/导入无损 + 敏感扫描全过' : `FAIL ${failures}/${checks} 条不成立`)
 try { Meow.closeAllDbs?.() } catch {}
 try { rmSync(home, { recursive: true, force: true }) } catch {}

@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P476 残留隔离行不能盖过主表归属
+
+- P476 病：`lib/core/owner.js` 的 `hiddenFor()`、`lib/core/foreign-private.js` 的 `readPrivateIds()`、`lib/macro/portability.js` 的 `readHiddenIds()` 对 `mem_owner_lost` 的 private 行无条件隐藏，不看主表 `mem_owner` 是否已有同 id 且 scope 已恢复为 workspace/global；主表更新后 old 隔离行残留会导致永久过隐藏、导出和跨工作区召回被误挡。
+- 改法：三处隔离表查询都加 `NOT EXISTS (SELECT 1 FROM mem_owner m WHERE m.id = ...)`，主表已有该 id 时不再采用隔离行；`readPrivateIds` 在没有 `mem_owner` 表的老库仍回落旧查询。
+- 判据：`probe-fresh-visibility` 增 P476a（16→17），`probe-foreign-private` 增 P476b（25→26），`probe-export` 增 P476c（78→79）；均用真实 SQLite 夹具构造“主表 workspace + 隔离表 private 同 id”，修前 FAIL、修后 PASS；全仓 211 支 / 9,259 条断言。
+- 备份：改前 `D:\备份\20261217-031700-p476-lost-shadow\`（`owner.js`、`foreign-private.js`、`portability.js`、三个探针）。
+- 收尾：版本仍 0.74.1 未发版；`verify`、`doctor`、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P475 隔离账 private_since 随导出
 
 - P475 病：`lib/macro/portability.js` 的 `readOwnerRows()` 对 `mem_owner_lost` 写死 `NULL AS private_since`，隔离 private 导出后起点丢失，导入退回创建时间，改回 workspace 可能误清公开历史。
