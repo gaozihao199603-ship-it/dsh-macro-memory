@@ -10,8 +10,8 @@ import { deserialize as deserializeV8, serialize as serializeV8 } from "node:v8"
 
 // src/db.ts
 import { randomUUID } from "node:crypto";
-import { existsSync as existsSync4, mkdirSync as mkdirSync3, renameSync as renameSync3, statSync } from "node:fs";
-import { dirname as dirname3, join as join4 } from "node:path";
+import { existsSync as existsSync4, lstatSync as lstatSyncStorage, mkdirSync as mkdirSync3, realpathSync as realpathSyncStorage, renameSync as renameSync3, statSync } from "node:fs";
+import { dirname as dirname3, isAbsolute as isAbsoluteStorage, join as join4, relative as relativeStorage, sep as sepStorage } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 // src/prompt-loader.ts
@@ -602,6 +602,49 @@ var SCHEMAS = {
 function memoryDbPath(workspace, dir = ".dsh-meow") {
   return join4(workspace, dir, "memory.db");
 }
+// [local-patch 2026-12-18 P547] 工作区内的存储目录、库文件和 SQLite 旁路文件都不能是链接。
+function assertSafeMemoryDbPath(workspace, dir = ".dsh-meow") {
+  const path = memoryDbPath(workspace, dir);
+  const abs = resolve(path);
+  const ws = String(workspace ?? "").trim();
+  let current;
+  let parts;
+  if (ws !== "") {
+    const wsAbs = resolve(ws);
+    const rel = relativeStorage(wsAbs, abs);
+    if (rel !== "" && rel !== ".." && !rel.startsWith(`..${sepStorage}`) && !isAbsoluteStorage(rel)) {
+      try {
+        current = realpathSyncStorage.native(wsAbs);
+      } catch (err) {
+        if (err?.code !== "ENOENT") throw err;
+        current = wsAbs;
+      }
+      parts = rel.split(sepStorage);
+    }
+  }
+  if (current === undefined) {
+    current = resolve(abs);
+    parts = [];
+  }
+  if (parts.length > 0) {
+    const base = current;
+    const baseParts = parts.slice(0, -1);
+    for (const suffix of ["", "-wal", "-shm", "-journal"]) {
+      current = base;
+      for (const part of [...baseParts, `${parts.at(-1)}${suffix}`]) {
+        current = join4(current, part);
+        const st = lstatSyncStorage(current, { throwIfNoEntry: false });
+        if (!st) break;
+        if (st.isSymbolicLink()) {
+          const err = new Error(`记忆库存储路径经过符号链接或目录联接，已拒绝打开：${path}`);
+          err.code = "MEOW_STORAGE_LINKED";
+          throw err;
+        }
+      }
+    }
+  }
+  return path;
+}
 var MemoryDb = class {
   db;
   path;
@@ -665,6 +708,7 @@ var MemoryDb = class {
           this.db.close();
         } catch {
         }
+        assertSafeMemoryDbPath(this.workspace, this.dir);
         this.db = new DatabaseSync(this.path);
         this.__pragmas();
         // 连接换了：缓存里的行来自旧句柄，且 data_version 会重新起算，一律作废。
@@ -686,8 +730,10 @@ var MemoryDb = class {
       all: (...args) => exec("all", args)
     };
   }
-  constructor(path) {
+  constructor(path, workspace, dir) {
     this.path = path;
+    this.workspace = workspace;
+    this.dir = dir;
     mkdirSync3(dirname3(path), { recursive: true });
     this.db = new DatabaseSync(path);
     this.__pragmas();
@@ -1600,12 +1646,12 @@ var dbCache = /* @__PURE__ */ new Map();
 // 正在写的事务掉在「连接没了」上。用引用计数：最后一个实例退出时才真正收库。
 var dbOwners = 0;
 function getDb(workspace, dir = ".dsh-meow") {
+  const path = assertSafeMemoryDbPath(workspace, dir);
   const key = `${workspace}\0${dir}`;
   let db = dbCache.get(key);
   if (!db) {
-    const path = memoryDbPath(workspace, dir);
     const creating = !existsSync4(path);
-    db = new MemoryDb(path);
+    db = new MemoryDb(path, workspace, dir);
     if (creating) registerCreatedWorkspace(workspace, dir);
     dbCache.set(key, db);
   }
@@ -1625,7 +1671,7 @@ function releaseDbOwner() {
 function backupMemoryDb(workspace, dir = ".dsh-meow") {
   let tmp = "";
   try {
-    const dbPath = memoryDbPath(workspace, dir);
+    const dbPath = assertSafeMemoryDbPath(workspace, dir);
     if (!existsSync4(dbPath)) return false;
     const bakPath = `${dbPath}.bak`;
     let dataMtime = statSync(dbPath).mtimeMs;
@@ -19127,6 +19173,7 @@ export {
   applyLiveConfig,
   authGate,
   authGateLazy,
+  assertSafeMemoryDbPath,
   backupMemoryDb,
   buildDreamMessage,
   buildHitInjection,

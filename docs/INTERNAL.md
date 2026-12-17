@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P547 联接工作区越过记忆库存储边界
+
+- 病：`vendor/meow-memory/lib/index.js` 的 `getDb`、重连与备份只拼词法库路径；`lib/core/engine.js` 的工具调度与注入、`lib/macro/tree.js` 的直读 SQLite 没有共同的真实路径检查。工作区内 `.dsh-meow` 为目录联接时，读取泄外部正文、检索返回外部命中、写入在外部库新增 fact，备份也可能复制外部库。
+- 改法：vendor 新增并导出 `assertSafeMemoryDbPath`，从真实工作区根对库及旁文件逐段 `lstat`，符号链接/目录联接抛 `MEOW_STORAGE_LINKED`；`getDb` 缓命中前与重连前均复核，`backupMemoryDb` 先校验。引擎在工具调度、注入构建前拦下，`withArgNotes` 转成可读文本；`treeOf`/`treeNote` 直接打开 SQLite 前调用 `assertDirectoryChain`。普通根和根自身为链接的情形按真实根放行，只拦根内部链接。
+- 判据：修复前隔离真实复现三条：读吐出外部正文、检索返回外部命中、写后外部库新增 1 行。新增 `tools/probe-storage-boundary.mjs`，真实 Windows junction 下核对底层 getDb、读/检索/写/注入、树父子和备份，及外部行数/计数/更新时间/文件清单不变，普通工作区与联接根正对照；修后 **10/10 PASS**。登记进 `tools/check-all.mjs`，基线新增该支 10 条，全仓 **213 支、基线合计 9,453、对外 9,454**（verify 顶层 1）。相邻蓝图/validity、ambient/view、read-history、engine-close、sessions、core、inject-hidden 共 10 支 394 条全过。
+- 备份：`D:\备份\20261218-051500-p547-storage-links\`（vendor `index.js`、`engine.js`、`tree.js`、`tools.js`、`check-all.mjs`）；还原生产改动重新暴露联接下的读写越界，恢复时同时保留探针与登记以复测。
+
 ## 发版后维护（2026-12-18，未发版） · P546 注入预算沿目录联接读出、改写和删除外部文件
 
 - 病：`lib/macro/injectbudget.js` 直接读 `readRuntimeInjectBudget`、写/清 vendor 预算文件，底层的 `runtimeInjectBudgetPath` 只做 `join`。`.dsh-meow` 联接到外部时，面板印出外部文件理由，`memory_admin inject_budget` 可覆盖外部文件，`reset` 删除外部文件；自动注入与审计共用同一路径。

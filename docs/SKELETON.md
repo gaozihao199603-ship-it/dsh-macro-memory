@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.74.1`
 - 入口：`lib/index.js`
-- 规模：lib 92 个 JS 文件 · vendor 53 个 · docs 25 份 · 探针 209 支
+- 规模：lib 92 个 JS 文件 · vendor 53 个 · docs 25 份 · 探针 210 支
 
 ## 1. 发布面
 
@@ -21,15 +21,15 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 312.9 KB |
-| `lib/core` | 18 | 210.2 KB |
+| `lib/core` | 18 | 211.2 KB |
 | `lib/dense` | 1 | 5.6 KB |
-| `lib/macro` | 63 | 1302.9 KB |
+| `lib/macro` | 63 | 1303.4 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.7 KB |
 | `lib/ui` | 2 | 32.3 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1329.6 KB |
-| `vendor/meow-memory` | 2 | 1220.7 KB |
+| `vendor/meow-memory` | 2 | 1222.5 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
 ## 3. 模块清单（lib/**，导出名:行号）
@@ -43,7 +43,7 @@
 | `lib/core/config.js` | 10.1 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:208` `saveConfig:218` |
 | `lib/core/daemon.js` | 16.1 | `MAC_LABEL:20` `LINUX_SERVICE:21` `WIN_TASK_NAME:22` `WIN_LEGACY_TASK_NAME:24` `winTaskName:30` `daemonSpec:147` `installDaemon:262` `uninstallDaemon:321` `daemonStatus:400` |
 | `lib/core/dbbroken.js` | 1.4 | `isDbBrokenError:11` `dbBrokenHelp:16` |
-| `lib/core/engine.js` | 34.0 | `DEFAULT_TOOL_WAIT_MS:38` `CORE_NAME:41` `makeExec:50` `createMacroEngine:115` |
+| `lib/core/engine.js` | 35.0 | `DEFAULT_TOOL_WAIT_MS:38` `CORE_NAME:41` `makeExec:50` `createMacroEngine:115` |
 | `lib/core/fence.js` | 8.3 | `FENCE_BEGIN:14` `FENCE_END:15` `FENCE_VERSION:16` `detectEol:38` `renderBlock:47` `locateAll:66` `locate:93` `spliceBlock:102` `stripBlock:161` `looksEmpty:172` |
 | `lib/core/foreign-private.js` | 6.0 | `foreignPrivateIds:96` `clearForeignPrivateCache:152` |
 | `lib/core/index.js` | 2.6 | — |
@@ -103,9 +103,9 @@
 | `lib/macro/store.js` | 12.8 | `macroHome:31` `normalizePathText:50` `dirKeyOf:60` `ledgerPath:79` `pendingPath:84` `neighborSeenPath:98` `neighborSuspectPath:114` `neighborFixesPath:128` `NEIGHBOR_SEEN_MAX_IDS:140` `pruneNeighborSeen:157` `readJsonlDetail:221` `readJsonl:256` `appendJsonlDetail:265` `appendJsonl:271` |
 | `lib/macro/supersede.js` | 20.8 | `SUPERSEDE_ROWS:21` `SUPERSEDE_MAX:22` `SUPERSEDE_SIM:23` `SUPERSEDE_REPEAT:24` `tokensOf:46` `conflictOf:192` `supersedeMode:236` `shortenerFor:250` `conflictCandidatesOf:262` `supersedeSuggestNote:311` `supersedeApplyLead:324` `DUP_HEAD:343` `DUP_TITLE:346` `duplicateCandidatesOf:356` `supersedeAdvice:396` |
 | `lib/macro/tokencost.js` | 5.4 | `COST_SHOW_MIN:24` `COST_HINT_MIN:27` `BUDGET_MIN:30` `estTokens:33` `fmtTokens:41` `budgetOf:56` `costSentence:93` `readCostTail:102` |
-| `lib/macro/tools.js` | 5.7 | `createUnifiedTools:98` `createAliasTools:119` |
+| `lib/macro/tools.js` | 6.0 | `createUnifiedTools:104` `createAliasTools:125` |
 | `lib/macro/topicpages.js` | 14.0 | `TOPIC_MIN_SHARED_KEYWORDS:30` `TOPIC_MIN_MEMBERS:31` `TOPIC_MIN_GRAPH_LINKS:32` `TOPIC_PAGE_MEMBER_MAX:41` `TOPIC_TITLE_MAX:43` `TOPIC_SUMMARY_MAX:45` `topicPagesMode:48` `keywordsOf:65` `topicRowsOf:114` `sharedKeywords:139` `buildTopicPages:162` `pageBytesOf:271` `coveredBytesOf:281` `inflateRatioOf:294` `topicNavOf:304` |
-| `lib/macro/tree.js` | 8.0 | `treeOf:47` `treeNote:148` |
+| `lib/macro/tree.js` | 8.3 | `treeOf:48` `treeNote:150` |
 | `lib/macro/visibility.js` | 6.5 | `ownerStoreFor:59` `recordOwnerFor:76` `touchOwnerFor:95` `visibilityFor:111` `withVisibility:145` `hiddenHit:161` |
 | `lib/macro/vocab.js` | 11.3 | `VOCAB_LEVELS:20` `VOCAB_INDEX_LIMIT:23` `MIN_SUGGEST_SCORE:30` `keywordsOf:41` `cleanTerm:59` `termScore:128` `vocabIndex:162` `suggestTerms:247` `termMissText:273` |
 | `lib/macro/why.js` | 16.3 | `buildWhy:168` |
@@ -182,7 +182,7 @@
 
 | 文件 | 角色 | 表（名称:行号） |
 | --- | --- | --- |
-| `vendor/meow-memory/lib/index.js` | meow 七层记忆库与工具实现 | soul:585 · user:586 · project:587 · fact:590 · lesson:592 · topic:595 · rules:598 · dream_log:707 · windows:716 · dream_meta:727 · dream_skip:731 · <REVISION_EXPIRY_TABLE>:11391 · <REVISION_TABLE>:11432 · <VALIDITY_TABLE>:11505 |
+| `vendor/meow-memory/lib/index.js` | meow 七层记忆库与工具实现 | soul:585 · user:586 · project:587 · fact:590 · lesson:592 · topic:595 · rules:598 · dream_log:753 · windows:762 · dream_meta:773 · dream_skip:777 · <REVISION_EXPIRY_TABLE>:11437 · <REVISION_TABLE>:11478 · <VALIDITY_TABLE>:11551 |
 | `vendor/dsh-memory-nebula/lib/host/store.js` | nebula 只读索引 sidecar | links:37 · meta:45 · cache:49 · events:54 · mutes:61 · blueprints:68 · blueprint_nodes:78 · blueprint_publishes:97 · star_regions:108 |
 
 ## 7. 前端与产物
@@ -195,7 +195,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 209 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 210 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -206,14 +206,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1104.3 |
+| `docs/CHANGELOG.md` | 1106.8 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 387.1 |
+| `docs/EVAL-CLAIMS.md` | 388.4 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2689.2 |
+| `docs/INTERNAL.md` | 2691.0 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |
