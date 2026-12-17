@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -99,6 +99,40 @@ const shape = text(await eng.call('memory_admin', {
 }, A))
 ok(shape.includes('形状不对') && shape.includes('一条都没看'), 'P148a 别名不是数组时要说清被丢掉', shape.slice(0, 360))
 ok(shape.includes('aliases 要一个数组'), 'P148b 要点名正确的形状', shape.slice(0, 360))
+
+// [local-patch 2026-12-18 P545] 项目名修的库和别名表都必须留在当前工作区；联接不能把计划读取或别名写入带出去。
+const outside545 = mkdtempSync(join(tmpdir(), 'p545-outside-'))
+await eng.trust(outside545)
+await eng.call('memory_remember', {
+  content: 'P545 外部工作区的项目锚点', project: 'victim545', importance: 2, keywords: ['p545'], scope: 'workspace',
+}, { cwd: outside545, agentId: 'A', sessionId: 'p545-outside' })
+const linked545 = mkdtempSync(join(tmpdir(), 'p545-linked-'))
+symlinkSync(join(outside545, '.dsh-meow'), join(linked545, '.dsh-meow'), 'junction')
+await eng.trust(linked545)
+const actor545 = { cwd: linked545, agentId: 'A', sessionId: 'p545-link' }
+const plan545 = text(await eng.call('memory_admin', {
+  action: 'projects', aliases: [{ from: 'victim545', to: 'renamed545' }], apply: false,
+}, actor545))
+ok(!plan545.includes('victim545') && /符号链接|目录联接/.test(plan545), 'P545a 联接工作区的修复计划不许读出外部项目名', plan545.slice(0, 460))
+
+const outsideReg545 = join(outside545, '.dsh-meow', 'project-aliases.json')
+const before545 = existsSync(outsideReg545)
+const write545 = text(await eng.call('memory_admin', {
+  action: 'projects', aliases: [{ from: 'ghost545', to: 'target545' }], apply: true,
+}, actor545))
+const after545 = existsSync(outsideReg545)
+ok(!before545 && !after545 && /符号链接|目录联接/.test(write545) && !write545.includes('别名表已更新'), 'P545b 联接工作区只登记别名也不许写外部注册表', write545.slice(0, 460))
+
+const normal545 = mkdtempSync(join(tmpdir(), 'p545-normal-'))
+await eng.trust(normal545)
+await eng.call('memory_remember', {
+  content: 'P545 正对照：普通工作区的项目记忆', project: 'own545', importance: 2, keywords: ['p545'], scope: 'workspace',
+}, { cwd: normal545, agentId: 'A', sessionId: 'p545-normal' })
+const normalText545 = text(await eng.call('memory_admin', {
+  action: 'projects', aliases: [{ from: 'ghost545', to: 'target545' }], apply: true,
+}, { cwd: normal545, agentId: 'A', sessionId: 'p545-normal-write' }))
+const normalReg545 = JSON.parse(readFileSync(projectRegistryPath({ workspace: normal545, dir: '.dsh-meow' }), 'utf8'))
+ok(normalText545.includes('别名表已更新') && normalReg545?.aliases?.[projectVariantKey('ghost545')]?.canonical === 'target545', 'P545c 正对照：普通工作区仍可登记别名', normalText545.slice(0, 360))
 
 const failed = results.filter((one) => !one.ok)
 for (const one of results) {

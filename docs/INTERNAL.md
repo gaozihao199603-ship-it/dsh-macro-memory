@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P545 项目别名注册表与修复计划沿联接读出、写出工作区
+
+- 病：`lib/macro/project-registry.js` 的 `readProjectRegistry` / `writeProjectRegistry` 只拼出工作区内 `project-aliases.json`；`projectRepairPlan` 先探测并打开该位置的库，没有检查目录链。真实 Windows junction 复现：外部真实库被读入修复计划，`apply=false` 已回执外部项目名与条数；别名目标为空时 `apply=true` 不经快照直接写别名表，外部目录新增 `project-aliases.json`。
+- 改法：新增 `registryLinkError()`，读写别名表前对注册表文件及父路径逐段 `lstat`，拒绝符号链接、目录联接与异常落点；`projectRepairPlan`、`applyProjectRepair` 在打开库或写表前复用 `liveStoragePath()`，不通过就返回拒绝。普通目录不改行为。
+- 判据：`tools/probe-project-alias.mjs` 增 P545a–c，真实联接验证预演不读外部库、别名 apply 不写外部注册表，普通工作区登记别名正对照。修前 18 PASS / 2 FAIL，修后 **20/20**；该支基线 17→20，全仓 212 支、基线合计 9,438、对外 9,439（verify 顶层 1）。相邻 11 支 524 条全过。
+- 备份：`D:\备份\20261218-043500-p545-project-registry-links\`（`project-registry.js`、`admin.js`、`probe-project-alias.mjs`）；本次只改 `project-registry.js` 与探针。
+
 ## 发版后维护（2026-12-18，未发版） · P544 快照明细与管理探测沿联接读写外部库
 
 - 病：`lib/macro/snapshot.js` 的滚动快照、版本归档、对比、还原预演和面板直接按拼接路径打开现库，`.dsh-meow` 为目录联接时就会在外部目录新建数据库或读入外部库。`lib/macro/defs/admin.js` 还在分发任何动作前无条件 `Meow.getDb` 探测，使下层回收校验被绕过；真实 Windows junction 复现管理面板回执说已拒绝，外部目录却出现 `memory.db` 与 WAL/SHM。
