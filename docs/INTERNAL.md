@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P535 星图同题折叠不吞可见记忆、不计私有副本
+
+- 病：`vendor/dsh-memory-nebula/lib/host/recall.js` 的同题折叠在隐私出口之前运行，隐藏节点未退出分组。private 命中排在前时会把同标题的可见副本折进自己的 `also`，随后整条被删；排在后时又使可见回执的 `folded` / 同题计数包含不可见副本，形成数量侧信道。
+- 改法：折叠的 `titleKeyOf` 对 `isHidden(node.id)` 的节点返回空键，不让隐藏节点当宿主或吸收副本；它们仍是独立命中，由 `filterRecallResult` 剔掉并报告 `hiddenHits`。可见节点之间的折叠、排序、传播与分数不变。
+- 判据：`tools/probe-nebula-hidden.mjs` 新增 P535a–d，用真实 `buildGraph` + `recall`（传 `isHidden`）再过隐私出口。修前 P535a `visible=[] folded=1`、P535b `also` 含 private 且 `folded=1 hiddenHits=0`；修后 **24/24 PASS**，该支基线 20→24，全仓 **212 支 / 9,400 条断言**（基线合计 9,399，verify 顶层另计 1）。相邻 `probe-nebula` 167/167、`probe-ppr` 19/19、`probe-foreign-private` 28/28、`probe-fusion` 全过。
+- 备份：`D:\备份\20261218-010300-p535-recall-fold\`（`recall.js`、`privacy.js`、`probe-nebula-hidden.mjs`）。
+
 ## 发版后维护（2026-12-18，未发版） · P534 启动锁不得回收仍由活跃进程持有的旧时间戳锁
 
 - 病：`lib/core/serve.js` 的启动锁只凭 mtime 超过 30 秒就删除；持锁进程仍活着但启动较慢时，晚到的第二个启动者会删锁另起可写服务，可能形成双写者。

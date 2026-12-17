@@ -19,6 +19,9 @@ const { buildGraph } = await import(
 const { Nebula } = await import(
   pathToFileURL(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'host', 'nebula.js')).href
 )
+const { recall: rawRecall } = await import(
+  pathToFileURL(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'host', 'recall.js')).href
+)
 
 let passed = 0
 const failures = []
@@ -172,6 +175,56 @@ ok(
     p525Open.text.includes('旧账本') && p525Open.stats.considered === 1,
   'P525c 不隐藏时原扩散结果与关联证据保持',
   JSON.stringify({ items: p525Open.items.length, seeds: p525Open.seeds.length, stats: p525Open.stats }),
+)
+
+// P535 同题折叠发生在隐私过滤之前：private 命中若当上折叠宿主，会把同标题的可见记忆一起卷走，随后整条被删。
+const p535Hidden = new Set([secret.id])
+const p535Hide = (id) => isHiddenId(p535Hidden, id)
+const p535Title = '季度发布窗口安排表'
+const p535Private = {
+  id: secret.id, uid: secret.id, ws: 'w', wsTitle: '工作区', level: 'fact', title: p535Title, label: p535Title,
+  content: `${p535Title} 发布窗口 ${'发布窗口 '.repeat(6)}`, project: 'p', importance: 2, createdAt: 1, updatedAt: 1,
+  keywords: Array(8).fill('发布窗口'),
+}
+const p535Visible = {
+  id: visible.id, uid: visible.id, ws: 'w', wsTitle: '工作区', level: 'fact', title: p535Title, label: p535Title,
+  content: `${p535Title} 发布窗口`, project: 'p', importance: 2, createdAt: 1, updatedAt: 1, keywords: ['发布窗口'],
+}
+const p535Recall = (nodes) => rawRecall(buildGraph({ now: 1, nodes }), '发布窗口', {
+  limit: 10, hops: 0, entityLayer: false, ppr: false, dynamicHops: false, isHidden: p535Hide,
+})
+const p535PrivateFirst = p535Recall([p535Private, p535Visible])
+const p535FirstFiltered = filterRecallResult(p535PrivateFirst, p535Hidden)
+const p535FirstText = formatHits(p535FirstFiltered, '')
+ok(
+  p535FirstFiltered.hits.some((h) => h.id === visible.id) && p535FirstText.includes(p535Title) &&
+    p535FirstFiltered.hiddenHits === 1 && p535FirstFiltered.folded === 0 && !p535FirstText.includes('同题的另外'),
+  'P535a private 排前时不吞掉同标题的可见命中，也不把它算成折叠副本',
+  JSON.stringify({ raw: p535PrivateFirst.hits.map((h) => ({ id: h.id.slice(0, 10), also: h.also })), visible: p535FirstFiltered.hits.map((h) => h.id.slice(0, 10)), hiddenHits: p535FirstFiltered.hiddenHits, folded: p535FirstFiltered.folded }),
+)
+const p535VisibleFirst = p535Recall([p535Visible, p535Private])
+const p535SecondFiltered = filterRecallResult(p535VisibleFirst, p535Hidden)
+const p535SecondText = formatHits(p535SecondFiltered, '')
+ok(
+  p535SecondFiltered.hits.length === 1 && p535SecondFiltered.hits[0].id === visible.id && p535SecondFiltered.hiddenHits === 1 &&
+    p535SecondFiltered.folded === 0 && p535SecondFiltered.hits[0].alsoCount === undefined && !p535SecondText.includes('同题的另外'),
+  'P535b private 排后时可见命中照常保留，折叠数与同题计数不把私有副本算给用户',
+  JSON.stringify({ raw: p535VisibleFirst.hits.map((h) => ({ id: h.id.slice(0, 10), also: h.also })), visible: p535SecondFiltered.hits.map((h) => h.id.slice(0, 10)), hiddenHits: p535SecondFiltered.hiddenHits, folded: p535SecondFiltered.folded }),
+)
+const p535OpenTwin = { ...p535Visible, id: '0mother-cccccccccccccccccccccccccccccccc', content: `${p535Title} 发布窗口 发布窗口` }
+const p535Open = filterRecallResult(p535Recall([p535Visible, p535OpenTwin]), p535Hidden)
+ok(
+  p535Open.hits.length === 1 && p535Open.hits[0].also?.length === 1 && p535Open.hits[0].alsoCount === 1 &&
+    p535Open.folded === 1 && p535Open.hiddenHits === 0 && formatHits(p535Open, '').includes('同题的另外 1 条已折进首条'),
+  'P535c 阳性对照：两条都可见时同题折叠、计数与 also 照常',
+  JSON.stringify({ hits: p535Open.hits.map((h) => ({ also: h.also, alsoCount: h.alsoCount })), folded: p535Open.folded, hiddenHits: p535Open.hiddenHits }),
+)
+const p535OnlyPrivate = filterRecallResult(p535Recall([p535Private]), p535Hidden)
+ok(
+  p535OnlyPrivate.hits.length === 0 && p535OnlyPrivate.hiddenHits === 1 &&
+    formatHits(p535OnlyPrivate, '').includes('不在你的可见范围里'),
+  'P535d 只有 private 命中时仍诚实说有几条被隐藏，不说成图里没有',
+  JSON.stringify({ hits: p535OnlyPrivate.hits.length, hiddenHits: p535OnlyPrivate.hiddenHits }),
 )
 
 console.log(failures.length === 0 ? `ALL PASS — ${passed} passed` : `FAILURES: ${failures.length}`)

@@ -586,6 +586,7 @@ export function recall(graph, query, opts = {}) {
   if (opts.foldSameTitle !== false) {
     const titleKeyOf = (p) => {
       const node = nodes[p.i]
+      if (isHidden && isHidden(node.id)) return ''
       const title = String(node.title || '').trim()
       // 太短的标题（「好的」「收到」）不构成同题证据，宁可留着重复也不许把不相干的折一起。
       // 只按标题判、不带 level/ws：同一句话常常既存成 fact 又存成 topic、或两个工作区各记一条，
