@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 预计算缓存在 rename 失败后原地覆写（P516）
+> **一、病与改法。** `lib/macro/precomputed.js` 的 `writeStore()` 在 rename 失败后会直接 `writeFileSync(file, text)` 原地覆写 `precomputed.json`；这次直接写入若中途失败（例如 ENOSPC），旧缓存会被截成半截 JSON，且 `.tmp` 临时件还可能残留。现在临时名带进程/时间/随机后缀；写入或 rename 失败只清理自己的临时件并保留上一份缓存，等下次查询重写。
+> **二、判据与读数。** `tools/probe-precomputed.mjs` 新增 P516：mock `renameSync` 对 `precomputed.json` 抛 EIO、mock 直接写该文件时只写半截后抛 ENOSPC，断言不直接写目标、旧缓存 sentinel 保留、无 `.tmp` 残留。修前 FAIL（`direct=1 sentinel=undefined tmps=1`），修后 **70 PASS / 0 FAIL**。该支 69→70，全仓 211 支 / 9,330 条断言。
+> **三、不变量。** 缓存写入也只能原子替换；失败保留上一份，不做原地覆盖兜底，避免污染旧文件并留下临时件。
+> **四、还原。** 改前备份 `D:\备份\20261217-220300-p516-precomputed-atomic\`（`precomputed.js`、`probe-precomputed.mjs`），回滚后重跑 `node tools/probe-precomputed.mjs` 应回到 69/70。
+
 > **发版后维护（2026-12-17，未发版）** · AGENTS.md 写临时文件失败仍回退直接覆盖（P515）
 > **一、病与改法。** `lib/core/agents-file.js` 的 `writeTarget()` 把「写 `.tmp`」和「rename」放在同一个 try，catch 里不管失败发生在哪一步都会 `writeFileSync(p, body)` 直接覆盖用户的 AGENTS.md；磁盘满导致临时文件写失败时，会把用户原文件截断。现在临时名带随机后缀；写临时文件或 rename 失败只清理本次临时件并抛出，原文件保持完整。
 > **二、判据与读数。** `tools/probe-fence.mjs` 新增 P515：mock `fs.writeFileSync` 对 `.tmp` 抛 ENOSPC，调用 `applyBlock()` 要求抛错、原 AGENTS.md 逐字不变、目录无 `.tmp` 残留。修前 FAIL（`threw=没抛 afterChanged=true`），修后 **33 PASS / 0 FAIL**。该支 32→33，全仓 211 支 / 9,329 条断言。

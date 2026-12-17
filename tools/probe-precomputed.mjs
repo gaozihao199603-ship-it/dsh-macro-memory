@@ -11,7 +11,8 @@
  * 这里用真 MemoryDb + 桩 flow 跑真 `createSearch`：缓存必须从生产出口长出来，
  * 不能只测一个孤立函数。桩 flow 的本地检索固定返回两条，方便核对命中序列。
  */
-import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, existsSync, readdirSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -636,6 +637,56 @@ async function ask(tool, extra = {}) {
     P.precomputedValid(rec, execOpen, () => meowDir) === true &&
       P.precomputedValid(rec, execBlind, () => meowDir) === false,
     `open=${P.precomputedValid(rec, execOpen, () => meowDir)} blind=${P.precomputedValid(rec, execBlind, () => meowDir)}`
+  )
+}
+
+// ── P516：rename 失败不许原地覆盖缓存文件 ───────────────────────────────
+{
+  const P = await import(pathToFileURL(join(root, 'lib', 'macro', 'precomputed.js')).href)
+  const fs = await import('node:fs')
+  const realRename = fs.default.renameSync
+  const realWrite = fs.default.writeFileSync
+  writeFileSync(
+    cacheFile,
+    JSON.stringify({ version: P.FILE_VERSION ?? 3, stats: { sentinel: { q: 'keep', first: 1, last: 1, count: 2 } }, entries: {} }),
+    'utf8',
+  )
+  let direct = 0
+  fs.default.renameSync = (from, to) => {
+    if (String(to) === cacheFile) {
+      const e = new Error('P516 rename blocked')
+      e.code = 'EIO'
+      throw e
+    }
+    return realRename(from, to)
+  }
+  fs.default.writeFileSync = (p, ...rest) => {
+    if (String(p) === cacheFile) {
+      direct += 1
+      realWrite(p, '{"version":3,"stats":{', 'utf8')
+      const e = new Error('P516 ENOSPC')
+      e.code = 'ENOSPC'
+      throw e
+    }
+    return realWrite(p, ...rest)
+  }
+  syncBuiltinESMExports()
+  try {
+    P.precomputedBump({ key: 'p516key', query: 'p516' })
+  } finally {
+    fs.default.renameSync = realRename
+    fs.default.writeFileSync = realWrite
+    syncBuiltinESMExports()
+  }
+  let kept = {}
+  try {
+    kept = JSON.parse(readFileSync(cacheFile, 'utf8'))
+  } catch {}
+  const tmps = readdirSync(macroHome()).filter((n) => n.startsWith('precomputed.json.') && n.endsWith('.tmp'))
+  check(
+    'P516 rename 失败不原地覆盖缓存、旧文件保留、无临时件残留',
+    direct === 0 && kept?.stats?.sentinel?.count === 2 && tmps.length === 0,
+    `direct=${direct} sentinel=${kept?.stats?.sentinel?.count} tmps=${tmps.length}`,
   )
 }
 

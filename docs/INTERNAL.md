@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P516 预计算缓存 rename 失败后原地覆写
+
+- P516 病：`lib/macro/precomputed.js` 的 `writeStore()` 在 rename 失败后回退 `writeFileSync(file, text)` 直接写缓存；这次写入若中途失败（如 ENOSPC），会把旧 `precomputed.json` 截成半截 JSON，且临时文件可能残留。
+- 改法：临时文件改为 `precomputed.json.<pid>.<time>.<random>.tmp`；写入/rename 失败只清理自己的 tmp，保留上一份缓存，不做原地覆写兜底。
+- 判据：`tools/probe-precomputed.mjs` 新增 P516，mock rename 抛 EIO、mock 原地写只写半截后抛 ENOSPC；修前 FAIL（`direct=1 sentinel=undefined tmps=1`），修后 70 PASS / 0 FAIL。相关 `probe-list` 63/63；该支 69→70，全仓 211 支 / 9,330 条断言。
+- 备份：改前 `D:\备份\20261217-220300-p516-precomputed-atomic\`（`precomputed.js`、`probe-precomputed.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P515 AGENTS.md 写临时文件失败仍回退直接覆盖
 
 - P515 病：`lib/core/agents-file.js` 的 `writeTarget()` 把 `fs.writeFileSync(tmp)` 与 `fs.renameSync(tmp,p)` 放同一 try，catch 无条件 `fs.writeFileSync(p, body)` 兜底；临时文件写失败（ENOSPC 等）时会直接覆盖/截断用户 AGENTS.md。
