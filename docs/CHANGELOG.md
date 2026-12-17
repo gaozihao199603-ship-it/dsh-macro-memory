@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 桥接私有节点仍被当作扩散种子（P525）
+> **一、病与改法。** `nebula_bridge` 没把隐藏判定传进桥接引擎：`bridge()` 仍能从 private 命中建种子、沿隐藏出边扩散；即使命中随后被过滤，策展边的 `why` 仍可泄漏私有正文，旧统计还会把隐藏条计入 `considered`。现在 `lib/index.js` 与 `lib/host/nebula.js` 传入 `isHidden`；`lib/host/bridge.js` 在种子解析、BFS 出边和候选循环三处跳过隐藏节点并给回执标 `hiddenFiltered:true`；`filterBridgeResult()` 只信任带标记回执的已过滤候选数，旧调用方不加标记时保守只算可见结果。
+> **二、判据与读数。** `tools/probe-nebula-hidden.mjs` 新增 P525a–c：红测让 private 命中带策展边、visible 命中带隐藏邻居，分别校验原始桥接与 `Nebula.prototype.bridge` 安全路径无私有内容、无隐藏种子、无隐藏计数；阳性对照 `isHidden:()=>false` 仍能给出正常结果。修前 `FAILURES: 2`，修后 **ALL PASS — 20 passed**；相关 `probe-nebula` 167/167、`probe-ppr` 19/19、`probe-foreign-private` 28/28。该支 17→20，全仓 212 支 / **9,368 条断言**（基线合计 9,367，verify 顶层另计 1）。
+> **三、不变量。** 隐藏节点在桥接任何阶段都不成为种子、跳板或候选；过滤后仍可返回可见邻居对可见条目的策展证据；未知回执不冒充真实候选数。过滤只收窄展示，不改记忆库。
+> **四、还原。** 改前备份 `D:\备份\20261217-231200-p525-bridge-hidden\`（`bridge.js`、`nebula.js`、`index.js`、`privacy.js`、`probe-nebula-hidden.mjs`）；还原后重跑 `node tools/probe-nebula-hidden.mjs` 应回到 17 条通过、2 条新增判据失败。
+
 > **发版后维护（2026-12-17，未发版）** · 私有隐藏集合不认短 id（P524）
 > **一、病与改法。** `vendor/dsh-memory-nebula/lib/host/privacy.js` 的 `isHiddenId()` 只问“输入节点是否以隐藏项开头”。真实归属账保存完整 id，而星图工具允许 8 位短 id：`nebula_link/unlink/mute/unmute` 的显式守卫与 `nebula_stats(ids=…)` 的点名过滤因此漏判；`filterRecallResult()` 的 `why` 兜底也只比完整 id，认不出其中印出的前 8 位短 id。现在把输入与每个隐藏项分别取完整形态、裸 id（最后冒号后的尾段），四种组合做双向前缀比较；裸 id 至少 4 位才用于 `why` 的短形态匹配，无关 id 与可见节点不误挡。
 > **二、判据与读数。** `tools/probe-nebula-hidden.mjs` 新增 P524a–d：完整隐藏 id 挡裸短 id、挡带命名空间的短节点 id、不误伤无关与可见节点；可见命中的 `why` 只含私有的前 8 位短 id 且没有 chain 时必须退回通用措辞并清掉私有标题。修前 `FAILURES: 3`，修后 **ALL PASS — 17 passed**；相关 `probe-foreign-private` 28/28。该支 13→17，全仓 212 支 / **9,365 条断言**（基线合计 9,364，verify 顶层另计 1）。

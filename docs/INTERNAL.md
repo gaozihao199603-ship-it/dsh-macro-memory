@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P525 桥接私有节点仍被当作扩散种子
+
+- P525 病：`nebula_bridge` 未把隐藏判定传进桥接引擎。`vendor/dsh-memory-nebula/lib/host/bridge.js` 仍从 private 命中建种子并沿隐藏边扩散；可见条目的策展 `why` 因此可带出私密正文，过滤命中后原始 `stats.considered` 仍泄漏隐藏邻居存在。
+- 改法：`lib/index.js`、`lib/host/nebula.js` 向 `bridge` 传 `isHidden`；`lib/host/bridge.js` 在种子解析、BFS 出边与候选循环三处跳过隐藏节点，并在安全路径回执标 `hiddenFiltered:true`；`lib/host/privacy.js` 的 `filterBridgeResult()` 对带标回执信任已过滤候选数，旧 raw 回执保守只计可见结果，隐藏节点不成为种子、跳板或候选。
+- 判据：`tools/probe-nebula-hidden.mjs` 新增 P525a–c（真实 `buildGraph` 上的策展边/隐藏邻居夹具，raw 与安全 `bridge` 两条路径及阳性对照），修前 `FAILURES: 2`，修后 **ALL PASS — 20 passed**；`probe-nebula` **167/167**、`probe-ppr` **19/19**、`probe-foreign-private` **28/28**。该支 17→20，全仓 212 支、基线合计 9,367、对外 **9,368**。
+- 备份：`D:\备份\20261217-231200-p525-bridge-hidden\`（`bridge.js`、`nebula.js`、`index.js`、`privacy.js`、`probe-nebula-hidden.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P524 私有隐藏集合不认短 id
 
 - P524 病：`vendor/dsh-memory-nebula/lib/host/privacy.js` 的 `isHiddenId()` 只前向比较“输入节点是否以隐藏项开头”。归属账保存完整 id，工具却允许 8 位短 id，导致 `nebula_link/unlink/mute/unmute` 的显式守卫和 `nebula_stats(ids=…)` 漏判；`filterRecallResult()` 的 `why` 兜底也只比完整 id，缺失 chain 时短 id 与私有标题漏出。

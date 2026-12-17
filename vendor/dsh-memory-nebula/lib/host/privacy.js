@@ -114,6 +114,7 @@ export function filterBridgeResult(res, hidden) {
   const items = (res.items || []).filter((item) => !isHiddenId(hidden, item?.id || item?.uid))
   const seeds = (res.seeds || []).filter((seed) => !isHiddenId(hidden, seed?.id || seed?.uid))
   const text = items.map(renderLine).join('\n')
+  const scoped = res.stats?.hiddenFiltered === true
   return {
     ...res,
     items,
@@ -122,6 +123,7 @@ export function filterBridgeResult(res, hidden) {
     stats: {
       ...(res.stats || {}),
       seedCount: seeds.length,
+      considered: scoped ? Number(res.stats.considered) || 0 : items.length,
       picked: items.length,
       chars: text.length,
     },

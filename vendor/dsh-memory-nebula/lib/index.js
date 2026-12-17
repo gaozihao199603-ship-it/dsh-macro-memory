@@ -794,6 +794,7 @@ export function apply(ctx) {
           ids,
           query,
           mark: true,
+          isHidden: (id) => isHiddenId(hidden, id),
           budget: {
             maxItems: pLim.value,
             maxChars: pChars.value,
@@ -803,9 +804,7 @@ export function apply(ctx) {
         })
         const res = filterBridgeResult(raw, hidden)
         if (!res || !res.items?.length) {
-          // [macro-fusion 0.2.44] 原来这里只有一句「种子 N 条、候选 M 条都已读过或在冷却期」，
-          // 也在背两意：种子 0 条根本不是「都读过」，是「一条都没在图里找到」——
-          // 图还没建起来、id 写错、刚写还没入图，全都落进这句话。四种情况分开说。
+          // [macro-fusion 0.2.44] 种子 0 条要分清：图空 / id 不对 / 刚写未入图，不能说成「都读过」。
           const totalB = nebula.graph?.nodes?.length ?? 0
           const seedsB = res?.stats?.seedCount ?? 0
           const consideredB = res?.stats?.considered ?? 0

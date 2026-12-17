@@ -89,19 +89,28 @@ export function spread(graph, opts = {}) {
   const hops = Math.max(0, Math.min(3, num(opts.hops, 1)))
   const energy = new Map() // i → {e, seeds:Set<i>, via:edge}
   const byId = new Map(nodes.map((n) => [n.id, n]))
+  const byIdx = new Map(nodes.map((n) => [n.i, n]))
+  const isHidden = typeof opts.isHidden === 'function' ? opts.isHidden : null
+  const hiddenNode = (node) => !!(isHidden && node && isHidden(node.id))
 
   const seedIdx = new Set()
   if (Array.isArray(opts.ids) && opts.ids.length > 0) {
-    for (const node of resolveIds(nodes, opts.ids)) seedIdx.add(node.i)
+    for (const node of resolveIds(nodes, opts.ids)) {
+      if (!hiddenNode(node)) seedIdx.add(node.i)
+    }
   }
   if (seedIdx.size === 0 && opts.query) {
     try {
-      const res = recall(graph, String(opts.query), { limit: opts.seedLimit || 6, hops: 0 })
+      const res = recall(graph, String(opts.query), {
+        limit: opts.seedLimit || 6,
+        hops: 0,
+        isHidden: isHidden || undefined,
+      })
       // recall() 的返回键是 hits（早期版本叫 items），两种都认
       const hits = res?.hits || res?.items || []
       for (const hit of hits) {
         const node = byId.get(hit.id)
-        if (node) seedIdx.add(node.i)
+        if (node && !hiddenNode(node)) seedIdx.add(node.i)
       }
     } catch {
       /* recall 失败不影响 bridge 本身 */
@@ -118,10 +127,10 @@ export function spread(graph, opts = {}) {
     const next = []
     for (const from of frontier) {
       const fromE = energy.get(from)
-      if (!fromE) continue
+      if (!fromE || hiddenNode(byIdx.get(from))) continue
       for (const raw of adj.get(from) || []) {
         const to = target(raw)
-        if (to === undefined || to === null) continue
+        if (to === undefined || to === null || hiddenNode(byIdx.get(to))) continue
         const edge = { j: to, w: raw.w, type: kind(raw), why: raw.why || [] }
         if (edge.type === 'explicit') {
           // 策展边：一步到位，按 1.0 计
@@ -184,11 +193,13 @@ export function bridge(graph, opts = {}) {
   }
   const nodes = graph?.nodes || []
   const byIdx = new Map(nodes.map((n) => [n.i, n]))
+  const isHidden = typeof opts.isHidden === 'function' ? opts.isHidden : null
   const { energy, seedIdx } = spread(graph, {
     ids: opts.ids,
     query: opts.query,
     hops: budget.hops,
     adj: opts.adj,
+    isHidden: isHidden || undefined,
   })
   const seen = opts.seen || new Set()
   const cooldown = opts.cooldown || new Map()
@@ -204,7 +215,7 @@ export function bridge(graph, opts = {}) {
   for (const [i, info] of energy) {
     if (seedIdx.has(i)) continue
     const node = byIdx.get(i)
-    if (!node) continue
+    if (!node || (isHidden && isHidden(node.id))) continue
     if (isSeen(node, seen)) continue
     const sf = statusFactor(node.status)
     if (sf === 0) continue
@@ -298,6 +309,7 @@ export function bridge(graph, opts = {}) {
       picked: bounded.length,
       chars,
       hops: budget.hops,
+      ...(isHidden ? { hiddenFiltered: true } : {}),
     },
   }
 }

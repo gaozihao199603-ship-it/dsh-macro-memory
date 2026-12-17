@@ -1607,6 +1607,7 @@ export class Nebula extends EventEmitter {
       ws: opts.ws,
       adj: this.index?.adj,
       allowStale: opts.allowStale,
+      isHidden: typeof opts.isHidden === 'function' ? opts.isHidden : undefined,
     })
     if (opts.mark !== false && opts.sessionId && res.items.length > 0) {
       const uids = res.items.map((x) => x.uid)

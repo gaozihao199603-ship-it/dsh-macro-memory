@@ -4,11 +4,20 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { root } from './_root.mjs'
 
-const { filterRecallResult, isHiddenId } = await import(
+const { filterRecallResult, filterBridgeResult, isHiddenId } = await import(
   pathToFileURL(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'host', 'privacy.js')).href
 )
 const { formatHits } = await import(
   pathToFileURL(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'index.js')).href
+)
+const { bridge: rawBridge } = await import(
+  pathToFileURL(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'host', 'bridge.js')).href
+)
+const { buildGraph } = await import(
+  pathToFileURL(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'host', 'graph.js')).href
+)
+const { Nebula } = await import(
+  pathToFileURL(join(root, 'vendor', 'dsh-memory-nebula', 'lib', 'host', 'nebula.js')).href
 )
 
 let passed = 0
@@ -123,6 +132,46 @@ ok(
   r524.hits[0]?.why === '关联扩散' && !JSON.stringify(r524).includes('花盆') && !JSON.stringify(r524).includes('0msecret'),
   'P524d 完整隐藏 id 配缺失 chain 时 why 里的短 id 与私有标题也要清掉',
   JSON.stringify(r524.hits?.[0]),
+)
+
+// P525 桥接必须在扩散前就去掉 private：只删最终条目，仍会借可见邻居的关联证据与候选计数泄密。
+const p525Node = (id, title, content, keywords) => ({
+  id, uid: id, ws: 'w', wsTitle: '工作区', level: 'fact', title, label: title, content, project: 'p',
+  importance: 2, createdAt: 1, updatedAt: 1, keywords,
+})
+const p525Graph = buildGraph({
+  now: 1,
+  nodes: [
+    p525Node(secret.id, '保险柜口令在花盆底下', '绝密暗语只有我知道', ['花盆']),
+    p525Node(visible.id, '门口那盏灯换成声控的了', '门口灯现在声控', ['门口']),
+  ],
+})
+p525Graph.edges = [{ s: 0, t: 1, w: 0.9, type: 'semantic', why: ['策展：保险柜暗号藏在旧账本'] }]
+const p525Hide = (id) => isHiddenId(hidden, id)
+const p525Query = rawBridge(p525Graph, { query: '绝密暗语', isHidden: p525Hide })
+ok(
+  p525Query.items.length === 0 && p525Query.seeds.length === 0 && p525Query.stats.considered === 0 &&
+    !JSON.stringify(p525Query).includes('旧账本') && !JSON.stringify(p525Query).includes('保险柜'),
+  'P525a private 命中不能当查询种子，也不能借可见邻居的 why 带出策展内容',
+  JSON.stringify({ items: p525Query.items.length, seeds: p525Query.seeds.length, text: p525Query.text }),
+)
+const p525Host = Nebula.prototype.bridge.call(
+  { graph: p525Graph },
+  { ids: [visible.id], isHidden: p525Hide },
+)
+const p525Seed = filterBridgeResult(p525Host, hidden)
+ok(
+  p525Seed.items.length === 0 && p525Seed.seeds.length === 1 && p525Seed.seeds[0].id === visible.id &&
+    p525Seed.stats.considered === 0 && !JSON.stringify(p525Seed).includes('保险柜') && !p525Seed.text.includes('旧账本'),
+  'P525b 从可见条目出发也不能统计或挑中 private 邻居，可见种子仍保留',
+  JSON.stringify({ items: p525Seed.items.length, stats: p525Seed.stats, text: p525Seed.text }),
+)
+const p525Open = rawBridge(p525Graph, { query: '绝密暗语', isHidden: () => false })
+ok(
+  p525Open.items.length === 1 && p525Open.seeds.length === 1 &&
+    p525Open.text.includes('旧账本') && p525Open.stats.considered === 1,
+  'P525c 不隐藏时原扩散结果与关联证据保持',
+  JSON.stringify({ items: p525Open.items.length, seeds: p525Open.seeds.length, stats: p525Open.stats }),
 )
 
 console.log(failures.length === 0 ? `ALL PASS — ${passed} passed` : `FAILURES: ${failures.length}`)
