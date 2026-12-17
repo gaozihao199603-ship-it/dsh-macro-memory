@@ -17,6 +17,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { syncBuiltinESMExports } from 'node:module'
 import { root } from './_root.mjs'
 
 const BIN = path.join(root, 'bin', 'macro-memory.mjs')
@@ -278,6 +279,43 @@ for (const [name, src] of [
     r.status !== 0 && /系统目录|盘符根目录/.test(`${r.stdout ?? ''}\n${r.stderr ?? ''}`),
     `exit=${r.status}`,
   )
+}
+
+// ── [local-patch 2026-12-17 P515] 临时文件写失败时不许回退直接覆盖用户文件 ──
+{
+  const ws515 = fs.mkdtempSync(path.join(os.tmpdir(), 'probe-fence-p515-'))
+  const p515 = path.join(ws515, 'AGENTS.md')
+  const orig515 = '# 用户自己的规矩\n原有正文不可丢。\n'
+  fs.writeFileSync(p515, orig515, 'utf8')
+  const realWrite515 = fs.writeFileSync
+  let threw515 = ''
+  try {
+    fs.writeFileSync = (file, ...rest) => {
+      if (String(file).endsWith('.tmp') && String(file).startsWith(ws515)) {
+        const err = new Error('P515 ENOSPC')
+        err.code = 'ENOSPC'
+        throw err
+      }
+      return realWrite515.call(fs, file, ...rest)
+    }
+    syncBuiltinESMExports()
+    try {
+      applyBlock(p515, L0)
+    } catch (err) {
+      threw515 = `${err?.code ?? ''} ${err?.message ?? err}`
+    }
+  } finally {
+    fs.writeFileSync = realWrite515
+    syncBuiltinESMExports()
+  }
+  const after515 = fs.readFileSync(p515, 'utf8')
+  const left515 = fs.readdirSync(ws515).filter((name) => name.endsWith('.tmp'))
+  check(
+    'P515 临时文件写失败要抛出且原 AGENTS.md 一字不动',
+    /ENOSPC|P515/.test(threw515) && after515 === orig515 && left515.length === 0,
+    `threw=${threw515 || '没抛'} afterChanged=${after515 !== orig515} left=${JSON.stringify(left515)}`,
+  )
+  fs.rmSync(ws515, { recursive: true, force: true })
 }
 
 console.log(`\n${pass} PASS / ${fail} FAIL`)

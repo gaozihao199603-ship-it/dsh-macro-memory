@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P515 AGENTS.md 写临时文件失败仍回退直接覆盖
+
+- P515 病：`lib/core/agents-file.js` 的 `writeTarget()` 把 `fs.writeFileSync(tmp)` 与 `fs.renameSync(tmp,p)` 放同一 try，catch 无条件 `fs.writeFileSync(p, body)` 兜底；临时文件写失败（ENOSPC 等）时会直接覆盖/截断用户 AGENTS.md。
+- 改法：临时名带随机后缀；写临时文件/rename 失败只清理自己的 `.tmp` 并重新抛出，不再直接写目标文件。
+- 判据：`tools/probe-fence.mjs` 新增 P515，mock 写 `.tmp` 抛 ENOSPC，要求 `applyBlock()` 抛错、原文件逐字不变、无 `.tmp` 残留；修前 FAIL（afterChanged=true），修后 33 PASS / 0 FAIL。相关 `probe-core` 115/115；该支 32→33，全仓 211 支 / 9,329 条断言。
+- 备份：改前 `D:\备份\20261217-220000-p515-agents-write-fallback\`（`agents-file.js`、`probe-fence.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；验证、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P514 项目别名表写失败留下临时件
 
 - P514 病：`lib/macro/project-registry.js` 的 `atomicWrite()` 临时名没有随机后缀，rename 失败回退 `copyFileSync` 时若复制也抛错，`.tmp` 留在工作区 `.dsh-meow`。

@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · AGENTS.md 写临时文件失败仍回退直接覆盖（P515）
+> **一、病与改法。** `lib/core/agents-file.js` 的 `writeTarget()` 把「写 `.tmp`」和「rename」放在同一个 try，catch 里不管失败发生在哪一步都会 `writeFileSync(p, body)` 直接覆盖用户的 AGENTS.md；磁盘满导致临时文件写失败时，会把用户原文件截断。现在临时名带随机后缀；写临时文件或 rename 失败只清理本次临时件并抛出，原文件保持完整。
+> **二、判据与读数。** `tools/probe-fence.mjs` 新增 P515：mock `fs.writeFileSync` 对 `.tmp` 抛 ENOSPC，调用 `applyBlock()` 要求抛错、原 AGENTS.md 逐字不变、目录无 `.tmp` 残留。修前 FAIL（`threw=没抛 afterChanged=true`），修后 **33 PASS / 0 FAIL**。该支 32→33，全仓 211 支 / 9,329 条断言。
+> **三、不变量。** 用户规矩文件只能原子替换；任何写失败都必须让原文件保持原样，不能用直接写入兜底。
+> **四、还原。** 改前备份 `D:\备份\20261217-220000-p515-agents-write-fallback\`（`agents-file.js`、`probe-fence.mjs`），回滚后重跑 `node tools/probe-fence.mjs` 应回到 32/33。
+
 > **发版后维护（2026-12-17，未发版）** · 项目别名表写失败留下临时件（P514）
 > **一、病与改法。** `lib/macro/project-registry.js` 的 `atomicWrite()` 用固定 pid+毫秒临时名写别名表；rename 失败后回退 `copyFileSync`，若复制也失败，`finally` 缺失导致 `.tmp` 残留在 `.dsh-meow`，写注册表回执虽报失败却持续堆垃圾文件。现在临时名加随机后缀，并在 finally 清理本次临时件；rename 或 copy 失败时原表保持不动。
 > **二、判据与读数。** `tools/probe-project.mjs` 新增 P514：monkeypatch `fs.renameSync` 与 `fs.copyFileSync` 都抛错，调用 `writeProjectRegistry()` 后要求返回 `ok:false`、目录里没有任何 `.tmp`、原 `project-aliases.json` 字节不变。修前 FAIL（`left=["project-aliases.json.3260.mxrmgc1c.tmp"]`），修后 **269/269 ALL PASS**。该支 268→269，全仓 211 支 / 9,328 条断言。
