@@ -11,7 +11,9 @@
  *
  * 夹具自己建库（临时工作区 + 真 meow 引擎写表），不碰任何运行中的库。
  */
+import fs from 'node:fs'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -1743,6 +1745,39 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
     'P425b group:"done" 运行时本来就能只列已完结待办（正对照）',
     donePage.split('\n').filter((line) => line.includes('§') || line.includes('0mprojtod2')).join(' / '),
   )
+}
+
+// ── [local-patch 2026-12-17 P514] 项目别名表写失败不许留下 .tmp 残件 ──
+{
+  const ws514 = mkdtempSync(join(tmpdir(), 'probe-project-p514-'))
+  const regPath = G.projectRegistryPath({ workspace: ws514, dir: DIR })
+  const first = G.writeProjectRegistry({ workspace: ws514, dir: DIR }, { aliases: {} })
+  const before514 = readFileSync(regPath, 'utf8')
+  const origRename = fs.renameSync
+  const origCopy = fs.copyFileSync
+  let res514 = null
+  try {
+    fs.renameSync = () => { throw new Error('P514 rename blocked') }
+    fs.copyFileSync = () => { throw new Error('P514 copy blocked') }
+    syncBuiltinESMExports()
+    res514 = G.writeProjectRegistry(
+      { workspace: ws514, dir: DIR },
+      { aliases: { 'p514-alias': { canonical: 'P514目标', source: 'manual', by: 'probe' } } },
+    )
+  } finally {
+    fs.renameSync = origRename
+    fs.copyFileSync = origCopy
+    syncBuiltinESMExports()
+  }
+  const left514 = existsSync(join(ws514, DIR))
+    ? fs.readdirSync(join(ws514, DIR)).filter((name) => name.endsWith('.tmp'))
+    : []
+  ok(
+    first.ok && res514.ok === false && left514.length === 0 && readFileSync(regPath, 'utf8') === before514,
+    'P514 项目别名表写入失败要清理自己的临时文件且原表不动',
+    `res=${JSON.stringify(res514)} left=${JSON.stringify(left514)}`,
+  )
+  try { rmSync(ws514, { recursive: true, force: true }) } catch {}
 }
 
 console.log(failures === 0 ? 'ALL PASS' : `FAILURES: ${failures}`)

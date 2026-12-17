@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 项目别名表写失败留下临时件（P514）
+> **一、病与改法。** `lib/macro/project-registry.js` 的 `atomicWrite()` 用固定 pid+毫秒临时名写别名表；rename 失败后回退 `copyFileSync`，若复制也失败，`finally` 缺失导致 `.tmp` 残留在 `.dsh-meow`，写注册表回执虽报失败却持续堆垃圾文件。现在临时名加随机后缀，并在 finally 清理本次临时件；rename 或 copy 失败时原表保持不动。
+> **二、判据与读数。** `tools/probe-project.mjs` 新增 P514：monkeypatch `fs.renameSync` 与 `fs.copyFileSync` 都抛错，调用 `writeProjectRegistry()` 后要求返回 `ok:false`、目录里没有任何 `.tmp`、原 `project-aliases.json` 字节不变。修前 FAIL（`left=["project-aliases.json.3260.mxrmgc1c.tmp"]`），修后 **269/269 ALL PASS**。该支 268→269，全仓 211 支 / 9,328 条断言。
+> **三、不变量。** 旁表写失败可以只回执失败，但不能留下临时文件；回退写路径也必须清理自己。
+> **四、还原。** 改前备份 `D:\备份\20261217-215500-p514-registry-tmp\`（`project-registry.js`、`probe-project.mjs`），回滚后重跑 `node tools/probe-project.mjs` 应复现 P514 FAIL。
+
 > **发版后维护（2026-12-17，未发版）** · serve 幂等账追加失败被静默（P513）
 > **一、病与改法。** `lib/core/serve.js` 的 `appendIdem()` 把 `appendLine()` 的返回值丢掉，幂等账追加失败（磁盘满、权限、目录坏）时 `remember()` 仍只把请求记在内存；服务重启后内存 memo 消失，同一 `requestId` 的补交会再执行一次。现在 `appendIdem()` 把 `{ok,error}` 带出来，`remember()` 记录是否落盘；失败时回执追加明确警告并标 `idemSaved:false`，正文仍写入，进程内去重照常生效。
 > **二、判据与读数。** `tools/probe-serve.mjs` 新增 P513/P513b：monkeypatch `fs.appendFileSync` 拦住 `serve-requests.jsonl` 的追加，经 HTTP 发一条带 `requestId` 的写入，要求正文写成功、回执含「幂等账这次没落盘」且 `idemSaved:false`；解除拦路后同一请求再次发送仍 `deduped:true`。修前 P513 FAIL（34/35），修后 **35/35 ALL PASS**。该支 33→35，全仓 211 支 / 9,327 条断言。

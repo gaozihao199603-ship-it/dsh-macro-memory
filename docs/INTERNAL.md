@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P514 项目别名表写失败留下临时件
+
+- P514 病：`lib/macro/project-registry.js` 的 `atomicWrite()` 临时名没有随机后缀，rename 失败回退 `copyFileSync` 时若复制也抛错，`.tmp` 留在工作区 `.dsh-meow`。
+- 改法：临时名改为 `${file}.${pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2,8)}.tmp`；写/rename/copy 包进 try，finally 清理本次临时件；原注册表文件不被改写。
+- 判据：`tools/probe-project.mjs` 新增 P514，mock `fs.renameSync` 与 `fs.copyFileSync` 失败，断言 `writeProjectRegistry()` 返回 false、无 `.tmp` 残留、原文件字节不变；修前 FAIL，修后 269/269 ALL PASS。相关 `probe-project-alias` 17/17、`probe-project-scope` 13/13；全仓 211 支 / 9,328 条断言。
+- 备份：改前 `D:\备份\20261217-215500-p514-registry-tmp\`（`project-registry.js`、`probe-project.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；验证、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P513 serve 幂等账追加失败被静默
 
 - P513 病：`lib/core/serve.js` 的 `appendIdem()` 调 `appendLine()` 后丢掉返回值；追加失败时 `remember()` 仍把请求记在内存，重启后同一 `requestId` 的补交会重复执行。
