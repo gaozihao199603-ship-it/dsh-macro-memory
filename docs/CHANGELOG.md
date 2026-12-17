@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 多条死链改指到同一对时重复计数、覆盖备注（P507）
+> **一、病与改法。** `lib/macro/links.js` 的 `planFixDebts()` 初始化 `seen` 含队列已有对，但在计划改指后没有把新的 `a→heir` 对登记进去：同一对起点的两条死链都指向同一个唯一接手者时，两条都进 `retarget`；`retargetPendingEx()` 落盘只留下一条，却返回 `retargeted:2`，后一条的备注覆盖前一条。现在每计划一条改指就同步 `seen.add()`，后续同对按“已在队列中”进入摘除，备注与计数不再错位。
+> **二、判据与读数。** `tools/probe-debt-fix.mjs` 末尾新增 P507a/b：两条同起点死链改指到同一接手者时，计划器只改指一条、另一条摘除；落盘后队列只剩一条、计数各为 1、保留第一条原话。修前两条均 FAIL（`retarget` 2 条、`retargeted` 2、队列 1 条且备注被第二条覆盖），修后 **39 PASS / 0 FAIL**。相关 `probe-link-pending`、`probe-fixdebt-real-flow` 14/0、`probe-relink-pass` 21/0 全过；该支 37→39，全仓 211 支 / 9,318 条断言。
+> **三、影响面与回滚。** 只改死链计划的去重口径，队列文件格式、锁、改指落盘与摘除流程不变。改前备份 `D:\备份\20261217-210000-p507-planfix-seen\`（`links.js`、`probe-debt-fix.mjs`）。
+> **四、已知问题。** 同一接手者的多条死链只保留最先规划的那条备注，其余按重复对摘除；摘除失败仍由 `runFixDebt` 的失败回执露出。
+
 > **发版后维护（2026-12-17，未发版）** · 待补连线队列写失败会残留临时文件（P506）
 > **一、病与改法。** `lib/macro/links.js` 的 `writePending()` 用 `${file}.${pid}.${Date}.tmp` 写队列，但 `writeFileSync` 或 `renameSync` 失败时 catch 只记 `writeFail` 并返回 false，临时文件留在 `macroHome`；临时名也没有随机后缀。现在临时名加入随机后缀，写/改名保存在 try 中，失败只清理本次临时文件。
 > **二、判据与读数。** `tools/probe-link-pending.mjs` 末尾新增 P506：monkeypatch `fs.renameSync` 在目标为 `pending-links.jsonl` 时抛错一次，调用 `queuePendingEx` 后断言返回 `write-failed` 且 macroHome 无 `.tmp` 残留；修前 FAIL（残留 `pending-links.jsonl.*.tmp`），修后 **ALL PASS**。相关 `probe-debt-fix` 37/0、`probe-offline-queue` 16/0 全过；该支 29→30，全仓 211 支 / 9,316 条断言。

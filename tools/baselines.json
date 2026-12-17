@@ -38,7 +38,7 @@
     "tools/probe-cover.mjs": 6,
     "tools/probe-date-anchor.mjs": 20,
     "tools/probe-db-index.mjs": 11,
-    "tools/probe-debt-fix.mjs": 37,
+    "tools/probe-debt-fix.mjs": 39,
     "tools/probe-decl.mjs": 30,
     "tools/probe-degrade.mjs": 25,
     "tools/probe-delete.mjs": 15,

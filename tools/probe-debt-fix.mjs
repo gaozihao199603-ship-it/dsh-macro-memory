@@ -330,6 +330,43 @@ ok(
   JSON.stringify({ ret499b, rows: rows499b.map((e) => [e.a, e.b]) }),
 )
 
+// ── P507：同一对起点的多条死链都指向同一个接手者，只改指一次，不重复计数/覆盖备注 ──
+rmSync(L.pendingPath(), { force: true })
+L.queuePendingEx('MEM_P507A', 'MEM_P507OLD1', '第一句原话', '', 'ws507')
+L.queuePendingEx('MEM_P507A', 'MEM_P507OLD2', '第二句原话', '', 'ws507')
+const exists507 = (id) => ['MEM_P507HEIR'].includes(id)
+const plan507 = L.planFixDebts(
+  [
+    { a: 'MEM_P507A', b: 'MEM_P507OLD1', note: '第一句原话', ts: 1, reason: '', ws: 'ws507' },
+    { a: 'MEM_P507A', b: 'MEM_P507OLD2', note: '第二句原话', ts: 1, reason: '', ws: 'ws507' },
+  ],
+  () => ['MEM_P507HEIR'],
+  exists507,
+)
+ok(
+  'P507a 两条死链改指到同一对时只计划改指一条，另一条按已在队列中摘除',
+  plan507.retarget.length === 1 &&
+    plan507.drop.length === 1 &&
+    plan507.retarget[0].from.b === 'MEM_P507OLD1' &&
+    plan507.drop[0].b === 'MEM_P507OLD2',
+  JSON.stringify({ retarget: plan507.retarget.map((r) => r.from.b), drop: plan507.drop.map((e) => e.b) }),
+)
+const diskPlan507 = L.planFixDebts(L.readPending(), () => ['MEM_P507HEIR'], exists507)
+const ret507 = L.retargetPending(diskPlan507.retarget)
+const drop507 = L.dropDeadPending(diskPlan507.drop)
+const rows507 = L.readPending()
+ok(
+  'P507b 落盘后只剩一条改指、计数为 1，且保留第一条的原话不被第二条覆盖',
+  ret507 === 1 &&
+    drop507 === 1 &&
+    rows507.length === 1 &&
+    rows507[0].a === 'MEM_P507A' &&
+    rows507[0].b === 'MEM_P507HEIR' &&
+    rows507[0].note.includes('第一句原话') &&
+    !rows507[0].note.includes('第二句原话'),
+  JSON.stringify({ ret507, drop507, rows: rows507.map((e) => [e.a, e.b, e.note]) }),
+)
+
 process.env.DSH_HOME = ''
 try {
   rmSync(sandboxHome, { recursive: true, force: true })

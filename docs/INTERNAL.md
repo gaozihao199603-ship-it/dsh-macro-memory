@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P507 多条死链改指同一对重复计数并覆盖备注
+
+- P507 病：`lib/macro/links.js` 的 `planFixDebts()` 在 `retarget.push` 后没有 `seen.add(`${e.a}\0${heirs[0]}`)`；同一 `a` 的两条死链指向同一接手者时都进改指计划，`retargetPendingEx()` 去重覆盖后只留一条却报 `retargeted:2`，且后一条备注覆盖前一条。
+- 改法：计划改指时同步登记新对，后续同对走已有的“已在队列中”分支进入 `drop`，计数、队列和备注一致。
+- 判据：`tools/probe-debt-fix.mjs` 新增 P507a/b；修前计划 `retarget=2/drop=0`、落盘 `retargeted=2` 且队列 1 条备注为第二句；修后 **39 PASS / 0 FAIL**（`retarget=1/drop=1`，队列 1 条保留第一句）。相关 `probe-link-pending`、`probe-fixdebt-real-flow` 14/0、`probe-relink-pass` 21/0；该支 37→39，全仓 211 支 / 9,318 条断言。
+- 备份：改前 `D:\备份\20261217-210000-p507-planfix-seen\`（`links.js`、`probe-debt-fix.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；验证、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P506 待补连线队列写失败残留 .tmp
 
 - P506 病：`lib/macro/links.js:154-172` 的 `writePending()` 用 `${file}.${process.pid}.${Date.now().toString(36)}.tmp` 写队列，写文件/rename 失败 catch 只记 writeFail，临时文件留在 macroHome，且临时名无随机后缀。
