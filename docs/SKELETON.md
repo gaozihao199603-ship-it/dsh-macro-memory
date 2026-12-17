@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.9 KB |
 | `lib/core` | 18 | 204.9 KB |
 | `lib/dense` | 1 | 5.6 KB |
-| `lib/macro` | 63 | 1294.7 KB |
+| `lib/macro` | 63 | 1295.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.7 KB |
 | `lib/ui` | 2 | 30.6 KB |
@@ -91,7 +91,7 @@
 | `lib/macro/prompt.js` | 8.7 | `GUIDE_NAME:11` `GUIDE_ORDER:12` `GUIDE_MAX_CHARS:22` `GUIDE_MIN_HEADROOM:24` `GUIDE_TAIL_MARK:26` `GUIDE_TEXT:28` `NAV_TEXT:50` `guideBudget:76` `clampGuide:107` `buildFullGuide:124` |
 | `lib/macro/provenance.js` | 7.0 | `provenanceOf:59` `provenanceNote:116` |
 | `lib/macro/reclaim.js` | 12.5 | `SESSIONS_DIR:25` `SESSIONS_ARCHIVE_DIR:27` `SESSIONS_KEEP_DAYS:29` `SESSIONS_MAX_FILES:31` `SESSIONS_PROTECT_MS:33` `sessionsRoot:42` `stampText:50` `sessionsArchiveRoot:62` `planSessionPrune:88` `applySessionPrune:168` `reclaimText:255` |
-| `lib/macro/redact.js` | 8.7 | `REDACT_MODES:17` `REDACT_TOOLS:23` `REDACT_RULE_COUNT:69` `scanSecrets:82` `redactText:114` `maybeRedact:169` |
+| `lib/macro/redact.js` | 9.6 | `REDACT_MODES:17` `REDACT_TOOLS:23` `REDACT_RULE_COUNT:69` `scanSecrets:82` `redactText:114` `maybeRedact:169` `redactOutput:179` |
 | `lib/macro/render.js` | 1.1 | `errText:9` `renderToolText:15` |
 | `lib/macro/revisions.js` | 20.7 | `dropPrivateEraHistory:106` `resyncValidityCurrent:139` `currentRow:172` `applyPatches:236` `appendTo:261` `shrinkGuard:273` `REWRITE_MIN:292` `rewriteGuard:294` `saveRevision:309` `revisionCount:375` `listRevisions:387` `revisionRecord:411` `revisionContent:432` `revisionNote:444` |
 | `lib/macro/secret.js` | 6.4 | `secretKindLabel:54` `recordSecretHits:70` `secretNote:95` `importSecretNote:123` |
@@ -103,7 +103,7 @@
 | `lib/macro/store.js` | 12.8 | `macroHome:31` `normalizePathText:50` `dirKeyOf:60` `ledgerPath:79` `pendingPath:84` `neighborSeenPath:98` `neighborSuspectPath:114` `neighborFixesPath:128` `NEIGHBOR_SEEN_MAX_IDS:140` `pruneNeighborSeen:157` `readJsonlDetail:221` `readJsonl:256` `appendJsonlDetail:265` `appendJsonl:271` |
 | `lib/macro/supersede.js` | 20.8 | `SUPERSEDE_ROWS:21` `SUPERSEDE_MAX:22` `SUPERSEDE_SIM:23` `SUPERSEDE_REPEAT:24` `tokensOf:46` `conflictOf:192` `supersedeMode:236` `shortenerFor:250` `conflictCandidatesOf:262` `supersedeSuggestNote:311` `supersedeApplyLead:324` `DUP_HEAD:343` `DUP_TITLE:346` `duplicateCandidatesOf:356` `supersedeAdvice:396` |
 | `lib/macro/tokencost.js` | 5.4 | `COST_SHOW_MIN:24` `COST_HINT_MIN:27` `BUDGET_MIN:30` `estTokens:33` `fmtTokens:41` `budgetOf:56` `costSentence:93` `readCostTail:102` |
-| `lib/macro/tools.js` | 5.4 | `createUnifiedTools:88` `createAliasTools:109` |
+| `lib/macro/tools.js` | 5.7 | `createUnifiedTools:98` `createAliasTools:119` |
 | `lib/macro/topicpages.js` | 14.0 | `TOPIC_MIN_SHARED_KEYWORDS:30` `TOPIC_MIN_MEMBERS:31` `TOPIC_MIN_GRAPH_LINKS:32` `TOPIC_PAGE_MEMBER_MAX:41` `TOPIC_TITLE_MAX:43` `TOPIC_SUMMARY_MAX:45` `topicPagesMode:48` `keywordsOf:65` `topicRowsOf:114` `sharedKeywords:139` `buildTopicPages:162` `pageBytesOf:271` `coveredBytesOf:281` `inflateRatioOf:294` `topicNavOf:304` |
 | `lib/macro/tree.js` | 8.0 | `treeOf:47` `treeNote:148` |
 | `lib/macro/visibility.js` | 6.5 | `ownerStoreFor:59` `recordOwnerFor:76` `touchOwnerFor:95` `visibilityFor:111` `withVisibility:145` `hiddenHit:161` |
@@ -206,14 +206,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1063.6 |
+| `docs/CHANGELOG.md` | 1065.4 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 370.3 |
+| `docs/EVAL-CLAIMS.md` | 371.2 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2660.4 |
+| `docs/INTERNAL.md` | 2661.9 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

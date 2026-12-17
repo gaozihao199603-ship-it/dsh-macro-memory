@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 宏层附注绕过输出脱敏（P527）
+> **一、病与改法。** 统一工具原先只在 `bridge.call()` 出口脱敏子插件的主回执；`memory_read` / `memory_graph` 之后直接拼接的原文锚点、结构槽位和后续附注，以及 `memory_remember` 的原文锚点/槽位回显没有经过脱敏，`mask` 档下仍会带回密钥，工具 `value` 也可能残留。现在 `lib/macro/redact.js` 提供 `redactOutput()`，`lib/macro/tools.js` 包装全部十个统一工具，对最终 `text` 与 `value`（字符串、数组、普通对象）递归脱敏并返回副本，不改入参、库内原文或导出。默认 `off` 不变，`mark`/`mask` 动态读取配置。
+> **二、判据与读数。** `tools/probe-redact.mjs` 在真实独立引擎的 `mask` 档新增 P527a–f：写入原文回执锚点、读取文本的锚点、读取 `value`、星图聚焦卡片、写入结构槽位回执、读取结构槽位；夹具用运行时合成的测试密钥，断言回执含脱敏标签且无原文。修前 **66 通过 / 6 失败**，修后 **72/72 ALL PASS**；相关 `probe-core` 116/0、`probe-graph-focus` 13/13、`probe-mcp` 12/12、`probe-settings` 38/38、`probe-fusion` ALL PASS。该支 66→72，全仓 212 支 / **9,374 条断言**（基线合计 9,373，verify 顶层另计 1）。
+> **三、不变量。** 最终出口与子插件主回执同口径脱敏；宏层附注不能绕过 `mark`/`mask`，脱敏幂等且不改动存储或原始对象；`off` 保留原回执与引用。
+> **四、还原。** 改前备份 `D:\备份\20261217-232100-p527-output-redact\`（`lib/macro/redact.js`、`lib/macro/tools.js`、`tools/probe-redact.mjs`）；还原后重跑 `node tools/probe-redact.mjs` 应回到 66 条通过、P527a–f 失败。
+
 > **发版后维护（2026-12-17，未发版）** · P467a 仍按旧归属账断言（P526）
 > **一、病与改法。** `tools/probe-share.mjs` 的 P467a 在 `mem_owner` 写入失败后仍断言 `ownersOf()` 为空，这是 P468/P471 之前的预期；现在 private 边界会转存 `mem_owner_lost`，由 `ownersOf()` 合并两账读回。更新探针，不再要求合并结果为空，改为验证主账 0 行、隔离账 1 行、合并结果 `codex/private`、条目归档且另一位代理搜不到。
 > **二、判据与读数。** `probe-share` 修前 **70 PASS / 1 FAIL**（`owners:1`），修后 **71 PASS / 0 FAIL**；相关 `probe-arg-owners` **7/7**、`probe-merge` ALL PASS。断言总数不变，仍为 **212 支 / 9,368 条断言**。

@@ -725,6 +725,88 @@ for (const [id, text] of CLEAN) {
   else process.env.DSH_HOME = prevHome523
 }
 
+// ── P527：宏层在桥接出口之后拼回的锚点与槽位同样必须脱敏 ────────────────────
+{
+  const home527 = mkdtempSync(join(tmpdir(), 'probe-redact-p527-home-'))
+  const ws527 = mkdtempSync(join(tmpdir(), 'probe-redact-p527-ws-'))
+  const data527 = mkdtempSync(join(tmpdir(), 'probe-redact-p527-data-'))
+  const prevHome527 = process.env.DSH_HOME
+  process.env.DSH_HOME = home527
+  const { createMacroEngine: makeEngine527 } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const eng527 = await makeEngine527({
+    dataDir: data527, homeDir: home527, projectDir: '.dsh-meow', serve: 'off', withNebula: false,
+    macro: { redactMode: 'mask' }, meow: { autoMigrate: false },
+  })
+  try {
+    await eng527.trust(ws527)
+    const exec527 = { cwd: ws527, agentId: 'p527', sessionId: 'p527' }
+    const key527 = SK().join('')
+    const made527 = await eng527.call(
+      'memory_remember',
+      {
+        content: 'P527 排查员记下了原文锚点的存放位置。',
+        project: 'P527-脱敏', keywords: ['P527', '锚点', '脱敏'], importance: 2, level: 'fact',
+        source_quote: `核对一下这句密钥 ${key527}`, source_ref: 'P527 会话摘录',
+      },
+      exec527,
+    )
+    const madeText527 = String(made527?.text ?? '')
+    const id527 = (/id=([0-9a-z-]+)/i.exec(madeText527) ?? [])[1] ?? ''
+    ok(
+      'P527a 写入回执的原文锚点也要脱敏',
+      id527 !== '' && madeText527.includes('原文锚点已记') && madeText527.includes('[redacted:stripe') && !madeText527.includes(key527),
+      `id=${id527.length > 0} redacted=${madeText527.includes('[redacted:stripe')} leaked=${madeText527.includes(key527)}`,
+    )
+    const read527 = await eng527.call('memory_read', { id: id527, neighbors: 0 }, exec527)
+    const readText527 = String(read527?.text ?? '')
+    const readValue527 = typeof read527?.value === 'string' ? read527.value : JSON.stringify(read527?.value ?? '')
+    ok(
+      'P527b 读取回执的原文锚点也要脱敏',
+      readText527.includes('原文锚点') && readText527.includes('[redacted:stripe') && !readText527.includes(key527),
+      `anchor=${readText527.includes('原文锚点')} redacted=${readText527.includes('[redacted:stripe')} leaked=${readText527.includes(key527)}`,
+    )
+    ok(
+      'P527c 读取 value 也不残留锚点密钥',
+      !readValue527.includes(key527) && readValue527.includes('[redacted:stripe'),
+      `leaked=${readValue527.includes(key527)}`,
+    )
+    const graph527 = await eng527.call('memory_graph', { id: id527, neighbors: 0 }, exec527)
+    const graphText527 = String(graph527?.text ?? '')
+    const graphValue527 = typeof graph527?.value === 'string' ? graph527.value : JSON.stringify(graph527?.value ?? '')
+    ok(
+      'P527d 星图聚焦卡片也不得复述未脱敏的锚点',
+      graphText527.includes('原文锚点') && graphText527.includes('[redacted:stripe') && !graphText527.includes(key527) && !graphValue527.includes(key527),
+      `anchor=${graphText527.includes('原文锚点')} redacted=${graphText527.includes('[redacted:stripe')} leaked=${graphText527.includes(key527)}`,
+    )
+    const madeSlot527 = await eng527.call(
+      'memory_remember',
+      {
+        content: `P527排查员把口令${key527}记在便签上，所以交接时请带走密钥${key527}`,
+        project: 'P527-槽位', keywords: ['P527', '槽位', '脱敏'], importance: 2, level: 'fact',
+      },
+      exec527,
+    )
+    const slotText527 = String(madeSlot527?.text ?? '')
+    const idSlot527 = (/id=([0-9a-z-]+)/i.exec(slotText527) ?? [])[1] ?? ''
+    ok(
+      'P527e 写入回执的结构槽位也要脱敏',
+      idSlot527 !== '' && slotText527.includes('槽位：') && slotText527.includes('[redacted:stripe') && !slotText527.includes(key527),
+      `id=${idSlot527.length > 0} slot=${slotText527.includes('槽位：')} redacted=${slotText527.includes('[redacted:stripe')} leaked=${slotText527.includes(key527)}`,
+    )
+    const slotRead527 = await eng527.call('memory_read', { id: idSlot527, neighbors: 0 }, exec527)
+    const slotReadText527 = String(slotRead527?.text ?? '')
+    ok(
+      'P527f 读取回执的结构槽位也要脱敏',
+      slotReadText527.includes('槽位：') && slotReadText527.includes('[redacted:stripe') && !slotReadText527.includes(key527),
+      `slot=${slotReadText527.includes('槽位：')} redacted=${slotReadText527.includes('[redacted:stripe')} leaked=${slotReadText527.includes(key527)}`,
+    )
+  } finally {
+    await eng527.close?.()
+  }
+  if (prevHome527 === undefined) delete process.env.DSH_HOME
+  else process.env.DSH_HOME = prevHome527
+}
+
 console.log('')
 if (fail > 0) {
   console.log(`FAILED  passed ${pass} / failed ${fail}`)

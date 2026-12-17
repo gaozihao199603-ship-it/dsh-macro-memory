@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P527 宏层附注绕过输出脱敏
+
+- P527 病：脱敏原先只在 `bridge.call()` 出口处理 rendered 主回执。`memory_read` / `memory_graph` 在它之后拼接 `anchorNote`、`slotsNote` 等附注，`memory_remember` 新写原文锚点/槽位时也会回显原文；这些文本及工具最终 `value` 没有统一脱敏，测试用合成密钥在 `mask` 档仍原样出现在回执里。P523 只覆盖普通正文读写，漏掉这些形态。
+- 改法：`lib/macro/redact.js` 新增 `redactOutput(value, mode)`，仅 `mark`/`mask` 下递归脱敏字符串、数组、普通对象并返回副本；`lib/macro/tools.js` 以 `withRedactedOutput` 包住十个统一工具最外层，最终 `text`/`value` 都过出口。默认 `off` 返回原值；不改库内原文、写入结果或导出。更新出口规则注释，不改 vendor 与生成物。
+- 判据：`tools/probe-redact.mjs` 新增 P527a–f（真实独立引擎 `mask` 档；写入/读取原文锚点、读取 `value`、星图卡片、写入/读取槽位），修前 **66 通过 / 6 失败**，修后 **72/72 ALL PASS**；`probe-core` 116/0、`probe-graph-focus` 13/13、`probe-mcp` 12/12、`probe-settings` 38/38、`probe-fusion` ALL PASS。该支 66→72，全仓 212 支、基线合计 9,373、对外 **9,374**。
+- 备份：`D:\备份\20261217-232100-p527-output-redact\`（`redact.js`、`tools.js`、`probe-redact.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P526 P467a 仍按旧归属账断言
 
 - P526 病（探针过期，非生产漏洞）：`tools/probe-share.mjs` 的 P467a 在 `mem_owner` 的 INSERT 触发器拒绝后，仍要求 `store.ownersOf([id])` 为空。P468/P471 已把写入失败的 private 边界转存到 `mem_owner_lost`，再由 `ownersOf()` 合并主账与隔离账返回 `codex/private`，旧断言错误地把它当成记录成功或泄漏。
