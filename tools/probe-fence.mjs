@@ -281,6 +281,14 @@ for (const [name, src] of [
   )
 }
 
+check(
+  'P533a macOS 用户临时目录可作规矩文件',
+  ['/private/var/folders/ab/cd/T/proj/AGENTS.md', '/private/tmp/proj/AGENTS.md'].every((p) => !isProtectedTarget(p, { platform: 'darwin', env: {} })),
+)
+check(
+  'P533b macOS 临时目录规则不放过系统目录与穿越路径',
+  ['/private/var/root/AGENTS.md', '/private/var/db/x/AGENTS.md', '/private/etc/hosts/AGENTS.md', '/private/var/folders-evil/x/AGENTS.md', '/private/var/folders/ab/../../../etc/x/AGENTS.md'].every((p) => isProtectedTarget(p, { platform: 'darwin', env: {} })),
+)
 // ── [local-patch 2026-12-17 P515] 临时文件写失败时不许回退直接覆盖用户文件 ──
 {
   const ws515 = fs.mkdtempSync(path.join(os.tmpdir(), 'probe-fence-p515-'))
@@ -288,10 +296,11 @@ for (const [name, src] of [
   const orig515 = '# 用户自己的规矩\n原有正文不可丢。\n'
   fs.writeFileSync(p515, orig515, 'utf8')
   const realWrite515 = fs.writeFileSync
+  const realWs515 = fs.realpathSync.native(ws515)
   let threw515 = ''
   try {
     fs.writeFileSync = (file, ...rest) => {
-      if (String(file).endsWith('.tmp') && String(file).startsWith(ws515)) {
+      if (String(file).endsWith('.tmp') && path.dirname(String(file)) === realWs515) {
         const err = new Error('P515 ENOSPC')
         err.code = 'ENOSPC'
         throw err

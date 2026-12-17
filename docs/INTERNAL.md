@@ -1,3 +1,9 @@
+## 发版后维护（2026-12-18，未发版） · P533 围栏探针与 macOS 临时目录兼容
+
+- 病：P532 推送后的 Windows、macOS CI 日志分别显示 `probe-fence` P515 `threw=没抛 afterChanged=true`（故障注入拿没规范化的短临时路径比真实写入路径，没命中）以及 macOS F9 `exit=2 还原=false`、F12 `MACRO_TARGET_LINKED`（macOS 的 `/var` 系统别名把用户临时目录规范化成受保护的 `/private/var/folders`）。
+- 改法：`tools/probe-fence.mjs` 用 `fs.realpathSync.native(ws515)` 匹配临时文件的父目录，继续验证临时写入失败抛出、原文不变、无残留；`lib/core/agents-file.js` 仅对 macOS 用户临时子树 `/private/var/folders/`、`/private/tmp/` 豁免，根级系统别名不当作逃逸链接但剩余段仍检查，规范化后再查受保护目录及普通文件；`tools/check-all.mjs` 还把 P519 已登记在 STEPS 的 `tools/probe-graph-focus.mjs` 补入 `nebula` 分组，修掉 deep CI 的回归归属账 R1b（212/212），不改断言数。
+- 判据：新增 P533a/b（临时目录可用；系统子目录、前缀伪装与路径穿越仍拒绝）及 P515 的 Windows 真实短路径故障注入；Windows 修前 `36 PASS / 1 FAIL`，修后 **39/39 PASS**，`probe-fence` 基线 37→39，全仓 **212 支 / 9,394 条断言**（基线合计 9,393，verify 顶层另计 1）。
+- 备份：`D:\备份\20261218-001200-p533-ci-platform\`（`agents-file.js`、`probe-fence.mjs`、`check-all.mjs`）；真实 macOS 结果以推送后的 GitHub Actions 日志复核。
 ## 发版后维护（2026-12-17，未发版） · P532 过时自检判据让三平台 CI 红灯
 
 - 病：三平台 CI 的非宿主自检失败，本地复现 `probe-monotone` 8/10（M4/M4b：README/EVAL 对外 9,392，但脚本直接拿基线原始合计 9,391 比）与 `probe-rrf` 7/8（Q7：只删 `mem_owner`，P471 隔离账及同进程归属缓存仍在，并非“无归属账的老库”）。两处均是测试判据/夹具未跟上已有设计，不是 P531 引入，也非生产数据泄漏。

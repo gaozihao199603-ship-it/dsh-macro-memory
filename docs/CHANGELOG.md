@@ -3,6 +3,11 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-18，未发版）** · 围栏判据与 macOS 临时目录兼容（P533）
+> **一、病与改法。** GitHub Actions 的 P532 运行里 Windows、macOS 仍在非宿主自检失败，拉取真实任务日志定位：Windows 的 `probe-fence` P515 用 `mkdtempSync` 返回的短路径夹具匹配 `.tmp` 写入，实际安全路径已经规范化为真实长路径，故障注入没命中，测试反而写出临时文件并重命名原文；macOS 的 F9/F12 则因 P528 将 `/var/folders` 规范化为 `/private/var/folders` 后把它当成受保护系统目录，且无参路径校验先遍历到系统别名 `/var` 就抛 `MACRO_TARGET_LINKED`。现在探针按 `realpathSync.native` 的真实临时目录匹配并抛 ENOSPC，验证原文件逐字节不变、无临时残留；`agents-file.js` 只给 macOS 的 `/private/var/folders/` 与 `/private/tmp/` 用户临时子树放行，无参路径校验仅跳过根级系统别名 `/var`、`/tmp`、`/etc`，其余各段仍逐段拒绝链接，最终规范路径重新经过系统目录检查。deep CI 同时暴露 P519 新探针只登记了全量清单、没加入回归分组；现把 `probe-graph-focus.mjs` 补入 `nebula` 组，使按模块召回时也覆盖聚焦星图卡片。
+> **二、判据与读数。** `probe-fence` 新增 P533a/b 覆盖 macOS 用户临时目录放行，以及 `/private/var/root`、`/private/var/db`、`/private/etc`、前缀伪装与 `..` 穿越仍被拦。Windows 日志修前 P515 失败（`36 PASS / 1 FAIL`：`threw=没抛 afterChanged=true`），修后本地 **39/39 PASS**；macOS 日志修前 F9 `exit=2 还原=false`、F12 未捕获 `MACRO_TARGET_LINKED`，修复已推送到真实三平台 Actions 复核。该支基线 37→39，全仓仍 **212 支 / 9,394 条断言**（基线合计 9,393，verify 顶层自检另计 1）。
+> **三、不变量。** 系统目录仍受保护；显式工作区根及其内部链接、目录联接仍拒绝，最终目标必须是普通文件；故障注入仅改探针，生产写入仍为同目录临时件加原子重命名、失败保留原文。
+> **四、还原。** 改前备份 `D:\备份\20261218-001200-p533-ci-platform\`（`agents-file.js`、`probe-fence.mjs`、`check-all.mjs`）；只回退生产文件会让 macOS 临时目录再次被拦，连同探针判据一起回退则恢复 P515 在 Windows 的旧失败；回退 `check-all.mjs` 会让 deep 的 R1b 分组账再次报漏。
 > **发版后维护（2026-12-17，未发版）** · 过时自检判据让三平台 CI 红灯（P532）
 > **一、病与改法。** GitHub Actions 的 macOS、Windows、Linux 基础矩阵都在「不需要宿主的那批自检」失败，本地复跑同一子集复现两处旧判据。`tools/probe-monotone.mjs` 把对外断言总数与 `tools/baselines.json` 原始合计直接等值比较，漏了 verify 在记账后才执行的顶层 MT068 自检 1 条；`tools/probe-rrf.mjs` 的“归属表被删”夹具只 DROP `mem_owner`，没有删掉 P471 新增的 `mem_owner_lost`，而且同进程旧 owner store 按设计会回退到缓存，故不能代表重启后没有归属账的老库。现在单调账按“基线合计 + verify 自检那 1 条”对账，输出也分别列出两项；RRF 夹具删掉两张归属账后关闭并重新创建引擎，再验证默认融合退回单池。
 > **二、判据与读数。** 修改前同一套非宿主 CI 子集（`probe-core,probe-fence,probe-rrf,probe-share,probe-mcp,probe-dual,probe-homebrew,probe-platform,probe-mac,probe-tools,probe-monotone,probe-sigseal,probe-count-account,probe-db-index`）为 **13/15**：monotone 的 M4/M4b 与 rrf Q7 红；修后 **15/15 通过，418 条断言与基线一致**，其中 monotone **10/10**、rrf **8/8**。完整 `verify` 仍 **ALL PASS**（文档与实测均 9,392）。生产代码、断言条数和基线均未改。

@@ -479,6 +479,7 @@ const GROUPS = {
   ],
   "nebula": [
     "tools/probe-graph.mjs",
+    "tools/probe-graph-focus.mjs",
     "tools/probe-blueprint.mjs",
     "tools/smoke-blueprint.mjs",
     "tools/probe-blueprint-ui.mjs",
