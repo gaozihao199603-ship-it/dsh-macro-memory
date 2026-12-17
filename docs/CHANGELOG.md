@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 脱敏连接串时同名子串替错位置（P520）
+> **一、病与改法。** `lib/macro/redact.js` 的容器类规则（数据库连接串、Bearer、Azure、AWS）先用正则捕获要隐藏的一段，却用 `m.replace(core, tag)` 在整段匹配里按文本找第一处同名内容。密码若与协议或用户名同名（例如 `postgres:postgres`、用户名含 `app` 且密码也是 `app`），被替换的是更早出现的协议或用户名片段，真正的密码仍原样留在脱敏回执里。现在 `redactText()` 用带 `d` 标志的正则读取捕获组的 `indices`，只替换密码/令牌自己的字符区间；`scanSecrets()` 的命中行号也改用捕获组起始下标，整串类规则行为不变。
+> **二、判据与读数。** `tools/probe-redact.mjs` 新增 P520a/b/c：密码与协议同名、密码是用户名的一部分、一条回执混有两族连接串且其中一处同名；要求只打码密码格，协议、用户名、主机、端口与库名原样保留，密码不残留。修前 **61 PASS / 3 FAIL**（如 `[redacted:dburl]://postgres:postgres@db.internal:5432/appdb`），修后 **64/64 ALL PASS**；相关 `probe-mcp` 12/12、`probe-audit` 116/0 全过。该支 61→64，全仓 212 支 / **9,347 条断言**（基线合计 9,346，verify 顶层另计 1）。
+> **三、不变量。** 脱敏只能覆盖真正命中的秘密区间；同一段文本里更早出现的同名子串不是可替换目标，模式三档都不得降低覆盖范围。
+> **四、还原。** 改前备份 `D:\备份\20261217-224000-p520-redact-group-offset\`（`redact.js`、`probe-redact.mjs`），回滚后重跑 `node tools/probe-redact.mjs` 应回到 61 通过 / P520 三项失败。
+
 > **发版后维护（2026-12-17，未发版）** · 会话内聚焦单条记忆：memory_graph（P519）
 > **一、需求与改法。** 此前在会话里读一条记忆只有纯文本 `memory_read`，想沿连线看星图还得自己切面板搜 id。新增只读工具 `memory_graph(id, neighbors=6)`：复用 `memory_read` 取正文、来源、锚点、槽位、到期与父子树等附注，再按需调 `nebula_inspect` 带出星图邻居（默认 6、范围 0–40，`0` 只给卡片）；附可点击的同源深链 `/api/memory-nebula/app?focus=<完整id>`，打开现有「宏记忆 · 星图」面板并聚焦该节点。工具接入统一装配、可见性过滤、只读集合与服务端只读名单；未就绪的星图如实说明，不伪造邻居。常驻手册同步增至 10 个工具，压缩措辞后仍为 1,280 字符（余量 120），保留原品牌抬头供注入探针识别。
 > **二、判据与读数。** 新增 `tools/probe-graph-focus.mjs` **13/13 PASS**：工具面 10 个含只读 `memory_graph`、参数仅 `id/neighbors`、深链编码、手册字数、真库种子与真连线、默认/指定邻居、`neighbors=0`、不存在的 id、缺参拦截、星图未就绪降级、客户端只读集合；并验证真实结果。相关 `probe-core` 116/116、`probe-fusion` ALL PASS、`probe-host` ALL PASS（投影 schema 19,764 B）、`probe-mcp` 12/12、`coverage-audit`/`param-audit` ALL PASS；`verify.mjs` ALL PASS。新探针登记进 `tools/check-all.mjs`；全仓 **212 支 / 9,344 条断言**（基线合计 9,343，verify 顶层另计 1）。

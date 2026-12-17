@@ -651,6 +651,38 @@ for (const [id, text] of CLEAN) {
   }
 }
 
+// ── P520：容器类规则只能替换捕获组本身，不能替换整段里更早出现的同名子串 ──────────
+{
+  const same = redactText('postgres://postgres:postgres@db.internal:5432/appdb')
+  ok(
+    'P520a 密码与协议同名：只打码密码格，协议与用户名保持原样',
+    same.hits === 1 &&
+      same.text.startsWith('postgres://postgres:[redacted:dburl') &&
+      same.text.endsWith('@db.internal:5432/appdb') &&
+      !same.text.includes(':postgres@'),
+    JSON.stringify(same.text),
+  )
+  const inside = redactText('mysql://appuser:app@db.internal/appdb')
+  ok(
+    'P520b 密码是用户名的一部分：只打码冒号后的密码格，尾巴保留',
+    inside.hits === 1 &&
+      inside.text.startsWith('mysql://appuser:[redacted:dburl') &&
+      inside.text.endsWith('@db.internal/appdb') &&
+      !inside.text.includes('user:app@'),
+    JSON.stringify(inside.text),
+  )
+  const twice = redactText('postgres://postgres:postgres@a/db 和 mysql://x:app@b/db')
+  ok(
+    'P520c 一条回执里混有两族连接串：各打一次，两处密码都不残留',
+    twice.hits === 2 &&
+      twice.text.includes('postgres://postgres:[redacted:dburl') &&
+      twice.text.includes('mysql://x:[redacted:dburl') &&
+      !twice.text.includes(':postgres@') &&
+      !twice.text.includes(':app@'),
+    JSON.stringify(twice.text),
+  )
+}
+
 console.log('')
 if (fail > 0) {
   console.log(`FAILED  passed ${pass} / failed ${fail}`)
