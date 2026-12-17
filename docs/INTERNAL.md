@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P531 共享服务幂等缓存跨身份返回私有回执
+
+- 病：`lib/core/serve.js` 的 `handleCall()` 入队前后只按 `requestId` 查 `memo`，命中就返回整份旧回执；缓存键不绑定 agent、tool、cwd、args，`serve-requests.jsonl` 重启回读也不带调用指纹。HTTP 调用者复用他人读取请求的键即可取回含 private 正文的 `value`。
+- 改法：`canonicalJson()` 递归排序对象键，`callFingerprint()` 对 `[agent,tool,resolved cwd,args]` 做 SHA-256；`cachedReply()` 仅在指纹一致时去掉内部字段并标记 `deduped:true`，否则返回 `conflict:true, ok:false, refused:true` 的通用拒绝，不执行、不返回旧回执、不计去重、不广播；同检查用于入队前和队列内。`remember()`、`appendIdem()`、`compactIdem()` 与 `readIdem()` 保存/恢复指纹；旧账无指纹按不匹配处理。
+- 判据：`tools/probe-serve.mjs` P531a–e；修前被跨 agent 复用时 `leaked=true`，修后 **44/44 PASS**，同调用换键序仍去重，重启与旧账不能重放，私密读取仍隔离。相关 `probe-offline-queue` 17/17、`probe-share` 71/71。该支基线 38→44，全仓 212 支、基线合计 9,391、对外 **9,392**。
+- 备份：`D:\备份\20261217-231900-p531-idem-binding\`（`serve.js`、`probe-serve.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P530 后台服务日志泄露写库令牌
 
 - P530 病：`bin/macro-memory.mjs` 的 `cmdServe()` 默认横幅把完整 `srv.token` 打到 stdout；`lib/core/daemon.js` 的 macOS launchd 与 Linux systemd 定义将 stdout/stderr 追加到 `dataDir/serve.log`。实际用 daemonSpec 参数起子进程并重定向，日志 511 字符且逐字含当前令牌，读日志即可持 Bearer 调共享服务。

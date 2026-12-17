@@ -16,7 +16,7 @@
  * 全部在临时目录里做，不碰真实库、不占固定端口（`port: 0`）。
  * 用法：node tools/probe-serve.mjs
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import fs from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { spawn } from 'node:child_process'
@@ -538,6 +538,46 @@ check('V8b 端口不再接受连接', portDead, urlBefore)
   }
   const specs530 = ['darwin', 'linux', 'win32'].map((platform) => daemonSpec({ platform, dataDir: join(tmp, 'p530-spec'), entryScript: entry, ...(platform === 'win32' ? { home: join(tmp, 'home') } : { home: join(tmp, 'home') }) }))
   check('P530b 三平台后台启动参数都启用 --quiet', specs530.every((s) => s.programArgs.includes('--quiet')), specs530.map((s) => s.programArgs.includes('--quiet')).join(','))
+}
+
+// P531 [2026-12-17] requestId 只能重放同一笔调用；不能把它当成跨 agent 偷回执的入口。
+{
+  const bindData = join(tmp, 'p531-data')
+  const bindWs = join(tmp, 'p531-ws')
+  mkdirSync(bindData, { recursive: true })
+  mkdirSync(bindWs, { recursive: true })
+  const p531Marker = 'P531 PRIVATE 珊瑚钥匙只在甲的抽屉'
+  let bindSrv = null
+  try {
+    bindSrv = await startServe({ ...engineOpts, dataDir: bindData, cwd: bindWs })
+    const made = await bindSrv.engine.call('memory_remember', {
+      content: p531Marker, level: 'fact', project: 'p531', keywords: ['P531'], importance: 2, scope: 'private',
+    }, { cwd: bindWs, agentId: 'alice' })
+    const secretId = /id=([0-9a-z-]+)/i.exec(String(made.text ?? ''))?.[1] ?? ''
+    const bindCall = (body) => request(bindSrv.info, 'POST', '/call', { cwd: bindWs, ...body })
+    const readArgs = { id: secretId, neighbors: 0 }
+    const aliceRead = await bindCall({ requestId: 'p531-read-once', tool: 'memory_read', args: readArgs, agent: 'alice' })
+    const bobBody = { requestId: 'p531-read-once', tool: 'memory_read', args: readArgs, agent: 'bob' }
+    const bobReplay = await bindCall(bobBody)
+    check('P531 红测存在：甲读私密，乙复用同键拿到正文', secretId !== '' && aliceRead.json?.ok === true && String(aliceRead.json?.text ?? '').includes(p531Marker), `id=${secretId !== ''} alice=${aliceRead.json?.ok}`)
+    check('P531a 乙复用甲的 requestId 不得拿到私有回执', bobReplay.json?.conflict === true && bobReplay.json?.ok === false && bobReplay.json?.deduped !== true && !JSON.stringify(bobReplay.json ?? {}).includes(p531Marker), `conflict=${bobReplay.json?.conflict === true} ok=${bobReplay.json?.ok} leaked=${JSON.stringify(bobReplay.json ?? {}).includes(p531Marker)}`)
+    const aliceOther = await bindCall({ requestId: 'p531-read-once', tool: 'memory_search', args: { query: '无关的查询' }, agent: 'alice' })
+    check('P531b 同身份换工具或参数也不得复用旧回执', aliceOther.json?.conflict === true && aliceOther.json?.ok === false && !JSON.stringify(aliceOther.json ?? {}).includes(p531Marker), `conflict=${aliceOther.json?.conflict === true} ok=${aliceOther.json?.ok}`)
+    const aliceAgain = await bindCall({ requestId: 'p531-read-once', tool: 'memory_read', args: { neighbors: 0, id: secretId }, agent: 'alice' })
+    check('P531c 同键同调用换参数键顺序仍可幂等重放', aliceAgain.json?.ok === true && aliceAgain.json?.deduped === true && String(aliceAgain.json?.text ?? '').includes(p531Marker), `ok=${aliceAgain.json?.ok} deduped=${aliceAgain.json?.deduped}`)
+    await bindSrv.close('probe-p531-restart')
+    bindSrv = await startServe({ ...engineOpts, dataDir: bindData, cwd: bindWs })
+    const bobAgain = await bindCall(bobBody)
+    const bobFresh = await bindCall({ requestId: 'p531-bob-fresh', tool: 'memory_read', args: readArgs, agent: 'bob' })
+    check('P531d 服务重启后旧 requestId 仍绑定原调用，乙既不能重放也不能直读', bobAgain.json?.conflict === true && !JSON.stringify(bobAgain.json ?? {}).includes(p531Marker) && !JSON.stringify(bobFresh.json ?? {}).includes(p531Marker), `conflict=${bobAgain.json?.conflict === true} leakedReplay=${JSON.stringify(bobAgain.json ?? {}).includes(p531Marker)} leakedFresh=${JSON.stringify(bobFresh.json ?? {}).includes(p531Marker)}`)
+    await bindSrv.close('probe-p531-legacy')
+    appendFileSync(join(bindData, 'serve-requests.jsonl'), `${JSON.stringify({ id: 'p531-legacy', tool: 'memory_remember', ok: true, at: Date.now() })}\n`, { encoding: 'utf8', mode: 0o600 })
+    bindSrv = await startServe({ ...engineOpts, dataDir: bindData, cwd: bindWs })
+    const legacy = await bindCall({ requestId: 'p531-legacy', tool: 'memory_search', args: { query: '无关' }, agent: 'bob' })
+    check('P531e 旧版无指纹的幂等账也不能当同调用重放', legacy.json?.conflict === true && legacy.json?.ok === false && legacy.json?.deduped !== true, `conflict=${legacy.json?.conflict === true} ok=${legacy.json?.ok} deduped=${legacy.json?.deduped}`)
+  } finally {
+    if (bindSrv) await bindSrv.close('probe-p531')
+  }
 }
 
 await eng.close()
