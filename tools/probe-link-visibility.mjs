@@ -65,6 +65,43 @@ const randomLink = text(await eng.call('memory_remember', {
 ok(!randomLink.includes('已排队 1 条'), 'P144h 不存在的 id 也不排进队列', randomLink.slice(0, 200))
 ok(queuedNow() === before + 1, 'P144i 队列没有因此多一条', `after=${queuedNow()}`)
 
+// [local-patch 2026-12-18 P540] resolveIdDetail 的短 id 缓存跨调用共享；小于 8 位的查询
+// 不能靠 hiddenHit 的反向匹配认隐藏，因此也不能吃进别人留下的私有解析结果。
+const { createLinkFlow } = await import(pathToFileURL(at('lib', 'macro', 'linkflow.js')).href)
+const p540Full = '0abc123-1111-4111-8111-111111111111'
+const p540Raw = p540Full.slice(0, 7)
+const p540Calls = []
+const p540Flow = createLinkFlow({
+  bridge: {
+    call: async () => ({ entry: {}, value: undefined, text: '' }),
+    tryCall: async (name, args, exec) => {
+      p540Calls.push(`${name}:${exec?.agentId ?? ''}:${args?.id ?? ''}`)
+      if (name === 'memory_read' && (args?.id === p540Raw || args?.id === p540Full.slice(0, 8)) && exec?.agentId === 'A') {
+        return { entry: { name }, value: { found: true, id: p540Full, status: 'active' }, text: '' }
+      }
+      if (name === 'memory_read') return { entry: { name }, value: { found: false }, text: '' }
+      return { entry: undefined, value: undefined, text: '' }
+    },
+  },
+})
+const p540A = { agentId: 'A', visibility: { hidden: new Set() } }
+const p540B = { agentId: 'B', visibility: { hidden: new Set([p540Full]) } }
+const p540First = await p540Flow.resolveIdDetail(p540Raw, p540A)
+ok(p540First.kind === 'ok' && p540First.id === p540Full, 'P540 前置：A 可把自己的条目解析成完整 id', JSON.stringify(p540First))
+const p540BeforeB = p540Calls.length
+const p540Second = await p540Flow.resolveIdDetail(p540Raw, p540B)
+ok(p540Second.kind === 'missing' && p540Second.id !== p540Full && p540Calls.length === p540BeforeB + 1,
+  'P540a 短前缀缓存不能让 B 绕过可见性拿到私有完整 id', `${JSON.stringify(p540Second)} calls=${p540Calls.slice(p540BeforeB).join('|')}`)
+const p540EightPrefix = p540Full.slice(0, 8)
+const p540First8 = await p540Flow.resolveIdDetail(p540EightPrefix, p540A)
+ok(p540First8.kind === 'ok' && p540First8.id === p540Full, 'P540b 八位前缀对有权调用者仍能解析', JSON.stringify(p540First8))
+const p540Before8 = p540Calls.length
+const p540Warm = await p540Flow.resolveIdDetail(p540EightPrefix, p540A)
+ok(p540Warm.kind === 'ok' && p540Calls.length === p540Before8, 'P540c 有权调用者重复解析仍可复用缓存（性能正对照）', JSON.stringify(p540Warm))
+const p540Eight = await p540Flow.resolveIdDetail(p540EightPrefix, p540B)
+ok(p540Eight.kind === 'hidden' && p540Eight.id !== p540Full && p540Calls.length === p540Before8,
+  'P540d 八位前缀照旧在查缓存前识别为隐藏（正对照）', JSON.stringify(p540Eight))
+
 let bad = 0
 for (const one of results) {
   if (one.ok) console.log(`PASS ${one.name}`)
