@@ -318,5 +318,68 @@ for (const [name, src] of [
   fs.rmSync(ws515, { recursive: true, force: true })
 }
 
+// ── P528 工作区里的目录联接不能把 AGENTS.md 的读写带去别处 ──────────
+{
+  const base528 = fs.mkdtempSync(path.join(os.tmpdir(), 'probe-fence-p528-'))
+  const ext528 = path.join(base528, 'external')
+  const ws528 = path.join(base528, 'workspace')
+  fs.mkdirSync(ext528)
+  fs.mkdirSync(ws528)
+  const outside528 = path.join(ext528, 'AGENTS.md')
+  const seeded528 = spliceBlock('# 外部项目原文\n', L0).text
+  const link528 = path.join(ws528, 'docs')
+  fs.symlinkSync(ext528, link528, process.platform === 'win32' ? 'junction' : 'dir')
+  fs.writeFileSync(outside528, seeded528, 'utf8')
+  const linked528 = path.join(link528, 'AGENTS.md')
+  let direct528 = ''
+  try {
+    applyBlock(linked528, `${L0} P528-DIRECT-INJECT`)
+  } catch (err) {
+    direct528 = `${err?.code ?? ''} ${err?.message ?? err}`
+  }
+  check(
+    'P528a 直接写入经过目录联接的目标要拒绝，外部文件逐字节不变',
+    /MACRO_TARGET_LINKED|符号链接|目录联接/.test(direct528) && fs.readFileSync(outside528, 'utf8') === seeded528,
+    direct528 || '没抛',
+  )
+
+  fs.writeFileSync(outside528, seeded528, 'utf8')
+  let resolve528 = ''
+  try {
+    resolveTargets(ws528, { files: 'docs/AGENTS.md' })
+  } catch (err) {
+    resolve528 = `${err?.code ?? ''} ${err?.message ?? err}`
+  }
+  check(
+    'P528b resolveTargets 在预检阶段就拒绝工作区里的目录联接',
+    /MACRO_TARGET_LINKED|符号链接|目录联接/.test(resolve528),
+    resolve528 || '没抛',
+  )
+
+  fs.writeFileSync(outside528, seeded528, 'utf8')
+  const cli528 = spawnSync(process.execPath, [BIN, 'uninstall', '--file', 'docs/AGENTS.md'], { cwd: ws528, encoding: 'utf8' })
+  const msg528 = `${cli528.stdout ?? ''}\n${cli528.stderr ?? ''}`
+  check(
+    'P528c CLI uninstall 顺着联接摘块要非零退出，外部文件仍逐字节不变',
+    cli528.status !== 0 && /MACRO_TARGET_LINKED|符号链接|目录联接/.test(msg528) && fs.readFileSync(outside528, 'utf8') === seeded528,
+    `exit=${cli528.status} unchanged=${fs.readFileSync(outside528, 'utf8') === seeded528}`,
+  )
+
+  const normal528 = path.join(base528, 'normal', 'AGENTS.md')
+  let normalOk528 = false
+  let normalErr528 = ''
+  try {
+    const created528 = applyBlock(normal528, L0, { root: base528 })
+    const removed528 = removeBlock(normal528, { root: base528 })
+    normalOk528 = created528.action === 'created' && removed528.status === 'removed' && removed528.deleted === true && !fs.existsSync(normal528)
+  } catch (err) {
+    normalErr528 = String(err?.message ?? err)
+  }
+  check('P528d 普通工作区路径照常创建、摘除并清理空文件', normalOk528, normalErr528)
+
+  try { fs.unlinkSync(link528) } catch {}
+  fs.rmSync(base528, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+}
+
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 process.exit(fail === 0 ? 0 : 1)

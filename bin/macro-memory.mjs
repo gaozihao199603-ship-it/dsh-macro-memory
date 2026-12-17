@@ -600,7 +600,7 @@ async function writeAgentsFiles(args, mode) {
   const { resolveTargets, inspectBlock, applyBlock } = await import('../lib/core/agents-file.js')
   const cwd = cwdOf(args)
   const targets = resolveTargets(cwd, { files: args.file })
-  const broken = targets.map((p) => inspectBlock(p)).filter((r) => r.broken)
+  const broken = targets.map((p) => inspectBlock(p, { root: cwd })).filter((r) => r.broken)
   if (broken.length > 0) {
     for (const r of broken) out(`坏块：${r.path}（有 begin 没有 end，多半被手改坏）— 先修好或删掉那半块，这次一个文件都没动`)
     process.exit(2)
@@ -612,7 +612,7 @@ async function writeAgentsFiles(args, mode) {
     out('注入文本是空的：引擎大概没装配起来。先跑 `macro-memory doctor` 看原因。')
     process.exit(2)
   }
-  const rows = targets.map((p) => applyBlock(p, l0))
+  const rows = targets.map((p) => applyBlock(p, l0, { root: cwd }))
   out(mode === 'refresh' ? '刷新常驻注入（L0）：' : '写入常驻注入（L0）：')
   for (const r of rows) {
     const action = r.action === 'created' ? '新建' : r.action === 'appended' ? '追加到文件末尾' : '原地刷新'
@@ -677,7 +677,7 @@ async function cmdUninstall(args) {
   const cwd = cwdOf(args)
   const targets = resolveTargets(cwd, { files: args.file })
   const quiet = args.json === true
-  const rows = targets.map((p) => ({ ...removeBlock(p), path: p }))
+  const rows = targets.map((p) => ({ ...removeBlock(p, { root: cwd }), path: p }))
   if (quiet) {
     out(JSON.stringify({ cwd, rows }, null, 2))
   } else {

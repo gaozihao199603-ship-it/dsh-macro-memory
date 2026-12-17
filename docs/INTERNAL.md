@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P528 规则文件围栏被链接绕过
+
+- P528 病：`lib/core/agents-file.js` 只按词法路径拒绝系统目录/盘符根，`resolveTargets()` 预检之后直接读/写/删；用户工作区内指向外部的目录符号链接或 Windows 目录联接可让 `AGENTS.md` 注入/刷新/卸载越过工作区，甚至借别名触碰受保护目录。真实联接复现中 `applyBlock()` 已改掉外部夹具文件。
+- 改法：`safeTargetPath(p,{root})` 统一核验；工作区根内逐段 `lstat` 拒绝链接；显式根外 `--file` 解析父目录/真实路径后再拒绝链接、受保护目录与非普通文件（读取也只认普通文件）；`applyBlock`/`removeBlock`/`inspectBlock` 只操作核验后的目标。`bin/macro-memory.mjs` 的预检、写入、卸载传 `{root: cwd}`。不改变外部真实路径的合法显式用法，也不放宽系统目录保护。
+- 判据：`tools/probe-fence.mjs` 新增 P528a–c（联接目标直接写入、预检、CLI uninstall，外部文件逐字节不动）及 P528d 正常创建摘除；修前 **34 PASS / 3 FAIL**，修后 **37/37 PASS**；`probe-cli-flags` **53/53**。该支基线 33→37，全仓 212 支、基线合计 9,377、对外 **9,378**。
+- 备份：`D:\备份\20261217-232800-p528-agents-target\`（`agents-file.js`、`probe-fence.mjs`、`macro-memory.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P527 宏层附注绕过输出脱敏
 
 - P527 病：脱敏原先只在 `bridge.call()` 出口处理 rendered 主回执。`memory_read` / `memory_graph` 在它之后拼接 `anchorNote`、`slotsNote` 等附注，`memory_remember` 新写原文锚点/槽位时也会回显原文；这些文本及工具最终 `value` 没有统一脱敏，测试用合成密钥在 `mask` 档仍原样出现在回执里。P523 只覆盖普通正文读写，漏掉这些形态。
