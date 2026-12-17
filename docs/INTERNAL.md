@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P538 `memory_admin(why)` 的短前缀私有存在性侧信道
+
+- 病：`lib/macro/why.js` 用 `db.findByIdAll(want)` 按任意长度前缀查行，再以 `isHiddenId` 过滤可见性。正文目标只命中隐藏行时，旧分支不检查查询长度就回专用「另一个 agent 的 private」及唯一前缀；`compare` 在 `visible.length === 0` 时也把任意长度的隐藏命中说成私有。另一身份可据此逐位验证私有条目存在性；回执未吐正文、版本或标题。
+- 改法：主查询仅在 `want.length >= 8` 时才进入专用私有拒绝，更短且只命中隐藏行的猜测落到与 absent 相同的 `row === null` 普通「查不到」；`compare` 的私有专用说明同设 `compareWant.length >= 8`，更短且只命中隐藏行的猜测与不存在项同回普通没找到。完整 ID、至少 8 位的既有口径、公开与本人条目不变；未改供应商查询、写路径、库结构。
+- 判据：`tools/probe-share.mjs` 新增 P538a–c，在真实引擎临时库直接种入 codex 的 private 与公开对照行，由 claude 分别调用正文目标和 `compare`，比较 7 位唯一私有前缀与无关前缀（回显查询串归一后逐字对照），并核对完整 ID 仍拒绝且不吐正文／沿革、公开目标仍能解释。修前 **78 PASS / 2 FAIL**（P538a/c 红，P538b 正对照通过），修后 **80/80 PASS**；该支基线 77→80，全仓 **212 支 / 9,409 条断言**（基线合计 9,408，verify 顶层另计 1）。相邻 `probe-arg-shape` 374/374 全过。
+- 备份：`D:\备份\20261218-020600-p538-why-prefix\`（`why.js`、`probe-share.mjs`）。
+
 ## 发版后维护（2026-12-18，未发版） · P537 `memory_update` 短前缀读取私有行并在拒绝前留底
 
 - 病：`lib/macro/defs/update.js` 的 `hiddenHit` 只匹配完整 ID 或至少 8 位前缀；不足 8 位的 ID 被当作普通查询进入无可见性过滤的 `currentRow`。另一身份借此既可用范围回执探测他人 private 的存在和范围，也可在局部修改时读到私有正文；供应商最终拒绝前，`saveRevision` 已把原文写入 `memory_revisions`，构成越权留底和内容 oracle。

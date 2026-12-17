@@ -1317,6 +1317,66 @@ check(
   )
 }
 
+// ── P538：why 的正文目标和 compare 都不能用短前缀探测别人的 private ────────
+{
+  const p538Priv = 'p538why-00000000000000000000000001'
+  const p538Pub = 'p538pub-00000000000000000000000001'
+  const p538PrivText = 'P538 私有正文：真正的钥匙只交给作者。'
+  const p538PubText = 'P538 公开正文：这只是用于解释的普通条目。'
+  for (const [id, title, content] of [
+    [p538Priv, 'P538 私密目标', p538PrivText],
+    [p538Pub, 'P538 公开目标', p538PubText],
+  ]) {
+    db.insert({
+      id,
+      level: 'fact',
+      title,
+      content,
+      project: 'p538',
+      keywords: ['p538privacy'],
+      importance: 2,
+      status: 'active',
+      created_at: Date.parse('2026-12-18T00:00:00.000Z'),
+    })
+  }
+  store.record(p538Priv, { owner: 'codex', scope: 'private', visibility: 'private', level: 'fact' })
+  const p538Short = 'p538why'
+  const p538Missing = 'q538why'
+  const p538Normalize = (value) => String(value ?? '').replaceAll(p538Short, '<guess>').replaceAll(p538Missing, '<guess>')
+  const p538ByShort = await eng.call('memory_admin', { action: 'why', id: p538Short }, as('claude'))
+  const p538ByMissing = await eng.call('memory_admin', { action: 'why', id: p538Missing }, as('claude'))
+  const p538ShortText = String(p538ByShort?.text ?? '')
+  const p538MissingText = String(p538ByMissing?.text ?? '')
+  check(
+    'P538a why 的正文目标用 7 位前缀不暴露他人 private，回执与不存在前缀只差查询串',
+    p538Normalize(p538ShortText) === p538Normalize(p538MissingText) &&
+      !p538ShortText.includes(p538Priv) && !p538ShortText.includes('private 记忆') && !p538ShortText.includes(p538PrivText),
+    JSON.stringify({ short: p538ShortText.slice(0, 190), missing: p538MissingText.slice(0, 190) }),
+  )
+  const p538ByExact = await eng.call('memory_admin', { action: 'why', id: p538Priv }, as('claude'))
+  const p538ExactText = String(p538ByExact?.text ?? '')
+  check(
+    'P538b why 用完整 id 仍说明是别人的 private，不吐正文或版本沿革',
+    p538ExactText.includes('private 记忆') && p538ExactText.includes('不给你看') &&
+      !p538ExactText.includes(p538PrivText) && !p538ExactText.includes('版本沿革') && !p538ExactText.includes('同题冲突'),
+    p538ExactText.slice(0, 240),
+  )
+  const p538CompareLine = (text) => String(text ?? '').split('\n').find((line) => line.includes('对比项')) ?? ''
+  const p538ByCompare = await eng.call('memory_admin', { action: 'why', id: p538Pub, compare: p538Short }, as('claude'))
+  const p538ByCompareMissing = await eng.call('memory_admin', { action: 'why', id: p538Pub, compare: p538Missing }, as('claude'))
+  const p538CompareText = String(p538ByCompare?.text ?? '')
+  const p538CompareMissingText = String(p538ByCompareMissing?.text ?? '')
+  const p538Line = p538CompareLine(p538CompareText)
+  const p538MissingLine = p538CompareLine(p538CompareMissingText)
+  check(
+    'P538c compare 用短前缀不探测他人 private，与不存在的前缀同口径，正常条目仍可解释',
+    p538Line !== '' && p538Normalize(p538Line) === p538Normalize(p538MissingLine) &&
+      !p538CompareText.includes(p538Priv) && !p538Line.includes('另一个 agent 的 private 记忆') &&
+      p538CompareText.includes(p538PubText) && !p538CompareText.includes(p538PrivText),
+    JSON.stringify({ line: p538Line.slice(0, 180), missing: p538MissingLine.slice(0, 180), normal: p538CompareText.includes(p538PubText) }),
+  )
+}
+
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 await eng.close()
 process.exit(fail === 0 ? 0 : 1)
