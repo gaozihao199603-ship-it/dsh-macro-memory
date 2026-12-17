@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P546 注入预算沿目录联接读出、改写和删除外部文件
+
+- 病：`lib/macro/injectbudget.js` 直接读 `readRuntimeInjectBudget`、写/清 vendor 预算文件，底层的 `runtimeInjectBudgetPath` 只做 `join`。`.dsh-meow` 联接到外部时，面板印出外部文件理由，`memory_admin inject_budget` 可覆盖外部文件，`reset` 删除外部文件；自动注入与审计共用同一路径。
+- 改法：宏层新增 `runtimeInjectBudgetLinkError()` 调用 `assertDirectoryChain()`，面板返回未读拒绝、写入和 reset 返回未改拒绝，均在 vendor 读写前；vendor `runtimeInjectBudgetPath` 以工作区根为基准检查目标和每层父目录，遇到符号链接/联接或异常落点返回 `null`，因此底层读、写、清除亦不碰外部预算。普通目录仍返回原来的词法路径。
+- 判据：`tools/probe-inject-budget.mjs` 增 P546a–e，真实 junction 验证面板不泄理由、真实管理工具写和 reset 不改外部原文、底层读 `null`/清除 `false`/写入抛错且文件不变，普通目录写、读回、reset 正对照通过。修前 **54 PASS / 4 FAIL**，修后 **58/58**；该支基线 53→58，全仓 212 支、基线合计 9,443、对外 9,444（verify 顶层 1）。相邻 fusion、budget、dream-panel、audit-hidden 共 4 支 947 条全过。
+- 备份：`D:\备份\20261218-045500-p546-inject-budget-links\`（宏层 `injectbudget.js`、`admin.js`、vendor `index.js`、`probe-inject-budget.mjs`）；本次生产改动为 `injectbudget.js` 和 vendor `index.js`，`admin.js` 未改。
+
 ## 发版后维护（2026-12-18，未发版） · P545 项目别名注册表与修复计划沿联接读出、写出工作区
 
 - 病：`lib/macro/project-registry.js` 的 `readProjectRegistry` / `writeProjectRegistry` 只拼出工作区内 `project-aliases.json`；`projectRepairPlan` 先探测并打开该位置的库，没有检查目录链。真实 Windows junction 复现：外部真实库被读入修复计划，`apply=false` 已回执外部项目名与条数；别名目标为空时 `apply=true` 不经快照直接写别名表，外部目录新增 `project-aliases.json`。

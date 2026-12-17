@@ -1,3 +1,9 @@
+> **发版后维护（2026-12-18，未发版）** · 注入预算的读写与重置不得沿目录联接越出工作区（P546）
+> **一、病与改法。** `lib/macro/injectbudget.js` 和更底层的 `runtimeInjectBudgetPath` 直接拼接 `<工作区>/.dsh-meow/inject-budget.json`，未核对真实目录链。工作区 `.dsh-meow` 为目录联接时，预算预演会读出并显示外部文件里的理由，真实管理工具可写入覆盖值，`reset` 会删除外部文件；底层路径也被自动注入和审计共用。现在面板与写入入口在读写前调用 `assertDirectoryChain()`，联接、符号链接或异常落点直接明确拒绝；vendor 路径解析逐段 `lstat`，联接时返回 `null`，使外部预算对自动注入不可见，底层读、写、清除都不会碰它。
+> **二、判据与读数。** `tools/probe-inject-budget.mjs` 新增 P546a–e，真实 Windows junction 覆盖面板、真实 `memory_admin` 写入与 `reset`、底层读取/清除/写入及普通目录写读重置正对照。修前 **54 PASS / 4 FAIL**：a 能读到联接下的外部理由，b 外部文件被改成 replay 3100，c 外部文件被删，d 底层写入穿透；修后 **58/58 PASS**，外部原文逐字节保持且普通目录正常。该支基线 53→58，全仓 **212 支 / 9,444 条断言**（基线合计 9,443，verify 顶层自检另计 1）。相邻 fusion、budget、dream-panel、audit-hidden 共 4 支 947 条断言全部通过。
+> **三、不变量。** 普通工作区的预算读取、合并、范围夹取、reset、实际注入与回执内容沿用原规则；文件格式、五段优先级和按工作区保存方式不变。拒绝时没有打开或创建目标预算、没有临时文件，也不把读不到误报成「没有覆盖」。
+> **四、还原。** 改前备份 `D:\备份\20261218-045500-p546-inject-budget-links\`（`injectbudget.js`、`admin.js`、vendor `index.js`、`probe-inject-budget.mjs`）；本次生产改动为宏层预算文件及 vendor 路径解析，`admin.js` 未改。只还原生产文件会重新打开联接下的预算泄漏和改写，并令 P546 判红。
+
 > **发版后维护（2026-12-18，未发版）** · 项目名修复与别名表不得沿目录联接读写工作区外（P545）
 > **一、病与改法。** `lib/macro/project-registry.js` 直接拼接 `<工作区>/.dsh-meow/project-aliases.json` 来读、改名覆盖，Windows 失败时还回退到复制；`projectRepairPlan` 也会在核验路径前先打开这个位置下的库。工作区里的 `.dsh-meow` 是指向另一个目录的联接时，`memory_admin(action="projects")` 的预演会读出并印出外部库的项目名和条数；只登记别名并 `apply=true` 还会在外部目录实际写出别名注册表。现在读取和写入前都对注册表文件及其父目录链逐段 `lstat`，拒绝符号链接、目录联接或异常落点；计划与执行在打开库或写别名表前复用 `liveStoragePath()` 检查库存储路径，联接工作区不会进入项目修复的读库、预演、改名或注册表写入。
 > **二、判据与读数。** `tools/probe-project-alias.mjs` 新增 P545a–c，使用真实 Windows junction：预演不得出现外部库的项目名和条数；仅登记别名 `apply=true` 时外部注册表前后都不存在且回执拒绝；普通工作区仍可登记别名。修前 **18 PASS / 2 FAIL**（P545a 印出 `victim545`、1 条；P545b 回执「别名表已写」并在外部生成文件），修后 **20/20 PASS**。该支基线 17→20，全仓 **212 支 / 9,439 条断言**（基线合计 9,438，verify 顶层自检另计 1）。相邻项目、范围、整理、审计、会话共 11 支 524 条断言全部通过。

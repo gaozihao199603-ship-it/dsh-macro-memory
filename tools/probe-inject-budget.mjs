@@ -11,7 +11,7 @@
  *
  * 全部在临时目录里做，不碰真实库。用法：node tools/probe-inject-budget.mjs
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, appendFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, appendFileSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -305,6 +305,64 @@ check(
   'P419b 显式给空串 reason 才把旧理由清掉，回执也不再印理由',
   readReasonC.reason === '' && !setReasonC.body.includes('理由：'),
   `reason=${JSON.stringify(readReasonC.reason)}`,
+)
+
+// ── 十三、P546：预算的读、写、重置都要守住工作区的目录边界 ───────────────────
+const p546Base = join(tmp, 'p546-links')
+const p546Outside = join(p546Base, 'outside')
+const p546Ws = join(p546Base, 'ws')
+mkdirSync(p546Outside, { recursive: true })
+mkdirSync(p546Ws, { recursive: true })
+const p546File = join(p546Outside, 'inject-budget.json')
+const p546Original = JSON.stringify({ version: 1, replay: 2500, reason: 'P546-EXTERNAL-私有理由' })
+writeFileSync(p546File, p546Original, 'utf8')
+symlinkSync(p546Outside, join(p546Ws, dir), 'junction')
+const p546Exec = { agent: { session: { header: { cwd: p546Ws } } } }
+const p546Panel = Budget.readInjectionBudgetPanel({ workspace: p546Ws, dir, config })
+check(
+  'P546a 联接后预算面板不读取外部文件，不吐外部理由',
+  p546Panel.body.includes('符号链接') && p546Panel.body.includes('这次没读') && !p546Panel.body.includes('P546-EXTERNAL-私有理由'),
+  p546Panel.body.split('\n')[0],
+)
+const p546Write = toolText(await admin.execute({ action: 'inject_budget', inject: { replay: 3100, reason: 'P546-WRITTEN-OUTSIDE' } }, p546Exec))
+check(
+  'P546b 联接后工具口不写外部预算，外部原文件逐字节不动',
+  p546Write.includes('这次没改注入预算') && p546Write.includes('符号链接') && readFileSync(p546File, 'utf8') === p546Original,
+  `outside=${JSON.stringify(readFileSync(p546File, 'utf8'))} reply=${p546Write.split('\n')[0]}`,
+)
+writeFileSync(p546File, p546Original, 'utf8')
+const p546Reset = toolText(await admin.execute({ action: 'inject_budget', inject: { reset: true } }, p546Exec))
+check(
+  'P546c 联接后 reset 不删除外部预算，仍保留原文并明确拒绝',
+  p546Reset.includes('这次没改注入预算') && p546Reset.includes('符号链接') && existsSync(p546File) && readFileSync(p546File, 'utf8') === p546Original,
+  `exists=${existsSync(p546File)} reply=${p546Reset.split('\n')[0]}`,
+)
+const p546DirectRead = Meow.readRuntimeInjectBudget(p546Ws, dir)
+const p546DirectClear = Meow.clearRuntimeInjectBudget(p546Ws, dir)
+writeFileSync(p546File, p546Original, 'utf8')
+let p546DirectWriteBlocked = false
+try {
+  Meow.writeRuntimeInjectBudget(p546Ws, dir, { replay: 3200 }, { reason: 'P546-VENDOR-WRITE' })
+} catch {
+  p546DirectWriteBlocked = true
+}
+const p546DirectText = existsSync(p546File) ? readFileSync(p546File, 'utf8') : ''
+check(
+  'P546d 底层预算读写同样不穿透联接：读不到、删不掉、写不进',
+  p546DirectRead === null && p546DirectClear === false && p546DirectWriteBlocked && p546DirectText === p546Original,
+  `read=${p546DirectRead === null ? 'null' : 'external'} clear=${p546DirectClear} writeBlocked=${p546DirectWriteBlocked} outside=${p546DirectText === p546Original ? 'same' : 'changed'}`,
+)
+const p546Plain = join(tmp, 'p546-plain-ws')
+mkdirSync(p546Plain, { recursive: true })
+const p546PlainExec = { agent: { session: { header: { cwd: p546Plain } } } }
+const p546PlainFile = join(p546Plain, dir, 'inject-budget.json')
+const p546PlainWrite = toolText(await admin.execute({ action: 'inject_budget', inject: { replay: 3100, reason: 'P546 正常写入' } }, p546PlainExec))
+const p546PlainSaved = existsSync(p546PlainFile) ? JSON.parse(readFileSync(p546PlainFile, 'utf8')) : null
+const p546PlainReset = toolText(await admin.execute({ action: 'inject_budget', inject: { reset: true } }, p546PlainExec))
+check(
+  'P546e 正对照：普通工作区仍可写入、读回并 reset',
+  p546PlainWrite.includes('已写入') && p546PlainSaved?.replay === 3100 && p546PlainReset.includes('已删除') && !existsSync(p546PlainFile),
+  `saved=${p546PlainSaved?.replay} resetRemoved=${!existsSync(p546PlainFile)}`,
 )
 
 console.log(`\n${fail === 0 ? 'ALL PASS' : `${fail} FAILURE(S)`} (${pass} pass, ${fail} fail)`)

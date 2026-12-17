@@ -1,9 +1,9 @@
 // src/index.ts
 import { boundContextSummary, createUserMessage as createUserMessage3 } from "../../../lib/core/compat/dsh-llm.js";
 import z from "../../../vendor/schemastery/lib/index.mjs";
-import { appendFileSync as appendFileSync2, existsSync as existsSync9, mkdirSync as mkdirSync6, readFileSync as readFileSync8, renameSync as renameSync6, statSync as statSync3, unlinkSync, writeFileSync as writeFileSync5 } from "node:fs";
+import { appendFileSync as appendFileSync2, existsSync as existsSync9, lstatSync as lstatSyncInjectBudget, mkdirSync as mkdirSync6, readFileSync as readFileSync8, renameSync as renameSync6, statSync as statSync3, unlinkSync, writeFileSync as writeFileSync5 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
-import { dirname as dirname6, join as join9 } from "node:path";
+import { dirname as dirname6, join as join9, relative as relativeInjectBudget, sep as sepInjectBudget } from "node:path";
 // [2026-12-01 · 0.23.0 冷启动] 索引落盘缓存只认 V8 自己的结构化序列化：Map / Set / TypedArray
 // 都原样往返，且反序列化回来仍是同一批对象类型（键序也照旧），不用为每种字段手写编解码。
 import { deserialize as deserializeV8, serialize as serializeV8 } from "node:v8";
@@ -8876,7 +8876,22 @@ var INJECT_BUDGET_LIMITS = {
 };
 function runtimeInjectBudgetPath(workspace, dir) {
   if (typeof workspace !== "string" || workspace.length === 0) return null;
-  return join9(workspace, dir || ".dsh-meow", INJECT_BUDGET_FILE);
+  const path = join9(workspace, dir || ".dsh-meow", INJECT_BUDGET_FILE);
+  const root = resolve(workspace);
+  const rel = relativeInjectBudget(root, resolve(path));
+  if (rel === "" || rel === ".." || rel.startsWith(".." + sepInjectBudget) || isAbsolute(rel)) return null;
+  let cursor = root;
+  for (const part of rel.split(sepInjectBudget)) {
+    if (!part) continue;
+    cursor = join9(cursor, part);
+    try {
+      if (lstatSyncInjectBudget(cursor).isSymbolicLink()) return null;
+    } catch (err) {
+      if (err && err.code === "ENOENT") break;
+      return null;
+    }
+  }
+  return path;
 }
 function normalizeInjectBudget(source) {
   const values = {};
