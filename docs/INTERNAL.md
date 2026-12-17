@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P512 槽位旁表写失败仍回「已清掉」或沉默
+
+- P512 病：`lib/macro/defs/update.js` 的 `slotsAfterContent()` 在正文改到切不出槽位时忽略 `deleteSlots()` 的返回值，仍回「槽位已清掉」；重算槽位时 `saveSlots()` 失败也直接返回空串。槽位表被锁或结构坏了时，旧槽位留在表里，`memory_read` 会继续印与正文不符的旧解读。
+- 改法：删除失败回「⚠️ 槽位这次没清掉：槽位表写不进去，旧槽位还在，memory_read 仍会印与正文不符的旧解读。」；保存失败回「⚠️ 槽位这次没更新：槽位表写不进去，memory_read 可能仍印旧正文的槽位。」成功文案不变，正文更新仍不因槽位失败而回滚。
+- 判据：`tools/probe-slots.mjs` 新增 P512，用 `BEFORE DELETE` / `BEFORE INSERT` 触发器拦住 `memory_slots`；修前 `PASS 36 / FAIL 2`，修后 **PASS 38 / FAIL 0**。相关 `probe-update-private` 26/26、`probe-restore-live`、`probe-merge` 全过；该支 36→38，全仓 211 支 / 9,325 条断言。
+- 备份：改前 `D:\备份\20261217-214600-p512-slots-failure-report\`（`update.js`、`probe-slots.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；验证、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P511 并发启动 serve 绕过单写者检查
 
 - P511 病：`lib/core/serve.js` 的 `startServe()` 先读 `serve.json` 并请求 `/health` 判断是否已有活服务，全部通过后才绑定端口并写新的 `serve.json`；检查与发布之间没有互斥，两个调用/进程同时启动时会都查到「没有」并各自成为写者，破坏「同一数据库只有一个写连接」的承诺。

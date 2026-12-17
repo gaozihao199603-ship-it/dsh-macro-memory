@@ -310,6 +310,42 @@ check('S12b 读出来也不再带槽位', lineOfSlots(r12) === '', lineOfSlots(r
   )
 }
 
+// ── P512 槽位旁表写失败必须如实回执 ──────────────────────────
+{
+  const p512A = '小周 昨天 把 B 项目的部署脚本从 sh 换成了 bash，因为容器里没有 sh'
+  const p512B = '小周 今天 把 C 项目的缓存目录从 tmp 换成了 cache，因为清理脚本总误删'
+  check('P512 夹具正文都能切出槽位', slots.slotsOf(p512A) !== null && slots.slotsOf(p512B) !== null)
+  await run('memory_remember', {
+    content: p512A,
+    project: '槽位探针-p512',
+    keywords: ['P512', '槽位', '失败', '回执', '删除', '更新', '触发器', '旁表'],
+    importance: 2,
+  })
+  const id512 = String(q('SELECT id FROM fact WHERE content = ?', p512A)[0]?.id ?? '')
+  const raw512 = new DatabaseSync(dbFile)
+  raw512.exec(`CREATE TRIGGER p512_block_del BEFORE DELETE ON memory_slots WHEN OLD.memory_id = '${id512}' BEGIN SELECT RAISE(ABORT, 'P512 delete blocked'); END`)
+  raw512.close()
+  const r512a = text(await run('memory_update', { id: id512, content: '天是蓝的', allowShrink: true }))
+  check(
+    'P512a 删槽位失败不许回「已清掉」',
+    r512a.includes('槽位') && /没清掉|没删掉/.test(r512a) && !r512a.includes('槽位已清掉') && slotRows().some((x) => x.memory_id === id512),
+    r512a.slice(-160),
+  )
+  const raw512b = new DatabaseSync(dbFile)
+  raw512b.exec('DROP TRIGGER IF EXISTS p512_block_del')
+  raw512b.exec("CREATE TRIGGER p512_block_ins BEFORE INSERT ON memory_slots BEGIN SELECT RAISE(ABORT, 'P512 insert blocked'); END")
+  raw512b.close()
+  const r512b = text(await run('memory_update', { id: id512, content: p512B, allowShrink: true }))
+  check(
+    'P512b 重算槽位写失败必须说没更新',
+    r512b.includes('槽位') && /没更新|没写进|没记上/.test(r512b) && !r512b.includes('槽位已清掉'),
+    r512b.slice(-160),
+  )
+  const raw512c = new DatabaseSync(dbFile)
+  raw512c.exec('DROP TRIGGER IF EXISTS p512_block_ins')
+  raw512c.close()
+}
+
 // ── S10 切分纯函数面 ────────────────────────────────────────
 const sA = slots.slotsOf(A)
 const sB = slots.slotsOf('天是蓝的')

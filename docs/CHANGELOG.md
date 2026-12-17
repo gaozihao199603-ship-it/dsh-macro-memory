@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 槽位旁表写失败仍回「已清掉」或沉默（P512）
+> **一、病与改法。** `lib/macro/defs/update.js` 的 `slotsAfterContent()` 在改完正文后负责重算 `memory_slots`；切不出槽位时它忽略 `deleteSlots()` 的 false，仍回「槽位已清掉」，重算时 `saveSlots()` 失败则直接返回空串。槽位表被锁住或结构坏了时，正文已改但旧槽位仍在，`memory_read` 会继续印与正文不符的旧解读，回执却没有一句提醒。现在删除/保存分别检查返回值：失败回「槽位这次没清掉……旧槽位还在」与「槽位这次没更新……可能仍印旧正文的槽位」。
+> **二、判据与读数。** `tools/probe-slots.mjs` 新增 P512：先写一条四要素完整的记忆，分别用 `BEFORE DELETE` 与 `BEFORE INSERT` 触发器拦住 `memory_slots`，再调用 `memory_update`。修前 `PASS 36 / FAIL 2`，修后 **PASS 38 / FAIL 0**。该支 36→38，全仓 211 支 / 9,325 条断言。
+> **三、不变量。** 槽位写失败仍不阻断正文更新，但回执必须如实区分「已清掉/已重算」与「没清掉/没更新」；不得把留下的旧槽位说成已删除。
+> **四、还原。** 改前备份 `D:\备份\20261217-214600-p512-slots-failure-report\`（`lib/macro/defs/update.js`、`tools/probe-slots.mjs`），回滚后重跑 `node tools/probe-slots.mjs` 应回到 36/38 且 P512 红。
+
 > **发版后维护（2026-12-17，未发版）** · 两个 serve 同时启动时都通过「已有服务」检查（P511）
 > **一、病与改法。** `lib/core/serve.js` 的 `startServe()` 先读 `serve.json` 并请求 `/health` 判断是否已有活服务，全部通过后才绑定端口并写新的 `serve.json`；检查与发布之间没有互斥，两个调用/进程同时启动时会都查到「没有」并各自成为写者。现在新增 `serve.json.lock` 启动锁，把「查旧服务 → 绑定 → 写发现文件」做成串行段：独占创建并写入 owner token，等锁 15 秒、陈旧锁 30 秒接管，释放前只删内容属于自己的锁；`publish:false` 的临时服务沿用原行为。
 > **二、判据与读数。** `tools/probe-serve.mjs` 新增 P511：同一数据目录并发两次 `startServe`。修前 `PASS 32 / FAIL 1`（`ok=2 / rejected=0`），修后 **PASS 33 / FAIL 0**（`ok=1 / rejected=1`，后者报「已经有一个 serve 在跑」，锁无残留）。该支 32→33，全仓 211 支 / 9,322 条断言。
