@@ -26,7 +26,7 @@
 | `lib/macro` | 63 | 1295.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.7 KB |
-| `lib/ui` | 2 | 30.6 KB |
+| `lib/ui` | 2 | 32.3 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1328.2 KB |
 | `vendor/meow-memory` | 2 | 1220.1 KB |
@@ -116,7 +116,7 @@
 | `lib/rerank/runtime.js` | 9.8 | `MODEL_FILES:18` `SP_MODEL_FILES:27` `tokenizerKindOf:34` `modelFilePathOf:45` `modelFilesOf:58` `modelReady:61` `openRuntime:117` |
 | `lib/rerank/tokenizer.js` | 6.9 | `WordPieceTokenizer:109` |
 | `lib/ui/page.js` | 21.9 | `PAGE_HTML:11` |
-| `lib/ui/server.js` | 8.7 | `startUi:79` |
+| `lib/ui/server.js` | 10.5 | `startUi:95` |
 
 ## 4. 工具面（memory_* 注册点）
 
@@ -206,14 +206,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1067.2 |
+| `docs/CHANGELOG.md` | 1069.3 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 372.1 |
+| `docs/EVAL-CLAIMS.md` | 373.1 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2663.2 |
+| `docs/INTERNAL.md` | 2664.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

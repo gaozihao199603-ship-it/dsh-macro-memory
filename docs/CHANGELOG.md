@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 管理界面令牌与跨站写入口收口（P529）
+> **一、病与改法。** `lib/ui/server.js` 原先所有端点都同时接受查询串 `t=` 或请求头令牌，并用普通字符串不等于比较；`/api/call` 只检查方法、令牌和 body，不核对来源、Fetch Metadata 或 Content-Type，跨站拿到令牌即可用简单请求写入，缺少 Origin 也放行；响应没有 CSP、防嵌入、禁嗅探和禁缓存。现在查询串令牌只给 `GET /`、`/index.html` 首次引导，`/api/*` 必须带请求头令牌并以 SHA-256 摘要 `timingSafeEqual` 比较；API 拒绝非 same-origin 的 Fetch Metadata，POST 必须精确匹配当前 `http://127.0.0.1:<port>` 的 Origin 且为 `application/json`，并校验请求体是非数组对象。所有界面响应加 CSP（默认全禁、只许页面自身内联脚本样式/同源连接与图片、禁嵌入）、`X-Frame-Options: DENY`、`nosniff`、`no-referrer`、`no-store`、COOP/CORP。
+> **二、判据与读数。** `tools/probe-ui.mjs` 新增 P529a–e：修前带有效查询串令牌可直接读 `/api/state`；带令牌但跨站 Origin、缺 Origin、`text/plain` 的 POST 与跨站 Fetch Metadata 的 GET 都返回 200；页面安全头全缺。修后查询串读接口 401，跨站 Origin 写与跨站 GET 403，缺 Origin 403，非 JSON 415，同源带 Origin 和 JSON 的请求正常，**24/24 PASS**。相关 `probe-client-ui` ALL PASS、`probe-serve` 35/35。该支基线 19→24，全仓 212 支 / **9,383 条断言**（基线合计 9,382，verify 顶层另计 1）。
+> **三、不变量。** 启动时打印的带 `t=` 地址仍可直接打开页面；页面仍用同源头和 JSON 调接口，agent 仍固定为界面自身；只监听 `127.0.0.1`，不改变共享 serve 的令牌、端点与归属，不触碰实装目录或用户数据。
+> **四、还原。** 改前备份 `D:\备份\20261217-233500-p529-ui-origin\`（`lib/ui/server.js`、`tools/probe-ui.mjs`）；还原后重跑 `node tools/probe-ui.mjs` 应回到 20 PASS / 4 FAIL。
+
 > **发版后维护（2026-12-17，未发版）** · 规则文件围栏被链接绕过（P528）
 > **一、病与改法。** `lib/core/agents-file.js` 只按路径字符串检查系统目录，随后直接读写目标；工作区里的 `docs` 若是指向外部目录的符号链接或 Windows 目录联接，刷新/写入/摘除 `AGENTS.md` 会穿过工作区围栏，触碰外部甚至受保护目录中的文件。现在读写前统一调用 `safeTargetPath()`：工作区根内逐段 `lstat` 拒绝符号链接/联接；根外显式 `--file` 先解析真实父路径再复查保留区；既存目标必须是普通文件，写入与卸载只操作核验后的真实路径。CLI 把工作目录传给预检、写入与卸载，不在路径字符串上做链接判断。
 > **二、判据与读数。** `tools/probe-fence.mjs` 新增 P528a–d：真实 Windows 目录联接指向外部夹具，修前直接写入改掉外部文件、`resolveTargets()` 放行、CLI `uninstall` 越界成功并改动外部文件，**34 PASS / 3 FAIL**；修后直接 API 与 CLI 预检都抛 `MACRO_TARGET_LINKED`、外部字节不变、CLI 退出 2，普通工作区创建/摘除正常，**37/37 PASS**。`probe-cli-flags` **53/53**，含真实 `init --agents=true`。该支基线 33→37，全仓 212 支 / **9,378 条断言**（基线合计 9,377，verify 顶层另计 1）。

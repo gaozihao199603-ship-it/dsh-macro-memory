@@ -79,7 +79,7 @@ const getJson = async (p) => JSON.parse((await getRaw(p)).text)
 const postJson = async (p, body) => {
   const r = await fetch(`http://127.0.0.1:${ui.port}${p}`, {
     method: 'POST',
-    headers: { 'x-mm-token': ui.token, 'content-type': 'application/json' },
+    headers: { 'x-mm-token': ui.token, 'content-type': 'application/json', origin: `http://127.0.0.1:${ui.port}` },
     body: JSON.stringify(body),
   })
   return { status: r.status, json: await r.json() }
@@ -218,6 +218,38 @@ await ui2.close('probe-ui')
 const alive = await client.discover(dataDir)
 check('U8b 关掉界面后共享服务还在跑', alive.mode === 'shared', `discover → ${alive.mode}`)
 await shared.close('probe-ui')
+
+// P529：查询串只留给首次打开页面；接口必须用请求头令牌，写入口核对同源与 JSON。
+const uiOrigin = `http://127.0.0.1:${ui.port}`
+const queryApi = await fetch(`${uiOrigin}/api/state?t=${ui.token}`)
+check('P529a 接口不再接受 URL 查询串里的令牌', queryApi.status === 401, `status ${queryApi.status}`)
+
+const firstPage = await fetch(`${uiOrigin}/?t=${ui.token}`)
+const csp = String(firstPage.headers.get('content-security-policy') ?? '')
+const secHeaders = {
+  csp: csp.includes("frame-ancestors 'none'") && csp.includes("default-src 'none'") && csp.includes("base-uri 'none'"),
+  frame: firstPage.headers.get('x-frame-options') === 'DENY',
+  referrer: firstPage.headers.get('referrer-policy') === 'no-referrer',
+  nosniff: firstPage.headers.get('x-content-type-options') === 'nosniff',
+  cache: /no-store/.test(String(firstPage.headers.get('cache-control') ?? '')),
+}
+check('P529b 页面带防嵌入、禁缓存、禁外带来源与禁嗅探头', firstPage.status === 200 && Object.values(secHeaders).every(Boolean), JSON.stringify(secHeaders))
+
+const postUi = (body, headers) => fetch(`${uiOrigin}/api/call`, {
+  method: 'POST',
+  headers: { 'x-mm-token': ui.token, 'content-type': 'application/json', origin: uiOrigin, ...headers },
+  body: JSON.stringify(body),
+})
+const probeWrite = { tool: 'memory_remember', args: { content: 'P529跨站不应写入的探针', level: 'fact', keywords: ['p529跨站探针'], importance: 1, project: 'p529' }, cwd: ws, agentId: 'ui' }
+const crossQ = await fetch(`${uiOrigin}/api/call?t=${ui.token}`, { method: 'POST', headers: { origin: 'https://evil.example', 'content-type': 'text/plain' }, body: JSON.stringify(probeWrite) })
+const crossH = await postUi(probeWrite, { origin: 'https://evil.example' })
+const plainBody = await postUi(probeWrite, { 'content-type': 'text/plain' })
+const noOrigin = await postUi(probeWrite, { origin: '' })
+const crossRead = await fetch(`${uiOrigin}/api/state`, { headers: { 'x-mm-token': ui.token, 'sec-fetch-site': 'cross-site' } })
+const samePost = await postJson('/api/call', { tool: 'memory_search', args: { query: '蓝鲸', k: 5 }, cwd: ws })
+check('P529c 即使拿到令牌，跨站 Origin 的写请求也拒绝', [401, 403].includes(crossQ.status) && crossH.status === 403, `query ${crossQ.status} / header ${crossH.status}`)
+check('P529d 写接口只收 JSON，且缺少 Origin / 跨站 Fetch Metadata 都拒绝', plainBody.status === 415 && noOrigin.status === 403 && crossRead.status === 403, `type ${plainBody.status} / no-origin ${noOrigin.status} / cross-get ${crossRead.status}`)
+check('P529e 同源 JSON 读入口仍正常', samePost.status === 200 && typeof samePost.json === 'object' && samePost.json !== null, `same ${samePost.status}`)
 
 const port0 = ui.port
 await ui.close('probe-ui')

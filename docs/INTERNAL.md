@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P529 管理界面令牌与跨站写入口收口
+
+- P529 病：`lib/ui/server.js` 全端点接受查询串令牌且用明文不等于比较；`/api/call` 不核 Origin、Fetch Metadata、Content-Type，跨站简单请求或缺失来源也能进入写接口；响应没有 CSP、防嵌入、no-sniff、no-store。
+- 改法：查询串 `t=` 只供 GET 首页引导，`/api/*` 必须请求头令牌，SHA-256 摘要后 `timingSafeEqual`；API 只进出同源 Fetch Metadata，POST 精确匹配当前 `127.0.0.1:<port>` 的 Origin 并要求 `application/json`，请求体形状校验；统一响应加 CSP、`X-Frame-Options: DENY`、`nosniff`、`no-referrer`、`no-store`、COOP/CORP。不改变共享 serve 或页面调用协议。
+- 判据：`tools/probe-ui.mjs` 新增 P529a–e，修前 **20 PASS / 4 FAIL**（查询串读 200、跨站/缺 Origin/纯文本写 200、跨站 GET 200、五个安全头全缺），修后 **24/24 PASS**（401/403/415 拒绝、同源 JSON 正常）；`probe-client-ui` ALL PASS、`probe-serve` **35/35**。该支基线 19→24，全仓 212 支、基线合计 9,382、对外 **9,383**。
+- 备份：`D:\备份\20261217-233500-p529-ui-origin\`（`server.js`、`probe-ui.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P528 规则文件围栏被链接绕过
 
 - P528 病：`lib/core/agents-file.js` 只按词法路径拒绝系统目录/盘符根，`resolveTargets()` 预检之后直接读/写/删；用户工作区内指向外部的目录符号链接或 Windows 目录联接可让 `AGENTS.md` 注入/刷新/卸载越过工作区，甚至借别名触碰受保护目录。真实联接复现中 `applyBlock()` 已改掉外部夹具文件。
