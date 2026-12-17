@@ -16,6 +16,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { DatabaseSync } from 'node:sqlite'
 
 const mod = (p) => import(pathToFileURL(join(root, p)).href)
 const trust = await mod('lib/core/trust.js')
@@ -139,6 +140,34 @@ try {
     ok('T8b 拒绝时没建库文件', existsSync(join(f, '.dsh-meow', 'memory.db-wal')) === false)
   } finally {
     await eng.close().catch(() => {})
+  }
+
+  // [local-patch 2026-12-17 P521] 版本门先只读探测，拒绝前不许建表或迁移；坏库 fail-closed。
+  const eng521 = await (await mod('lib/core/engine.js')).createMacroEngine({ dataDir: join(base, 'data-521'), homeDir: home, withNebula: false })
+  try {
+    const ws521 = ws('schema-readonly')
+    mkdirSync(join(ws521, '.dsh-meow'), { recursive: true })
+    const dbFile521 = join(ws521, '.dsh-meow', 'memory.db')
+    const raw521 = new DatabaseSync(dbFile521)
+    raw521.exec("CREATE TABLE kept_p521(key TEXT); INSERT INTO kept_p521 VALUES ('keep'); PRAGMA user_version = 99")
+    raw521.close()
+    const before521 = createHash('sha256').update(readFileSync(dbFile521)).digest('hex')
+    const state521 = eng521.schemaState(ws521)
+    const after521 = createHash('sha256').update(readFileSync(dbFile521)).digest('hex')
+    ok('P521 v99 探测只读且报 db-newer', state521.checked === true && state521.readOnly === true && state521.reason === 'db-newer' && state521.dbVersion === 99, JSON.stringify({ readOnly: state521.readOnly, reason: state521.reason }))
+    ok('P521 探测不改库字节', before521 === after521, `${before521.slice(0, 12)} → ${after521.slice(0, 12)}`)
+
+    const bad521 = ws('schema-unreadable')
+    mkdirSync(join(bad521, '.dsh-meow'), { recursive: true })
+    const badFile521 = join(bad521, '.dsh-meow', 'memory.db')
+    writeFileSync(badFile521, 'SQLite format 3\u0000 fake payload')
+    const badState521 = eng521.schemaState(bad521)
+    ok('P521 坏库版本门 fail-closed', badState521.checked === true && badState521.readOnly === true && badState521.reason === 'unreadable', JSON.stringify({ checked: badState521.checked, readOnly: badState521.readOnly, reason: badState521.reason }))
+    eng521.trust(bad521)
+    const badWrite521 = await eng521.call('memory_remember', { content: '坏库不该写', project: '探针', keywords: ['版本门'], importance: 1 }, { cwd: bad521, agentId: 'probe', sessionId: 'probe' })
+    ok('P521 坏库在校验阶段拒绝读写', badWrite521.refused === true && badWrite521.schema?.reason === 'unreadable' && /读不出来/.test(badWrite521.text) && readFileSync(badFile521, 'utf8') === 'SQLite format 3\u0000 fake payload', badWrite521.text.split('\n')[0])
+  } finally {
+    await eng521.close().catch(() => {})
   }
 
   // T9：未信任工作区的提示必须要求模型对用户可见地说明 /meow-trust，不能只写「无需回复」

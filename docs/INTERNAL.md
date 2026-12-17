@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P521 版本门前先只读探测，库读不出来时拒绝读写
+
+- P521 病：`lib/core/engine.js` 的 `schemaGate` 调可写的 `Meow.getDb` 读版本，未来库会先被迁移写坏；探测抛错时又被当成未检查而放行。
+- 改法：`lib/core/migrate.js` 新增 `probeSchemaFile(file)`，用 `{ readOnly: true }` 连接读取并仅返回检查结果，任何异常归为 `unreadable`；`engine.js` 的 `schemaGate` 只信探测结果，`schema.readOnly` 时在 `call` 最前面返回 `refused:true` 和拒写原因，不打开可写连接。
+- 判据：`tools/probe-trust.mjs` 新增 P521 四项（99 版只读、字节不变、坏库不可读、校验阶段拒绝写入），修后 **25/25**；`probe-core` 116 PASS / 0 FAIL。该支 21→25，全仓 212 支、基线合计 9,350、对外 **9,351**。
+- 备份：`D:\备份\20261217-224500-p521-schema-readonly\`（`engine.js`、`migrate.js`、`probe-trust.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P520 脱敏连接串时同名子串替错位置
 
 - P520 病：`lib/macro/redact.js` 的 `group` 规则用 `m.replace(core, tag)` 按文本找第一处同名子串，密码与协议/用户名同名时会替换掉协议或用户名片段，把真正的密码留在回执里。
