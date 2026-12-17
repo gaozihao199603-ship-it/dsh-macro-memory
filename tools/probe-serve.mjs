@@ -580,6 +580,61 @@ check('V8b 端口不再接受连接', portDead, urlBefore)
   }
 }
 
+// P534：启动锁过了 30 秒不等于持锁进程已经死了。慢启动不能被后来者当成死锁删掉；
+// 只有确认原 PID 已退出才回收旧锁。测试里拨快时钟，避免真的等 15 秒。
+{
+  const liveData = join(tmp, 'p534-live-data')
+  const liveWs = join(tmp, 'p534-live-ws')
+  mkdirSync(liveData, { recursive: true })
+  mkdirSync(liveWs, { recursive: true })
+  const liveLock = join(liveData, `${SERVE_FILE}.lock`)
+  const liveToken = `${process.pid}:p534:still-starting`
+  writeFileSync(liveLock, liveToken, 'utf8')
+  const old = new Date(Date.now() - 60000)
+  fs.utimesSync(liveLock, old, old)
+  const realNow = Date.now
+  let liveSrv = null
+  let liveError = ''
+  const starting = startServe({ ...engineOpts, dataDir: liveData, cwd: liveWs }).then((srv) => {
+    liveSrv = srv
+    return 'started'
+  }, (err) => {
+    liveError = String(err?.message ?? err)
+    return 'rejected'
+  })
+  try {
+    let outcome = await Promise.race([starting, new Promise((resolve) => setTimeout(() => resolve('waiting'), 120))])
+    if (outcome === 'waiting') {
+      Date.now = () => realNow() + 60000
+      outcome = await starting
+    }
+    const intact = existsSync(liveLock) && readFileSync(liveLock, 'utf8') === liveToken
+    check('P534a 超龄但持锁 PID 仍存活，后来者不得删锁启动', outcome === 'rejected' && intact && /正在启动|启动锁/.test(liveError), `outcome=${outcome} intact=${intact} err=${liveError.slice(0, 48)}`)
+  } finally {
+    Date.now = realNow
+    if (liveSrv) {
+      try { await liveSrv.close('probe-p534-live') } catch {}
+    }
+    try { fs.rmSync(liveLock, { force: true }) } catch {}
+  }
+  const deadData = join(tmp, 'p534-dead-data')
+  const deadWs = join(tmp, 'p534-dead-ws')
+  mkdirSync(deadData, { recursive: true })
+  mkdirSync(deadWs, { recursive: true })
+  const child = spawn(process.execPath, ['-e', ''])
+  await new Promise((resolve) => child.once('exit', resolve))
+  const deadLock = join(deadData, `${SERVE_FILE}.lock`)
+  writeFileSync(deadLock, `${child.pid}:p534:exited`, 'utf8')
+  fs.utimesSync(deadLock, old, old)
+  let recovered = null
+  try {
+    recovered = await startServe({ ...engineOpts, dataDir: deadData, cwd: deadWs })
+    check('P534b 超龄且原 PID 已退出，旧锁仍可回收', recovered?.pid === process.pid && !existsSync(deadLock), `pid=${recovered?.pid} lockGone=${!existsSync(deadLock)}`)
+  } finally {
+    if (recovered) await recovered.close('probe-p534-dead')
+  }
+}
+
 await eng.close()
 try {
   rmSync(tmp, { recursive: true, force: true })

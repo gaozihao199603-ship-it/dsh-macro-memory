@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P534 启动锁不得回收仍由活跃进程持有的旧时间戳锁
+
+- 病：`lib/core/serve.js` 的启动锁只凭 mtime 超过 30 秒就删除；持锁进程仍活着但启动较慢时，晚到的第二个启动者会删锁另起可写服务，可能形成双写者。
+- 改法：超龄锁再查锁内 PID 是否存活；活着、token 无归属或无权探测时保守等待，只有 `ESRCH` 确认原进程退出才回收；删除前比对最初读取的 token，避免误删期间更换的新锁。等待超时仍拒绝启动，不自动清除活跃锁。
+- 判据：`tools/probe-serve.mjs` P534a 持锁 PID 存活且锁超龄，修前 `outcome=started intact=false`，修后拒绝启动且锁原样保留；P534b 已退出子进程的旧锁仍回收成功。该支 **46/46 PASS**，基线 44→46，全仓 **212 支 / 9,396 条断言**（基线合计 9,395，verify 顶层另计 1）。相邻 `probe-ui` 24/0、`probe-route-prefix` 6/0、`probe-client-ui`、`probe-engine-close` 8/0 均通过。
+- 备份：`D:\备份\20261218-003500-p534-live-lock\`（`serve.js`、`probe-serve.mjs`）。
+
 ## 发版后维护（2026-12-18，未发版） · P533 围栏探针与 macOS 临时目录兼容
 
 - 病：P532 推送后的 Windows、macOS CI 日志分别显示 `probe-fence` P515 `threw=没抛 afterChanged=true`（故障注入拿没规范化的短临时路径比真实写入路径，没命中）以及 macOS F9 `exit=2 还原=false`、F12 `MACRO_TARGET_LINKED`（macOS 的 `/var` 系统别名把用户临时目录规范化成受保护的 `/private/var/folders`）。
