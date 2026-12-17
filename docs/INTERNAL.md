@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P542 蓝图沿目录联接读写工作区外记忆库
+
+- 病：`vendor/dsh-memory-nebula/lib/host/blueprint.js` 的词法围栏没有解析工作区内链接。`.dsh-meow` 是指向外部目录的联接时，外部 `memory.db` 的条目会进入蓝图候选，预演认为可发布，发布实际写入节点；发布成功后把目录换成联接，旧的已发布路径检查同样会放行回滚与永久删除清理，沿链接改写外部库。
+- 改法：新增 `realWorkspaceRoot` 规范用户指定的工作区根，再复查盘根与系统目录；`workspaceDbPath` 对工作区内的记忆目录与库文件执行 `lstat`，拒绝符号链接或目录联接及非目录／非普通文件；`safePublishedDbPath` 先严格限制为工作区内两段式 `<目录>/memory.db`，再用 `workspaceDbPath` 重验。候选、预演、发布、回滚、清理共用这条路径检查，不改变正常数据格式。
+- 判据：`tools/probe-blueprint.mjs` 增 P542／P542b，真实联接验证外部候选、预演、发布及发布后换成联接时的回滚、永久删除。第一个场景修前 66 PASS / 1 FAIL，三项实际越界均被列出；修后两支同跑 68/68。该支基线 66→68，全仓 212 支 / 9,422 条断言（基线合计 9,421，verify 顶层另计 1）。`probe-blueprint-ui` 更新路径静态检查后 35/35，`probe-blueprint-validity` 9/9。
+- 备份：`D:\备份\20261218-033400-p542-blueprint-links\`（`blueprint.js`、两份蓝图探针）。
+
 ## 发版后维护（2026-12-18，未发版） · P541 兼容别名的出口脱敏旁路
 
 - 病：`compatAliases=true` 时 `createAliasTools` 的旧工具名直接返回 `bridge.call` 的文本；桥接只对 `REDACT_TOOLS` 九个正文工具脱敏，非名单的 `nebula_stats`、`nebula_hygiene`、`nebula_sources` 等仍返回标题、标签或来源配置。统一 `memory_admin` 有 P527 的 `redactOutput` 收尾，但别名绕开了它，`mask`/`mark` 开启时同一概况的密钥可从未打码别名泄漏。

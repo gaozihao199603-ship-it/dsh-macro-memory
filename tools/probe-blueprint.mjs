@@ -5,7 +5,7 @@
  * 运行：node tools/probe-blueprint.mjs
  */
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
@@ -1844,6 +1844,97 @@ ok('P446 回滚不重建指向缺失记忆的树边', () => {
   assert.deepEqual(treeOf({ workspace: w, dir: '.dsh-meow', id: rootMem }).children, [], '读取树时不能把缺失的子当成真实子节点')
   blueprint.deleteBlueprint(rid)
   blueprint.purgeBlueprint(rid)
+})
+
+ok('P542 蓝图读写不得经过目录联接越出工作区', () => {
+  const external542 = join(tmp, 'p542-external')
+  const externalFile542 = makeMemoryDb(external542)
+  const seeded542 = new DatabaseSync(externalFile542)
+  try {
+    seeded542.prepare(`INSERT INTO fact (id, title, content, importance, keywords, status, created_at, updated_at)
+      VALUES (?, ?, ?, 3, '[]', 'active', 1, 1)`).run('p542-outside-fact', 'P542-EXTERNAL-私有标题', '外部库正文不能经蓝图读出或改写。')
+  } finally {
+    seeded542.close()
+  }
+  const linkedWs542 = join(tmp, 'p542-linked-workspace')
+  mkdirSync(linkedWs542, { recursive: true })
+  const link542 = join(linkedWs542, '.dsh-meow')
+  symlinkSync(join(external542, '.dsh-meow'), link542, process.platform === 'win32' ? 'junction' : 'dir')
+  try {
+    const id542 = blueprint.createBlueprint({ title: 'P542 路径围栏', project: 'p542', workspace: linkedWs542 }).blueprint.id
+    blueprint.upsertNode(id542, { title: 'P542 外写探针', content: '这段蓝图正文不能写进联接指向的外部记忆库。', level: 'fact', project: 'p542' })
+    const failures542 = []
+    let candidates542 = ''
+    try {
+      candidates542 = JSON.stringify(blueprint.candidatesInWorkspace(linkedWs542, 'P542-EXTERNAL', 10))
+    } catch {}
+    if (candidates542.includes('P542-EXTERNAL-私有标题')) failures542.push('候选检索读出外部库标题')
+    let preview542 = null
+    try {
+      preview542 = blueprint.previewPublish(id542)
+    } catch {}
+    if (preview542?.canPublish || JSON.stringify(preview542 || '').includes('P542 外写探针')) failures542.push('发布预演接受外部链接目标')
+    let publish542 = null
+    try {
+      publish542 = blueprint.publishBlueprint(id542, { expectedRevision: blueprint.previewPublish(id542, {}).revision })
+    } catch {}
+    let treeExposed542 = false
+    try {
+      treeExposed542 = lstatSync(join(external542, '.dsh-meow', 'memory.db')).isFile() && count(externalFile542, 'memory_tree') > 0
+    } catch {}
+    let created542 = false
+    if (existsSync(externalFile542)) {
+      const check542 = new DatabaseSync(externalFile542, { readOnly: true })
+      try {
+        created542 = Boolean(check542.prepare('SELECT id FROM fact WHERE id = ?').get('p542-outside-fact')) && count(externalFile542, 'fact') > 1
+      } finally {
+        check542.close()
+      }
+    }
+    if (publish542?.created || created542 || treeExposed542) failures542.push('发布真的写入了外部库')
+    assert.deepEqual(failures542, [], '蓝图必须先解析并拦住链接目标，再读候选、预演或写入')
+  } finally {
+    try {
+      unlinkSync(link542)
+    } catch {}
+  }
+})
+
+ok('P542 发布后目录被替换成联接，回滚与永久删除也不得改外部库', () => {
+  const ws542b = makeWorkspace('p542b-workspace')
+  const id542b = blueprint.createBlueprint({ title: 'P542 回滚围栏', project: 'p542b', workspace: ws542b }).blueprint.id
+  blueprint.upsertNode(id542b, { title: '原始树根', content: '在原工作区正常发布。', level: 'fact', project: 'p542b' })
+  const published542b = blueprint.publishBlueprint(id542b)
+  const external542b = join(tmp, 'p542b-external')
+  const externalFile542b = makeMemoryDb(external542b)
+  const seed542b = new DatabaseSync(externalFile542b)
+  try {
+    seed542b.exec('CREATE TABLE memory_tree (child_id TEXT NOT NULL, parent_id TEXT NOT NULL, blueprint_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (child_id, parent_id, blueprint_id))')
+    seed542b.prepare('INSERT INTO fact (id, title, content, importance, keywords, status, created_at, updated_at) VALUES (?, ?, ?, 3, ?, ?, ?, ?)').run('p542b-foreign', '外部独立记录', '外部库正文', '[]', 'active', 1, 1)
+    seed542b.prepare('INSERT INTO memory_tree (child_id, parent_id, blueprint_id, created_at) VALUES (?, ?, ?, ?)').run('p542b-foreign', '', id542b, 1)
+  } finally {
+    seed542b.close()
+  }
+  const displacement542b = join(tmp, 'p542b-displaced')
+  renameSync(join(ws542b, '.dsh-meow'), displacement542b)
+  const link542b = join(ws542b, '.dsh-meow')
+  symlinkSync(join(external542b, '.dsh-meow'), link542b, process.platform === 'win32' ? 'junction' : 'dir')
+  const edgeThere542b = () => count(externalFile542b, 'memory_tree')
+  try {
+    try {
+      blueprint.rollbackPublish(id542b, published542b.publishId)
+    } catch {}
+    assert.equal(edgeThere542b(), 1, '回滚不能沿被替换的目录删除外部库树边')
+    try {
+      blueprint.purgeBlueprint(id542b)
+    } catch {}
+    assert.equal(edgeThere542b(), 1, '永久删除蓝图不能沿被替换的目录清理外部库树边')
+    assert.equal(count(externalFile542b, 'fact'), 1, '外部库的记录保持原样')
+  } finally {
+    try {
+      unlinkSync(link542b)
+    } catch {}
+  }
 })
 
 const { closeStore } = await import(pathToFileURL(at('vendor', 'dsh-memory-nebula', 'lib', 'host', 'store.js')).href)

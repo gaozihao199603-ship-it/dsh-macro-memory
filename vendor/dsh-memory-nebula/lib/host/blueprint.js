@@ -11,7 +11,7 @@
  *   正文一个字都不改（那是人家的记忆，不是这张蓝图的产物）。
  */
 import { DatabaseSync } from 'node:sqlite'
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, basename, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { getMeta, openStore, setMeta } from './store.js'
@@ -944,7 +944,9 @@ function safePublishedDbPath(workspace, dbPath) {
     if (basename(full).toLowerCase() !== 'memory.db') return ''
     const rel = relative(root, full)
     if (!rel || rel.startsWith('..') || isAbsolute(rel)) return ''
-    return full
+    const parts = rel.split(sep)
+    if (parts.length !== 2 || !parts[0] || parts[1].toLowerCase() !== 'memory.db') return ''
+    return workspaceDbPath(ws, parts[0])
   } catch {
     return ''
   }
@@ -1593,15 +1595,41 @@ function safeDirName(value) {
   return name
 }
 
+function realWorkspaceRoot(workspace) {
+  const abs = assertUsableWorkspace(workspace)
+  let real = abs
+  try {
+    real = realpathSync.native(abs)
+  } catch (err) {
+    if (err?.code !== 'ENOENT') throw err
+  }
+  if (real === parse(real).root || systemDirBlocked(real)) {
+    throw bad(`记忆库不能放在盘根或系统目录：${real}`, 400)
+  }
+  return real
+}
+
+function linkedDbTarget(shown, kind) {
+  return bad(`记忆库${kind}不能是符号链接或目录联接：${shown}`, 400)
+}
+
 function workspaceDbPath(workspace, dirName) {
   // [local-patch 2026-12-11 P2-3] workspace 来自请求体，以前只挡 dirName 跑出工作区，
   // 工作区本身可以是盘根或系统目录。发布是要往里写 memory.db 的，目标必须先过一道。
-  const ws = assertUsableWorkspace(workspace)
-  const dbPath = join(ws, safeDirName(dirName), 'memory.db')
+  // 词法围栏之后还要按真实路径复核：工作区里的目录联接或文件符号链接能越出工作区。
+  const ws = realWorkspaceRoot(workspace)
+  const name = safeDirName(dirName)
+  const dbPath = join(ws, name, 'memory.db')
   const rel = relative(ws, dbPath)
   if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
     throw bad('记忆目录名不合法：解析后跑出了工作区', 400)
   }
+  const dirStat = lstatSync(join(ws, name), { throwIfNoEntry: false })
+  if (dirStat?.isSymbolicLink()) throw linkedDbTarget(join(ws, name), '目录')
+  if (dirStat && !dirStat.isDirectory()) throw bad(`记忆目录路径不是目录：${join(ws, name)}`, 400)
+  const dbStat = lstatSync(dbPath, { throwIfNoEntry: false })
+  if (dbStat?.isSymbolicLink()) throw linkedDbTarget(dbPath, '文件')
+  if (dbStat && !dbStat.isFile()) throw bad(`记忆库路径不是普通文件：${dbPath}`, 400)
   return dbPath
 }
 
