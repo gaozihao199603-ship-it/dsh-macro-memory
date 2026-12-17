@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P532 过时自检判据让三平台 CI 红灯
+
+- 病：三平台 CI 的非宿主自检失败，本地复现 `probe-monotone` 8/10（M4/M4b：README/EVAL 对外 9,392，但脚本直接拿基线原始合计 9,391 比）与 `probe-rrf` 7/8（Q7：只删 `mem_owner`，P471 隔离账及同进程归属缓存仍在，并非“无归属账的老库”）。两处均是测试判据/夹具未跟上已有设计，不是 P531 引入，也非生产数据泄漏。
+- 改法：`tools/probe-monotone.mjs` 的 M4/M4b 以 `baseTotal + selfTail` 对账，`selfTail` 仅在基线含 `verify.mjs` 时为 1（verify 最后那条 MT068 自检晚于记账），输出分别列基线与自证；`tools/probe-rrf.mjs` Q7 先 DROP `mem_owner_lost` 和 `mem_owner`，再关闭并重建引擎，真实模拟重启后的老库。
+- 判据：与 CI 相同的 14 支非宿主子集修前 13/15（monotone M4/M4b、rrf Q7 失败）；修后 **15/15，418 条断言与基线一致**，monotone 10/10，rrf Q8/Q7 8/8；完整 `verify.mjs` ALL PASS（9,392/9,392）。断言总数和基线不变，生产代码零改动。
+- 备份：`D:\备份\20261217-235600-p532-ci-probes\`（`probe-monotone.mjs`、`probe-rrf.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P531 共享服务幂等缓存跨身份返回私有回执
 
 - 病：`lib/core/serve.js` 的 `handleCall()` 入队前后只按 `requestId` 查 `memo`，命中就返回整份旧回执；缓存键不绑定 agent、tool、cwd、args，`serve-requests.jsonl` 重启回读也不带调用指纹。HTTP 调用者复用他人读取请求的键即可取回含 private 正文的 `value`。

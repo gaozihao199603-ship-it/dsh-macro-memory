@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 过时自检判据让三平台 CI 红灯（P532）
+> **一、病与改法。** GitHub Actions 的 macOS、Windows、Linux 基础矩阵都在「不需要宿主的那批自检」失败，本地复跑同一子集复现两处旧判据。`tools/probe-monotone.mjs` 把对外断言总数与 `tools/baselines.json` 原始合计直接等值比较，漏了 verify 在记账后才执行的顶层 MT068 自检 1 条；`tools/probe-rrf.mjs` 的“归属表被删”夹具只 DROP `mem_owner`，没有删掉 P471 新增的 `mem_owner_lost`，而且同进程旧 owner store 按设计会回退到缓存，故不能代表重启后没有归属账的老库。现在单调账按“基线合计 + verify 自检那 1 条”对账，输出也分别列出两项；RRF 夹具删掉两张归属账后关闭并重新创建引擎，再验证默认融合退回单池。
+> **二、判据与读数。** 修改前同一套非宿主 CI 子集（`probe-core,probe-fence,probe-rrf,probe-share,probe-mcp,probe-dual,probe-homebrew,probe-platform,probe-mac,probe-tools,probe-monotone,probe-sigseal,probe-count-account,probe-db-index`）为 **13/15**：monotone 的 M4/M4b 与 rrf Q7 红；修后 **15/15 通过，418 条断言与基线一致**，其中 monotone **10/10**、rrf **8/8**。完整 `verify` 仍 **ALL PASS**（文档与实测均 9,392）。生产代码、断言条数和基线均未改。
+> **三、不变量。** 单调账仍严格对账，基线缺失时仍只允许记账中放宽；RRF 的隔离、融合顺序、偏置与旧库退化行为判定原样保留，只让夹具真实经过“新开引擎且两种归属账都不在”的状态；不改版本号、不改变任何记忆检索结果。
+> **四、还原。** 改前备份 `D:\备份\20261217-235600-p532-ci-probes\`（`probe-monotone.mjs`、`probe-rrf.mjs`）；还原后重跑 monotone 应回到 M4/M4b 失败，rrf 应回到 Q7 失败。
+
 > **发版后维护（2026-12-17，未发版）** · 共享服务幂等缓存跨身份返回私有回执（P531）
 > **一、病与改法。** `lib/core/serve.js` 的 `/call` 原先只凭 `requestId` 命中内存或落盘的幂等缓存，不检查身份、工具、参数或目录；乙复用甲读私密记忆的请求键，就能拿回含私有正文的原始 `value`，同身份换参数或跨重启也能拿到不相干的回执。现在先对规范化后的 `[agent, tool, resolved cwd, args]` 计算 SHA-256 指纹，同一指纹才允许幂等重放；错配或旧账没有指纹时返回 `conflict: true, ok: false`，不执行工具、不返回缓存正文、不计入去重次数也不广播调用事件。进程内缓存、追加账与压缩账均保存指纹；同键同调用只换 JSON 参数键序仍算同一笔。
 > **二、判据与读数。** `tools/probe-serve.mjs` 新增 P531a–e：真实临时服务里甲写 private 并读回，修前乙复用键取到私有正文（`leaked=true`）；修后乙复用、同身份换工具或参数、重启后旧键、旧版无指纹记录全部被 `conflict` 拒绝，同调用键序变化仍 `deduped`，新键直读仍不可见私有标记，**44/44 PASS**。相关 `probe-offline-queue` **17/17**、`probe-share` **71/71**。该支基线 38→44，全仓 212 支 / **9,392 条断言**（基线合计 9,391，verify 顶层另计 1）。

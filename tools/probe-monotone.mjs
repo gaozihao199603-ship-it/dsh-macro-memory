@@ -14,7 +14,7 @@
  *   M1 verify 里支数断言是单调式（有 `SUITE_FLOOR` 且用 `steps.length >= SUITE_FLOOR`）
  *   M2 全仓脚本里没有「把当前版本号写成字面量再等值比」的写法
  *   M3 扫描器能红证明：`steps.length === 36` 必须被扫出，`steps.length >= 36` 不许被扫出
- *   M4 文档里「现在」那个条数 = tools/baselines.json 的合计（当前事实，自动对账）
+ *   M4 文档里「现在」那个条数 = tools/baselines.json 的合计 + verify 顶层自检（当前事实，自动对账）
  *   M5 README 的版本阶梯单调：按文档顺序（新→旧）条数不许上升
  *   M6 历史里程碑保留自己那版的数字（不许被连带改成当前数）
  *   M7 耗时预算只许抬：每支 budgetMs >= ms，且不低于 30s 地板
@@ -102,6 +102,9 @@ check(
 //     等 `--update-baselines` 跑完自动转回严格态（缺支已由 check-all 自己报出来）。
 const base = JSON.parse(read('tools/baselines.json'))
 const baseTotal = Object.values(base.counts).reduce((a, n) => a + n, 0)
+// verify 的基线由 check-all 在最后一条自证前记账；对外总数含那条自检，恒多 1。
+const selfTail = typeof base.counts['verify.mjs'] === 'number' ? 1 : 0
+const documentedTotal = baseTotal + selfTail
 const baseSuites = Object.keys(base.counts).length
 const registered = Object.keys(base.counts)
 // 「正在记账」只看 check-all 真正跑的那些支：tools 下还有一堆只给人工跑的
@@ -120,8 +123,8 @@ const rowTotal = Number((scaleRow[1] ?? '').replace(/,/g, ''))
 const strict = absent.length === 0
 check(
   `M4 README 自证规模行与基线合计一致${strict ? '' : '（记账中：只要求不少于合计）'}`,
-  strict ? rowSuites === baseSuites && rowTotal === baseTotal : rowTotal >= baseTotal && rowSuites >= baseSuites,
-  `README ${rowSuites} 支 / ${rowTotal} 条 · 基线 ${baseSuites} 支 / ${baseTotal} 条${absent.length ? ` · 还没记账 ${absent.join(',')}` : ''}`,
+  strict ? rowSuites === baseSuites && rowTotal === documentedTotal : rowTotal >= documentedTotal && rowSuites >= baseSuites,
+  `README ${rowSuites} 支 / ${rowTotal} 条 · 基线 ${baseSuites} 支 / ${baseTotal} 条 + 自证 ${selfTail} 条${absent.length ? ` · 还没记账 ${absent.join(',')}` : ''}`,
 )
 const claimsSrc = read('docs/EVAL-CLAIMS.md')
 const claimRow = (claimsSrc.match(/^\| 健康基线 \| (\d+) 支 suite \/ \*\*([\d,]+) 断言\*\*/m) ?? []).slice(1)
@@ -129,8 +132,8 @@ const claimSuites = Number(claimRow[0])
 const claimTotal = Number((claimRow[1] ?? '').replace(/,/g, ''))
 check(
   `M4b EVAL-CLAIMS 健康基线行与基线合计一致${strict ? '' : '（记账中：只要求不少于合计）'}`,
-  strict ? claimSuites === baseSuites && claimTotal === baseTotal : claimTotal >= baseTotal && claimSuites >= baseSuites,
-  `EVAL-CLAIMS ${claimRow[0] ?? '?'} 支 / ${claimRow[1] ?? '?'} 条`,
+  strict ? claimSuites === baseSuites && claimTotal === documentedTotal : claimTotal >= documentedTotal && claimSuites >= baseSuites,
+  `EVAL-CLAIMS ${claimRow[0] ?? '?'} 支 / ${claimRow[1] ?? '?'} 条 · 应计 ${documentedTotal} 条`,
 )
 
 // ── M5：CHANGELOG 的版本阶梯按「版本号」单调（新版本条数不许少于旧版本） ───────────

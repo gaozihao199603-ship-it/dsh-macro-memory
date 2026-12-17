@@ -48,7 +48,7 @@ writeHomePointer(home)
 
 const { createMacroEngine } = await mod('lib/core/engine.js')
 const Meow = await mod('vendor/meow-memory/lib/index.js')
-const eng = await createMacroEngine({ dataDir, homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+let eng = await createMacroEngine({ dataDir, homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
 const as = (agentId) => ({ cwd: ws, agentId })
 
 const KEY = '三段召回炮台词'
@@ -118,9 +118,12 @@ check(
   byOther.text.split('\n').find((l) => /^\[\d+\]/.test(l))?.slice(0, 100) ?? '一条都没有',
 )
 
-// ── 归属表被删 = 没有分段账 = 单池 ───────────────────────────
+// ── 归属账整套被删 = 没有分段账 = 单池（含 P471 的隔离账） ─────
 const db = Meow.getDb(ws, '.dsh-meow')
-db.db.exec('DROP TABLE mem_owner')
+db.db.exec('DROP TABLE mem_owner_lost; DROP TABLE mem_owner')
+// 同进程的 owner store 会按设计回退到上次读到的缓存；重新开引擎才等于老库/重启后的真实场景。
+await eng.close()
+eng = await createMacroEngine({ dataDir, homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
 const orphanOn = await search()
 const orphanOff = await search({ rrf: false })
 check(
