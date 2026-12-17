@@ -1377,6 +1377,59 @@ check(
   )
 }
 
+// ── P539：自己的可见便签不能靠取代标记的短ID探测别人的 private ──────────────
+{
+  const p539Priv = 'p539hid-00000000000000000000000001'
+  const p539Own = 'p539own-00000000000000000000000001'
+  const p539Pub = 'p539pub-00000000000000000000000001'
+  const p539Head = 'P539 可见接手者的开头。'
+  const p539Seed = (guess) => `P539 自己的可见便签。\n（已被取代：${guess}「随手写的开头」，2026-12-18）`
+  db.insert({
+    id: p539Priv, level: 'fact', title: 'P539 私有接手者', content: 'P539 私有正文，只有 codex 能看。',
+    project: 'p539', keywords: ['p539chain'], importance: 2, status: 'active', created_at: Date.parse('2026-12-18T00:00:00.000Z'),
+  })
+  store.record(p539Priv, { owner: 'codex', scope: 'private', visibility: 'private', level: 'fact' })
+  db.insert({
+    id: p539Pub, level: 'fact', title: 'P539 公开接手者', content: p539Head,
+    project: 'p539', keywords: ['p539chain'], importance: 2, status: 'active', created_at: Date.parse('2026-12-18T00:00:01.000Z'),
+  })
+  const p539Short = 'p539hid'
+  const p539Missing = 'q539hid'
+  db.insert({
+    id: p539Own, level: 'fact', title: 'P539 自己的可见便签', content: p539Seed(p539Missing),
+    project: 'p539', keywords: ['p539chain'], importance: 2, status: 'active', created_at: Date.parse('2026-12-18T00:00:02.000Z'),
+  })
+  const setOwn = (guess) => db.update('fact', p539Own, { content: p539Seed(guess) })
+  const normalize539 = (value) => String(value ?? '').replaceAll(p539Short, '<guess>').replaceAll(p539Missing, '<guess>')
+  const p539ByMissing = await eng.call('memory_read', { id: p539Own, neighbors: 0 }, as('claude'))
+  setOwn(p539Short)
+  const p539ByShort = await eng.call('memory_read', { id: p539Own, neighbors: 0 }, as('claude'))
+  const p539ShortText = String(p539ByShort?.text ?? '')
+  const p539MissingText = String(p539ByMissing?.text ?? '')
+  check(
+    'P539a 便签取代标记的短前缀不暴露他人 private，与不存在前缀只差原查询串',
+    p539ShortText.includes('不在库里') && normalize539(p539ShortText) === normalize539(p539MissingText) &&
+      !p539ShortText.includes(p539Priv) && !p539ShortText.includes('别人的 private') && !p539ShortText.includes('只有 codex 能看'),
+    JSON.stringify({ short: p539ShortText.slice(-250), missing: p539MissingText.slice(-250) }),
+  )
+  setOwn(p539Priv)
+  const p539Exact = await eng.call('memory_read', { id: p539Own, neighbors: 0 }, as('claude'))
+  const p539ExactText = String(p539Exact?.text ?? '')
+  check(
+    'P539b 完整私有ID仍明确提示接手者在别人的 private 里，且不吐正文',
+    p539ExactText.includes('别人的 private 里') && !p539ExactText.includes('只有 codex 能看'),
+    p539ExactText.slice(-250),
+  )
+  setOwn(p539Pub)
+  const p539Normal = await eng.call('memory_read', { id: p539Own, neighbors: 0 }, as('claude'))
+  const p539NormalText = String(p539Normal?.text ?? '')
+  check(
+    'P539c 可见接手者仍正常认出，谱系提示未被收紧破坏',
+    p539NormalText.includes('已被人接手：p539pub-') && !p539NormalText.includes('认不出') && !p539NormalText.includes('不在库里'),
+    p539NormalText.slice(-250),
+  )
+}
+
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 await eng.close()
 process.exit(fail === 0 ? 0 : 1)

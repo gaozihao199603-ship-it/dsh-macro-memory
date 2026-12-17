@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P539 取代链的短前缀私有存在性侧信道
+
+- 病：`lib/macro/chain.js` 的 `isHiddenId` 做反向 `one.startsWith(s)` 时没有最短长度限制。`memory_read` 会解析用户可见便签正文里的「已被取代：<id>…」标记并用该集合判定接手者；另一身份用自己的可见便签携带他人 private 的不足 8 位唯一前缀，便可在 `successionNote` 中得到「藏在别人的 private 里」，不存在的前缀则是「不在库里」。这只泄露存在性，不返回私有正文、标题或完整 ID，但足以逐位探测。
+- 改法：反向匹配收紧为 `s.length >= SHORT && one.startsWith(s)`（`SHORT=8`）；正向 `s.startsWith(one)` 与精确命中保留，以继续识别隐藏账可能保存的短 ID。完整 ID 仍提示接手者在他人 private 范围，公开接手者仍解析为 exact，只读链不写库。
+- 判据：`tools/probe-share.mjs` 新增 P539a–c，真实引擎中由 codex 拥有 private 接手者，claude 的可见便签分别引用 7 位唯一私有前缀、无关前缀、完整私有 ID、公开接手者，调用 `memory_read` 并检查回执与私有正文不泄露。修前 **82 PASS / 1 FAIL**（仅 P539a 红），修后 **83/83 PASS**；该支基线 80→83，全仓 **212 支 / 9,412 条断言**（基线合计 9,411，verify 顶层另计 1）。相邻 `probe-chain-hidden` 12/12、`probe-chain-asof`、`probe-nebula-hidden` 24/24 通过。
+- 备份：`D:\备份\20261218-022157-p539-chain-prefix\`（`chain.js`、`probe-share.mjs`）。
+
 ## 发版后维护（2026-12-18，未发版） · P538 `memory_admin(why)` 的短前缀私有存在性侧信道
 
 - 病：`lib/macro/why.js` 用 `db.findByIdAll(want)` 按任意长度前缀查行，再以 `isHiddenId` 过滤可见性。正文目标只命中隐藏行时，旧分支不检查查询长度就回专用「另一个 agent 的 private」及唯一前缀；`compare` 在 `visible.length === 0` 时也把任意长度的隐藏命中说成私有。另一身份可据此逐位验证私有条目存在性；回执未吐正文、版本或标题。
