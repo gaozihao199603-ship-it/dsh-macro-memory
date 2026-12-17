@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P541 兼容别名的出口脱敏旁路
+
+- 病：`compatAliases=true` 时 `createAliasTools` 的旧工具名直接返回 `bridge.call` 的文本；桥接只对 `REDACT_TOOLS` 九个正文工具脱敏，非名单的 `nebula_stats`、`nebula_hygiene`、`nebula_sources` 等仍返回标题、标签或来源配置。统一 `memory_admin` 有 P527 的 `redactOutput` 收尾，但别名绕开了它，`mask`/`mark` 开启时同一概况的密钥可从未打码别名泄漏。
+- 改法：`createAliasTools({ bridge, meowDir, config = {} })` 的 `execute` 在返回前执行 `redactOutput(r.text, config.redactMode)`；`lib/index.js` 注册别名时传入与统一工具相同的实时 `macro` 配置。桥接名单不改，别名列表与可见性包装不改，`off` 不脱敏，脱敏只作用于回执文本。
+- 判据：`tools/probe-redact.mjs` 新增 P541 桥接原文对照与 P541a/b，使用真实 `createAliasTools`、`createBridge`、实时模式 getter 和受控 `nebula_stats` 标签，锚定标题中的合成密钥。修前 **74 PASS / 1 FAIL**（仅 P541a 红，`redacted=false leaked=true`），修后 **75/75 PASS**；`off` 原文逐字对照通过。该支基线 72→75，全仓 **212 支 / 9,420 条断言**（基线合计 9,419，verify 顶层另计 1）。相邻 `probe-words`、`probe-core` 通过。
+- 备份：`D:\备份\20261218-031500-p541-alias-redact\`（`lib/macro/tools.js`、`lib/index.js`、`tools/probe-redact.mjs`）。
+
 ## 发版后维护（2026-12-18，未发版） · P540 连线短前缀缓存跨身份泄漏完整私有 ID
 
 - 病：`lib/macro/linkflow.js` 的 `resolveIdDetail` 使用所有调用共享的 `idCache`，缓存键是用户给出的前缀。`hiddenHit` 对反向匹配设有至少 8 位的门槛，因此甲先把私有行按 7 位唯一前缀解析并写入缓存后，乙同一前缀既不被认作隐藏，又直接命中甲的缓存；在重新读取可见范围之前就得到了甲的完整私有 ID。这是跨身份缓存污染，不是数据库行或标题本身泄漏；只读探测即可确认，不需要写星形图。

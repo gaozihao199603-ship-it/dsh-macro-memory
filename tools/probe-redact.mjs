@@ -807,6 +807,41 @@ for (const [id, text] of CLEAN) {
   else process.env.DSH_HOME = prevHome527
 }
 
+{
+  const { createAliasTools } = await import(pathToFileURL(join(root, 'lib', 'macro', 'tools.js')).href)
+  const { createBridge } = await import(pathToFileURL(join(root, 'lib', 'macro', 'bridge.js')).href)
+  const key541 = SK().join('')
+  const raw541 = `星图概况\n- [fact] 密钥巡检 ${key541} · ws`
+  let mode541 = 'mask'
+  const bridge541 = createBridge({ redactMode: () => mode541 })
+  bridge541.captureTool('p541-stub', { name: 'nebula_stats', execute: async () => raw541 })
+  const direct541 = await bridge541.call('nebula_stats', {}, undefined)
+  ok(
+    'P541 对照：星图概况不属于正文名单，桥接原样交出标签',
+    direct541.text === raw541 && direct541.text.includes(key541),
+    `raw=${direct541.text.includes(key541)}`,
+  )
+  const alias541 = createAliasTools({
+    bridge: bridge541,
+    meowDir: () => '.dsh-meow',
+    config: { redactMode: () => mode541 },
+  }).find((t) => t.name === 'nebula_stats')
+  const exec541 = { cwd: tmpdir(), agentId: 'p541', visibility: { hidden: new Set() } }
+  const masked541 = await alias541.execute({}, exec541)
+  ok(
+    'P541a mask 下旧别名汇总回执也脱敏，不能借标题带出密钥',
+    typeof masked541 === 'string' && masked541.includes('[redacted:stripe') && !masked541.includes(key541),
+    `redacted=${String(masked541).includes('[redacted:stripe')} leaked=${String(masked541).includes(key541)}`,
+  )
+  mode541 = 'off'
+  const plain541 = await alias541.execute({}, exec541)
+  ok(
+    'P541b 脱敏关闭时旧别名保持原文，随设置实时切换',
+    plain541 === raw541,
+    `same=${plain541 === raw541}`,
+  )
+}
+
 console.log('')
 if (fail > 0) {
   console.log(`FAILED  passed ${pass} / failed ${fail}`)
