@@ -384,6 +384,94 @@ function seed(dir, name, { size = 40, ago = 0 } = {}) {
   )
 }
 
+// ── [local-patch 2026-12-18 P544] 快照不能沿工作区联接读写工作区外的库 ──────
+{
+  const base = mkdtempSync(join(tmpRoot, 'p544-'))
+  const outside = mkdtempSync(join(base, 'outside-store-'))
+  const ws = mkdtempSync(join(base, 'ws-linked-'))
+  symlinkSync(outside, join(ws, '.dsh-meow'), 'junction')
+  const untouched = () => readdirSync(outside).length === 0
+
+  const snap = S.takeSnapshot({ workspace: ws, dir: '.dsh-meow', force: true })
+  ok(
+    'P544a 滚动快照遇到 .dsh-meow 联接在打开库前拒绝，外部目录没有新数据库',
+    snap.status === 'error' && String(snap.error).includes('符号链接') && untouched(),
+    `status=${snap.status} outside=${readdirSync(outside).join(',')}`,
+  )
+
+  const arc = S.archiveVersion({ workspace: ws, dir: '.dsh-meow', version: '0.74.1' })
+  ok(
+    'P544b 版本归档同样拒绝，不在外部目录建库也不留下版本副本',
+    arc.status === 'error' && String(arc.error).includes('符号链接') && untouched() && S.listVersionArchives(ws).length === 0,
+    `status=${arc.status} outside=${readdirSync(outside).join(',')}`,
+  )
+
+  const cmp = S.compareWithLive({ workspace: ws, dir: '.dsh-meow' })
+  ok(
+    'P544c 现库对比不打开联接后的库，返回存储路径拒绝',
+    cmp.status === 'error' && String(cmp.error).includes('符号链接') && untouched(),
+    `status=${cmp.status}`,
+  )
+
+  const plan = S.restorePlan({ workspace: ws, dir: '.dsh-meow', stamp: '20261128-101820' })
+  ok(
+    'P544d 还原预演也不打开联接后的库',
+    plan.status === 'error' && String(plan.error).includes('符号链接') && untouched(),
+    `status=${plan.status}`,
+  )
+
+  const panel = S.readSnapshotPanel({ workspace: ws, dir: '.dsh-meow' })
+  ok(
+    'P544e 快照面板拒绝读取，不把外部库大小或内容当成本工作区的读数',
+    String(panel.body).includes('记忆库存储路径经过符号链接或目录联接') && String(panel.body).includes('没有打开现库') && untouched(),
+    `body=${String(panel.body).slice(0, 100)}`,
+  )
+
+  const admin = createAdmin({
+    flow: { flushNow: async () => ({}), tryCall: async () => ({ text: 'P544不应调用' }) },
+    bridge: { call: async () => ({ text: '' }), tryCall: async () => ({ text: '' }), promptDeclarations: () => [] },
+    config: {},
+    meowDir: () => '.dsh-meow',
+  })
+  const exec = { agent: { session: { header: { cwd: ws } } } }
+  const snapText = String(await admin.execute({ action: 'snapshot', apply: true }, exec))
+  ok(
+    'P544f memory_admin snapshot 在预检就拒绝，不先建库、存快照或移动外部会话账',
+    snapText.includes('这次没存成') && snapText.includes('符号链接') && untouched(),
+    `outside=${readdirSync(outside).join(',')} note=${snapText.split('\n')[0].slice(0, 120)}`,
+  )
+
+  let graphCalled = false
+  const graphAdmin = createAdmin({
+    flow: { flushNow: async () => ({}), tryCall: async () => { graphCalled = true; return { text: 'P544不应调用' } } },
+    bridge: { call: async () => ({ text: '' }), tryCall: async () => ({ text: '' }), promptDeclarations: () => [] },
+    config: {},
+    meowDir: () => '.dsh-meow',
+  })
+  const graphText = String(await graphAdmin.execute({ action: 'hygiene' }, exec))
+  ok(
+    'P544g 星图体检遇到联接时不偷偷打开外部库，也不调用星图读取',
+    graphCalled === false && graphText.includes('这次没读') && graphText.includes('链接检查') && untouched(),
+    `called=${graphCalled} outside=${readdirSync(outside).join(',')}`,
+  )
+
+  const regular = mkdtempSync(join(base, 'ws-regular-'))
+  const meowP544 = await import(pathToFileURL(join(root, 'vendor', 'meow-memory', 'lib', 'index.js')).href)
+  meowP544.getDb(regular, '.dsh-meow')
+  const normalSnap = S.takeSnapshot({ workspace: regular, dir: '.dsh-meow', force: true })
+  ok(
+    'P544h 正对照：普通工作区里的真实库仍能正常取滚动快照',
+    normalSnap.status === 'taken' && Number(normalSnap.bytes) > 0,
+    `status=${normalSnap.status} bytes=${normalSnap.bytes ?? 0}`,
+  )
+  const normalArc = S.archiveVersion({ workspace: regular, dir: '.dsh-meow', version: '0.74.1' })
+  ok(
+    'P544i 正对照：普通工作区仍能正常归档版本',
+    normalArc.status === 'archived' && Number(normalArc.bytes) > 0 && S.listVersionArchives(regular).length === 1,
+    `status=${normalArc.status} bytes=${normalArc.bytes ?? 0}`,
+  )
+}
+
 try {
   rmSync(tmpRoot, { recursive: true, force: true })
 } catch {

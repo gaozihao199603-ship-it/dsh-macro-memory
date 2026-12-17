@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P544 快照明细与管理探测沿联接读写外部库
+
+- 病：`lib/macro/snapshot.js` 的滚动快照、版本归档、对比、还原预演和面板直接按拼接路径打开现库，`.dsh-meow` 为目录联接时就会在外部目录新建数据库或读入外部库。`lib/macro/defs/admin.js` 还在分发任何动作前无条件 `Meow.getDb` 探测，使下层回收校验被绕过；真实 Windows junction 复现管理面板回执说已拒绝，外部目录却出现 `memory.db` 与 WAL/SHM。
+- 改法：`reclaim.js` 导出通用 `assertDirectoryChain()`；`snapshot.js` 新增 `liveStoragePath()`，在打开或创建现库之前对库文件及 WAL/SHM/journal 逐段 `lstat`，拒绝符号链接／目录联接与异常类型，五个快照入口共用并在错误时直接返回。`admin.js` 把数据库探测延后到星图现库真正需要时并先做同口径检查，联接时拒绝星图读取。
+- 判据：`tools/probe-sessions.mjs` 增 P544a–i：真实 junction 下的快照、版本归档、对比、还原预演、面板、`memory_admin(snapshot,apply=true)`、星图体检均拒绝且外部目录保持为空；普通工作区真实取快照和归档正对照通过。修后 **39/39**；该支基线 30→39，全仓 **212 支 / 9,436 条断言**（基线合计 9,435 + verify 顶层 1）。相邻 snapshot、snapshot-cli、admin-frac、dream-panel、audit-hidden 共 5 支 124 条全过。
+- 备份：`D:\备份\20261218-041000-p544-snapshot-links\`（`snapshot.js`、`reclaim.js`、`probe-sessions.mjs`）；`admin.js` 旧版可从提交 `8e5e4fdc` 提取。
+
 ## 发版后维护（2026-12-18，未发版） · P543 会话账回收沿目录联接统计、移动或写入外部文件
 
 - 病：`lib/macro/reclaim.js` 的 `planSessionPrune` / `applySessionPrune` 只检查子项，不检查目录链。真实 Windows junction 复现：`sessions/` 指向外部时预演统计 501 份并选出一份，管理面板 `apply=true` 真把旧文件移出外部；`sessions-archive/` 指向外部时，正常源文件被写进外部归档；上一级 `.dsh-meow/` 是联接也可绕过。
