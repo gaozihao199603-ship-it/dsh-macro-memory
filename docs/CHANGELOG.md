@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · AGENTS.md 保护路径判定绕过平台层（P518）
+> **一、病与改法。** `lib/core/agents-file.js` 的 `isProtectedTarget()` 默认参数直接写 `platform = process.platform`，绕过了 `lib/macro/platform.js` 的 `currentPlatform()`，导致 `tools/probe-mac.mjs` 的 M1「平台事实只在 platform.js 里读」持续失败（P452 引入）。现在改为导入 `currentPlatform()` 作为默认值，仍保留 `platform` 参数注入供跨平台测试使用。
+> **二、判据与读数。** `node tools/probe-mac.mjs` 修前 28/29 FAIL（点名 `lib/core/agents-file.js`），修后 **ALL PASS 29/29**；`node tools/probe-fence.mjs` **33 PASS / 0 FAIL**。本次只修回归，不新增断言，全仓仍为 211 支 / 9,331 条断言。
+> **三、不变量。** 全仓平台事实只从 `platform.js` 读；core 层需要默认平台时调用 `currentPlatform()`，测试保留注入点。
+> **四、还原。** 改前备份 `D:\备份\20261217-221500-p518-agents-platform\`（`agents-file.js`、`probe-mac.mjs`），回滚后 `probe-mac` 的 M1 应重新点名 `lib/core/agents-file.js`。
+
 > **发版后维护（2026-12-17，未发版）** · 共享调用 POST 401 退回直连写库（P517）
 > **一、病与改法。** `lib/core/client.js` 的 `sharedCall()` 只在探活 `/stats` 阶段处理了 401；真正发出 `POST /call` 后若服务端回 401（例如令牌在两次请求间失效或被拒），它却返回 `mode:'standalone'`，`lib/core/engine.js` 于是走本地直连写库，和仍在运行的服务形成同库双写。现在 `POST /call` 的 401 改回 `mode:'readonly'`、`refused:true`、`queued:false`、`reason:'unauthorized'`，回执说明令牌被拒且这次没有自己开库，不写待补队列。
 > **二、判据与读数。** `tools/probe-core.mjs` 新增 P517：mock 服务对 `GET /stats` 回 200、对 `POST /call` 回 401，调用 `sharedCall(memory_remember)` 断言 `mode==='readonly'`、`refused===true`、`queued===false`、`reason==='unauthorized'`、回执含「令牌」且待补队列为 0。修前 `FAIL ... {"disc":"shared","postHit":1,"mode":"standalone","reason":"unauthorized","pending":0}`（115 PASS / 1 FAIL），修后 **116 PASS / 0 FAIL**；该支 115→116，全仓 211 支 / 9,331 条断言。

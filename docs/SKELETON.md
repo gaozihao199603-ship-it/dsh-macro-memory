@@ -37,7 +37,7 @@
 | 文件 | KB | 导出 |
 | --- | --- | --- |
 | `lib/client.js` | 260.3 | — |
-| `lib/core/agents-file.js` | 6.8 | `DEFAULT_TARGETS:15` `isProtectedTarget:22` `resolveTargets:53` `applyBlock:113` `removeBlock:137` `inspectBlock:153` |
+| `lib/core/agents-file.js` | 6.9 | `DEFAULT_TARGETS:16` `isProtectedTarget:23` `resolveTargets:54` `applyBlock:114` `removeBlock:138` `inspectBlock:154` |
 | `lib/core/breadcrumb.js` | 6.6 | `BREADCRUMB_REL:26` `BREADCRUMB_CAP:27` `HEARTBEAT_MS:28` `breadcrumbFile:37` `makeBreadcrumbs:56` |
 | `lib/core/client.js` | 27.0 | `SERVE_FILE:27` `PENDING_FILE:29` `DEDUP_WINDOW:35` `DEAD_FILE:39` `serveFilePath:46` `pendingFilePath:50` `readServeInfo:135` `writeServeInfo:148` `removeServeInfo:178` `makeRequestId:190` `request:245` `discover:279` `enqueuePending:314` `readPending:330` `rewritePending:339` `pendingCount:347` `deadLetterCount:355` `appendDeadLetter:371` `readOnlyOfflineText:385` `flushPending:403` `modeNote:498` `offlineText:503` `backlogText:537` `sharedCall:551` |
 | `lib/core/config.js` | 10.1 | `CONFIG_VERSION:21` `defaultConfig:24` `loadConfig:92` `mergeConfig:114` `writeConfigFile:208` `saveConfig:218` |
@@ -205,14 +205,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1049.7 |
+| `docs/CHANGELOG.md` | 1050.8 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
 | `docs/EVAL-CLAIMS.md` | 365.4 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2649.9 |
+| `docs/INTERNAL.md` | 2650.5 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

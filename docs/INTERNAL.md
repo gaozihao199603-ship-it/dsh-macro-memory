@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P518 AGENTS.md 保护路径判定绕过平台层
+
+- P518 病：`lib/core/agents-file.js` 的 `isProtectedTarget()` 默认参数直接写 `process.platform`，未走 `lib/macro/platform.js`；`probe-mac` 的 M1 点名 `lib/core/agents-file.js` 失败。
+- 改法：导入 `currentPlatform` 作为默认参数，保留可注入 `platform`。
+- 判据：`probe-mac` 28/29 → **ALL PASS 29/29**；`probe-fence` 33/33；断言总数不变（211 支 / 9,331）。
+- 备份：`D:\备份\20261217-221500-p518-agents-platform\`（`agents-file.js`、`probe-mac.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P517 共享调用 POST 401 退回直连写库
 
 - P517 病：`lib/core/client.js` 的 `sharedCall()` 对 `/stats` 的 401 会归到只读，但真正 `POST /call` 后收到 401 时返回 `mode:'standalone'`；`lib/core/engine.js` 见非 shared 就继续本地执行，于是服务仍在跑时本进程也直接写同一份 SQLite。
