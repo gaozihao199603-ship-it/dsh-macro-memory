@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.74.1`
 - 入口：`lib/index.js`
-- 规模：lib 91 个 JS 文件 · vendor 53 个 · docs 25 份 · 探针 208 支
+- 规模：lib 92 个 JS 文件 · vendor 53 个 · docs 25 份 · 探针 209 支
 
 ## 1. 发布面
 
@@ -21,9 +21,9 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 312.9 KB |
-| `lib/core` | 18 | 201.8 KB |
+| `lib/core` | 18 | 201.9 KB |
 | `lib/dense` | 1 | 5.6 KB |
-| `lib/macro` | 62 | 1289.7 KB |
+| `lib/macro` | 63 | 1294.1 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.7 KB |
 | `lib/ui` | 2 | 30.6 KB |
@@ -88,7 +88,7 @@
 | `lib/macro/project-registry.js` | 37.6 | `PROJECT_REGISTRY_FILE:23` `PROJECT_REGISTRY_VERSION:24` `PROJECT_ALIAS_MAX:25` `projectVariantKey:36` `isGlobalProjectName:49` `projectPathBareName:59` `projectRegistryPath:70` `readProjectRegistry:83` `writeProjectRegistry:151` `resolveProjectName:184` `projectGroups:223` `projectRepairPlan:392` `applyProjectRepair:658` `projectRepairText:731` `projectRepairSummary:829` `canonicalizeProjectField:837` `projectCanonicalNote:864` |
 | `lib/macro/projectprofile.js` | 10.9 | `PROFILE_MAX_CHARS:18` `PROFILE_GROUP_ORDER:21` `profileHead:44` `versionsIn:88` `releaseVersions:105` `buildProjectProfile:136` |
 | `lib/macro/projects.js` | 21.1 | `PROJECT_INDEX_LEVELS:25` `PROJECT_INDEX_LIMIT:28` `splitProjectNames:31` `projectAnchor:78` `projectAnchorLine:89` `canonicalProjectName:121` `projectIndex:136` `suggestProjects:227` `projectIndexText:256` `projectScopeText:303` `projectAliasNote:343` `projectSuggestionText:380` `projectSearchMissText:407` |
-| `lib/macro/prompt.js` | 8.8 | `GUIDE_NAME:11` `GUIDE_ORDER:12` `GUIDE_MAX_CHARS:22` `GUIDE_MIN_HEADROOM:24` `GUIDE_TAIL_MARK:26` `GUIDE_TEXT:28` `NAV_TEXT:49` `guideBudget:75` `clampGuide:106` `buildFullGuide:123` |
+| `lib/macro/prompt.js` | 8.7 | `GUIDE_NAME:11` `GUIDE_ORDER:12` `GUIDE_MAX_CHARS:22` `GUIDE_MIN_HEADROOM:24` `GUIDE_TAIL_MARK:26` `GUIDE_TEXT:28` `NAV_TEXT:50` `guideBudget:76` `clampGuide:107` `buildFullGuide:124` |
 | `lib/macro/provenance.js` | 7.0 | `provenanceOf:59` `provenanceNote:116` |
 | `lib/macro/reclaim.js` | 12.5 | `SESSIONS_DIR:25` `SESSIONS_ARCHIVE_DIR:27` `SESSIONS_KEEP_DAYS:29` `SESSIONS_MAX_FILES:31` `SESSIONS_PROTECT_MS:33` `sessionsRoot:42` `stampText:50` `sessionsArchiveRoot:62` `planSessionPrune:88` `applySessionPrune:168` `reclaimText:255` |
 | `lib/macro/redact.js` | 8.0 | `REDACT_MODES:17` `REDACT_TOOLS:23` `REDACT_RULE_COUNT:69` `scanSecrets:82` `redactText:114` `maybeRedact:151` |
@@ -103,7 +103,7 @@
 | `lib/macro/store.js` | 12.8 | `macroHome:31` `normalizePathText:50` `dirKeyOf:60` `ledgerPath:79` `pendingPath:84` `neighborSeenPath:98` `neighborSuspectPath:114` `neighborFixesPath:128` `NEIGHBOR_SEEN_MAX_IDS:140` `pruneNeighborSeen:157` `readJsonlDetail:221` `readJsonl:256` `appendJsonlDetail:265` `appendJsonl:271` |
 | `lib/macro/supersede.js` | 20.8 | `SUPERSEDE_ROWS:21` `SUPERSEDE_MAX:22` `SUPERSEDE_SIM:23` `SUPERSEDE_REPEAT:24` `tokensOf:46` `conflictOf:192` `supersedeMode:236` `shortenerFor:250` `conflictCandidatesOf:262` `supersedeSuggestNote:311` `supersedeApplyLead:324` `DUP_HEAD:343` `DUP_TITLE:346` `duplicateCandidatesOf:356` `supersedeAdvice:396` |
 | `lib/macro/tokencost.js` | 5.4 | `COST_SHOW_MIN:24` `COST_HINT_MIN:27` `BUDGET_MIN:30` `estTokens:33` `fmtTokens:41` `budgetOf:56` `costSentence:93` `readCostTail:102` |
-| `lib/macro/tools.js` | 5.3 | `createUnifiedTools:87` `createAliasTools:107` |
+| `lib/macro/tools.js` | 5.4 | `createUnifiedTools:88` `createAliasTools:109` |
 | `lib/macro/topicpages.js` | 14.0 | `TOPIC_MIN_SHARED_KEYWORDS:30` `TOPIC_MIN_MEMBERS:31` `TOPIC_MIN_GRAPH_LINKS:32` `TOPIC_PAGE_MEMBER_MAX:41` `TOPIC_TITLE_MAX:43` `TOPIC_SUMMARY_MAX:45` `topicPagesMode:48` `keywordsOf:65` `topicRowsOf:114` `sharedKeywords:139` `buildTopicPages:162` `pageBytesOf:271` `coveredBytesOf:281` `inflateRatioOf:294` `topicNavOf:304` |
 | `lib/macro/tree.js` | 8.0 | `treeOf:47` `treeNote:148` |
 | `lib/macro/visibility.js` | 6.5 | `ownerStoreFor:59` `recordOwnerFor:76` `touchOwnerFor:95` `visibilityFor:111` `withVisibility:145` `hiddenHit:161` |
@@ -125,6 +125,7 @@
 | `memory_admin` | `lib/macro/defs/admin.js:750` |
 | `memory_audit` | `lib/macro/defs/audit.js:971` |
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
+| `memory_graph` | `lib/macro/defs/graph.js:22` |
 | `memory_link` | `lib/macro/defs/link.js:298` |
 | `memory_project` | `lib/macro/defs/project.js:407` |
 | `memory_read` | `lib/macro/defs/read.js:45` |
@@ -194,7 +195,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 208 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 209 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -205,14 +206,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1050.8 |
+| `docs/CHANGELOG.md` | 1052.9 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 365.4 |
+| `docs/EVAL-CLAIMS.md` | 365.8 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2650.5 |
+| `docs/INTERNAL.md` | 2652.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

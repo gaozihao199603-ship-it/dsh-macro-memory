@@ -179,6 +179,7 @@ const expected = [
   'memory_admin',
   'memory_audit',
   'memory_dream',
+  'memory_graph',
   'memory_link',
   'memory_project',
   'memory_read',
@@ -186,7 +187,7 @@ const expected = [
   'memory_search',
   'memory_update',
 ]
-check('宿主工具面 = 9 个 memory_*', JSON.stringify(hostTools) === JSON.stringify(expected), hostTools.join(','))
+check('宿主工具面 = 10 个 memory_*', JSON.stringify(hostTools) === JSON.stringify(expected), hostTools.join(','))
 check('nebula_* 未进宿主', !hostTools.some((n) => n.startsWith('nebula_')), hostTools.filter((n) => n.startsWith('nebula_')).join(','))
 check('memory_find_similar 未进宿主', !hostTools.includes('memory_find_similar'))
 check('memory_home 未进宿主', !hostTools.includes('memory_home'))

@@ -163,13 +163,13 @@ let loadErr = null
 await Promise.resolve(fiber).catch((err) => { loadErr = err })
 const ready = await waitFor(() => {
   const defs = ctx.tools.getAll?.()
-  return Array.isArray(defs) && defs.length >= 9 ? defs : undefined
+  return Array.isArray(defs) && defs.length >= 10 ? defs : undefined
 })
 const defs = Array.isArray(ready) ? ready : []
 const names = defs.map((d) => d.name).sort()
 // 原来是 check(..., true)：哪怕 apply 抛错、一个工具都没注册也绿。改成对装载结果本身断言。
-check('B1 插件 apply 没抛错，且宿主真看到 ≥9 个 memory_* 工具',
-  loadErr === null && defs.length >= 9 && names.every((n) => n.startsWith('memory_')),
+check('B1 插件 apply 没抛错，且宿主真看到 ≥10 个 memory_* 工具',
+  loadErr === null && defs.length >= 10 && names.every((n) => n.startsWith('memory_')),
   loadErr?.message ?? `工具 ${defs.length} 个`)
 console.log('     宿主看到的工具：', names.join(', ') || '(空)')
 
@@ -178,6 +178,7 @@ const UNIFIED = [
   'memory_admin',
   'memory_audit',
   'memory_dream',
+  'memory_graph',
   'memory_link',
   'memory_project',
   'memory_read',
@@ -185,7 +186,7 @@ const UNIFIED = [
   'memory_search',
   'memory_update',
 ]
-check('C1 恰好 9 个统一工具', JSON.stringify(names) === JSON.stringify(UNIFIED), `实际 ${names.length}`)
+check('C1 恰好 10 个统一工具', JSON.stringify(names) === JSON.stringify(UNIFIED), `实际 ${names.length}`)
 check('C2 没有 nebula_* 漏进宿主', names.every((n) => !n.startsWith('nebula_')))
 check(
   'C3 没有 memory_find_similar / memory_home 漏进宿主',
@@ -205,9 +206,9 @@ for (const def of defs) {
     check(`D ${def.name} 通过宿主 schema 校验`, false, err.message)
   }
 }
-check('D1 9 个工具全部通过 projectToolSchema + assertSupportedJsonSchema', schemaOk)
-// [local-patch 2026-12-14 P204] P175/P201 的 scope 描述让合计到 18,874 B；粗胖线抬到 19,200。
-check('D2 schema 合计 < 19200 B', schemaBytes < 19200, `${schemaBytes} B`)
+check('D1 10 个工具全部通过 projectToolSchema + assertSupportedJsonSchema', schemaOk)
+// [local-patch 2026-12-17] 新增 memory_graph 让宿主投影合计到 19,764 B；粗胖线抬到 19,950。
+check('D2 schema 合计 < 19950 B', schemaBytes < 19950, `${schemaBytes} B`)
 
 // D3：对外文案写的体积必须等于实测（0.2.121 曾漂了 2,889 B，一路没人发现）
 const fmtB = (n) => n.toLocaleString('en-US')
@@ -240,7 +241,7 @@ if (asm) {
   if (guide[0]) {
     check(`E2 注入长度 ≤${GUIDE_CAP} 字符`, length(guide[0]) <= GUIDE_CAP, `${length(guide[0])} 字符`)
     const text = String(typeof guide[0].text === 'function' ? guide[0].text({}) : guide[0].text)
-    check('E3 注入覆盖 9 个工具名', UNIFIED.every((n) => text.includes(n)))
+    check('E3 注入覆盖 10 个工具名', UNIFIED.every((n) => text.includes(n)))
     check('E4 注入里不出现 nebula_ 旧工具名', !/nebula_/.test(text))
     // 0.2.34：注入贴着上限时，clampGuide 会切掉尾巴且一句不说。留余量是唯一能提前发现的办法。
     const headroom = GUIDE_CAP - text.length

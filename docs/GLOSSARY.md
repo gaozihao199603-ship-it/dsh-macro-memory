@@ -8,7 +8,7 @@
 
 ### 宏记忆（macro-memory）
 
-本项目对外的名字，指“融合层 + 两个引擎 + 9 个工具 + 注入/出口/交付”的整体。代码里常见 `macro`、`macroMemory`。
+本项目对外的名字，指“融合层 + 两个引擎 + 10 个工具 + 注入/出口/交付”的整体。代码里常见 `macro`、`macroMemory`。
 
 注意：它不是一个新数据库，底下的库仍是 meow 的 SQLite。
 
@@ -298,7 +298,7 @@ Model Context Protocol。本项目手写 stdio 实现，支持 2025-06-18 / 2025
 
 ### check-all
 
-总测试入口：固定顺序跑 211 支脚本、9,331 条断言；对 `tools/baselines.json` 对账；只读；Windows 上不用管道收子进程输出。
+总测试入口：固定顺序跑 212 支脚本、9,344 条断言；对 `tools/baselines.json` 对账；只读；Windows 上不用管道收子进程输出。
 
 ### 基线（baseline）
 
@@ -336,7 +336,7 @@ GitHub Release 的正文。默认只有一行，发版后要用 release **id** P
 
 ### 覆盖率审计（coverage audit）
 
-检查 9 个工具的 schema/描述/处理器是否齐全、必填参数是否一致、旧名是否按开关注册。
+检查 10 个工具的 schema/描述/处理器是否齐全、必填参数是否一致、旧名是否按开关注册。
 
 ### 参数审计（param audit）
 

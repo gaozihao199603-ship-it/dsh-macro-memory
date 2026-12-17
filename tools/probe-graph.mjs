@@ -139,7 +139,7 @@ async function waitFor(pred, label, timeoutMs = 40000) {
 // G1: 装配面——真引擎接上之后，暴露给模型的仍然只有 9 个统一工具
 {
   const names = [...tools.keys()].filter((n) => n.startsWith('memory_')).sort()
-  check('G1 工具面是 9 个统一工具', names.length === 9, names.join(','))
+  check('G1 工具面是 10 个统一工具', names.length === 10, names.join(','))
   check('G1 星图工具没有漏进宿主面', !names.some((n) => n.startsWith('nebula_')))
 }
 

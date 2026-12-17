@@ -134,6 +134,7 @@ const EXPECT = [
   'memory_admin',
   'memory_audit',
   'memory_dream',
+  'memory_graph',
   'memory_link',
   'memory_project',
   'memory_read',
@@ -141,7 +142,7 @@ const EXPECT = [
   'memory_search',
   'memory_update',
 ]
-check('3.1 统一工具正好 9 个', JSON.stringify(unified.map((d) => d.name).sort()) === JSON.stringify(EXPECT))
+check('3.1 统一工具正好 10 个', JSON.stringify(unified.map((d) => d.name).sort()) === JSON.stringify(EXPECT))
 check(
   '3.2 兼容别名含全部 11 个原名',
   ['memory_find_similar', 'memory_home', ...[...vendorTools].filter((n) => n.startsWith('nebula_'))].every((n) =>

@@ -140,6 +140,7 @@ const UNIFIED = [
   'memory_admin',
   'memory_audit',
   'memory_dream',
+  'memory_graph',
   'memory_link',
   'memory_project',
   'memory_read',
@@ -187,7 +188,7 @@ function makeHostCtx() {
   check('装配: meow 配置原样透传', h.plugins[0]?.cfg?.promptLang === 'zh')
 
   const names = [...h.tools.keys()].sort()
-  check('装配: 宿主工具 = 9 个 memory_*', JSON.stringify(names) === JSON.stringify(UNIFIED), names.join(','))
+  check('装配: 宿主工具 = 10 个 memory_*', JSON.stringify(names) === JSON.stringify(UNIFIED), names.join(','))
   check('装配: 没有 nebula_* 漏进宿主', !names.some((n) => n.startsWith('nebula_')))
   check('装配: 没有 memory_find_similar / memory_home 漏进宿主', !names.includes('memory_find_similar') && !names.includes('memory_home'))
 
@@ -200,12 +201,12 @@ function makeHostCtx() {
   check('注入: 文本是字符串', typeof guide?.text === 'string')
   check('注入: ≤1300 字符', typeof guide?.text === 'string' && guide.text.length <= 1300, String(guide.text?.length))
   check('注入: 宏口吻（提到 macro-memory）', String(guide?.text).includes('macro-memory'))
-  check('注入: 覆盖 9 个工具名', UNIFIED.every((n) => String(guide?.text).includes(n)))
+  check('注入: 覆盖 10 个工具名', UNIFIED.every((n) => String(guide?.text).includes(n)))
 
   const schemaSizes = [...h.tools.values()]
     .map((d) => JSON.stringify(d.parameters ?? {}).length)
     .reduce((a, b) => a + b, 0)
-  check('成本: 9 个工具 schema 合计 < 16000 B', schemaSizes < 16000, `${schemaSizes} B`)
+  check('成本: 10 个工具 schema 合计 < 16000 B', schemaSizes < 16000, `${schemaSizes} B`)
 }
 
 {
@@ -213,7 +214,7 @@ function makeHostCtx() {
   const h = makeHostCtx()
   host.apply(h.ctx, { compatAliases: true })
   const names = [...h.tools.keys()]
-  check('兼容别名: 主力 8 个仍在', UNIFIED.every((n) => names.includes(n)))
+  check('兼容别名: 主力 10 个仍在', UNIFIED.every((n) => names.includes(n)))
   check('兼容别名: nebula_* 补回 9 个', names.filter((n) => n.startsWith('nebula_')).length === 9, names.filter((n) => n.startsWith('nebula_')).join(','))
   check('兼容别名: memory_find_similar / memory_home 补回', names.includes('memory_find_similar') && names.includes('memory_home'))
 }
@@ -294,15 +295,15 @@ function makeHostCtx() {
   const defsDir = join(macroDir, 'defs')
   const toolsSrc = readFileSync(join(macroDir, 'tools.js'), 'utf8')
   const defFiles = readdirSync(defsDir).filter((f) => f.endsWith('.js')).sort()
-  check('结构: defs 恰好 9 个工具文件', defFiles.length === 9, defFiles.join(','))
+  check('结构: defs 恰好 10 个工具文件', defFiles.length === 10, defFiles.join(','))
   check(
     '结构: 文件名与工具名对齐',
-    defFiles.join(',') === 'admin.js,audit.js,dream.js,link.js,project.js,read.js,remember.js,search.js,update.js',
+    defFiles.join(',') === 'admin.js,audit.js,dream.js,graph.js,link.js,project.js,read.js,remember.js,search.js,update.js',
     defFiles.join(','),
   )
   check('结构: tools.js 不再肥大（<6 KB）', toolsSrc.length < 6144, `${toolsSrc.length} B`)
   check('结构: tools.js 不直接写工具 schema', !toolsSrc.includes('additionalProperties: false'), 'schema 应留在 defs')
-  check('结构: 装配器恰好装配 9 个', (toolsSrc.match(/create[A-Z][A-Za-z]+\(\{ flow/g) ?? []).length === 9)
+  check('结构: 装配器恰好装配 10 个', (toolsSrc.match(/create[A-Z][A-Za-z]+\(\{ flow/g) ?? []).length === 10)
   const badDeps = defFiles.filter((f) => {
     const src = readFileSync(join(defsDir, f), 'utf8')
     return src.includes("from '../tools.js'") || src.includes('from "../tools.js"')
@@ -6450,7 +6451,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   let snap = { compatAliases: false, guideMaxChars: 1300, homeDir: 'dsh-storage', nebula: {} }
   const root = { get: () => snap, [WRITE]: (value) => { snap = value } }
   host.apply(h.ctx, root)
-  check('设置: 平铺配置下工具面 9 个', h.tools.size === 9, String(h.tools.size))
+  check('设置: 平铺配置下工具面 10 个', h.tools.size === 10, String(h.tools.size))
   check('设置: 注入只有一段', h.prompts.length === 1, String(h.prompts.length))
   check('设置: 订阅了 loader/volatile-update', (h.handlers.get('loader/volatile-update') ?? []).length === 1)
   check(
@@ -6758,7 +6759,7 @@ check('client: sub-plugin inject carried over', JSON.stringify(clientPlugins[1]?
   check(
     '口径: 判死指针（工具说明与注入手册都不许再出现旧工具名）',
     wordsSrc.includes("const OLD = ['nebula_', 'memory_find_similar', 'memory_home', 'meow-memory']") &&
-      wordsSrc.includes("'死指针：9 个工具的说明里没有旧工具名/旧插件名'"),
+      wordsSrc.includes("'死指针：所有工具的说明里没有旧工具名/旧插件名'"),
   )
   // 阴性对照：解析器与检测器必须证明自己抓得住坏输入（教训 59）。
   check(

@@ -76,7 +76,7 @@ const defNames = defFiles.map((f) => {
 ok(defFiles.length === names.length, '工具面：defs 一个文件一个工具（文件数 = 装配数）', defFiles.length + ' = ' + names.length)
 ok(defNames.every(Boolean) && new Set(defNames).size === defNames.length, '工具面：每个 defs 文件都声明了唯一的名字', defNames.length + ' 个')
 ok(defNames.slice().sort().join() === names.slice().sort().join(), '工具面：defs 里声明的名字与装配出来的名字一致', `${defNames.length}/${names.length}`)
-ok(names.length === 9 && new Set(names).size === 9, '工具面：对外正好 9 个 memory_* 工具', names.length + ' 个')
+ok(names.length === 10 && new Set(names).size === 10, '工具面：对外正好 10 个 memory_* 工具', names.length + ' 个')
 
 const brandLeft = BRAND_MAP.map(([from]) => from)
 const brandRightNames = [...new Set(BRAND_MAP.flatMap(([, to]) => [...String(to).matchAll(/memory_[a-z_]+/g)].map((m) => m[0])))]
@@ -147,7 +147,7 @@ ok(wrong.length === 0, '对外数字：注入字符数每处都是实测值（�
 const OLD = ['nebula_', 'memory_find_similar', 'memory_home', 'meow-memory']
 const descText = tools.map((t) => t.description).join('\n')
 const deadDesc = OLD.filter((k) => descText.includes(k))
-ok(deadDesc.length === 0, '死指针：9 个工具的说明里没有旧工具名/旧插件名', deadDesc.length ? deadDesc.join(',') : '干净')
+ok(deadDesc.length === 0, '死指针：所有工具的说明里没有旧工具名/旧插件名', deadDesc.length ? deadDesc.join(',') : '干净')
 const deadGuide = OLD.filter((k) => GUIDE_TEXT.includes(k) || NAV_TEXT.includes(k))
 ok(deadGuide.length === 0, '死指针：注入手册里没有旧名字（模型照着调会拿到「工具不存在」）', deadGuide.length ? deadGuide.join(',') : '干净')
 

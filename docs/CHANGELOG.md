@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 会话内聚焦单条记忆：memory_graph（P519）
+> **一、需求与改法。** 此前在会话里读一条记忆只有纯文本 `memory_read`，想沿连线看星图还得自己切面板搜 id。新增只读工具 `memory_graph(id, neighbors=6)`：复用 `memory_read` 取正文、来源、锚点、槽位、到期与父子树等附注，再按需调 `nebula_inspect` 带出星图邻居（默认 6、范围 0–40，`0` 只给卡片）；附可点击的同源深链 `/api/memory-nebula/app?focus=<完整id>`，打开现有「宏记忆 · 星图」面板并聚焦该节点。工具接入统一装配、可见性过滤、只读集合与服务端只读名单；未就绪的星图如实说明，不伪造邻居。常驻手册同步增至 10 个工具，压缩措辞后仍为 1,280 字符（余量 120），保留原品牌抬头供注入探针识别。
+> **二、判据与读数。** 新增 `tools/probe-graph-focus.mjs` **13/13 PASS**：工具面 10 个含只读 `memory_graph`、参数仅 `id/neighbors`、深链编码、手册字数、真库种子与真连线、默认/指定邻居、`neighbors=0`、不存在的 id、缺参拦截、星图未就绪降级、客户端只读集合；并验证真实结果。相关 `probe-core` 116/116、`probe-fusion` ALL PASS、`probe-host` ALL PASS（投影 schema 19,764 B）、`probe-mcp` 12/12、`coverage-audit`/`param-audit` ALL PASS；`verify.mjs` ALL PASS。新探针登记进 `tools/check-all.mjs`；全仓 **212 支 / 9,344 条断言**（基线合计 9,343，verify 顶层另计 1）。
+> **三、不变量。** `memory_graph` 只读，不改库、不改图；正文与邻居沿既有 private/工作区可见性边界；缺星图不阻断卡片与深链；星图面板只消费既有 `?focus=` 深链，不加新的写接口。
+> **四、还原。** 改前源码备份 `D:\备份\20261217-221800-memory-graph\`；改动集中在新增 `lib/macro/defs/graph.js`、统一装配与只读名单、常驻手册、相关工具面探针与说明文档；回滚后重跑 `verify.mjs` 与 `probe-host.mjs` 应回到 9 个工具、旧 schema 读数。
+
 > **发版后维护（2026-12-17，未发版）** · AGENTS.md 保护路径判定绕过平台层（P518）
 > **一、病与改法。** `lib/core/agents-file.js` 的 `isProtectedTarget()` 默认参数直接写 `platform = process.platform`，绕过了 `lib/macro/platform.js` 的 `currentPlatform()`，导致 `tools/probe-mac.mjs` 的 M1「平台事实只在 platform.js 里读」持续失败（P452 引入）。现在改为导入 `currentPlatform()` 作为默认值，仍保留 `platform` 参数注入供跨平台测试使用。
 > **二、判据与读数。** `node tools/probe-mac.mjs` 修前 28/29 FAIL（点名 `lib/core/agents-file.js`），修后 **ALL PASS 29/29**；`node tools/probe-fence.mjs` **33 PASS / 0 FAIL**。本次只修回归，不新增断言，全仓仍为 211 支 / 9,331 条断言。

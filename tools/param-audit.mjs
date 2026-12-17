@@ -186,7 +186,7 @@ function check(ok, name, detail) {
 }
 
 check(vendorDefs.size === 17, '0.1 捕获到 17 个原工具', `实际 ${vendorDefs.size}`)
-check(unified.length === 9, '0.2 统一工具 9 个', `实际 ${unified.length}`)
+check(unified.length === 10, '0.2 统一工具 10 个', `实际 ${unified.length}`)
 
 const missing = []
 const requiredLost = []
@@ -329,9 +329,9 @@ check(unexplained.length === 0, '1.3 没有来路不明的新参数', unexplaine
 
 // 每个统一工具至少要接到一个原工具（或明确是组合入口）
 const reached = new Set(Object.values(ROUTE).map((r) => r.to))
-const COMPOSED = new Set(['memory_audit']) // 只读诊断，原生能力横跨预算/连线/星图/快照，不承接单一 vendor 工具
+const COMPOSED = new Set(['memory_audit', 'memory_graph']) // 只读诊断/聚焦图：组合读取 vendor 的正文、树与星图邻居
 const orphans = unified.map((t) => t.name).filter((n) => !reached.has(n) && !COMPOSED.has(n))
-check(orphans.length === 0, '1.4 9 个统一工具都在承接原能力', orphans.join('；') || '无孤立工具')
+check(orphans.length === 0, '1.4 10 个统一工具都在承接原能力', orphans.join('；') || '无孤立工具')
 
 // 动作枚举完整性：原来能做的事，统一工具的枚举里都得有
 const cases = [

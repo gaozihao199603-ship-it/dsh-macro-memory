@@ -144,8 +144,8 @@ const list = await client.call('tools/list', {})
 const listed = Array.isArray(list?.result?.tools) ? list.result.tools : []
 const irNames = eng.tools.map((t) => t.name).sort()
 check(
-  'M3 工具清单：9 个 memory_*，schema 与引擎 IR 逐字段一致',
-  listed.length === 9 &&
+  'M3 工具清单：10 个 memory_*，schema 与引擎 IR 逐字段一致',
+  listed.length === 10 &&
     listed.every((t) => /^memory_/.test(t.name) && typeof t.description === 'string' && t.inputSchema?.type === 'object') &&
     JSON.stringify(listed.map((t) => t.name).sort()) === JSON.stringify(irNames),
   `${listed.length} 个：${listed.map((t) => t.name).join(' ')}`,
@@ -193,7 +193,7 @@ check(
     noMethod?.error?.code === -32601 &&
     noTool?.error?.code === -32602 &&
     Array.isArray(noTool?.error?.data?.available) &&
-    noTool.error.data.available.length === 9,
+    noTool.error.data.available.length === 10,
   `${parseErr?.error?.code} / ${noMethod?.error?.code} / ${noTool?.error?.code}（可选 ${noTool?.error?.data?.available?.length ?? 0} 个）`,
 )
 

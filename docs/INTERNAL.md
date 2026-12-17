@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P519 会话内聚焦单条记忆的星图工具 memory_graph
+
+- 需求：用户希望直接在会话里调出某条记忆的正文，并以星图方式查看它和相邻记忆；批准先做「会话聚焦卡片 + 现有星图面板深链」。
+- 改法：新增只读 `lib/macro/defs/graph.js`，经 `lib/macro/tools.js` 装配为第 10 个工具 `memory_graph(id, neighbors=6)`；正文、来源、锚点、槽位、到期、父子树复用 `memory_read` 及既有附注，邻居走 `nebula_inspect`（默认 6、0–40，0 跳过），并输出同源深链 `/api/memory-nebula/app?focus=<encodeURIComponent(完整id)>`。`lib/core/client.js` 的 `READONLY_TOOLS` 与 `lib/core/engine.js` 的 `READ_TOOLS` 纳入 `memory_graph`；`lib/macro/prompt.js` 手册同步为 10 个工具并压至 1,280 字符（余量 120），保留 `macro-memory` 品牌字样。
+- 降级与边界：星图未就绪仍返回聚焦卡片与深链，并明说邻居这次没取到，不伪造；工具经 `withVisibility`，正文与邻居只认当前代理/工作区可见的内容；不新增写接口、不改 vendor 星图，直接复用其现有 `?focus=` 加载行为。
+- 判据：新增 `tools/probe-graph-focus.mjs` **13/13 PASS**（工具面与只读、深链编码、手册、真库/真连线、默认与指定邻居、0 邻居、不存在 id、缺参、星图未就绪、客户端只读集合）；`probe-core` 116/116、`probe-fusion` ALL PASS、`probe-host` ALL PASS（10 工具，schema 19,764 B ≤ 19,950）、`probe-mcp` 12/12、`coverage-audit`/`param-audit` ALL PASS；`verify.mjs` ALL PASS（MT068 文档 9,344 = 实测 9,344：其它 7,304 + 本支 2,039 +1）。`tools/check-all.mjs` 登记新探针，基线 **212 支 / 合计 9,343 条**（对外 9,344），基线文件由 `--only=tools/probe-graph-focus.mjs --update-baselines` 更新。
+- 备份：`D:\备份\20261217-221800-memory-graph\`。
+
 ## 发版后维护（2026-12-17，未发版） · P518 AGENTS.md 保护路径判定绕过平台层
 
 - P518 病：`lib/core/agents-file.js` 的 `isProtectedTarget()` 默认参数直接写 `process.platform`，未走 `lib/macro/platform.js`；`probe-mac` 的 M1 点名 `lib/core/agents-file.js` 失败。
