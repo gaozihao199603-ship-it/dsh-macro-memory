@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 两个 serve 同时启动时都通过「已有服务」检查（P511）
+> **一、病与改法。** `lib/core/serve.js` 的 `startServe()` 先读 `serve.json` 并请求 `/health` 判断是否已有活服务，全部通过后才绑定端口并写新的 `serve.json`；检查与发布之间没有互斥，两个调用/进程同时启动时会都查到「没有」并各自成为写者。现在新增 `serve.json.lock` 启动锁，把「查旧服务 → 绑定 → 写发现文件」做成串行段：独占创建并写入 owner token，等锁 15 秒、陈旧锁 30 秒接管，释放前只删内容属于自己的锁；`publish:false` 的临时服务沿用原行为。
+> **二、判据与读数。** `tools/probe-serve.mjs` 新增 P511：同一数据目录并发两次 `startServe`。修前 `PASS 32 / FAIL 1`（`ok=2 / rejected=0`），修后 **PASS 33 / FAIL 0**（`ok=1 / rejected=1`，后者报「已经有一个 serve 在跑」，锁无残留）。该支 32→33，全仓 211 支 / 9,322 条断言。
+> **三、不变量。** 同一数据目录同一时刻只允许一个会写 `serve.json` 的单写者服务启动；第二个启动者在拿到锁后按原有活性检查被拒，不得以旧发现文件或并发窗口为由同时起两份写连接。
+> **四、还原。** 改前备份 `D:\备份\20261217-213842-p511-serve-start-race\`（`lib/core/serve.js`、`tools/probe-serve.mjs`），回滚后重跑 `node tools/probe-serve.mjs` 应回到 32/33 且 P511 红。
+
 > **发版后维护（2026-12-17，未发版）** · 同一 requestId 并发请求被重复执行（P510）
 > **一、病与改法。** `lib/core/serve.js` 的 `handleCall()` 只在 `await enqueue()` 前查一次 `memo.get(requestId)`，`remember()` 却要等队列执行完才调用；同一 requestId 并发到达时多笔请求都先查不到、全部入队，入队后不再查重，于是每条都执行一次 `engine.call`。现在把查重挪进 `enqueue()` 回调最前面，执行完成后在同一回调内 `remember()`，最后只在非 `deduped` 时广播事件。
 > **二、判据与读数。** `tools/probe-serve.mjs` 新增 P510：先发一条带 links 的 `memory_remember` 垫片请求，等 25ms 后并发 24 条同一 requestId 的写。修前 `PASS 31 / FAIL 1`（`ok=24 / 实际执行=24 / 库里 3→5 条`），修后 **PASS 32 / FAIL 0**（`ok=24 / 实际执行=1`，库里只多垫片和那一笔共 2 条）。该支 31→32，全仓 211 支 / 9,321 条断言。

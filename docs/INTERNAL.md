@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P511 并发启动 serve 绕过单写者检查
+
+- P511 病：`lib/core/serve.js` 的 `startServe()` 先读 `serve.json` 并请求 `/health` 判断是否已有活服务，全部通过后才绑定端口并写新的 `serve.json`；检查与发布之间没有互斥，两个调用/进程同时启动时会都查到「没有」并各自成为写者，破坏「同一数据库只有一个写连接」的承诺。
+- 改法：`serve.js` 新增 `serve.json.lock` 启动锁，`acquireServeStartupLock` 用独占创建并写入 `pid:时间:随机` token，等待 15 秒（`setTimeout` 让出事件循环）、陈旧锁 30 秒接管；`startServe()` 包一层先拿锁再调用 `startServeUnlocked()`，`finally` 按自己的 token 释放；`publish:false` 的临时服务不拿锁、沿用原路径。
+- 判据：`tools/probe-serve.mjs` 新增 P511（同一临时数据目录并发两次 `startServe`）；修前 `PASS 32 / FAIL 1`（`ok=2 / rejected=0`），修后 **PASS 33 / FAIL 0**（`ok=1 / rejected=1`，后者报「已经有一个 serve 在跑」，锁无残留）。该支 32→33，全仓 211 支 / 9,322 条断言。
+- 备份：改前 `D:\备份\20261217-213842-p511-serve-start-race\`（`serve.js`、`probe-serve.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；验证、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P510 同一 requestId 并发请求被重复执行
 
 - P510 病：`lib/core/serve.js` 的 `handleCall()` 在 `await enqueue()` 之前查 `memo.get(requestId)`，`remember()` 却要等队列执行完才调用；同一 requestId 并发到达时多笔请求同时通过预查，全部入队且入队后不再复查，导致同一写操作重复执行。

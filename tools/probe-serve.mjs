@@ -421,6 +421,30 @@ check('V8b 端口不再接受连接', portDead, urlBefore)
   await new Promise((resolve) => abortServer.close(resolve))
 }
 
+// V13 [2026-12-17 P511] 两个进程/调用同时 startServe 时，启动前的「已有服务」检查与写
+// serve.json 之间必须有互斥：否则两边都查不到对方、都起成写者，单写者承诺被打破。
+{
+  const raceData = join(tmp, 'race-data')
+  const raceWs = join(tmp, 'race-ws')
+  mkdirSync(raceData, { recursive: true })
+  mkdirSync(raceWs, { recursive: true })
+  const raceOpts = { ...engineOpts, dataDir: raceData, cwd: raceWs }
+  const settled = await Promise.allSettled([startServe(raceOpts), startServe(raceOpts)])
+  const oks = settled.filter((r) => r.status === 'fulfilled')
+  const bads = settled.filter((r) => r.status === 'rejected')
+  const lockGone = !existsSync(`${join(raceData, SERVE_FILE)}.lock`)
+  check(
+    'P511 并发启动只允许一个 serve',
+    oks.length === 1 && bads.length === 1 && /已经有一个 serve 在跑/.test(String(bads[0]?.reason?.message ?? '')) && lockGone,
+    `ok=${oks.length} / rejected=${bads.length} / err=${String(bads[0]?.reason?.message ?? '').slice(0, 40)} / lockGone=${lockGone}`,
+  )
+  for (const r of oks) {
+    try {
+      await r.value.close('probe-race')
+    } catch {}
+  }
+}
+
 await eng.close()
 try {
   rmSync(tmp, { recursive: true, force: true })
