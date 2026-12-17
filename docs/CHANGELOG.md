@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · P467a 仍按旧归属账断言（P526）
+> **一、病与改法。** `tools/probe-share.mjs` 的 P467a 在 `mem_owner` 写入失败后仍断言 `ownersOf()` 为空，这是 P468/P471 之前的预期；现在 private 边界会转存 `mem_owner_lost`，由 `ownersOf()` 合并两账读回。更新探针，不再要求合并结果为空，改为验证主账 0 行、隔离账 1 行、合并结果 `codex/private`、条目归档且另一位代理搜不到。
+> **二、判据与读数。** `probe-share` 修前 **70 PASS / 1 FAIL**（`owners:1`），修后 **71 PASS / 0 FAIL**；相关 `probe-arg-owners` **7/7**、`probe-merge` ALL PASS。断言总数不变，仍为 **212 支 / 9,368 条断言**。
+> **三、不变量。** 主账写失败不丢 private 边界；合并查询可读回隔离归属，但对其他 agent 仍隐藏；归档条目仅在 `status:all` 下另行检查可见性。
+> **四、还原。** 改前备份 `D:\备份\20261217-231650-p526-share-p467-ledger\probe-share.mjs`；还原后 P467a 会重新因 `owners:1` 失败。
+
 > **发版后维护（2026-12-17，未发版）** · 桥接私有节点仍被当作扩散种子（P525）
 > **一、病与改法。** `nebula_bridge` 没把隐藏判定传进桥接引擎：`bridge()` 仍能从 private 命中建种子、沿隐藏出边扩散；即使命中随后被过滤，策展边的 `why` 仍可泄漏私有正文，旧统计还会把隐藏条计入 `considered`。现在 `lib/index.js` 与 `lib/host/nebula.js` 传入 `isHidden`；`lib/host/bridge.js` 在种子解析、BFS 出边和候选循环三处跳过隐藏节点并给回执标 `hiddenFiltered:true`；`filterBridgeResult()` 只信任带标记回执的已过滤候选数，旧调用方不加标记时保守只算可见结果。
 > **二、判据与读数。** `tools/probe-nebula-hidden.mjs` 新增 P525a–c：红测让 private 命中带策展边、visible 命中带隐藏邻居，分别校验原始桥接与 `Nebula.prototype.bridge` 安全路径无私有内容、无隐藏种子、无隐藏计数；阳性对照 `isHidden:()=>false` 仍能给出正常结果。修前 `FAILURES: 2`，修后 **ALL PASS — 20 passed**；相关 `probe-nebula` 167/167、`probe-ppr` 19/19、`probe-foreign-private` 28/28。该支 17→20，全仓 212 支 / **9,368 条断言**（基线合计 9,367，verify 顶层另计 1）。

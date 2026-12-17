@@ -1157,18 +1157,24 @@ check(
   const p467Id = p467?.value?.id ?? /id=([0-9a-z][0-9a-z-]{5,})/.exec(String(p467?.text ?? ''))?.[1] ?? ''
   const p467Row = p467Id ? db.p('SELECT status FROM fact WHERE id = ?').get(p467Id) : null
   const p467Owners = p467Id ? store.ownersOf([p467Id]) : new Map()
+  const p467Merged = p467Id ? p467Owners.get(p467Id) ?? null : null
+  const p467MainRows = p467Id ? Number(db.p('SELECT COUNT(*) AS n FROM mem_owner WHERE id = ?').get(p467Id)?.n ?? 0) : -1
+  const p467LostRows = p467Id ? Number(db.p('SELECT COUNT(*) AS n FROM mem_owner_lost WHERE id = ?').get(p467Id)?.n ?? 0) : -1
   const p467SeenByB = await eng.call('memory_search', { query: 'P467私密炮台', k: 5 }, as('claude'))
   const p467SeenByBAll = await eng.call('memory_search', { query: 'P467私密炮台', status: 'all', k: 5 }, as('claude'))
   check(
     'P467a 归属记账失败时 private 新条自动归档，回执明确说没记上且不冒充成功',
     p467Id !== '' &&
       p467Row?.status === 'archived' &&
-      p467Owners.size === 0 &&
+      p467Merged?.owner === 'codex' &&
+      p467Merged?.scope === 'private' &&
+      p467MainRows === 0 &&
+      p467LostRows === 1 &&
       String(p467?.text ?? '').includes('私密归属这次没有记上') &&
       String(p467?.text ?? '').includes('自动标成 archived') &&
       !String(p467SeenByB?.text ?? '').includes('P467 私密炮台词') &&
       !String(p467SeenByBAll?.text ?? '').includes('P467 私密炮台词'),
-    JSON.stringify({ id: p467Id, status: p467Row?.status, owners: p467Owners.size, text: String(p467?.text ?? '').slice(0, 220) }),
+    JSON.stringify({ id: p467Id, status: p467Row?.status, merged: p467Merged, mainRows: p467MainRows, lostRows: p467LostRows, text: String(p467?.text ?? '').slice(0, 220) }),
   )
   const p467Fix = p467Id
     ? await eng.call('memory_update', { id: p467Id, scope: 'private', status: 'active' }, as('codex'))

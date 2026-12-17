@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P526 P467a 仍按旧归属账断言
+
+- P526 病（探针过期，非生产漏洞）：`tools/probe-share.mjs` 的 P467a 在 `mem_owner` 的 INSERT 触发器拒绝后，仍要求 `store.ownersOf([id])` 为空。P468/P471 已把写入失败的 private 边界转存到 `mem_owner_lost`，再由 `ownersOf()` 合并主账与隔离账返回 `codex/private`，旧断言错误地把它当成记录成功或泄漏。
+- 改法：只改 `tools/probe-share.mjs`：分别查询 `mem_owner` 与 `mem_owner_lost` 行数，检查合并读回的 owner/scope，保留 status=archived、回执文案、另一位 agent 的普通/全状态搜索均不含正文，以及恢复后 memory_update 激活的 P467b。
+- 判据：修前 `probe-share` **70 PASS / 1 FAIL**（merged owners=1）；修后 **71 PASS / 0 FAIL**，P467a 实测 `status=archived, merged.owner=codex, merged.scope=private, mainRows=0, lostRows=1`。相关 `probe-arg-owners` 7/7、`probe-merge` ALL PASS。全仓仍 212 支 / 9,368 条断言，基线合计不变。
+- 备份：`D:\备份\20261217-231650-p526-share-p467-ledger\probe-share.mjs`。
+
 ## 发版后维护（2026-12-17，未发版） · P525 桥接私有节点仍被当作扩散种子
 
 - P525 病：`nebula_bridge` 未把隐藏判定传进桥接引擎。`vendor/dsh-memory-nebula/lib/host/bridge.js` 仍从 private 命中建种子并沿隐藏边扩散；可见条目的策展 `why` 因此可带出私密正文，过滤命中后原始 `stats.considered` 仍泄漏隐藏邻居存在。

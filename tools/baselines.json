@@ -341,7 +341,7 @@
     "tools/probe-serve.mjs": 35472,
     "tools/probe-sessions.mjs": 918,
     "tools/probe-settings.mjs": 188,
-    "tools/probe-share.mjs": 1250,
+    "tools/probe-share.mjs": 1349,
     "tools/probe-signature.mjs": 134,
     "tools/probe-sigrow.mjs": 103,
     "tools/probe-sigseal.mjs": 967,
