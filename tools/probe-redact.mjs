@@ -683,6 +683,48 @@ for (const [id, text] of CLEAN) {
   )
 }
 
+// ── P523：独立引擎（CLI / MCP / HTTP）也必须使用配置里的脱敏档位 ──────────────
+{
+  const home523 = mkdtempSync(join(tmpdir(), 'probe-redact-p523-home-'))
+  const ws523 = mkdtempSync(join(tmpdir(), 'probe-redact-p523-ws-'))
+  const data523 = mkdtempSync(join(tmpdir(), 'probe-redact-p523-data-'))
+  const prevHome523 = process.env.DSH_HOME
+  process.env.DSH_HOME = home523
+  const { createMacroEngine: makeEngine523 } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+  const eng523 = await makeEngine523({
+    dataDir: data523, homeDir: home523, projectDir: '.dsh-meow', serve: 'off', withNebula: false,
+    macro: { redactMode: 'mask' }, meow: { autoMigrate: false },
+  })
+  try {
+    await eng523.trust(ws523)
+    const exec523 = { cwd: ws523, agentId: 'p523', sessionId: 'p523' }
+    const key523 = SK().join('')
+    const made523 = await eng523.call(
+      'memory_remember',
+      { content: `P523 脱敏测试密钥是 ${key523}`, project: 'P523-脱敏', keywords: ['P523', '脱敏', '密钥'], importance: 2, level: 'fact' },
+      exec523,
+    )
+    const id523 = (/id=([0-9a-z-]+)/i.exec(String(made523?.text ?? '')) ?? [])[1] ?? ''
+    const read523 = await eng523.call('memory_read', { id: id523, neighbors: 0 }, exec523)
+    const text523 = String(read523?.text ?? '')
+    const value523 = typeof read523?.value === 'string' ? read523.value : JSON.stringify(read523?.value ?? '')
+    ok(
+      'P523a 独立引擎配置 mask：memory_read 回执里的密钥必须打码，不能原样返回',
+      id523 !== '' && text523.includes('[redacted:stripe') && !text523.includes(key523),
+      `id=${id523.length > 0} redacted=${text523.includes('[redacted:stripe')} leaked=${text523.includes(key523)}`,
+    )
+    ok(
+      'P523b 独立引擎配置 mask：返回的 value 同样不能带原文密钥',
+      !value523.includes(key523) && value523.includes('[redacted:stripe'),
+      `leaked=${value523.includes(key523)}`,
+    )
+  } finally {
+    await eng523.close?.()
+  }
+  if (prevHome523 === undefined) delete process.env.DSH_HOME
+  else process.env.DSH_HOME = prevHome523
+}
+
 console.log('')
 if (fail > 0) {
   console.log(`FAILED  passed ${pass} / failed ${fail}`)

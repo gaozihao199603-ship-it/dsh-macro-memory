@@ -21,7 +21,7 @@
 | 目录 | 文件数 | 体量 |
 | --- | --- | --- |
 | `lib` | 2 | 312.9 KB |
-| `lib/core` | 18 | 204.8 KB |
+| `lib/core` | 18 | 204.9 KB |
 | `lib/dense` | 1 | 5.6 KB |
 | `lib/macro` | 63 | 1294.7 KB |
 | `lib/mcp` | 2 | 13.7 KB |
@@ -206,14 +206,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1057.5 |
+| `docs/CHANGELOG.md` | 1059.1 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 367.4 |
+| `docs/EVAL-CLAIMS.md` | 368.2 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2655.8 |
+| `docs/INTERNAL.md` | 2656.9 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

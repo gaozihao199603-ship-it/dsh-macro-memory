@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 独立引擎未接读取脱敏配置（P523）
+> **一、病与改法。** DSH 插件入口创建桥接层时传入了 `redactMode: () => macroCfg.redactMode`，但供 CLI、MCP 与本地服务共用的 `createMacroEngine()` 只传了 `log`、`warn`；用户把 `macro.redactMode` 设为 `mark` 或 `mask` 后，这些读取入口的桥接层始终按 `off` 处理，密钥原样进入回执。现在把 `macroCfg` 初始化提前到创建桥接层之前，并传入动态求值的 `redactMode: () => macroCfg.redactMode`；默认仍是 `off`，写路径不受影响。
+> **二、判据与读数。** `tools/probe-redact.mjs` 新增 P523a/b：临时目录启动独立引擎、配置 `macro:{redactMode:'mask'}`，写入含测试密钥的记忆后用 `memory_read(neighbors:0)` 读取，要求 `text` 与 `value` 都含 `[redacted:stripe` 且不含原文密钥。修前 `64 PASS / 2 FAIL`（两面均泄漏），修后 **66/66 ALL PASS**；相关 `probe-settings` 38/38、`probe-mcp` 12/12、`probe-core` 116 PASS / 0 FAIL、`probe-serve` 35/35。该支 64→66，全仓 212 支 / **9,361 条断言**（基线合计 9,360，verify 顶层另计 1）。
+> **三、不变量。** 所有读取出口只在桥接层统一脱敏；插件与独立引擎必须共用配置语义，档位在每次调用时读取，非法值按 `off`，写库与导出不由读取出口处理。
+> **四、还原。** 改前备份 `D:\备份\20261217-225800-p523-engine-redact\`（`engine.js`、`probe-redact.mjs`）；还原后重跑 `node tools/probe-redact.mjs` 应回到 64 通过 / 2 失败。
+
 > **发版后维护（2026-12-17，未发版）** · 未信任库的注入、统计与迁移旁路（P522）
 > **一、病与改法。** `ambient`、`census` 与 `migrateSchema` 原先没有经过信任门与只读版本门：把外部库复制进未信任工作区后，快照注入能读出正文、归属统计能拿到条目数，`migrate` 还会替它盖章；遇到 schema 更新的未来库，`dry-run` 也会生成 WAL/SHM。现在三者统一先验信任与只读版本，未信任库不读正文、不出统计、不落版本章；`migrate` 只有实写阶段才打开可写连接。坏库回执保留库路径和「星图数字为空不代表库空」的说明。
 > **二、判据与读数。** `tools/probe-trust.mjs` 新增 P522a–h 八条，覆盖未信任库的注入、统计、迁移预演与实写，以及未来库的只读拒绝、目录与字节不变。修后 **33/33 ALL PASS**；相关 `probe-core` 116/0、`probe-ambient-view` 全过、`probe-mcp` 12/12、`probe-db-corrupt` 19/19、`probe-scope-change` 40/40。`probe-trust` 25→33，全仓 212 支 / **9,359 条断言**（基线合计 9,358，verify 顶层另计 1）。

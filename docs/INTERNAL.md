@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P523 独立引擎未接读取脱敏配置
+
+- P523 病：`lib/core/engine.js` 的 `createMacroEngine()` 创建桥接层时只传 `log`、`warn`，漏了 `opts.macro.redactMode`；CLI、MCP 与本地服务共用的独立引擎因此不执行配置的 `mark` / `mask`，读取回执与返回的 `value` 原样带出密钥。
+- 改法：将 `macroCfg` 初始化提前到 `createBridge()` 之前，传入 `redactMode: () => macroCfg.redactMode`，与 `lib/index.js` 的插件路线一致；默认 `off`，每次调用读取当前值。
+- 判据：`tools/probe-redact.mjs` 新增 P523a/b（独立临时引擎配置 `mask`，真写一条含测试密钥的记忆，再 `memory_read(neighbors:0)` 检查 `text` 与 `value` 均打码且不残留原文），修前 64 PASS / 2 FAIL，修后 **66/66 ALL PASS**；相关 `probe-settings` 38/38、`probe-mcp` 12/12、`probe-core` 116/0、`probe-serve` 35/35。该支 64→66，全仓 212 支、基线合计 9,360、对外 **9,361**。
+- 备份：`D:\备份\20261217-225800-p523-engine-redact\`（`engine.js`、`probe-redact.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P522 未信任库的注入、统计与迁移旁路
 
 - P522 病：`lib/core/engine.js` 的 `ambient`、`census` 和 `lib/core/migrate.js` 的 `migrateSchema` 绕过信任门与只读版本门。未信任的外部库能经快照注入泄漏正文、经统计泄漏归属；`migrate --dry-run` 对坏库或未来库仍可初始化 WAL/SHM。
