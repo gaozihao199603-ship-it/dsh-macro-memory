@@ -708,7 +708,7 @@ var MemoryDb = class {
           this.db.close();
         } catch {
         }
-        assertSafeMemoryDbPath(this.workspace, this.dir);
+        if (this.workspace) assertSafeMemoryDbPath(this.workspace, this.dir);
         this.db = new DatabaseSync(this.path);
         this.__pragmas();
         // 连接换了：缓存里的行来自旧句柄，且 data_version 会重新起算，一律作废。
