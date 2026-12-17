@@ -10,7 +10,8 @@
  * 队列与 serve.json 都落在临时目录，绝不碰真库。
  */
 import http from 'node:http'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import fs, { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -329,6 +330,47 @@ ok(
     && /没有进队列|没排上|没排进/.test(String(rI?.text ?? ''))
     && !/已经排进/.test(String(rI?.text ?? '')),
   JSON.stringify({ queued: rI?.queued, pending: client.pendingCount(dI), text: String(rI?.text ?? '').slice(0, 120) }),
+)
+
+// ── P508 锁建好后写 token 失败：要清掉自己的锁，后续入队不能被空锁堵住 ──────────
+const dJ = newDir('lock-token-write-fail')
+const lockJ = `${client.pendingFilePath(dJ)}.lock`
+const origWriteSync = fs.writeFileSync
+let injected508 = 0
+fs.writeFileSync = function (...args) {
+  if (typeof args[0] === 'number' && injected508 === 0) {
+    injected508 += 1
+    const err = new Error('P508 simulated token write failure')
+    err.code = 'ENOSPC'
+    throw err
+  }
+  return origWriteSync.apply(this, args)
+}
+let enq508a = null
+let enq508b = null
+try {
+  enq508a = client.enqueuePending(dJ, {
+    requestId: 'p508-a',
+    tool: 'memory_remember',
+    args: { content: 'P508 第一笔' },
+    cwd: 'ws',
+  })
+  enq508b = client.enqueuePending(dJ, {
+    requestId: 'p508-b',
+    tool: 'memory_remember',
+    args: { content: 'P508 第二笔' },
+    cwd: 'ws',
+  })
+} finally {
+  fs.writeFileSync = origWriteSync
+  syncBuiltinESMExports()
+}
+const qJ = client.readPending(dJ)
+const lockJLeft = existsSync(lockJ)
+ok(
+  'P508 token 写入失败后清掉自己的锁，前后两笔都能正常入队',
+  injected508 === 1 && enq508a === true && enq508b === true && qJ.length === 2 && lockJLeft === false,
+  JSON.stringify({ injected508, enq508a, enq508b, queue: qJ.map((e) => e.requestId), lockJLeft }),
 )
 
 console.log(`\n${pass} passed, ${fail} failed`)

@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 待补交队列锁写 token 失败后留下空锁（P508）
+> **一、病与改法。** `lib/core/client.js` 的 `withPendingQueueLock()` 先 `openSync(lock,'wx')` 再写持有者 token，两步共用一个 try；写 token 失败时错误被吞、`fd` 已赋值仍执行临界区，`finally` 又因锁内容不等于 token 不删锁，空锁一直留到陈旧超时，后续入队被堵。现在 open 与写 token 分开处理：写失败关闭 fd 并删除本次刚建的锁，稍后重试；写成功才进入临界区。
+> **二、判据与读数。** `tools/probe-offline-queue.mjs` 新增 P508：monkeypatch `fs.writeFileSync` 对 fd 写入抛一次 ENOSPC 后连续入队两笔。修前 `enq508a:true, enq508b:false, queue:["p508-a"], lockJLeft:true`，修后 **17 passed / 0 failed**。相关 `probe-serve` 31/31、`probe-append-torn` 6/6；该支 16→17，全仓 211 支 / 9,319 条断言。
+> **三、影响面与回滚。** 只改客户端待补交队列锁的获取重试与失败清理；锁协议、陈旧接管、入队去重和离线回执不变。改前备份 `D:\备份\20261217-211900-p508-client-lock-token\`（`client.js`、`probe-offline-queue.mjs`）。
+> **四、已知问题。** token 持续写不进去时，每次尝试会释放自己的空锁并重试，直到 2 秒超时后按忙返回；不会占着空锁拖住其他进程。
+
 > **发版后维护（2026-12-17，未发版）** · 多条死链改指到同一对时重复计数、覆盖备注（P507）
 > **一、病与改法。** `lib/macro/links.js` 的 `planFixDebts()` 初始化 `seen` 含队列已有对，但在计划改指后没有把新的 `a→heir` 对登记进去：同一对起点的两条死链都指向同一个唯一接手者时，两条都进 `retarget`；`retargetPendingEx()` 落盘只留下一条，却返回 `retargeted:2`，后一条的备注覆盖前一条。现在每计划一条改指就同步 `seen.add()`，后续同对按“已在队列中”进入摘除，备注与计数不再错位。
 > **二、判据与读数。** `tools/probe-debt-fix.mjs` 末尾新增 P507a/b：两条同起点死链改指到同一接手者时，计划器只改指一条、另一条摘除；落盘后队列只剩一条、计数各为 1、保留第一条原话。修前两条均 FAIL（`retarget` 2 条、`retargeted` 2、队列 1 条且备注被第二条覆盖），修后 **39 PASS / 0 FAIL**。相关 `probe-link-pending`、`probe-fixdebt-real-flow` 14/0、`probe-relink-pass` 21/0 全过；该支 37→39，全仓 211 支 / 9,318 条断言。

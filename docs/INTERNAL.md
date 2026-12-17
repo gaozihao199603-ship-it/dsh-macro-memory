@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P508 客户端队列锁写 token 失败残留空锁
+
+- P508 病：`lib/core/client.js` 的 `withPendingQueueLock()` 把 `openSync` 和 `writeFileSync(fd, token)` 放在同一个 try；token 写失败被吞，但 `fd` 已赋值，循环退出后仍执行 fn，`finally` 因锁内容为空不等于自己的 token 而不删锁，空锁留到 10 秒陈旧阈值，期间入队全被判忙。
+- 改法：open 成功后单独写 token；写失败则关闭 fd、删除本次刚建的锁并继续原有等待/忙检测顺序，写成功才进入临界区。
+- 判据：`tools/probe-offline-queue.mjs` 新增 P508（monkeypatch `fs.writeFileSync` 对 fd 写抛一次 ENOSPC 后连排两笔）；修前 16 passed / 1 failed（第二笔 false、队列 1 条、锁残留），修后 **17 passed / 0 failed**。相关 `probe-serve` 31/31、`probe-append-torn` 6/6；该支 16→17，全仓 211 支 / 9,319 条断言。
+- 备份：改前 `D:\备份\20261217-211900-p508-client-lock-token\`（`client.js`、`probe-offline-queue.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；验证、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P507 多条死链改指同一对重复计数并覆盖备注
 
 - P507 病：`lib/macro/links.js` 的 `planFixDebts()` 在 `retarget.push` 后没有 `seen.add(`${e.a}\0${heirs[0]}`)`；同一 `a` 的两条死链指向同一接手者时都进改指计划，`retargetPendingEx()` 去重覆盖后只留一条却报 `retargeted:2`，且后一条备注覆盖前一条。
