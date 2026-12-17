@@ -1256,6 +1256,67 @@ check(
   )
 }
 
+// ── P537：memory_update 的短前缀也不许命中别人的 private ─────────────────────
+{
+  const p537Key = 'P537私有更新前缀'
+  const p537Bucket = () => Date.now().toString(36).padStart(9, '0').slice(0, 7)
+  const p537Pause = new Int32Array(new SharedArrayBuffer(4))
+  const p537Before = p537Bucket()
+  while (p537Bucket() === p537Before) Atomics.wait(p537Pause, 0, 0, 25)
+  const p537Seed = 'P537 私有原文：钥匙藏在第七片珊瑚后面。'
+  const p537Wrote = await eng.call(
+    'memory_remember',
+    { content: p537Seed, level: 'fact', scope: 'private', project: 'share', keywords: [p537Key, '私密边界', '更新前缀'], importance: 2 },
+    as('codex'),
+  )
+  const p537Id = p537Wrote.value?.id ?? /id\s*=\s*([0-9a-z][0-9a-z-]{5,})/.exec(p537Wrote.text)?.[1] ?? ''
+  const p537Short = p537Id.slice(0, 7)
+  const p537Rows = () => db.p('SELECT content, status, updated_at FROM fact WHERE id = ?').get(p537Id)
+  const p537Revs = () => {
+    try {
+      return Number(db.p('SELECT COUNT(*) AS n FROM memory_revisions WHERE memory_id = ?').get(p537Id)?.n ?? 0)
+    } catch {
+      return 0
+    }
+  }
+  const p537BeforeRow = p537Rows()
+  const p537BeforeRevs = p537Revs()
+  const p537Scope = await eng.call('memory_update', { id: p537Short, scope: 'private' }, as('claude'))
+  const p537Unknown = await eng.call('memory_update', { id: 'zzzzzz', scope: 'private' }, as('claude'))
+  const p537ScopeText = String(p537Scope.text ?? '')
+  const p537UnknownText = String(p537Unknown.text ?? '')
+  check(
+    'P537a 更新别人的 private 时短前缀与不存在的前缀同回执，不泄露作者或当前可见范围',
+    !p537ScopeText.includes('codex') &&
+      !p537ScopeText.includes('已经是 private') &&
+      p537ScopeText === p537UnknownText &&
+      String(p537Rows()?.updated_at ?? '') === String(p537BeforeRow?.updated_at ?? ''),
+    JSON.stringify({ id: p537Id, short: p537ScopeText.slice(0, 180), unknown: p537UnknownText.slice(0, 180) }),
+  )
+  const p537Patch = await eng.call(
+    'memory_update',
+    { id: p537Short, patch: [{ find: '钥匙藏在第七片珊瑚后面。', replace: '钥匙已经换成公开的贝壳。' }] },
+    as('claude'),
+  )
+  const p537AfterRow = p537Rows()
+  check(
+    'P537b 短前缀局部修改不能读到或改动别人的 private，也不能留下版本底稿',
+    String(p537AfterRow?.content ?? '') === p537Seed &&
+      p537Revs() === p537BeforeRevs &&
+      JSON.stringify(p537AfterRow) === JSON.stringify(p537BeforeRow) &&
+      !String(p537Patch.text ?? '').includes('已更新') &&
+      !String(p537Patch.text ?? '').includes('底稿'),
+    JSON.stringify({ unchanged: String(p537AfterRow?.content ?? '') === p537Seed, revsBefore: p537BeforeRevs, revsAfter: p537Revs(), text: String(p537Patch.text ?? '').slice(0, 220) }),
+  )
+  const p537Exact = await eng.call('memory_update', { id: p537Id, append: 'P537 越权追加。' }, as('claude'))
+  check(
+    'P537c 完整 id 仍明确拒绝并说明是别人的 private，原条不动',
+    String(p537Exact.text ?? '').includes('是另一个 agent 的 private 记忆') &&
+      String(p537Rows()?.content ?? '') === p537Seed && p537Revs() === p537BeforeRevs,
+    String(p537Exact.text ?? '').slice(0, 240),
+  )
+}
+
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 await eng.close()
 process.exit(fail === 0 ? 0 : 1)

@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P537 `memory_update` 短前缀读取私有行并在拒绝前留底
+
+- 病：`lib/macro/defs/update.js` 的 `hiddenHit` 只匹配完整 ID 或至少 8 位前缀；不足 8 位的 ID 被当作普通查询进入无可见性过滤的 `currentRow`。另一身份借此既可用范围回执探测他人 private 的存在和范围，也可在局部修改时读到私有正文；供应商最终拒绝前，`saveRevision` 已把原文写入 `memory_revisions`，构成越权留底和内容 oracle。
+- 改法：先把 `args.id` 去空白得到 `askedId`，统一用于 `hiddenHit`；对不足 8 位、非空且未命中完整/受限匹配的查询，再遍历 `exec.visibility.hidden`，任一隐藏 ID 以该前缀开头即 `hiddenShortPrefix=true`，立即 `return missingText('not-found')`。该判断位于所有范围查询、原行读取、版本留底、写入和归属查询之前，回执与不存在前缀相同；完整 ID 保留显式私有拒绝。
+- 判据：`tools/probe-share.mjs` 新增 P537a–c，真实引擎 codex 写 private、等待时间桶换后 claude 分别查范围、以正文短语局部替换、完整 ID 追加，检查回执、原行所有字段和版本计数。修前 **74 PASS / 3 FAIL**（范围泄露、版本数 0→1、完整 ID 对照因已有越权留底失败）；修后 **77/77 PASS**，短前缀回执与未知前缀逐字相同，原行不变、版本仍 0，完整 ID 仍明确拒绝。基线 74→77，全仓 **212 支 / 9,406 条断言**（基线合计 9,405，verify 顶层另计 1）。相邻 `probe-update-cli`、`probe-update-guard` 16 条、`probe-update-private` 26 条全过。
+- 备份：`D:\备份\20261218-014800-p537-update-prefix\`（`update.js`、`revisions.js`、`probe-share.mjs`）。
+
 ## 发版后维护（2026-12-18，未发版） · P536 `supersedes` 短前缀存在性侧信道
 
 - 病：`lib/macro/defs/remember.js` 对 `supersedes` 的隐藏判断多了一段遍历，直接以任意长度的 `full.startsWith(askedKey)` 置 `otherPrivate=true`。该分支绕开 `hiddenHit` 的最短长度和边界口径，使另一个身份能用 7 位等短前缀触发 private 专用回执，区分「别人的私有记忆」与普通不存在 ID，形成只读存在性侧信道。
