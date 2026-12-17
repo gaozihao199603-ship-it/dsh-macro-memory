@@ -187,8 +187,8 @@ check(
     env: {},
   })
   check(
-    'P451c 普通 Linux 路径的 ExecStart 输出不变',
-    plain.content.includes('ExecStart=/usr/bin/node serve --data-dir /home/t/.dsh/meow --cwd /home/t/work'),
+    'P451c 普通 Linux 路径的 ExecStart 保留静默参数',
+    plain.content.includes('ExecStart=/usr/bin/node serve --data-dir /home/t/.dsh/meow --quiet --cwd /home/t/work'),
     '',
   )
 }

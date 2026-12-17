@@ -167,6 +167,7 @@ update / forget 选项：
   --apply=<印>        import 真写（印来自预览那一步；裸 --apply 不认）
   --dry-run           只打印要做什么，不写盘（migrate / import / serve --install-agent）
   --port <端口>       serve / ui 监听端口（默认 0 = 系统挑一个，serve 会写进 serve.json）
+  --quiet             serve：不打印启动/停止横幅与令牌（后台服务默认开启；看 serve.json 里的 token）
   --install-agent     serve：装成用户级后台服务（launchd / systemd --user / 计划任务）
   --uninstall-agent   serve：卸掉后台服务（只删服务定义，不碰记忆库）
   --open              ui：打开系统默认浏览器
@@ -309,7 +310,7 @@ const BOOLEAN = new Set([
   'expand', 'no-expand', 'pack', 'no-pack', 'dedupe', 'no-dedupe', 'rrf', 'no-rrf',
   'explain', 'no-explain', 'band-keep', 'no-band-keep', 'no-profile', 'no-links', 'overwrite',
   'agents', 'dry-run', 'force', 'open', 'profile', 'install-agent', 'uninstall-agent',
-  'include-private',
+  'include-private', 'quiet',
 ])
 // 全部认识的参数（命令共用一张表，不做逐命令白名单：合法参数用错命令只当没用到，
 // 这里只拦「根本不存在」的写法）。没有这张表时 `--stauts stale` 会被静默当成
@@ -1760,7 +1761,10 @@ async function cmdServe(args) {
     verbose: args.verbose === true,
     force: args.force === true,
   })
-  if (args.json === true) {
+  const quiet = args.quiet === true
+  if (quiet) {
+    // 后台服务的 stdout/stderr 会追加到 serve.log；凭据只留在 0600 的发现文件里。
+  } else if (args.json === true) {
     out(JSON.stringify({ url: srv.url, pid: srv.pid, token: srv.token, serveFile: srv.info.file, dataDir: srv.dataDir }))
   } else {
     out([
@@ -1781,8 +1785,10 @@ async function cmdServe(args) {
     if (stopping) return
     stopping = true
     const r = await srv.close(sig)
-    if (args.json === true) out(JSON.stringify({ stopped: true, reason: r.reason, removed: r.removed }))
-    else out(`已停（${r.reason}）：serve.json ${r.removed ? '已删掉，回到直连' : '没删（不是本进程写的，或者已经被清过）'}。`)
+    if (!quiet) {
+      if (args.json === true) out(JSON.stringify({ stopped: true, reason: r.reason, removed: r.removed }))
+      else out(`已停（${r.reason}）：serve.json ${r.removed ? '已删掉，回到直连' : '没删（不是本进程写的，或者已经被清过）'}。`)
+    }
     process.exit(0)
   }
   process.on('SIGINT', () => void stop('SIGINT'))

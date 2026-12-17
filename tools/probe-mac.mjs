@@ -265,7 +265,7 @@ ok(
   'M4 systemd --user：ExecStart 逐参转义、失败重启、日志 append 到数据目录',
   specLin.kind === 'systemd-user' &&
     specLin.servicePath === '/home/t/.config/systemd/user/macro-memory-serve.service' &&
-    /^ExecStart=.* serve --data-dir \/home\/t\/\.dsh\/meow --cwd \/home\/t\/work$/m.test(specLin.content) &&
+    /^ExecStart=.* serve --data-dir \/home\/t\/\.dsh\/meow --quiet --cwd \/home\/t\/work$/m.test(specLin.content) &&
     /Restart=on-failure/.test(specLin.content) &&
     /StandardOutput=append:\/home\/t\/\.dsh\/meow\/serve\.log/.test(specLin.content) &&
     /WantedBy=default\.target/.test(specLin.content),

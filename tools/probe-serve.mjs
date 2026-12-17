@@ -494,6 +494,52 @@ check('V8b 端口不再接受连接', portDead, urlBefore)
   await idemSrv.close('probe-p513')
 }
 
+// P530 [2026-12-17] 后台服务把 stdout/stderr 追加到 serve.log；启动横幅印出完整写库令牌时，
+// 任何能读日志的人都能拿凭据写记忆。让实际 CLI 子进程照后台配置的 stdio 跑，查日志是否含令牌。
+{
+  const { daemonSpec } = await mod('lib/core/daemon.js')
+  const { once } = await import('node:events')
+  const quietData = join(tmp, 'p530-data')
+  const quietWs = join(tmp, 'p530-ws')
+  mkdirSync(quietData, { recursive: true })
+  mkdirSync(quietWs, { recursive: true })
+  const entry = here('bin/macro-memory.mjs')
+  const spec = daemonSpec({ dataDir: quietData, cwd: quietWs, entryScript: entry })
+  const logFile = join(quietData, 'serve.log')
+  let child = null
+  let fd = null
+  let info530 = null
+  let logged530 = ''
+  try {
+    fd = fs.openSync(logFile, 'a')
+    child = spawn(spec.programArgs[0], spec.programArgs.slice(1), { cwd: quietWs, env: process.env, stdio: ['ignore', fd, fd], windowsHide: true })
+    for (let i = 0; i < 100; i += 1) {
+      info530 = readServeInfo(quietData)
+      if (info530 || child.exitCode !== null) break
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    logged530 = existsSync(logFile) ? readFileSync(logFile, 'utf8') : ''
+    const leaked = !!info530?.token && logged530.includes(info530.token)
+    check('P530a 后台启动日志不得含令牌', info530 !== null && !leaked, `started=${info530 !== null} logChars=${logged530.length} leaked=${leaked}`)
+    let live = false
+    if (info530) live = (await request(info530, 'GET', '/stats', undefined, { timeout: 2000 })).status === 200
+    check('P530c 静默启动仍写发现文件，带令牌可用', live, `live=${live}`)
+  } finally {
+    if (child && child.exitCode === null) {
+      const exited = once(child, 'exit')
+      child.kill()
+      let timer
+      await Promise.race([exited, new Promise((resolve) => { timer = setTimeout(resolve, 3000); timer.unref?.() })])
+      clearTimeout(timer)
+      if (child.exitCode === null) child.kill('SIGKILL')
+    }
+    if (fd !== null) fs.closeSync(fd)
+  }
+  const specs530 = ['darwin', 'linux', 'win32'].map((platform) => daemonSpec({ platform, dataDir: join(tmp, 'p530-spec'), entryScript: entry, ...(platform === 'win32' ? { home: join(tmp, 'home') } : { home: join(tmp, 'home') }) }))
+  check('P530b 三平台后台启动参数都启用 --quiet', specs530.every((s) => s.programArgs.includes('--quiet')), specs530.map((s) => s.programArgs.includes('--quiet')).join(','))
+}
+
 await eng.close()
 try {
   rmSync(tmp, { recursive: true, force: true })

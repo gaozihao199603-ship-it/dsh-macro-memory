@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P530 后台服务日志泄露写库令牌
+
+- P530 病：`bin/macro-memory.mjs` 的 `cmdServe()` 默认横幅把完整 `srv.token` 打到 stdout；`lib/core/daemon.js` 的 macOS launchd 与 Linux systemd 定义将 stdout/stderr 追加到 `dataDir/serve.log`。实际用 daemonSpec 参数起子进程并重定向，日志 511 字符且逐字含当前令牌，读日志即可持 Bearer 调共享服务。
+- 改法：`daemonSpec()` 三平台参数统一加 `--quiet`；CLI `BOOLEAN` 加入 `quiet` 并提供帮助；`cmdServe()` 在 quiet 模式跳过启动/停止横幅（含 JSON），服务与发现文件照常生成，凭据存于 0600 的 `serve.json`。没有安装或操作真实后台任务。
+- 判据：`tools/probe-serve.mjs` 新增 P530a–c（真实 CLI 子进程、后台参数、stdio 指向临时日志；日志不含令牌、静默模式仍能带令牌 `/stats`），修前 **36 PASS / 2 FAIL**（`logChars=511 leaked=true`，三平台均无 quiet），修后 **38/38 PASS**；`probe-cli-flags` 53/53、`probe-mac` 29/29、`probe-p3-sec` 22/22。该支基线 35→38，全仓 212 支、基线合计 9,385、对外 **9,386**。
+- 备份：`D:\备份\20261217-234000-p530-daemon-log\`（`macro-memory.mjs`、`daemon.js`、`probe-serve.mjs`、`probe-mac.mjs`、`probe-p3-sec.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P529 管理界面令牌与跨站写入口收口
 
 - P529 病：`lib/ui/server.js` 全端点接受查询串令牌且用明文不等于比较；`/api/call` 不核 Origin、Fetch Metadata、Content-Type，跨站简单请求或缺失来源也能进入写接口；响应没有 CSP、防嵌入、no-sniff、no-store。

@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 后台服务日志泄露写库令牌（P530）
+> **一、病与改法。** `bin/macro-memory.mjs` 的 `serve` 启动横幅会把完整令牌打印到 stdout，而 `lib/core/daemon.js` 为 launchd / systemd --user 把 stdout/stderr 追加到 `serve.log`，使用后台服务后，读得到日志的人就拿到了写库凭据（图里 F-17）。现在 `daemonSpec()` 给三平台后台启动参数都加 `--quiet`，CLI 将该布尔开关纳入参数白名单；静默模式不打印启动、停止横幅或令牌，仍照常生成 0600 的 `serve.json`，需要凭据的客户端从发现文件读。手动前台默认输出和显式 `--json` 行为保留。
+> **二、判据与读数。** `tools/probe-serve.mjs` 新增 P530a–c：用后台配置的真实 `programArgs` 起 CLI 子进程，stdio 指向临时 `serve.log`。修前日志 511 字符且含完整令牌、三平台参数都没有 `--quiet`，**36 PASS / 2 FAIL**；修后日志无令牌、静默启动仍写发现文件且带令牌 `/stats` 返回 200，**38/38 PASS**。相关 `probe-cli-flags` **53/53**、`probe-mac` **29/29**、`probe-p3-sec` **22/22**。该支基线 35→38，全仓 212 支 / **9,386 条断言**（基线合计 9,385，verify 顶层另计 1）。
+> **三、不变量。** 后台服务的 stdout/stderr 可读不等于能取得令牌；令牌仍只在权限受控的发现文件和显式人工输出里；服务身份、端口、发现文件内容与鉴权规则不变，未安装或未重启任何真实后台服务。
+> **四、还原。** 改前备份 `D:\备份\20261217-234000-p530-daemon-log\`（`macro-memory.mjs`、`daemon.js`、`probe-serve.mjs`、`probe-mac.mjs`、`probe-p3-sec.mjs`）；还原后重跑 `node tools/probe-serve.mjs` 应回到 36 PASS / 2 FAIL。
+
 > **发版后维护（2026-12-17，未发版）** · 管理界面令牌与跨站写入口收口（P529）
 > **一、病与改法。** `lib/ui/server.js` 原先所有端点都同时接受查询串 `t=` 或请求头令牌，并用普通字符串不等于比较；`/api/call` 只检查方法、令牌和 body，不核对来源、Fetch Metadata 或 Content-Type，跨站拿到令牌即可用简单请求写入，缺少 Origin 也放行；响应没有 CSP、防嵌入、禁嗅探和禁缓存。现在查询串令牌只给 `GET /`、`/index.html` 首次引导，`/api/*` 必须带请求头令牌并以 SHA-256 摘要 `timingSafeEqual` 比较；API 拒绝非 same-origin 的 Fetch Metadata，POST 必须精确匹配当前 `http://127.0.0.1:<port>` 的 Origin 且为 `application/json`，并校验请求体是非数组对象。所有界面响应加 CSP（默认全禁、只许页面自身内联脚本样式/同源连接与图片、禁嵌入）、`X-Frame-Options: DENY`、`nosniff`、`no-referrer`、`no-store`、COOP/CORP。
 > **二、判据与读数。** `tools/probe-ui.mjs` 新增 P529a–e：修前带有效查询串令牌可直接读 `/api/state`；带令牌但跨站 Origin、缺 Origin、`text/plain` 的 POST 与跨站 Fetch Metadata 的 GET 都返回 200；页面安全头全缺。修后查询串读接口 401，跨站 Origin 写与跨站 GET 403，缺 Origin 403，非 JSON 415，同源带 Origin 和 JSON 的请求正常，**24/24 PASS**。相关 `probe-client-ui` ALL PASS、`probe-serve` 35/35。该支基线 19→24，全仓 212 支 / **9,383 条断言**（基线合计 9,382，verify 顶层另计 1）。
