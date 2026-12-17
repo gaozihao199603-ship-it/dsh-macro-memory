@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P513 serve 幂等账追加失败被静默
+
+- P513 病：`lib/core/serve.js` 的 `appendIdem()` 调 `appendLine()` 后丢掉返回值；追加失败时 `remember()` 仍把请求记在内存，重启后同一 `requestId` 的补交会重复执行。
+- 改法：`appendIdem()` 返回 `{ok,error}`；`remember()` 返回保存结果并在成功时才增加 `idemLines`；失败时回执追加「⚠️ 幂等账这次没落盘（…）：这次结果只在服务内存里，服务重启后同一请求再补交可能会重复执行一次。」并标 `idemSaved:false`。
+- 判据：`tools/probe-serve.mjs` 新增 P513/P513b，monkeypatch `fs.appendFileSync` 拦住 `serve-requests.jsonl` 追加；修前 P513 FAIL（34/35），修后 **35/35 ALL PASS**。相关 `probe-offline-queue` 17/17、`probe-append-torn` 6/6；该支 33→35，全仓 211 支 / 9,327 条断言。
+- 备份：改前 `D:\备份\20261217-215000-p513-idem-log-failure\`（`serve.js`、`probe-serve.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；验证、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P512 槽位旁表写失败仍回「已清掉」或沉默
 
 - P512 病：`lib/macro/defs/update.js` 的 `slotsAfterContent()` 在正文改到切不出槽位时忽略 `deleteSlots()` 的返回值，仍回「槽位已清掉」；重算槽位时 `saveSlots()` 失败也直接返回空串。槽位表被锁或结构坏了时，旧槽位留在表里，`memory_read` 会继续印与正文不符的旧解读。

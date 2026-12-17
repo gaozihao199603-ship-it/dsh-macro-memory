@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · serve 幂等账追加失败被静默（P513）
+> **一、病与改法。** `lib/core/serve.js` 的 `appendIdem()` 把 `appendLine()` 的返回值丢掉，幂等账追加失败（磁盘满、权限、目录坏）时 `remember()` 仍只把请求记在内存；服务重启后内存 memo 消失，同一 `requestId` 的补交会再执行一次。现在 `appendIdem()` 把 `{ok,error}` 带出来，`remember()` 记录是否落盘；失败时回执追加明确警告并标 `idemSaved:false`，正文仍写入，进程内去重照常生效。
+> **二、判据与读数。** `tools/probe-serve.mjs` 新增 P513/P513b：monkeypatch `fs.appendFileSync` 拦住 `serve-requests.jsonl` 的追加，经 HTTP 发一条带 `requestId` 的写入，要求正文写成功、回执含「幂等账这次没落盘」且 `idemSaved:false`；解除拦路后同一请求再次发送仍 `deduped:true`。修前 P513 FAIL（34/35），修后 **35/35 ALL PASS**。该支 33→35，全仓 211 支 / 9,327 条断言。
+> **三、不变量。** 幂等账写失败不阻断本次写入，但不能把「重启后可能重复执行」藏起来；回执必须如实说明哪一层没落盘。
+> **四、还原。** 改前备份 `D:\备份\20261217-215000-p513-idem-log-failure\`（`lib/core/serve.js`、`tools/probe-serve.mjs`），回滚后重跑 `node tools/probe-serve.mjs` 应回到 33/35 且 P513 红。
+
 > **发版后维护（2026-12-17，未发版）** · 槽位旁表写失败仍回「已清掉」或沉默（P512）
 > **一、病与改法。** `lib/macro/defs/update.js` 的 `slotsAfterContent()` 在改完正文后负责重算 `memory_slots`；切不出槽位时它忽略 `deleteSlots()` 的 false，仍回「槽位已清掉」，重算时 `saveSlots()` 失败则直接返回空串。槽位表被锁住或结构坏了时，正文已改但旧槽位仍在，`memory_read` 会继续印与正文不符的旧解读，回执却没有一句提醒。现在删除/保存分别检查返回值：失败回「槽位这次没清掉……旧槽位还在」与「槽位这次没更新……可能仍印旧正文的槽位」。
 > **二、判据与读数。** `tools/probe-slots.mjs` 新增 P512：先写一条四要素完整的记忆，分别用 `BEFORE DELETE` 与 `BEFORE INSERT` 触发器拦住 `memory_slots`，再调用 `memory_update`。修前 `PASS 36 / FAIL 2`，修后 **PASS 38 / FAIL 0**。该支 36→38，全仓 211 支 / 9,325 条断言。

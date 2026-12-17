@@ -17,6 +17,8 @@
  * 用法：node tools/probe-serve.mjs
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { spawn } from 'node:child_process'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
@@ -443,6 +445,53 @@ check('V8b 端口不再接受连接', portDead, urlBefore)
       await r.value.close('probe-race')
     } catch {}
   }
+}
+
+// P513 [2026-12-17] 幂等账追加写失败时不能静默：服务重启后同一 requestId 会重做一遍。
+{
+  const idemData = join(tmp, 'p513-data')
+  const idemWs = join(tmp, 'p513-ws')
+  mkdirSync(idemData, { recursive: true })
+  mkdirSync(idemWs, { recursive: true })
+  const idemSrv = await startServe({ ...engineOpts, dataDir: idemData, cwd: idemWs })
+  const idemFile = join(idemData, 'serve-requests.jsonl')
+  const realAppend = fs.appendFileSync
+  fs.appendFileSync = (file, ...rest) => {
+    if (String(file) === idemFile) {
+      const err = new Error('P513 idem log blocked')
+      err.code = 'EIO'
+      throw err
+    }
+    return realAppend.call(fs, file, ...rest)
+  }
+  syncBuiltinESMExports()
+  const body513 = {
+    requestId: 'p513-idem-1',
+    tool: 'memory_remember',
+    args: { content: 'P513 幂等账写失败仍要写正文并警告', level: 'fact', keywords: ['p513'], importance: 2, project: 'serve' },
+    cwd: idemWs,
+    agent: 'codex',
+  }
+  let res513
+  try {
+    res513 = await request(idemSrv.info, 'POST', '/call', body513)
+  } finally {
+    fs.appendFileSync = realAppend
+    syncBuiltinESMExports()
+  }
+  const text513 = String(res513?.json?.text ?? '')
+  check(
+    'P513 幂等账追加失败时回执明确警告',
+    res513?.status === 200 && res513?.json?.ok === true && /幂等/.test(text513) && /(没落盘|没写进|写不进去|没存)/.test(text513) && res513?.json?.idemSaved === false,
+    `ok=${res513?.json?.ok} idemSaved=${res513?.json?.idemSaved} text=${JSON.stringify(text513.slice(-80))}`,
+  )
+  const again513 = await request(idemSrv.info, 'POST', '/call', body513)
+  check(
+    'P513b 幂等账写失败仍保留进程内去重',
+    again513?.status === 200 && again513?.json?.deduped === true,
+    `deduped=${again513?.json?.deduped}`,
+  )
+  await idemSrv.close('probe-p513')
 }
 
 await eng.close()
