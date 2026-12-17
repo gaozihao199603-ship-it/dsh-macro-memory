@@ -718,6 +718,56 @@ fs.writeFileSync(mode === 'a' ? join(dir, 'a.done') : bDone, 'done')
   await new Promise((resolve) => srv.close(resolve))
 }
 
+// ── P517：探活成功后发现令牌在请求途中失效（POST /call 回 401）也不许退回直连写库 ──
+{
+  const { createServer } = await import('node:http')
+  const pdir = join(tmp, 'p517post401')
+  mkdirSync(pdir, { recursive: true })
+  let postHit = 0
+  const srv = createServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/stats') {
+      res.statusCode = 200
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ ok: true }))
+      return
+    }
+    if (req.method === 'POST' && req.url === '/call') {
+      postHit += 1
+      res.statusCode = 401
+      res.end('unauthorized')
+      return
+    }
+    res.statusCode = 404
+    res.end('no')
+  })
+  await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve))
+  const port = srv.address().port
+  const cl = await mod('lib/core/client.js')
+  cl.writeServeInfo(pdir, { url: `http://127.0.0.1:${port}`, token: 'valid-token-517', pid: process.pid, version: '8.8.8' })
+  const disc = await cl.discover(pdir)
+  const call = await cl.sharedCall({
+    dataDir: pdir,
+    tool: 'memory_remember',
+    args: { content: 'P517 不应落盘', project: 'p517', keywords: ['p517'], importance: 1 },
+    cwd: pdir,
+    agentId: 'a517',
+    sessionId: 's517',
+  })
+  check(
+    'P517 探活 200 后 /call 回 401：sharedCall 必须 readonly/refused，不许 standalone 直连写库',
+    disc.mode === 'shared' &&
+      postHit === 1 &&
+      call.mode === 'readonly' &&
+      call.refused === true &&
+      call.queued === false &&
+      call.reason === 'unauthorized' &&
+      /令牌/.test(String(call.text)) &&
+      cl.pendingCount(pdir) === 0,
+    JSON.stringify({ disc: disc.mode, postHit, mode: call.mode, refused: call.refused, queued: call.queued, reason: call.reason, pending: cl.pendingCount(pdir) }),
+  )
+  await new Promise((resolve) => srv.close(resolve))
+}
+
 // ── C16 老 id 迁移：引用表一起搬，且不再按条数逐行查 ──────────
 {
   const { MemoryDb } = await mod('vendor/meow-memory/lib/index.js')

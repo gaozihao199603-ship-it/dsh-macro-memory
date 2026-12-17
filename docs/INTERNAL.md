@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P517 共享调用 POST 401 退回直连写库
+
+- P517 病：`lib/core/client.js` 的 `sharedCall()` 对 `/stats` 的 401 会归到只读，但真正 `POST /call` 后收到 401 时返回 `mode:'standalone'`；`lib/core/engine.js` 见非 shared 就继续本地执行，于是服务仍在跑时本进程也直接写同一份 SQLite。
+- 改法：`sharedCall()` 收到 401 返回 `{mode:'readonly', refused:true, queued:false, reason:'unauthorized', value:null, text}`，回执写明令牌被拒、这次没有自己开库，且不进入待补队列。
+- 判据：`tools/probe-core.mjs` 新增 P517，mock `/stats` 200、`/call` 401；修前 FAIL（`mode:"standalone"`），修后 **116 PASS / 0 FAIL**；该支 115→116，全仓 211 支 / 9,331 条断言。
+- 备份：改前 `D:\备份\20261217-220700-p517-post-401-standalone\`（`client.js`、`probe-core.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P516 预计算缓存 rename 失败后原地覆写
 
 - P516 病：`lib/macro/precomputed.js` 的 `writeStore()` 在 rename 失败后回退 `writeFileSync(file, text)` 直接写缓存；这次写入若中途失败（如 ENOSPC），会把旧 `precomputed.json` 截成半截 JSON，且临时文件可能残留。

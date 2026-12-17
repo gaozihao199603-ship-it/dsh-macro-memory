@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 共享调用 POST 401 退回直连写库（P517）
+> **一、病与改法。** `lib/core/client.js` 的 `sharedCall()` 只在探活 `/stats` 阶段处理了 401；真正发出 `POST /call` 后若服务端回 401（例如令牌在两次请求间失效或被拒），它却返回 `mode:'standalone'`，`lib/core/engine.js` 于是走本地直连写库，和仍在运行的服务形成同库双写。现在 `POST /call` 的 401 改回 `mode:'readonly'`、`refused:true`、`queued:false`、`reason:'unauthorized'`，回执说明令牌被拒且这次没有自己开库，不写待补队列。
+> **二、判据与读数。** `tools/probe-core.mjs` 新增 P517：mock 服务对 `GET /stats` 回 200、对 `POST /call` 回 401，调用 `sharedCall(memory_remember)` 断言 `mode==='readonly'`、`refused===true`、`queued===false`、`reason==='unauthorized'`、回执含「令牌」且待补队列为 0。修前 `FAIL ... {"disc":"shared","postHit":1,"mode":"standalone","reason":"unauthorized","pending":0}`（115 PASS / 1 FAIL），修后 **116 PASS / 0 FAIL**；该支 115→116，全仓 211 支 / 9,331 条断言。
+> **三、不变量。** 服务在跑时，无论 401 发生在探活还是业务请求，都只读收场，绝不把本进程变成直连写者；令牌问题不能靠本地替写绕过。
+> **四、还原。** 改前备份 `D:\备份\20261217-220700-p517-post-401-standalone\`（`client.js`、`probe-core.mjs`），回滚后重跑 `node tools/probe-core.mjs` 应回到 115 条基线且 P517 红。
+
 > **发版后维护（2026-12-17，未发版）** · 预计算缓存在 rename 失败后原地覆写（P516）
 > **一、病与改法。** `lib/macro/precomputed.js` 的 `writeStore()` 在 rename 失败后会直接 `writeFileSync(file, text)` 原地覆写 `precomputed.json`；这次直接写入若中途失败（例如 ENOSPC），旧缓存会被截成半截 JSON，且 `.tmp` 临时件还可能残留。现在临时名带进程/时间/随机后缀；写入或 rename 失败只清理自己的临时件并保留上一份缓存，等下次查询重写。
 > **二、判据与读数。** `tools/probe-precomputed.mjs` 新增 P516：mock `renameSync` 对 `precomputed.json` 抛 EIO、mock 直接写该文件时只写半截后抛 ENOSPC，断言不直接写目标、旧缓存 sentinel 保留、无 `.tmp` 残留。修前 FAIL（`direct=1 sentinel=undefined tmps=1`），修后 **70 PASS / 0 FAIL**。该支 69→70，全仓 211 支 / 9,330 条断言。
