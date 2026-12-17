@@ -20,7 +20,8 @@
  * 用法：node tools/probe-core.mjs
  */
 import { execFileSync, spawn } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import fs, { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -658,6 +659,42 @@ fs.writeFileSync(mode === 'a' ? join(dir, 'a.done') : bDone, 'done')
     sigOk && startOk && aRes.code === 0 && bRes.code === 0
       && finalCfg?.macro?.fromA === 1 && finalCfg?.macro?.fromB === 2,
     JSON.stringify({ sigOk, startOk, aCode: aRes.code, bCode: bRes.code, macro: finalCfg?.macro, aErr: aRes.err.slice(-120), bErr: bRes.err.slice(-120) }),
+  )
+
+  // [2026-12-17 P509] 配置锁建锁后写持有者 token 失败，必须删掉刚建的空锁；否则下一次保存会白等 5 秒被空锁堵住
+  const lockDir = join(tmp, 'c14lock')
+  mkdirSync(lockDir, { recursive: true })
+  cfg.writeConfigFile({ dir: lockDir }, { projectDir: '.dsh-meow', macro: { before: 1 } })
+  const origWriteFile509 = fs.writeFileSync
+  let injected509 = 0
+  fs.writeFileSync = function (target, ...rest) {
+    if (typeof target === 'number' && injected509 === 0) {
+      injected509 += 1
+      const err = new Error('simulated ENOSPC writing config lock token')
+      err.code = 'ENOSPC'
+      throw err
+    }
+    return origWriteFile509.call(this, target, ...rest)
+  }
+  syncBuiltinESMExports()
+  let err509 = ''
+  let ok509 = false
+  try {
+    cfg.saveConfig({ dir: lockDir }, { macro: { after: 2 } })
+    ok509 = true
+  } catch (e) {
+    err509 = String(e?.message ?? e)
+  } finally {
+    fs.writeFileSync = origWriteFile509
+    syncBuiltinESMExports()
+  }
+  let cfg509 = null
+  try { cfg509 = JSON.parse(readFileSync(join(lockDir, 'config.json'), 'utf8')) } catch {}
+  const lockLeft509 = existsSync(join(lockDir, 'config.json.lock'))
+  check(
+    'P509 配置锁写 token 失败要清掉空锁，下一次保存不被堵 5 秒',
+    injected509 === 1 && ok509 && cfg509?.macro?.after === 2 && !lockLeft509,
+    JSON.stringify({ injected509, ok509, err509: err509.slice(0, 120), macro: cfg509?.macro, lockLeft509 }),
   )
 }
 

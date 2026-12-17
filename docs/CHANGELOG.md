@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 配置锁写 token 失败留下空锁（P509）
+> **一、病与改法。** `lib/core/config.js` 的 `acquireConfigLock()` 先 `openSync(lock,'wx')` 建锁再写持有者 token，两步共用一个 try；写 token 失败时只关 fd、不删刚建的空锁，下一次保存 EEXIST 白等 5 秒后报「正被另一个进程改写」，10 秒后才被陈旧接管。现在建锁与写 token 分开处理：写 token 失败关闭 fd、删除本次刚建的空锁并按等待预算重试，写成功才返回锁句柄。
+> **二、判据与读数。** `tools/probe-core.mjs` 新增 P509：monkeypatch `fs.writeFileSync` 对 fd 写入抛一次 ENOSPC 后调用 `saveConfig`，要求同一笔保存重试成功、配置写入且不留下空锁。修前 114 PASS / 1 FAIL（等 5 秒后报错），修后 **115 PASS / 0 FAIL**。相关 `probe-cli-flags` 53/53、`probe-settings` 38/38；该支 114→115，全仓 211 支 / 9,320 条断言。
+> **三、影响面与回滚。** 只改配置锁获取失败清理与重试；配置合并、锁陈旧接管、超时报错和写盘临时名不变。改前备份 `D:\备份\20261217-212230-p509-config-lock-token\`（`config.js`、`probe-core.mjs`）。
+> **四、已知问题。** token 持续写不进去时，每次尝试会释放自己的空锁并按 25ms 间隔重试，直到 5 秒等待预算用完才报错；不会长期占着空锁堵住其他进程。
+
 > **发版后维护（2026-12-17，未发版）** · 待补交队列锁写 token 失败后留下空锁（P508）
 > **一、病与改法。** `lib/core/client.js` 的 `withPendingQueueLock()` 先 `openSync(lock,'wx')` 再写持有者 token，两步共用一个 try；写 token 失败时错误被吞、`fd` 已赋值仍执行临界区，`finally` 又因锁内容不等于 token 不删锁，空锁一直留到陈旧超时，后续入队被堵。现在 open 与写 token 分开处理：写失败关闭 fd 并删除本次刚建的锁，稍后重试；写成功才进入临界区。
 > **二、判据与读数。** `tools/probe-offline-queue.mjs` 新增 P508：monkeypatch `fs.writeFileSync` 对 fd 写入抛一次 ENOSPC 后连续入队两笔。修前 `enq508a:true, enq508b:false, queue:["p508-a"], lockJLeft:true`，修后 **17 passed / 0 failed**。相关 `probe-serve` 31/31、`probe-append-torn` 6/6；该支 16→17，全仓 211 支 / 9,319 条断言。

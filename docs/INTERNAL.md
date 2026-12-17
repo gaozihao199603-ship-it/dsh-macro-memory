@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P509 配置锁写 token 失败残留空锁
+
+- P509 病：`lib/core/config.js` 的 `acquireConfigLock()` 先 `openSync(lock,'wx')` 建锁再写持有者 token，两步共用一个 try；token 写失败时只关 fd、不删刚建的空锁，下一次保存 EEXIST 要白等 5 秒才报错，10 秒后才被陈旧接管。
+- 改法：建锁与写 token 分开处理；写 token 失败关闭 fd、删除本次刚建的空锁并按等待预算重试，写成功才返回锁句柄。
+- 判据：`tools/probe-core.mjs` 新增 P509（monkeypatch `fs.writeFileSync` 对 fd 写入抛一次 ENOSPC 后调用 `saveConfig`，要求同一笔保存重试成功、配置写入且无空锁残留）；修前 114 PASS / 1 FAIL，修后 **115 PASS / 0 FAIL**。相关 `probe-cli-flags` 53/53、`probe-settings` 38/38；该支 114→115，全仓 211 支 / 9,320 条断言。
+- 备份：改前 `D:\备份\20261217-212230-p509-config-lock-token\`（`config.js`、`probe-core.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；验证、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P508 客户端队列锁写 token 失败残留空锁
 
 - P508 病：`lib/core/client.js` 的 `withPendingQueueLock()` 把 `openSync` 和 `writeFileSync(fd, token)` 放在同一个 try；token 写失败被吞，但 `fd` 已赋值，循环退出后仍执行 fn，`finally` 因锁内容为空不等于自己的 token 而不删锁，空锁留到 10 秒陈旧阈值，期间入队全被判忙。
