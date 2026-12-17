@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-18，未发版）** · `supersedes` 的短前缀不得探测他人私有记忆（P536）
+> **一、病与改法。** `lib/macro/defs/remember.js` 处理被替换记忆时，先按受保护的 `hiddenHit` 判断是否是别人 private，又额外遍历隐藏集合，用无条件 `full.startsWith(askedKey)` 判断。于是另一个 agent 只给 7 位短前缀（甚至 1 位）就能从专用「是另一个 agent 的 private 记忆——你看不到，也不能改它」回执确认该前缀属于私有记忆；普通不存在的 ID 只回普通的没找到。现在删掉这条绕过规则，统一走 `hiddenHit`：短前缀与无关前缀不区分存在性，完整 ID 仍诚实提示无权限修改，且无论哪种情况都不读改别人的正文。
+> **二、判据与读数。** `tools/probe-share.mjs` 新增 P536a–c，在真实引擎中以 codex 写入 private，等过当前时间桶后由 claude 用 7 位唯一前缀、无关前缀和完整 ID 分别调用 `memory_remember` 的 `supersedes`，核对回执及原条仍 active、正文未改。修前 P536a 返回 private 专用提示（73 PASS / 1 FAIL），修后 **74/74 PASS**，该支基线 71→74，全仓 **212 支 / 9,403 条断言**（基线合计 9,402，verify 顶层自检另计 1）。相邻 `probe-fusion`、`probe-arg-owners` 7/7、`probe-core` 116/116 均通过。
+> **三、不变量。** 不改变完整 ID 的 private 回执与只读保护；不改变隐藏匹配在普通业务路径的最短长度约定；不扩大可见范围，不读取或修改他人记忆正文，不改库结构、工具参数或版本号。
+> **四、还原。** 改前备份 `D:\备份\20261218-012300-p536-prefix-oracle\`（`remember.js`、`probe-share.mjs`）；只还原生产文件会恢复短前缀专用提示并令 P536a 判红，连同探针一起还原则回到旧行为，需重新确认修复。
+
 > **发版后维护（2026-12-18，未发版）** · 星图同题折叠不得吞掉可见记忆（P535）
 > **一、病与改法。** `vendor/dsh-memory-nebula/lib/host/recall.js` 在返回命中前先按标题折叠同题副本，但当时没有排除隐藏节点；隐私出口直到折叠之后才执行。复现中 private 与可见记忆同标题，前者得分并列且排在前面：可见记忆被折进 private 宿主的 `also`，随后隐私过滤删除宿主，自己的可见命中一起消失。若可见命中排前，private 副本虽被摘掉，却仍算进 `folded`，抬头会说「同题的另外 1 条已折进首条」，泄露不可见副本数量。现在隐藏节点不参加同题分组，也不担任折叠宿主；它们保留独立命中由隐私出口如实报告，可见副本之间照常折叠。
 > **二、判据与读数。** `tools/probe-nebula-hidden.mjs` 新增 P535a–d，走真实 `buildGraph` 与 `recall`（带 `isHidden`）再过隐私出口：private 排前不得吞掉可见条目；private 排后不计入折叠数或 `also`；两条可见副本照常折叠；仅 private 命中仍说明有几条不在可见范围。修前 P535a/b 红：前者 `visible=[] folded=1`，后者 `also`/`folded=1 hiddenHits=0`；修后 **24/24 PASS**。该支基线 20→24，全仓 **212 支 / 9,400 条断言**（基线合计 9,399，verify 顶层自检另计 1）。相邻 `probe-nebula` 167/167、`probe-ppr` 19/19、`probe-foreign-private` 28/28、`probe-fusion` 均通过。

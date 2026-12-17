@@ -1191,6 +1191,71 @@ check(
   )
 }
 
+// ── P536：短前缀不能当跨 agent private 存在性探针 ────────────────────────────
+{
+  const p536Key = 'P536私有前缀探针'
+  const p536Bucket = () => Date.now().toString(36).padStart(9, '0').slice(0, 7)
+  const p536Pause = new Int32Array(new SharedArrayBuffer(4))
+  const p536Before = p536Bucket()
+  while (p536Bucket() === p536Before) Atomics.wait(p536Pause, 0, 0, 25)
+  const p536Wrote = await eng.call(
+    'memory_remember',
+    {
+      content: 'P536 私有记录：这段正文只给 codex 看。',
+      level: 'fact',
+      scope: 'private',
+      project: 'share',
+      keywords: [p536Key, '私密边界', '短前缀'],
+      importance: 2,
+    },
+    as('codex'),
+  )
+  const p536Id = p536Wrote.value?.id ?? /id\s*=\s*([0-9a-z][0-9a-z-]{5,})/.exec(p536Wrote.text)?.[1] ?? ''
+  const p536Short = p536Id.slice(0, 7)
+  const p536AskBucket = p536Bucket()
+  while (p536Bucket() === p536AskBucket) Atomics.wait(p536Pause, 0, 0, 25)
+  const p536Ask = (guess) =>
+    eng.call(
+      'memory_remember',
+      {
+        content: `P536 尝试取代：${guess === p536Short ? '短前缀' : '无关前缀'}。`,
+        level: 'fact',
+        project: 'share',
+        keywords: [`P536取代${guess}`, '私密边界', '取代探针'],
+        importance: 1,
+        supersedes: [guess],
+      },
+      as('claude'),
+    )
+  const p536Probe = await p536Ask(p536Short)
+  const p536Control = await p536Ask('zzzzzz')
+  const p536Exact = await p536Ask(p536Id)
+  const p536Row = p536Id ? db.p('SELECT content, status FROM fact WHERE id = ?').get(p536Id) : null
+  check(
+    'P536a 短前缀不透露别人的 private：不可辨认为存在，也不改动原条',
+    p536Id.length > 8 &&
+      !String(p536Probe.text ?? '').includes('是另一个 agent 的 private 记忆') &&
+      String(p536Probe.text ?? '').includes('没找到') &&
+      String(p536Row?.status ?? '') === 'active' &&
+      String(p536Row?.content ?? '').includes('只给 codex 看'),
+    JSON.stringify({ id: p536Id, ask: p536Short, text: String(p536Probe.text ?? '').slice(0, 260), status: p536Row?.status }),
+  )
+  check(
+    'P536b 无关前缀与已知私有短前缀不可区分（都为普通未找到）',
+    String(p536Control.text ?? '').includes('没找到') &&
+      !String(p536Control.text ?? '').includes('是另一个 agent 的 private 记忆') &&
+      String(p536Control.text ?? '').includes('没有被改'),
+    String(p536Control.text ?? '').slice(0, 240),
+  )
+  check(
+    'P536c 拿完整 id 仍明确说明是别人的 private，保留权限提示',
+    String(p536Exact.text ?? '').includes('是另一个 agent 的 private 记忆') &&
+      String(p536Exact.text ?? '').includes('这次没有动它') &&
+      String(p536Row?.status ?? '') === 'active',
+    String(p536Exact.text ?? '').slice(0, 260),
+  )
+}
+
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 await eng.close()
 process.exit(fail === 0 ? 0 : 1)

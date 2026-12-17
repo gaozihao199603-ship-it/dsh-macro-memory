@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P536 `supersedes` 短前缀存在性侧信道
+
+- 病：`lib/macro/defs/remember.js` 对 `supersedes` 的隐藏判断多了一段遍历，直接以任意长度的 `full.startsWith(askedKey)` 置 `otherPrivate=true`。该分支绕开 `hiddenHit` 的最短长度和边界口径，使另一个身份能用 7 位等短前缀触发 private 专用回执，区分「别人的私有记忆」与普通不存在 ID，形成只读存在性侧信道。
+- 改法：删除额外的无长度前缀 `startsWith` 循环，`otherPrivate` 只由 `hiddenHit(hiddenNow, askedKey)` 决定；短前缀与无关前缀统一普通「没找到」回执，完整 ID 保留原有 private 无权限提示，所有分支均不读取、修改私有正文或归属。
+- 判据：`tools/probe-share.mjs` 新增 P536a–c，真实引擎中由另一个身份写入 private，等到下一时间桶后以 claude 分别尝试 7 位唯一前缀、无关前缀、完整 ID，检查回执与原条状态、正文。修前 P536a 返回「是另一个 agent 的 private 记忆」73 PASS / 1 FAIL；修后 **74/74 PASS**，该支基线 71→74，全仓 **212 支 / 9,403 条断言**（基线合计 9,402，verify 顶层另计 1）。相邻 `probe-fusion`、`probe-arg-owners` 7/7、`probe-core` 116/116 全过。
+- 备份：`D:\备份\20261218-012300-p536-prefix-oracle\`（`remember.js`、`probe-share.mjs`）。
+
 ## 发版后维护（2026-12-18，未发版） · P535 星图同题折叠不吞可见记忆、不计私有副本
 
 - 病：`vendor/dsh-memory-nebula/lib/host/recall.js` 的同题折叠在隐私出口之前运行，隐藏节点未退出分组。private 命中排在前时会把同标题的可见副本折进自己的 `also`，随后整条被删；排在后时又使可见回执的 `folded` / 同题计数包含不可见副本，形成数量侧信道。
