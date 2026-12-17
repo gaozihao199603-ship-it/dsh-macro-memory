@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.9 KB |
 | `lib/core` | 18 | 210.2 KB |
 | `lib/dense` | 1 | 5.6 KB |
-| `lib/macro` | 63 | 1297.0 KB |
+| `lib/macro` | 63 | 1299.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.7 KB |
 | `lib/ui` | 2 | 32.3 KB |
@@ -90,7 +90,7 @@
 | `lib/macro/projects.js` | 21.1 | `PROJECT_INDEX_LEVELS:25` `PROJECT_INDEX_LIMIT:28` `splitProjectNames:31` `projectAnchor:78` `projectAnchorLine:89` `canonicalProjectName:121` `projectIndex:136` `suggestProjects:227` `projectIndexText:256` `projectScopeText:303` `projectAliasNote:343` `projectSuggestionText:380` `projectSearchMissText:407` |
 | `lib/macro/prompt.js` | 8.7 | `GUIDE_NAME:11` `GUIDE_ORDER:12` `GUIDE_MAX_CHARS:22` `GUIDE_MIN_HEADROOM:24` `GUIDE_TAIL_MARK:26` `GUIDE_TEXT:28` `NAV_TEXT:50` `guideBudget:76` `clampGuide:107` `buildFullGuide:124` |
 | `lib/macro/provenance.js` | 7.0 | `provenanceOf:59` `provenanceNote:116` |
-| `lib/macro/reclaim.js` | 12.5 | `SESSIONS_DIR:25` `SESSIONS_ARCHIVE_DIR:27` `SESSIONS_KEEP_DAYS:29` `SESSIONS_MAX_FILES:31` `SESSIONS_PROTECT_MS:33` `sessionsRoot:42` `stampText:50` `sessionsArchiveRoot:62` `planSessionPrune:88` `applySessionPrune:168` `reclaimText:255` |
+| `lib/macro/reclaim.js` | 14.6 | `SESSIONS_DIR:26` `SESSIONS_ARCHIVE_DIR:28` `SESSIONS_KEEP_DAYS:30` `SESSIONS_MAX_FILES:32` `SESSIONS_PROTECT_MS:34` `sessionsRoot:84` `stampText:92` `sessionsArchiveRoot:104` `planSessionPrune:130` `applySessionPrune:220` `reclaimText:317` |
 | `lib/macro/redact.js` | 9.6 | `REDACT_MODES:17` `REDACT_TOOLS:23` `REDACT_RULE_COUNT:69` `scanSecrets:82` `redactText:114` `maybeRedact:169` `redactOutput:179` |
 | `lib/macro/render.js` | 1.1 | `errText:9` `renderToolText:15` |
 | `lib/macro/revisions.js` | 20.7 | `dropPrivateEraHistory:106` `resyncValidityCurrent:139` `currentRow:172` `applyPatches:236` `appendTo:261` `shrinkGuard:273` `REWRITE_MIN:292` `rewriteGuard:294` `saveRevision:309` `revisionCount:375` `listRevisions:387` `revisionRecord:411` `revisionContent:432` `revisionNote:444` |
@@ -122,7 +122,7 @@
 
 | 工具 | 位置 |
 | --- | --- |
-| `memory_admin` | `lib/macro/defs/admin.js:750` |
+| `memory_admin` | `lib/macro/defs/admin.js:755` |
 | `memory_audit` | `lib/macro/defs/audit.js:971` |
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
 | `memory_graph` | `lib/macro/defs/graph.js:22` |
@@ -206,14 +206,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1095.8 |
+| `docs/CHANGELOG.md` | 1097.9 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 382.6 |
+| `docs/EVAL-CLAIMS.md` | 383.7 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2683.2 |
+| `docs/INTERNAL.md` | 2684.6 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

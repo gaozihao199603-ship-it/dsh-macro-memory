@@ -300,6 +300,90 @@ function seed(dir, name, { size = 40, ago = 0 } = {}) {
   )
 }
 
+// ── [local-patch 2026-12-18 P543] 目录联接不能把回收站变成越界移动/写入 ─────
+{
+  const base = mkdtempSync(join(tmpRoot, 'p543-'))
+  const outside = mkdtempSync(join(base, 'outside-sessions-'))
+  const oldFile = seed(outside, 'p543-old.json', { ago: 20 * 24 * HOUR, size: 64 })
+  for (let i = 0; i < 500; i++) seed(outside, `p543-fresh-${i}.json`, { ago: (i + 1) * 1000, size: 8 })
+  const ws = mkdtempSync(join(base, 'ws-'))
+  mkdirSync(join(ws, '.dsh-meow'), { recursive: true })
+  const linkedSessions = join(ws, '.dsh-meow', 'sessions')
+  symlinkSync(outside, linkedSessions, 'junction')
+  const planned = R.planSessionPrune({ root: linkedSessions, workspace: ws })
+  ok(
+    'P543a plan 发现 sessions 是目录联接就拒绝统计：不把外部文件列成可收',
+    planned.status === 'linked' && planned.scanned === 0 && planned.move.length === 0 && existsSync(oldFile),
+    `status=${planned.status} scanned=${planned.scanned} move=${planned.move.length}`,
+  )
+  const admin = createAdmin({
+    flow: { flushNow: async () => ({}) },
+    bridge: { call: async () => ({ text: '' }), tryCall: async () => ({ text: '' }), promptDeclarations: () => [] },
+    config: {},
+    meowDir: () => '.dsh-meow',
+  })
+  const wet = String(await admin.execute({ action: 'snapshot', apply: true }, { agent: { session: { header: { cwd: ws } } } }))
+  ok(
+    'P543b 面板 apply=true 也拒绝：外部 501 份原样不动，工作区不建归档，并说明是链接',
+    existsSync(oldFile) && readdirSync(outside).length === 501 && !existsSync(join(ws, '.dsh-meow', 'sessions-archive')) && wet.includes('符号链接'),
+    `outside=${readdirSync(outside).length} archive=${existsSync(join(ws, '.dsh-meow', 'sessions-archive'))} note=${wet.split('\n').filter((x) => x.includes('会话账')).join(' | ').slice(0, 180)}`,
+  )
+
+  const wsArchive = mkdtempSync(join(base, 'ws-archive-'))
+  const rootArchive = join(wsArchive, '.dsh-meow', 'sessions')
+  mkdirSync(rootArchive, { recursive: true })
+  const archiveSource = seed(rootArchive, 'p543-archive.json', { ago: 20 * 24 * HOUR, size: 32 })
+  const outsideArchive = mkdtempSync(join(base, 'outside-archive-'))
+  symlinkSync(outsideArchive, join(wsArchive, '.dsh-meow', 'sessions-archive'), 'junction')
+  const wantedArchive = join(wsArchive, '.dsh-meow', 'sessions-archive', 'p543')
+  const crossed = R.applySessionPrune({
+    root: rootArchive,
+    archiveRoot: wantedArchive,
+    names: ['p543-archive.json'],
+    workspace: wsArchive,
+  })
+  ok(
+    'P543c 归档目录是联接时一个都不挪：源文件留在工作区，外部目录不出现归档写入',
+    crossed.moved === 0 && crossed.errors.length > 0 && existsSync(archiveSource) && readdirSync(outsideArchive).length === 0,
+    `moved=${crossed.moved} errors=${crossed.errors.join('；')} outside=${readdirSync(outsideArchive).join(',')}`,
+  )
+
+  const wsNormal = mkdtempSync(join(base, 'ws-normal-'))
+  const rootNormal = join(wsNormal, '.dsh-meow', 'sessions')
+  mkdirSync(rootNormal, { recursive: true })
+  seed(rootNormal, 'p543-normal.json', { ago: 20 * 24 * HOUR, size: 32 })
+  const wantedNormal = join(wsNormal, '.dsh-meow', 'sessions-archive', 'p543')
+  const normal = R.applySessionPrune({
+    root: rootNormal,
+    archiveRoot: wantedNormal,
+    names: ['p543-normal.json'],
+    workspace: wsNormal,
+  })
+  ok(
+    'P543d 正对照：真实的普通目录仍照常归档，原文件移走且副本保留',
+    normal.moved === 1 && normal.errors.length === 0 && !existsSync(join(rootNormal, 'p543-normal.json')) && existsSync(join(wantedNormal, 'p543-normal.json')),
+    `moved=${normal.moved} errors=${normal.errors.join('；')}`,
+  )
+
+  const wsParent = mkdtempSync(join(base, 'ws-parent-'))
+  const outsideStore = mkdtempSync(join(base, 'outside-store-'))
+  mkdirSync(join(outsideStore, 'sessions'), { recursive: true })
+  seed(join(outsideStore, 'sessions'), 'p543-parent.json', { ago: 20 * 24 * HOUR, size: 32 })
+  symlinkSync(outsideStore, join(wsParent, '.dsh-meow'), 'junction')
+  const parentRoot = join(wsParent, '.dsh-meow', 'sessions')
+  const guardedParent = R.applySessionPrune({
+    root: parentRoot,
+    archiveRoot: join(wsParent, '.dsh-meow', 'sessions-archive', 'p543'),
+    names: ['p543-parent.json'],
+    workspace: wsParent,
+  })
+  ok(
+    'P543e 上一级 .dsh-meow 是联接也在入口拒绝：不把外部库目录当成会话账源',
+    guardedParent.moved === 0 && guardedParent.errors.some((x) => x.includes('符号链接')) && existsSync(join(outsideStore, 'sessions', 'p543-parent.json')) && !existsSync(join(outsideStore, 'sessions-archive')),
+    `moved=${guardedParent.moved} errors=${guardedParent.errors.join('；')}`,
+  )
+}
+
 try {
   rmSync(tmpRoot, { recursive: true, force: true })
 } catch {

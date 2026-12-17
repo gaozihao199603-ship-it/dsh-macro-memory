@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P543 会话账回收沿目录联接统计、移动或写入外部文件
+
+- 病：`lib/macro/reclaim.js` 的 `planSessionPrune` / `applySessionPrune` 只检查子项，不检查目录链。真实 Windows junction 复现：`sessions/` 指向外部时预演统计 501 份并选出一份，管理面板 `apply=true` 真把旧文件移出外部；`sessions-archive/` 指向外部时，正常源文件被写进外部归档；上一级 `.dsh-meow/` 是联接也可绕过。
+- 改法：`assertDirectoryChain` 以真实工作区为基准逐段 `lstat`，在预演读目录前拒绝任一层符号链接或目录联接；执行在创建归档和重命名前同时核验源与归档路径，出错不移动任何文件。`planSessionPrune` 增 `linked` 状态，`applySessionPrune` 记拒绝原因；`admin.js` 传工作区并如实报告「已拒绝，一个都没挪」。普通目录、macOS 系统别名路径继续放行。
+- 判据：`tools/probe-sessions.mjs` 增 P543a–e，覆盖联接会话源、真实面板 `apply=true`、联接归档、联接父目录、普通目录正对照；修前 26 PASS / 3 FAIL，修后 30/30。基线 25→30，全仓 212 支 / 9,427 条断言（基线 9,426 + verify 顶层 1）；相邻 6 支 154 条全过。
+- 备份：`D:\备份\20261218-035800-p543-reclaim-links\`（`reclaim.js`、`admin.js`、`probe-sessions.mjs`）。
+
 ## 发版后维护（2026-12-18，未发版） · P542 蓝图沿目录联接读写工作区外记忆库
 
 - 病：`vendor/dsh-memory-nebula/lib/host/blueprint.js` 的词法围栏没有解析工作区内链接。`.dsh-meow` 是指向外部目录的联接时，外部 `memory.db` 的条目会进入蓝图候选，预演认为可发布，发布实际写入节点；发布成功后把目录换成联接，旧的已发布路径检查同样会放行回滚与永久删除清理，沿链接改写外部库。
