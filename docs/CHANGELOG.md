@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 同一 requestId 并发请求被重复执行（P510）
+> **一、病与改法。** `lib/core/serve.js` 的 `handleCall()` 只在 `await enqueue()` 前查一次 `memo.get(requestId)`，`remember()` 却要等队列执行完才调用；同一 requestId 并发到达时多笔请求都先查不到、全部入队，入队后不再查重，于是每条都执行一次 `engine.call`。现在把查重挪进 `enqueue()` 回调最前面，执行完成后在同一回调内 `remember()`，最后只在非 `deduped` 时广播事件。
+> **二、判据与读数。** `tools/probe-serve.mjs` 新增 P510：先发一条带 links 的 `memory_remember` 垫片请求，等 25ms 后并发 24 条同一 requestId 的写。修前 `PASS 31 / FAIL 1`（`ok=24 / 实际执行=24 / 库里 3→5 条`），修后 **PASS 32 / FAIL 0**（`ok=24 / 实际执行=1`，库里只多垫片和那一笔共 2 条）。该支 31→32，全仓 211 支 / 9,321 条断言。
+> **三、影响面与回滚。** 只改单写者服务队列内的查重时机与写 `memo` 位置；HTTP 协议、requestId 保留时长、队列串行和广播格式不变。改前备份 `D:\备份\20261217-213000-p510-serve-dedupe-race\`（`serve.js`、`probe-serve.mjs`）。
+> **四、已知问题。** 队列满时仍按既有规则拒绝；命中内存去重的重复请求不重复广播 `call` 事件。
+
 > **发版后维护（2026-12-17，未发版）** · 配置锁写 token 失败留下空锁（P509）
 > **一、病与改法。** `lib/core/config.js` 的 `acquireConfigLock()` 先 `openSync(lock,'wx')` 建锁再写持有者 token，两步共用一个 try；写 token 失败时只关 fd、不删刚建的空锁，下一次保存 EEXIST 白等 5 秒后报「正被另一个进程改写」，10 秒后才被陈旧接管。现在建锁与写 token 分开处理：写 token 失败关闭 fd、删除本次刚建的空锁并按等待预算重试，写成功才返回锁句柄。
 > **二、判据与读数。** `tools/probe-core.mjs` 新增 P509：monkeypatch `fs.writeFileSync` 对 fd 写入抛一次 ENOSPC 后调用 `saveConfig`，要求同一笔保存重试成功、配置写入且不留下空锁。修前 114 PASS / 1 FAIL（等 5 秒后报错），修后 **115 PASS / 0 FAIL**。相关 `probe-cli-flags` 53/53、`probe-settings` 38/38；该支 114→115，全仓 211 支 / 9,320 条断言。

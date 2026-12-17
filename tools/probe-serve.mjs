@@ -115,6 +115,34 @@ check(
   `deduped=${r2.json?.deduped} / 库里 ${factCount()} 条`,
 )
 
+// P510：同一个 requestId 并发到达时，去重要在队列里生效，而不是只在入队前查一次。
+const before510 = factCount()
+const concId = 'probe-concurrent-request-id'
+const concBody = {
+  requestId: concId,
+  tool: 'memory_remember',
+  args: { content: '并发同一个 requestId 只该写一条', level: 'fact', keywords: ['serve'], importance: 2, project: 'serve' },
+  cwd: ws,
+  agent: 'codex',
+}
+const filler510 = request(info, 'POST', '/call', {
+  requestId: 'probe-p510-filler',
+  tool: 'memory_remember',
+  args: { content: 'P510 队列垫片', level: 'fact', keywords: ['serve'], importance: 2, project: 'serve', links: ['deadbeef'] },
+  cwd: ws,
+  agent: 'codex',
+})
+await new Promise((r) => setTimeout(r, 25))
+const concRs = await Promise.all(Array.from({ length: 24 }, () => request(info, 'POST', '/call', concBody)))
+await filler510
+const concOk = concRs.filter((r) => r.status === 200 && r.json?.ok === true)
+const concPlain = concOk.filter((r) => r.json?.deduped !== true)
+check(
+  'P510 同一 requestId 并发到达只执行一次',
+  concOk.length === 24 && concPlain.length === 1 && factCount() === before510 + 2,
+  `ok=${concOk.length} / 实际执行=${concPlain.length} / 库里 ${before510}→${factCount()} 条`,
+)
+
 // V4：两个独立进程各写 200 条（U7）
 const child = join(tmp, 'writer.mjs')
 writeFileSync(

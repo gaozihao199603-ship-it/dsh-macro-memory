@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-17，未发版） · P510 同一 requestId 并发请求被重复执行
+
+- P510 病：`lib/core/serve.js` 的 `handleCall()` 在 `await enqueue()` 之前查 `memo.get(requestId)`，`remember()` 却要等队列执行完才调用；同一 requestId 并发到达时多笔请求同时通过预查，全部入队且入队后不再复查，导致同一写操作重复执行。
+- 改法：把查重挪进 `enqueue()` 回调最前面，执行完成后在同一回调内 `remember()`；命中重复返回 `{ ...hit, deduped: true }` 且不重复广播 `call`；成功/失败路径共用同一次落账。
+- 判据：`tools/probe-serve.mjs` 新增 P510（带 links 垫片 + 25ms 后 24 条同 requestId 并发写）；修前 `PASS 31 / FAIL 1`，修后 **PASS 32 / FAIL 0**。该支 31→32，全仓 211 支 / 9,321 条断言。
+- 备份：改前 `D:\备份\20261217-213000-p510-serve-dedupe-race\`（`serve.js`、`probe-serve.mjs`）。
+- 收尾：版本仍 0.74.1 未发版；验证、两棵实装树同步与提交在收尾步骤完成。
+
 ## 发版后维护（2026-12-17，未发版） · P509 配置锁写 token 失败残留空锁
 
 - P509 病：`lib/core/config.js` 的 `acquireConfigLock()` 先 `openSync(lock,'wx')` 建锁再写持有者 token，两步共用一个 try；token 写失败时只关 fd、不删刚建的空锁，下一次保存 EEXIST 要白等 5 秒才报错，10 秒后才被陈旧接管。
