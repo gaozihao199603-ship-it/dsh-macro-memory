@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P522 未信任库的注入、统计与迁移旁路
+
+- P522 病：`lib/core/engine.js` 的 `ambient`、`census` 和 `lib/core/migrate.js` 的 `migrateSchema` 绕过信任门与只读版本门。未信任的外部库能经快照注入泄漏正文、经统计泄漏归属；`migrate --dry-run` 对坏库或未来库仍可初始化 WAL/SHM。
+- 改法：新增 `readTrustRefusal(ws, dir)`；未信任时 `ambient` 不回正文、`census` 只回零统计与拒绝原因、`migrateSchema` 实写前返回 `untrusted`，CLI 明示退出码 1。未来库或坏库在只读版本门就停，`probeSchemaFile()` 不创建或升级文件。`schemaRefusalText(check, file)` 保留坏库路径与星图数字口径。
+- 判据：`tools/probe-trust.mjs` 新增 P522a–h（未信任三入口与不改库；未来库注入、统计、只读预演、无旁文件），修前 `26 PASS / 7 FAIL`，修后 **33/33 ALL PASS**；`probe-core` 116/0、`probe-ambient-view` ALL PASS、`probe-mcp` 12/12、`probe-db-corrupt` 19/19、`probe-scope-change` 40/40（P473c 夹具先显式信任自建库）。该支 25→33，全仓 212 支、基线合计 9,358、对外 **9,359**。
+- 备份：`D:\备份\20261217-224731-p522-ambient-census-gates\`（`engine.js`、`migrate.js`、`macro-memory.mjs`、`probe-trust.mjs`、`probe-scope-change.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P521 版本门前先只读探测，库读不出来时拒绝读写
 
 - P521 病：`lib/core/engine.js` 的 `schemaGate` 调可写的 `Meow.getDb` 读版本，未来库会先被迁移写坏；探测抛错时又被当成未检查而放行。

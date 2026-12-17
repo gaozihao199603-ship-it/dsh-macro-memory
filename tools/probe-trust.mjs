@@ -10,7 +10,7 @@
  * 库文件已经存在就不猜，要人显式 trust。
  */
 import { root } from './_root.mjs'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -168,6 +168,69 @@ try {
     ok('P521 坏库在校验阶段拒绝读写', badWrite521.refused === true && badWrite521.schema?.reason === 'unreadable' && /读不出来/.test(badWrite521.text) && readFileSync(badFile521, 'utf8') === 'SQLite format 3\u0000 fake payload', badWrite521.text.split('\n')[0])
   } finally {
     await eng521.close().catch(() => {})
+  }
+
+  // [local-patch 2026-12-17 P522] ambient/census/migrate 也必须先过信任与版本门；
+  // 未信任的克隆库、以及比适配层新的库，不能经这些旁路读正文、写归属表或改版本号。
+  const dirStamp522 = (dir) => {
+    try {
+      return readdirSync(dir).filter((name) => !name.endsWith('-shm') && !name.endsWith('-wal')).sort().map((name) => {
+        const p = join(dir, name)
+        try {
+          return `${name}:${createHash('sha256').update(readFileSync(p)).digest('hex')}`
+        } catch {
+          return name
+        }
+      }).join('|')
+    } catch (err) {
+      return `unreadable:${err?.message ?? err}`
+    }
+  }
+  let eng522 = null
+  try {
+    const source522 = ws('p522-source')
+    const builder522 = await (await mod('lib/core/engine.js')).createMacroEngine({ dataDir: join(base, 'data-522-build'), homeDir: home, withNebula: false, meow: { autoMigrate: false } })
+    builder522.trust(source522)
+    const made522 = await builder522.call('memory_remember', { content: 'P522-CLONE-SECRET ambient 不该从克隆库漏出', level: 'fact', scope: 'workspace', project: 'p522', keywords: ['p522', 'clone', 'trust'], importance: 2 }, { cwd: source522, agentId: 'owner522', sessionId: 's522' })
+    await builder522.close()
+    eng522 = await (await mod('lib/core/engine.js')).createMacroEngine({ dataDir: join(base, 'data-522'), homeDir: home, withNebula: false, meow: { autoMigrate: false } })
+    const clone522 = ws('p522-untrusted')
+    cpSync(join(source522, '.dsh-meow'), join(clone522, '.dsh-meow'), { recursive: true })
+    const cloneDir522 = join(clone522, '.dsh-meow')
+    const before522 = dirStamp522(cloneDir522)
+    const ambUntrusted522 = eng522.ambient({ cwd: clone522, agentId: 'viewer522' })
+    ok('P522a 未信任库 ambient 拒绝且不泄漏正文', made522?.refused !== true && ambUntrusted522.refused === true && ambUntrusted522.text === '' && /信任/.test(String(ambUntrusted522.why ?? '')) && !JSON.stringify(ambUntrusted522).includes('P522-CLONE-SECRET'), JSON.stringify({ refused: ambUntrusted522.refused, text: String(ambUntrusted522.text ?? '').slice(0, 40), why: String(ambUntrusted522.why ?? '').slice(0, 40) }))
+    const cenUntrusted522 = eng522.census(clone522)
+    ok('P522b 未信任库 census 拒绝且不出归属账', cenUntrusted522.refused === true && cenUntrusted522.total === 0 && Array.isArray(cenUntrusted522.agents) && cenUntrusted522.agents.length === 0 && !JSON.stringify(cenUntrusted522).includes('owner522'), JSON.stringify({ refused: cenUntrusted522.refused, total: cenUntrusted522.total, agents: cenUntrusted522.agents }))
+    const dryUntrusted522 = eng522.migrateSchema(clone522, { dryRun: true })
+    const migUntrusted522 = eng522.migrateSchema(clone522, {})
+    const after522 = dirStamp522(cloneDir522)
+    ok('P522c dry-run 只报将写入的版本', dryUntrusted522.ok === true && dryUntrusted522.reason === 'would-stamp', JSON.stringify({ ok: dryUntrusted522.ok, reason: dryUntrusted522.reason }))
+    ok('P522d 未信任 migrate 拒绝盖版本章', migUntrusted522.ok === false && migUntrusted522.reason === 'untrusted' && /信任/.test(String(migUntrusted522.why ?? '')), JSON.stringify({ ok: migUntrusted522.ok, reason: migUntrusted522.reason }))
+    const watcher522 = new DatabaseSync(join(cloneDir522, 'memory.db'), { readOnly: true })
+    const versionAfter522 = watcher522.prepare('PRAGMA user_version').get()?.user_version
+    watcher522.close()
+    const wal522 = existsSync(join(cloneDir522, 'memory.db-wal')) ? readFileSync(join(cloneDir522, 'memory.db-wal')).length : 0
+    ok('P522e 上述旁路调用不改库字节、不落版本号、不留备份，WAL 为空', before522 === after522 && versionAfter522 === 0 && wal522 === 0 && !readdirSync(cloneDir522).some((n) => n.includes('.bak-')), JSON.stringify({ same: before522 === after522, versionAfter522, wal522, files: readdirSync(cloneDir522) }))
+
+    const newer522 = ws('p522-newer')
+    mkdirSync(join(newer522, '.dsh-meow'), { recursive: true })
+    const newerDir522 = join(newer522, '.dsh-meow')
+    const newerDb522 = join(newerDir522, 'memory.db')
+    const raw522 = new DatabaseSync(newerDb522)
+    raw522.exec("CREATE TABLE kept_p522(key TEXT); INSERT INTO kept_p522 VALUES ('keep'); PRAGMA user_version = 99")
+    raw522.close()
+    eng522.trust(newer522)
+    const newerBefore522 = dirStamp522(newerDir522)
+    const ambNewer522 = eng522.ambient({ cwd: newer522, agentId: 'viewer522' })
+    const cenNewer522 = eng522.census(newer522)
+    const dryNewer522 = eng522.migrateSchema(newer522, { dryRun: true })
+    const newerAfter522 = dirStamp522(newerDir522)
+    ok('P522f 未来库 ambient 被版本门拦下，不碰库', ambNewer522.refused === true && ambNewer522.text === '' && ambNewer522.schema?.reason === 'db-newer' && /v99|只读|不猜/.test(String(ambNewer522.why ?? '')), JSON.stringify({ refused: ambNewer522.refused, schema: ambNewer522.schema, why: String(ambNewer522.why ?? '').slice(0, 50) }))
+    ok('P522g 未来库 census 被版本门拦下，不出账', cenNewer522.refused === true && cenNewer522.reason === 'db-newer' && cenNewer522.total === 0 && Array.isArray(cenNewer522.agents) && cenNewer522.agents.length === 0, JSON.stringify({ refused: cenNewer522.refused, reason: cenNewer522.reason, total: cenNewer522.total }))
+    ok('P522h 未来库 migrate dry-run 只读探测、不建表也不改字节', dryNewer522.ok === false && dryNewer522.reason === 'db-newer' && dryNewer522.from === 99 && newerBefore522 === newerAfter522 && readdirSync(newerDir522).join(',') === 'memory.db', JSON.stringify({ ok: dryNewer522.ok, reason: dryNewer522.reason, files: readdirSync(newerDir522) }))
+  } finally {
+    await eng522?.close().catch(() => {})
   }
 
   // T9：未信任工作区的提示必须要求模型对用户可见地说明 /meow-trust，不能只写「无需回复」

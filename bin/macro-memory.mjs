@@ -655,6 +655,10 @@ async function cmdMigrate(args) {
     out(`库是 v${res.from}，比适配层认识的 v${res.to} 新——不降级。升级 macro-memory 才是正路。`)
     process.exit(1)
   }
+  if (res.reason === 'untrusted') {
+    out(res.why || '这个工作区还没被信任，先显式信任再迁移。')
+    process.exit(1)
+  }
   if (res.reason === 'unreadable') {
     out('读不出库版本（PRAGMA user_version 没反应），先确认这个库没坏。')
     process.exit(1)

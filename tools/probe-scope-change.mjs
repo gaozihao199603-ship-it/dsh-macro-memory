@@ -189,6 +189,7 @@ db473.exec("INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, upd
 db473.exec("INSERT INTO mem_owner_lost (id, owner, scope, level, created_at, updated_at, private_since) VALUES ('p473main1', 'Z', 'private', 'fact', 999, 999, 999)")
 const cen473 = store473.census()
 const ag473 = store473.agents()
+eng.trust(ws473)
 const engCen473 = eng.census(ws473)
 ok(
   ready473 &&
