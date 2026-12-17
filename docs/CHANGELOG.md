@@ -3,6 +3,12 @@
 > 这里是每一版的里程碑原文：改了什么、读数多少、判据为什么这么画。
 > 产品页（README.md）只留「现在能做什么」，历史全在这一页。
 
+> **发版后维护（2026-12-17，未发版）** · 私有隐藏集合不认短 id（P524）
+> **一、病与改法。** `vendor/dsh-memory-nebula/lib/host/privacy.js` 的 `isHiddenId()` 只问“输入节点是否以隐藏项开头”。真实归属账保存完整 id，而星图工具允许 8 位短 id：`nebula_link/unlink/mute/unmute` 的显式守卫与 `nebula_stats(ids=…)` 的点名过滤因此漏判；`filterRecallResult()` 的 `why` 兜底也只比完整 id，认不出其中印出的前 8 位短 id。现在把输入与每个隐藏项分别取完整形态、裸 id（最后冒号后的尾段），四种组合做双向前缀比较；裸 id 至少 4 位才用于 `why` 的短形态匹配，无关 id 与可见节点不误挡。
+> **二、判据与读数。** `tools/probe-nebula-hidden.mjs` 新增 P524a–d：完整隐藏 id 挡裸短 id、挡带命名空间的短节点 id、不误伤无关与可见节点；可见命中的 `why` 只含私有的前 8 位短 id 且没有 chain 时必须退回通用措辞并清掉私有标题。修前 `FAILURES: 3`，修后 **ALL PASS — 17 passed**；相关 `probe-foreign-private` 28/28。该支 13→17，全仓 212 支 / **9,365 条断言**（基线合计 9,364，verify 顶层另计 1）。
+> **三、不变量。** 短 id 只用于定位，不扩大可见范围；任何显式守卫、点名读取与回执来源说明必须与归属账的完整 id 同口径。过滤只收窄展示，不改记忆库。
+> **四、还原。** 改前备份 `D:\备份\20261217-231100-p524-short-hidden\`（`privacy.js`、`probe-nebula-hidden.mjs`）；还原后重跑 `node tools/probe-nebula-hidden.mjs` 应回到 13 条通过、3 条新增判据失败。
+
 > **发版后维护（2026-12-17，未发版）** · 独立引擎未接读取脱敏配置（P523）
 > **一、病与改法。** DSH 插件入口创建桥接层时传入了 `redactMode: () => macroCfg.redactMode`，但供 CLI、MCP 与本地服务共用的 `createMacroEngine()` 只传了 `log`、`warn`；用户把 `macro.redactMode` 设为 `mark` 或 `mask` 后，这些读取入口的桥接层始终按 `off` 处理，密钥原样进入回执。现在把 `macroCfg` 初始化提前到创建桥接层之前，并传入动态求值的 `redactMode: () => macroCfg.redactMode`；默认仍是 `off`，写路径不受影响。
 > **二、判据与读数。** `tools/probe-redact.mjs` 新增 P523a/b：临时目录启动独立引擎、配置 `macro:{redactMode:'mask'}`，写入含测试密钥的记忆后用 `memory_read(neighbors:0)` 读取，要求 `text` 与 `value` 都含 `[redacted:stripe` 且不含原文密钥。修前 `64 PASS / 2 FAIL`（两面均泄漏），修后 **66/66 ALL PASS**；相关 `probe-settings` 38/38、`probe-mcp` 12/12、`probe-core` 116 PASS / 0 FAIL、`probe-serve` 35/35。该支 64→66，全仓 212 支 / **9,361 条断言**（基线合计 9,360，verify 顶层另计 1）。

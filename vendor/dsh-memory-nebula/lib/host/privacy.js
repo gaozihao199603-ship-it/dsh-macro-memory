@@ -35,10 +35,19 @@ export function isHiddenId(hidden, id) {
   if (typeof hidden.has === 'function' && hidden.has(text)) return true
   const cut = text.lastIndexOf(':')
   const tail = cut >= 0 ? text.slice(cut + 1) : text
+  // [local-patch 2026-12-17 P524] 归属账存完整 id，调用方允许给短前缀：两个方向、裸 id 与命名空间尾段四种组合都要认。
+  const forms = text === tail ? [text] : [text, tail]
   for (const short of hidden) {
     const prefix = String(short || '')
     if (!prefix) continue
-    if (text.startsWith(prefix) || tail.startsWith(prefix)) return true
+    const pcut = prefix.lastIndexOf(':')
+    const ptail = pcut >= 0 ? prefix.slice(pcut + 1) : prefix
+    const hiddenForms = prefix === ptail ? [prefix] : [prefix, ptail]
+    for (const a of forms) {
+      for (const b of hiddenForms) {
+        if (a && b && (a.startsWith(b) || b.startsWith(a))) return true
+      }
+    }
   }
   return false
 }
@@ -67,7 +76,11 @@ export function filterRecallResult(res, hidden) {
     if (!privateVia && typeof why === 'string' && why !== '') {
       for (const short of hidden) {
         const prefix = String(short || '')
-        if (prefix && why.includes(prefix)) {
+        if (!prefix) continue
+        const bare = prefix.slice(prefix.lastIndexOf(':') + 1)
+        // [local-patch 2026-12-17 P524] why 里只印前 8 位短 id，而账本存完整 id：拿账本的短形态与它比。
+        const token = bare.length > 8 ? bare.slice(0, 8) : bare
+        if (why.includes(prefix) || (token.length >= 4 && why.includes(token))) {
           privateVia = true
           break
         }

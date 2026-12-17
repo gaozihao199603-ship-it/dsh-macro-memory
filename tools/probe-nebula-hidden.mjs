@@ -105,5 +105,25 @@ ok(
   JSON.stringify(r7.hits[0]),
 )
 
+// P524 真实归属账存的是完整 id，调用方却可能只给短 id；隐藏判断必须两个方向都认。
+const fullHidden = new Set([secret.id])
+ok(isHiddenId(fullHidden, '0msecret'), 'P524a 完整隐藏 id 也挡住短 id 查询')
+ok(isHiddenId(fullHidden, 'meow:w:fact:0msecret'), 'P524b 完整隐藏 id 也挡住带命名空间的短节点 id')
+ok(!isHiddenId(fullHidden, '0mopen') && !isHiddenId(fullHidden, 'zzzzzzzz') && !isHiddenId(fullHidden, visible.id), 'P524c 不相干的短 id 与可见节点不误伤')
+const viaShortWhy = {
+  id: visible.id,
+  level: 'fact',
+  ws: 'w',
+  score: 8,
+  label: '门口那盏灯换成声控的了',
+  why: '经由「保险柜口令在花盆底下」(0msecret)的semantic关联扩散而来',
+}
+const r524 = filterRecallResult({ hits: [viaShortWhy], seeds: [], nodes: 10, scanned: 1, query: '灯' }, fullHidden)
+ok(
+  r524.hits[0]?.why === '关联扩散' && !JSON.stringify(r524).includes('花盆') && !JSON.stringify(r524).includes('0msecret'),
+  'P524d 完整隐藏 id 配缺失 chain 时 why 里的短 id 与私有标题也要清掉',
+  JSON.stringify(r524.hits?.[0]),
+)
+
 console.log(failures.length === 0 ? `ALL PASS — ${passed} passed` : `FAILURES: ${failures.length}`)
 process.exit(failures.length === 0 ? 0 : 1)

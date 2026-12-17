@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-17，未发版） · P524 私有隐藏集合不认短 id
+
+- P524 病：`vendor/dsh-memory-nebula/lib/host/privacy.js` 的 `isHiddenId()` 只前向比较“输入节点是否以隐藏项开头”。归属账保存完整 id，工具却允许 8 位短 id，导致 `nebula_link/unlink/mute/unmute` 的显式守卫和 `nebula_stats(ids=…)` 漏判；`filterRecallResult()` 的 `why` 兜底也只比完整 id，缺失 chain 时短 id 与私有标题漏出。
+- 改法：输入与每个隐藏项各取完整形态、裸 id（最后冒号后的尾段）做双向前缀比较；`why` 兜底识别完整 id 的前 8 位形态（至少 4 位才启用），私有来源时仍退回通用措辞并清 chain/also。无关 id 与可见节点有阴性判据。
+- 判据：`tools/probe-nebula-hidden.mjs` 新增 P524a–d，修前 `FAILURES: 3`，修后 **ALL PASS — 17 passed**；`probe-foreign-private` **28/28**。该支 13→17，全仓 212 支、基线合计 9,364、对外 **9,365**。
+- 备份：`D:\备份\20261217-231100-p524-short-hidden\`（`privacy.js`、`probe-nebula-hidden.mjs`）。
+
 ## 发版后维护（2026-12-17，未发版） · P523 独立引擎未接读取脱敏配置
 
 - P523 病：`lib/core/engine.js` 的 `createMacroEngine()` 创建桥接层时只传 `log`、`warn`，漏了 `opts.macro.redactMode`；CLI、MCP 与本地服务共用的独立引擎因此不执行配置的 `mark` / `mask`，读取回执与返回的 `value` 原样带出密钥。
