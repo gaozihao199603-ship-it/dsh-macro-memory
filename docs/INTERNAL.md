@@ -1,8 +1,15 @@
 ## 0.75.0 · 隐私、存储边界与可靠写入的里程碑（2026-12-18）
 
 - 范围与内容：v0.74.1 之后至 v0.75.0，覆盖 P451–P547 的维护与加固。新增只读聚焦卡 `memory_graph`；大库列表、环境画像、查重和批量到期读取减少整行搬运；private 归属失败时进入隔离账并保持隐藏，私密短前缀与共享缓存侧信道收口，工具、桥接和兼容别名的输出统一脱敏；工作区内目录联接不得借数据库、备份、快照、蓝图、会话归档、项目别名、注入预算或规则文件越界；并发写入改为唯一临时件、有主锁、原子改指和调用者绑定的幂等，导入导出与版本门失败时明示或收手。完整用户向说明见 `docs/CHANGELOG.md` 的 0.75.0 里程碑。
-- 版本与判据：package、入口、基线、Homebrew、README、英文 README、文档总览、EVAL-CLAIMS、生成骨架与市场索引统一到 0.75.0；全仓 **213 支 / 9,454 条断言**（基线 9,453 + verify 顶层 1）。发版前跑 `check-all`、`verify`、`doctor`、`skeleton --check`、制品解包与双包同源检查，发布后按 registry 的精确版本与 latest、GitHub Release 资产及 SHA256SUMS、formula 与市场索引逐项核对；凭据不进仓库或日志。
+- 版本与判据：package、入口、基线、Homebrew、README、英文 README、文档总览、EVAL-CLAIMS、生成骨架与市场索引统一到 0.75.0；全仓 **213 支 / 9,461 条断言**（基线 9,460 + verify 顶层 1）。发版前跑 `check-all`、`verify`、`doctor`、`skeleton --check`、制品解包与双包同源检查，发布后按 registry 的精确版本与 latest、GitHub Release 资产及 SHA256SUMS、formula 与市场索引逐项核对；凭据不进仓库或日志。
 - 制品与回滚：GitHub Release 发布四个平台二进制与校验文件，npm 发布 `dsh-macro-memory` 与 `dsh-memory-nebula` 的 0.75.0，Homebrew 与市场条目指向同一提交和制品；已发布 tag 与 npm 版本不移动、不覆盖。升级前备份库与配置；若已生成归属隔离记录，降级 v0.74.1 前先确认旧版是否理解这些保护，详细边界见 0.75.0 里程碑与各维护记录。
+
+## 发版后维护（2026-12-18，未发版） · P548 欠账改指按工作区现查，不把未知或隐藏当死链
+
+- 病：`lib/macro/linkflow.js` 的 `idCache`、`heirCache` 是无工作区分区的闭包缓存；解析对长完整 ID 非 fresh 直接放行，`resolveKnownId` 吃缓存，失效或恢复不可见，未知也永久缓存。`runFixDebt` 只在 known=no 时查接手者，stale 旧条仍在库而一直再等；候选未知与隐藏可能被误解成没人接手。
+- 改法：`idCache` 用工作区与 raw 作键；`resolveKnownId`、接手报告都 `fresh:true`，移除 `heirCache`；只有 `status=stale` 才读取代标记，冻结的 degraded/unknown 不得当定论。`supersededReport` 返回 mode（继承/并无若/未知）、presence（yes/no/unknown）与 heirs，runFixDebt 对每条目标单次现查，普通 active 仍一次；只对可见且已核实活着的接手候选计数，有接手者时把旧条 exists 语义改成 no，由原 planFixDebts 仅唯一接手改指；候选未知设旧条 unknown，隐藏候选跳过，二者都不摘。未改持久队列、取代文句、权限与 plan 的决策规则。
+- 判据：`tools/probe-link-visibility.mjs` 新增 P548a–g；前身旧码用有效单连字符 ID 夹具实测 17 PASS / 5 FAIL，修后 **22/22**。基线 15→22，全仓 **213 支、基线合计 9,460、对外 9,461**。相邻 11 支 1,611 条全过，见 CHANGELOG 与 EVAL-CLAIMS 复计。
+- 备份与还原：`D:\备份\20261218-201000-p548-link-caches\`（生产 `linkflow.js`、`link.js` 与旧探针）。仅恢复生产两文件即可回旧行为；新探针的 `supersededReport` 掉线夹具仅适配新报告口。
 
 ## 发版后维护（2026-12-18，未发版） · P547 联接工作区越过记忆库存储边界
 

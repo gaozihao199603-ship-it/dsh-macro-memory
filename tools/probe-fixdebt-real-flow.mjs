@@ -121,6 +121,9 @@ const flowDThrow = {
   async supersededBy() {
     throw new Error('heir lookup down')
   },
+  async supersededReport() {
+    throw new Error('heir lookup down')
+  },
 }
 const rD = await runFixDebt(flowDThrow, exec)
 ok(
