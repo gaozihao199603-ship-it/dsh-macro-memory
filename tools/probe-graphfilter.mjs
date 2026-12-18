@@ -16,7 +16,7 @@
  * 全部在临时目录里做，不碰真实库。
  * 用法：node tools/probe-graphfilter.mjs
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -208,11 +208,11 @@ async function run(opts, args) {
     { query: '项目过滤', project: 'alpha' },
   )
   check(
-    'G6 本地库核对不到这一行：只给本地结果，未过滤星图原文不出现，且说清「一条都没留下」',
+    'G6 本地库不存在，无法核对：只给本地结果，不贴未过滤星图，且不为核对而建库',
     text.includes('本地甲') &&
       !text.includes('星图里的甲') &&
-      text.includes('一条都没留下') &&
-      text.includes('本地库查不到 1 条'),
+      text.includes('本地库还没建') &&
+      !existsSync(join(emptyWs, '.dsh-meow', 'memory.db')),
     text,
   )
 }

@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P553 只读查询在缺失库上不创建记忆存储
+
+- 病：`vendor/meow-memory/lib/index.js` 的搜索、相似、读取直接调用 `getDb`，缺失库时建目录、数据库、旁文件并迁移/建表；命中或阅读又会写计数和会话记录。`memory_graph` 借阅读取正文，因此同样触发建库。`lib/macro/defs/search.js::readGraphRows`、`shortenerOf` 与 `lib/macro/list.js::listPage` 也直接取库，后者让空工作区的列清单留下数据库；`shortenerOf` 还使 `readGraphRows` 原先的存在性检查被提前建库绕过。
+- 改法：`MemoryDb` 对 `":memory:"` 不建父目录；新增 `readDb(workspace,dir)`，先经 `assertSafeMemoryDbPath`，已有文件返回原 `getDb` 的数据库并标记 `p:true`，不存在则返回内存同结构 `MemoryDb(":memory:")` 并标记 `p:false`，并导出供融合层复用。搜索仅在持久库时记录 `setCurrentProject`，`readSeen` 本身只读且缺文件返回空集；空库没有命中或可读行，原来的命中与阅读记账自然不发生，原 `__macroReadOnly` 保护不变；相似使用同一只读入口。保留 `setCurrentProject` 和写入路径的原有语义。融合层 `readGraphRows`、`shortenerOf` 和 `listPage` 改用该入口并先判是否持久库，保留 `本地库还没建` 或原生空态。不改写入路径、已有库的计数与跟踪。
+- 判据：`tools/probe-readonly-no-create.mjs` 的真实引擎夹具在旧码上先得 **3 PASS / 5 FAIL**，修复后并补入空库列清单得 **9/9 PASS**；隔离目录缺失库时无 `.dsh-meow`、数据库或旁文件，已有库正对照的 `hit_count`/`read_count`、`last_accessed_at`、会话记录及聚焦不增加阅读次数均保持。旧 `probe-graphfilter.mjs` G6 的「本地库查不到」依赖提前建库，现显式检查「本地库还没建」及磁盘无库；相邻 12 支 1,337 条全过。该支基线 9，全仓 **215 支、基线合计 9,490、对外 9,491**。
+- 备份与还原：`D:\备份\20261218-223800-p553-readonly-query\`（旧 vendor 入口、搜索/列表定义、基线与相关探针）。还原生产文件会恢复空工作区查询建库；保留修订探针可复测，旧 G6 的假定不再适用。
+
 ## 发版后维护（2026-12-18，未发版） · P552 项目全景和文档视图不在空工作区建库
 
 - 病：`lib/macro/defs/project.js::rowsOf` 与 `docsOf`、vendor `memory_project` 工厂为读取统计和正文无条件调用 `Meow.getDb`。空工作区的项目、全局组与文档查询会建立 `.dsh-meow/memory.db` 及 `-wal`、`-shm`，带会话执行还会留下会话跟踪文件；已有库的正常项目查询跟踪则不属于缺陷。

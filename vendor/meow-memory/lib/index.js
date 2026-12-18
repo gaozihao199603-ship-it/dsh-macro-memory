@@ -734,7 +734,7 @@ var MemoryDb = class {
     this.path = path;
     this.workspace = workspace;
     this.dir = dir;
-    mkdirSync3(dirname3(path), { recursive: true });
+    if (path !== ":memory:") mkdirSync3(dirname3(path), { recursive: true });
     this.db = new DatabaseSync(path);
     this.__pragmas();
     // [0.36.0 · R48/R49] 建表之后补两把索引。此前七张表除主键外没有任何索引，
@@ -1656,6 +1656,10 @@ function getDb(workspace, dir = ".dsh-meow") {
     dbCache.set(key, db);
   }
   return db;
+}
+function readDb(workspace, dir = ".dsh-meow") {
+  const path = assertSafeMemoryDbPath(workspace, dir);
+  return existsSync4(path) ? { db: getDb(workspace, dir), p: true } : { db: new MemoryDb(":memory:", void 0, dir), p: false };
 }
 function closeAllDbs() {
   for (const db of dbCache.values()) db.close();
@@ -12405,12 +12409,12 @@ function searchTool(dir, view) {
       if (!query && !docScopeOn) throw new Error('memory_search: query 必填且不能为空（例：{"query": "关键词"}）；浏览项目全貌请用 memory_project');
       const workspace = workspaceOf(exec);
       if (!workspace) throw new Error("memory_search: \u65E0\u6CD5\u786E\u5B9A\u5DE5\u4F5C\u533A\uFF08\u4F1A\u8BDD\u65E0 cwd\uFF09\u2014\u2014\u8BB0\u5FC6\u5DE5\u5177\u9700\u5728\u6709\u5DE5\u4F5C\u533A cwd \u7684\u4F1A\u8BDD\u5185\u8C03\u7528\uFF0C\u5916\u90E8/\u65E0\u4F1A\u8BDD\u8C03\u7528\u94FE\u4E0D\u53D7\u652F\u6301\uFF08#94\uFF09");
-      const db = getDb(workspace, dir);
+      const{db,p}=readDb(workspace,dir);
       const sessionId = sessionIdOf(exec);
       const seen = readSeen(workspace, sessionId ?? "unknown", dir);
       const projectList3 = typeof parsed.project === "string" && parsed.project.trim() ? parsed.project.split(",").map((s) => s.trim()).filter((s) => s.length > 0) : [];
       const project = projectList3.length > 0 ? projectList3 : null;
-      if (projectList3.length === 1 && !isGlobalProject(projectList3[0])) setCurrentProject(workspace, sessionId ?? "unknown", projectList3[0], dir);
+      if(p&&projectList3.length === 1 && !isGlobalProject(projectList3[0])) setCurrentProject(workspace, sessionId ?? "unknown", projectList3[0], dir);
       // [macro-fusion 0.2.56] 参数给错了会被静默吞掉：status 拼错 → 一行都查不到，回执却按「默认检索范围」
       // 去解释（读者以为记忆里没有）；days 给 0 / 负数 → 这个过滤直接消失，读者以为限了时段；
       // k / content_max 被夹到边界也一声不吭。这三种都不是「查了没有」，是「你给的条件没生效」。
@@ -13169,7 +13173,7 @@ function findSimilarTool(dir) {
       }
       const workspace = workspaceOf(exec);
       if (!workspace) throw new Error("memory_find_similar: \u65E0\u6CD5\u786E\u5B9A\u5DE5\u4F5C\u533A\uFF08\u4F1A\u8BDD\u65E0 cwd\uFF09\u2014\u2014\u8BB0\u5FC6\u5DE5\u5177\u9700\u5728\u6709\u5DE5\u4F5C\u533A cwd \u7684\u4F1A\u8BDD\u5185\u8C03\u7528\uFF0C\u5916\u90E8/\u65E0\u4F1A\u8BDD\u8C03\u7528\u94FE\u4E0D\u53D7\u652F\u6301\uFF08#94\uFF09");
-      const db = getDb(workspace, dir);
+      const {db}=readDb(workspace,dir);
       // [macro-fusion 0.2.53] 这里原来也是 findById：短 id 撞车时静默取第一条，然后**拿别人的正文当基准**
       // 去算相似度——比出来的分数全是错的，而结果看起来完全正常（0.2.52 只修了 memory_read，
       // 这条读路径同样吃短 id，口径必须一起收紧）。
@@ -13346,7 +13350,7 @@ function readTool(dir) {
       }
       const workspace = workspaceOf(exec);
       if (!workspace) throw new Error("memory_read: \u65E0\u6CD5\u786E\u5B9A\u5DE5\u4F5C\u533A\uFF08\u4F1A\u8BDD\u65E0 cwd\uFF09\u2014\u2014\u8BB0\u5FC6\u5DE5\u5177\u9700\u5728\u6709\u5DE5\u4F5C\u533A cwd \u7684\u4F1A\u8BDD\u5185\u8C03\u7528\uFF0C\u5916\u90E8/\u65E0\u4F1A\u8BDD\u8C03\u7528\u94FE\u4E0D\u53D7\u652F\u6301\uFF08#94\uFF09");
-      const db = getDb(workspace, dir);
+      const {db}=readDb(workspace,dir);
       // [macro-fusion 0.2.52] 读原来是 findById：短 id 走 LIKE 前缀，撞上多条时**静默取第一条**
       //（按 LEVELS 顺序跨表），回执却写成「[fact] 标题（active）」，读起来像「你要的就是这条」。
       // 写路径（memory_update）遇到歧义是直接拒绝的，读路径比写路径松，两边口径就不统一了。
@@ -19290,6 +19294,7 @@ export {
   findSimilar,
   getCurrentProject,
   getDb,
+  readDb,
   getMemoryGuide,
   getPromptLang,
   globalProjectMarker,
