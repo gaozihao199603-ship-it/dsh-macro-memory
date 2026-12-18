@@ -88,6 +88,10 @@ const HELP = `macro-memory —— 一套记忆，所有 agent
   inbox list          列经验收件箱的待审候选；--status pending|accepted|rejected|all
   inbox accept <id>   人工审核后把候选写入正式记忆（--content --project --keywords），成功才结案
   inbox reject <id>   只把候选标为已拒绝，不写记忆库；--reason 记审核理由
+  pages list          列已保存的项目专题摘要；--project 过滤
+  pages show <id>     读专题摘要并核验引证是否仍有效；--history 看版本史
+  pages save <文件>   从 JSON 保存/更新专题摘要（project/topic/title/claims），--expected-rev 防覆盖
+  pages rollback <id> <版本>  追加一份旧摘要的新版本；--reason 说明，不改原记忆
 
 通用参数：
   --cwd <目录>        按哪个工作区算（默认当前目录）
@@ -192,7 +196,7 @@ const COMMAND_NAMES = [
   'mcp', 'init', 'trust', 'remember', 'search', 'read', 'update', 'forget',
   'project', 'injection', 'ambient', 'refresh', 'uninstall', 'migrate',
   'serve', 'attach', 'detach', 'share', 'ui', 'doctor', 'snapshot',
-  'export', 'import', 'stats', 'inbox',
+  'export', 'import', 'stats', 'inbox', 'pages',
 ]
 
 // 子命令帮助只写一行用法；其余选项从 HELP 里按标题整段取，避免两份文字漂移。
@@ -222,6 +226,7 @@ const COMMAND_USAGE = {
   import: 'macro-memory import <文件> [--apply=印] [--overwrite]',
   stats: 'macro-memory stats',
   inbox: 'macro-memory inbox <list|accept|reject> [参数]',
+  pages: 'macro-memory pages <list|show|save|rollback> [参数]',
 }
 
 // 每个命令该带哪几段选项。没列的只给通用参数，不硬凑。
@@ -314,7 +319,7 @@ const BOOLEAN = new Set([
   'expand', 'no-expand', 'pack', 'no-pack', 'dedupe', 'no-dedupe', 'rrf', 'no-rrf',
   'explain', 'no-explain', 'band-keep', 'no-band-keep', 'no-profile', 'no-links', 'overwrite',
   'agents', 'dry-run', 'force', 'open', 'profile', 'install-agent', 'uninstall-agent',
-  'include-private', 'quiet',
+  'include-private', 'quiet', 'history',
 ])
 // 全部认识的参数（命令共用一张表，不做逐命令白名单：合法参数用错命令只当没用到，
 // 这里只拦「根本不存在」的写法）。没有这张表时 `--stauts stale` 会被静默当成
@@ -328,7 +333,7 @@ const KNOWN = new Set([
   'min-rel', 'private-boost', 'offset', 'neighbors',
   'patch', 'content', 'append', 'restore', 'status', 'goal', 'expires',
   'group', 'profile', 'chars', 'force', 'apply', 'format', 'from',
-  'port', 'uninstall-agent', 'install-agent', 'open', 'sort', 'id', 'as-of', 'reason',
+  'port', 'uninstall-agent', 'install-agent', 'open', 'sort', 'id', 'as-of', 'reason', 'expected-rev',
 ])
 // [local-patch 2026-12-15 P319] 非布尔/非数字参数缺值时，各命令常把 true 当「没给」退回默认
 // （--cwd 退回进程目录、--project-dir 退回 .dsh-meow、--agent 退回配置/默认身份）。集中拦下。
@@ -1669,6 +1674,76 @@ async function cmdInbox(args) {
   process.exit(1)
 }
 
+async function cmdPages(args) {
+  const action = typeof args._[0] === 'string' ? args._[0] : ''
+  const cwd = cwdOf(args)
+  const { listProjectPages, readProjectPage, saveProjectPage, rollbackProjectPage, formatProjectPage } = await import('../lib/macro/project-briefs.js')
+  if (action === 'list') {
+    const project = typeof args.project === 'string' ? args.project : ''
+    const result = listProjectPages({ workspace: cwd, project })
+    if (args.json === true) {
+      out(JSON.stringify({ ok: result.ok, workspace: cwd, missing: result.missing, error: result.error, pages: result.pages }))
+    } else if (!result.ok) {
+      process.stderr.write(`pages：${result.error || result.missing}\n`)
+    } else if (result.pages.length === 0) {
+      out(result.missing === 'no-db' ? '这个工作区还没有记忆库；没有可列的专题页。' : result.missing === 'no-table' ? '还没有保存过专题页。' : '没有找到符合条件的专题页。')
+    } else {
+      out(result.pages.map((p) => `- ${p.id} ${p.title}（${p.project} · ${p.topic} · v${p.currentRev} · ${p.points} 个争点${p.conflicts ? ` · ${p.conflicts} 处立场并存` : ''}）`).join('\n'))
+    }
+    process.exit(result.ok ? 0 : 1)
+  }
+  if (action === 'show') {
+    const id = typeof args._[1] === 'string' ? args._[1].trim() : ''
+    if (id === '') { out('用法：macro-memory pages show <专题页ID> [--history] [--json]'); process.exit(1) }
+    const result = readProjectPage({ workspace: cwd, id, history: args.history === true })
+    if (args.json === true) out(JSON.stringify(result))
+    else if (result.ok) {
+      out(formatProjectPage(result.page))
+      if (args.history === true) out(`版本史：${result.page.history.map((r) => `v${r.rev} ${r.title}（${r.reason}）`).join('；')}`)
+    } else process.stderr.write(`pages：${result.error}\n`)
+    process.exit(result.ok ? 0 : 1)
+  }
+  if (action === 'save') {
+    const file = typeof args.file === 'string' && args.file.trim() !== '' ? args.file.trim() : (typeof args._[1] === 'string' ? args._[1].trim() : '')
+    if (file === '') { out('用法：macro-memory pages save <JSON文件> [--expected-rev N] [--json]'); process.exit(1) }
+    let input
+    try {
+      const full = path.resolve(file)
+      if (fs.statSync(full).size > 65536) throw new Error('JSON 文件超过 64 KiB，请精简主张后再存')
+      input = JSON.parse(fs.readFileSync(full, 'utf8'))
+      if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('JSON 顶层要给对象')
+    } catch (err) {
+      process.stderr.write(`pages：读不了这份 JSON（${err?.message ?? err}）。\n`)
+      process.exit(1)
+    }
+    const allowed = new Set(['project', 'topic', 'title', 'claims', 'reason', 'expectedRev'])
+    const unknown = Object.keys(input).filter((k) => !allowed.has(k))
+    if (unknown.length > 0) { process.stderr.write(`pages：不认识的保存字段 ${unknown.join('、')}；允许 project/topic/title/claims/reason/expectedRev。\n`); process.exit(1) }
+    let expectedRev = input.expectedRev
+    if (args['expected-rev'] !== undefined) {
+      const flagRev = cliNumber(args, 'expected-rev', 'expected-rev', { integer: true, min: 0 })
+      expectedRev = flagRev
+    }
+    const result = saveProjectPage({ workspace: cwd, project: input.project, topic: input.topic, title: input.title, claims: input.claims, ...(typeof input.reason === 'string' ? { reason: input.reason } : {}), ...(expectedRev === undefined ? {} : { expectedRev }) })
+    if (args.json === true) out(JSON.stringify(result))
+    else if (result.ok) out(`已保存专题页 ${result.id}「${result.title}」v${result.currentRev}，${result.points} 个争点${result.conflicts ? `，${result.conflicts} 处立场并存` : ''}。`)
+    else process.stderr.write(`pages：${result.error}\n`)
+    process.exit(result.ok ? 0 : 1)
+  }
+  if (action === 'rollback') {
+    const id = typeof args._[1] === 'string' ? args._[1].trim() : ''
+    const rawRev = typeof args._[2] === 'string' ? args._[2].trim() : ''
+    if (id === '' || !/^\d+$/.test(rawRev)) { out('用法：macro-memory pages rollback <专题页ID> <正整数版本> [--reason 说明] [--json]'); process.exit(1) }
+    const result = rollbackProjectPage({ workspace: cwd, id, toRev: Number(rawRev), reason: typeof args.reason === 'string' ? args.reason : '' })
+    if (args.json === true) out(JSON.stringify(result))
+    else if (result.ok) out(`已回滚到摘要内容 v${result.restoredFrom}，保存成新版本 v${result.currentRev}；不会撤销原记忆或旧引证的变化。`)
+    else process.stderr.write(`pages：${result.error}\n`)
+    process.exit(result.ok ? 0 : 1)
+  }
+  out('用法：macro-memory pages <list|show|save|rollback> [参数]；帮助见 macro-memory --help。')
+  process.exit(1)
+}
+
 async function cmdStats(args) {
   const cwd = cwdOf(args)
   const dir = typeof args['project-dir'] === 'string' && args['project-dir'].trim() !== '' ? args['project-dir'] : '.dsh-meow'
@@ -2158,6 +2233,8 @@ async function main() {
       return cmdStats(args)
     case 'inbox':
       return cmdInbox(args)
+    case 'pages':
+      return cmdPages(args)
     default:
       out(`没有这个命令：${cmd}\n\n${HELP}`)
       process.exit(1)

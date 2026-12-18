@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-19，未发版） · P561 项目专题的引证、分歧与可逆版本
+
+- 设计：`lib/macro/project-briefs.js` 在已有工作区 `memory.db` 建独立专题旁表，不改 vendor 七层、主写入或工具定义。专题按项目与主题定位；主张有键、正文与 1–6 个记忆引证，整页最多 16 条主张，标题、正文、键与理由有长度上限。读取只走已有数据库，缺库/缺旁表返回空或未记录，不为展示建库建表。`saveProjectPage` 校验输入、引证确实指向当前 active 且可见的记忆，追加页面快照，`expectedRev` 不匹配整页拒写。立场争议保留在人工摘要，不由程序投票合成。
+- 读回与历史：实时重验来源是否仍存在、active、正文 hash 是否变化、当前证据等级及可见性；证据变化时显示当前记录与人工当时判断，不写回来源。`rollbackProjectPage` 只追加旧快照为新版本，不改原记忆；`pages save|show|list|rollback` 复用已有 CLI，`pages save` 并发旗标统一小写短横线 `--expected-rev`（JSON 对象字段仍为 `expectedRev`）。`memory_project` 只在已有画像且剩余预算够时附短索引入口，`group`、`profile:false`、`budget:0` 与不足预算都不挤掉明细。
+- 判据：`tools/probe-project-pages.mjs` 27 条，真实临时引擎/CLI/SQLite 回读，覆盖输入与引证拒绝且整页不写、分歧共存、防覆盖、回滚历史、证据/正文变更重验、隐藏不含正文与旧版元数据、预算。模块缺失预期红；相邻首次发现 `probe-cli-surface` S3 把帮助中的 `--expectedRev` 截成未知 `--expected`，统一 `--expected-rev` 后补 P561u2：匹配预期版本才写、旧旗标重放不覆盖（旧版红证 `E:\Temp\p561-flag-red.log`）；补 P561z：旧版引用私密、当前版引用公开时旧标题/理由泄露，逐版重验后只留 `{rev,hidden:true}`（有效红证 `E:\Temp\p561-z-red2.log`，全量读者仍可见完整史）。最终 **27/27**，`probe-cli-surface` **5/5**。
+- 相邻与基线：最终 `check-all --only=…` 17 支 **1,488 条**全通过（本支 27，其余 16 支 1,461），含融合 863、项目 269、主题页 49、CLI 合同、工具面/预算、P559/P560；`E:\Temp\p561-neighbors-final.log`。全仓 **218 支 / 基线合计 9,577 / 对外含根验证 9,578**；vendor manifest 无变化，版本仍 0.75.0未发版。
+- 备份与还原：`D:\备份\20261219-025900-p561-backup\originals\` 保存从 `55662ddc` 提取的 tracked 原件，`real\` / `installed\` 保存同步前对应实装树差异文件。只撤功能可还原 tracked、删除新增 `lib/macro/project-briefs.js` 与 `tools/probe-project-pages.mjs`；不要删正式记忆或未导出的专题记录，应用升级仍需主人自行重启。
+
 ## 发版后维护（2026-12-19，未发版） · P560 人工审阅的候选经验收件箱
 
 - 边界：Hindsight 的自动抽取对照后只取“让真实会话的经验可被保留与后续核验”，本轮不引入模型或后台写入主库。新增 `lib/macro/experience-inbox.js`，基于 `session/event` 的真人消息做规则筛选、强制 `redactText(mode:'mask')`、240 字摘录、指纹去重、pending 16 / entries 48 的有界原子 JSON 台账；不建工作区库、不存整段会话。`lib/index.js` 默认采集开、可配置关，生命周期由 `buildSurface` 的 cleanup 释放；异常旁路不挡宿主。
