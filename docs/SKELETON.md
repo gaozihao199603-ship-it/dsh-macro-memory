@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.75.0`
 - 入口：`lib/index.js`
-- 规模：lib 92 个 JS 文件 · vendor 53 个 · docs 25 份 · 探针 212 支
+- 规模：lib 93 个 JS 文件 · vendor 53 个 · docs 25 份 · 探针 213 支
 
 ## 1. 发布面
 
@@ -23,7 +23,7 @@
 | `lib` | 2 | 312.9 KB |
 | `lib/core` | 18 | 211.2 KB |
 | `lib/dense` | 1 | 5.6 KB |
-| `lib/macro` | 63 | 1309.1 KB |
+| `lib/macro` | 64 | 1327.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.7 KB |
 | `lib/ui` | 2 | 32.3 KB |
@@ -59,6 +59,7 @@
 | `lib/macro/ambient.js` | 21.5 | `AMBIENT_NAME:30` `AMBIENT_ORDER:32` `AMBIENT_MAX_CHARS:34` `AMBIENT_MAX_CHARS_HARD:41` `AMBIENT_TTL_MS:43` `AMBIENT_RULE_MAX:45` `AMBIENT_RULE_CHARS:47` `AMBIENT_PROJECT_MAX:49` `AMBIENT_TODO_MAX:51` `AMBIENT_TODO_CHARS:52` `AMBIENT_TODO_FRESH_DAYS:54` `AMBIENT_TAIL_MARK:56` `AMBIENT_WIDE_CHARS:64` `ambientAllowed:76` `ambientEnabledOf:117` `ambientCharsOf:122` `cutByCodePoint:142` `buildAmbient:224` `createAmbient:374` |
 | `lib/macro/anchors.js` | 6.1 | `QUOTE_MAX:31` `REF_MAX:33` `contentHashOf:35` `saveAnchor:65` `readAnchor:98` `anchorSavedNote:145` `anchorNote:154` |
 | `lib/macro/argnotes.js` | 2.2 | `asOfNote:10` `privacyNote:21` `ownerNote:29` `argNotes:40` |
+| `lib/macro/assurance.js` | 9.4 | `EVIDENCE_LEVELS:13` `EVIDENCE_REF_MAX:14` `normalizeEvidenceLevel:44` `seedEvidenceLevel:51` `evidenceLabel:55` `readEvidence:85` `saveEvidence:115` `evidenceSavedNote:177` `evidenceNote:189` |
 | `lib/macro/brand.js` | 4.0 | `BRAND_MAP:13` `brandText:33` `nameHints:44` `ORIGINAL_MARK:50` `withNameHints:61` `brandDeep:73` |
 | `lib/macro/bridge.js` | 7.1 | `DEFAULT_TOOL_WAIT_MS:28` `CONTENT_TOOLS:31` `createBridge:43` |
 | `lib/macro/chain.js` | 13.2 | `SUPERSEDE_MARK:37` `shortId:65` `prefixState:73` `headMatch:93` `supersededBy:105` `successionOf:124` `successionNote:219` |
@@ -83,7 +84,7 @@
 | `lib/macro/panel.js` | 5.5 | `PANEL_BRAND:18` `panelHead:21` `panelText:28` `stripHead:39` `limitOf:59` `CARD_DETAIL_MAX:96` `cardTitle:98` |
 | `lib/macro/patterns.js` | 5.4 | `PATTERN_PREFIX:9` `PATTERN_KEY_RE:10` `PATTERN_CANDIDATE_ROWS:11` `PATTERN_CANDIDATE_TASKS:12` `normalizePatternKey:15` `patternKeywordOf:23` `patternKeysOfKeywords:28` `collectPatternStats:45` `isPatternCandidate:100` `patternProgressNote:105` |
 | `lib/macro/platform.js` | 9.1 | `PLATFORMS:27` `currentPlatform:35` `pathFor:44` `isWindows:48` `isMac:53` `isLinux:58` `currentArch:63` `udsMaxPathBytes:71` `normalizePathNFC:80` `browserOpenSpec:88` `macGuiPath:104` `platformName:129` `SAMPLE_HOME:140` `homeFor:150` `defaultDshHome:163` `resolveMacroHome:174` `resolveMemoryHome:186` `HOME_HINT:191` `hostFacts:197` |
-| `lib/macro/portability.js` | 50.5 | `LEVELS:37` `portableDbPath:95` `nebulaDbPath:106` `splitLevelsArg:118` `collectEntries:235` `normalizeEntry:279` `readLinkRows:311` `parseNodeId:346` `workspaceKeyOf:356` `attachLinks:390` `entryToLine:419` `toJsonl:429` `humanTime:436` `toMarkdown:447` `cardIinOk:504` `luhnOk:519` `cnIdOk:537` `scanSensitive:562` `sensitiveReport:592` `importStamp:606` `parseJsonl:614` `importJsonl:828` `restoreLinks:1024` `exportMemories:1110` `writeExportFile:1155` `readImportFile:1175` |
+| `lib/macro/portability.js` | 50.6 | `LEVELS:37` `portableDbPath:95` `nebulaDbPath:106` `splitLevelsArg:118` `collectEntries:235` `normalizeEntry:279` `readLinkRows:311` `parseNodeId:346` `workspaceKeyOf:356` `attachLinks:390` `entryToLine:419` `toJsonl:429` `humanTime:436` `toMarkdown:447` `cardIinOk:504` `luhnOk:519` `cnIdOk:537` `scanSensitive:562` `sensitiveReport:592` `importStamp:606` `parseJsonl:614` `importJsonl:828` `restoreLinks:1024` `exportMemories:1110` `writeExportFile:1155` `readImportFile:1175` |
 | `lib/macro/precomputed.js` | 16.5 | `hiddenSignature:67` `precomputedMode:76` `precomputedFile:81` `precomputedRuntime:129` `precomputedKey:171` `precomputedWatermark:222` `precomputedValid:236` `precomputedLookup:283` `precomputedBump:301` `precomputedStore:327` `PRECOMPUTED_HIT_THRESHOLD:383` `PRECOMPUTED_WINDOW_MS:384` |
 | `lib/macro/project-registry.js` | 38.6 | `PROJECT_REGISTRY_FILE:25` `PROJECT_REGISTRY_VERSION:26` `PROJECT_ALIAS_MAX:27` `projectVariantKey:38` `isGlobalProjectName:51` `projectPathBareName:61` `projectRegistryPath:72` `readProjectRegistry:94` `writeProjectRegistry:164` `resolveProjectName:199` `projectGroups:238` `projectRepairPlan:407` `applyProjectRepair:675` `projectRepairText:753` `projectRepairSummary:851` `canonicalizeProjectField:859` `projectCanonicalNote:886` |
 | `lib/macro/projectprofile.js` | 10.9 | `PROFILE_MAX_CHARS:18` `PROFILE_GROUP_ORDER:21` `profileHead:44` `versionsIn:88` `releaseVersions:105` `buildProjectProfile:136` |
@@ -128,10 +129,10 @@
 | `memory_graph` | `lib/macro/defs/graph.js:22` |
 | `memory_link` | `lib/macro/defs/link.js:298` |
 | `memory_project` | `lib/macro/defs/project.js:412` |
-| `memory_read` | `lib/macro/defs/read.js:45` |
-| `memory_remember` | `lib/macro/defs/remember.js:579` |
+| `memory_read` | `lib/macro/defs/read.js:46` |
+| `memory_remember` | `lib/macro/defs/remember.js:580` |
 | `memory_search` | `lib/macro/defs/search.js:1641` |
-| `memory_update` | `lib/macro/defs/update.js:102` |
+| `memory_update` | `lib/macro/defs/update.js:103` |
 
 ## 5. HTTP 路由面
 
@@ -195,7 +196,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 212 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 213 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -206,14 +207,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1133.9 |
+| `docs/CHANGELOG.md` | 1136.8 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 397.8 |
-| `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2709.5 |
+| `docs/EVAL-CLAIMS.md` | 398.5 |
+| `docs/GLOSSARY.md` | 16.3 |
+| `docs/INTERNAL.md` | 2711.3 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

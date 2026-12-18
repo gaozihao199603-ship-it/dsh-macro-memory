@@ -46,7 +46,7 @@
 
 ### 旁表（side table）
 
-融合层自己加的表，如 `mem_owner`、`memory_expiry`、`memory_slots`、`memory_anchors`、`memory_revisions`。它们不修改 vendor 的七张主表。
+融合层自己加的表，如 `mem_owner`、`memory_expiry`、`memory_slots`、`memory_anchors`、`memory_revisions`、`memory_evidence`。它们不修改 vendor 的七张主表；`memory_evidence` 保存证据等级、依据与正文指纹，`memory_evidence_log` 留下等级变化。
 
 为什么在意：跨表查询要处理“旁表没有这行”；导出/导入必须显式带旁表字段。
 
@@ -298,7 +298,7 @@ Model Context Protocol。本项目手写 stdio 实现，支持 2025-06-18 / 2025
 
 ### check-all
 
-总测试入口：固定顺序跑 215 支脚本、9,505 条断言；对 `tools/baselines.json` 对账；只读；Windows 上不用管道收子进程输出。
+总测试入口：固定顺序跑 216 支脚本、9,526 条断言；对 `tools/baselines.json` 对账；只读；Windows 上不用管道收子进程输出。
 
 ### 基线（baseline）
 

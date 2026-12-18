@@ -186,15 +186,15 @@ memory_read({ id: '0mww…', neighbors: 6, budget: 1200 })
 
 ### 写入与修改
 
-**`memory_remember`** — 记一条：内容、层级、项目、关键词、重要度。同一篇长文拆成多条时用 `docId` 归组，`docTitle` 只负责显示；只给标题、不给 id 会明说它不生效。逐字重复自动合并；同一件事的旧版被新版整段包含时就地换代（旧正文留底），被包含则保留更全的那条；有截止时间的给 `expires_hint`。要留住原话，可加 `source_quote`（原文逐字摘录，≤200 字）与 `source_ref`（出处位置，如 `会话 id msg-7`）；写入时连同正文指纹（sha256 前 12 位）记进 `memory_anchors` 旁表，`memory_update` 改写正文后刷新指纹、保留原话。
+**`memory_remember`** — 记一条：内容、层级、项目、关键词、重要度。同一篇长文拆成多条时用 `docId` 归组，`docTitle` 只负责显示；只给标题、不给 id 会明说它不生效。逐字重复自动合并；同一件事的旧版被新版整段包含时就地换代（旧正文留底），被包含则保留更全的那条；有截止时间的给 `expires_hint`。要留住原话，可加 `source_quote`（原文逐字摘录，≤200 字）与 `source_ref`（出处位置，如 `会话 id msg-7`）；写入时连同正文指纹（sha256 前 12 位）记进 `memory_anchors` 旁表，`memory_update` 改写正文后刷新指纹、保留原话。可选 `evidence_level`（`reported` agent自报 / `candidate` 待证候选 / `verified` 已核验 / `disputed` 已被反驳或纠正）与 `evidence_ref`（≤240 字依据）；不填时新 fact 等默认自报、新 lesson 默认候选，后两级必须附依据。它记录的是声明的证据等级，并非独立认证；旧条没有证据记录时不冒充已核验。
 
-**`memory_update`** — 改内容、状态、关键词、项目归属或重要度。`patch` 改一句（`{find, replace}`，find 必须唯一命中），`append` 补一段，`restore` 退回上一版；`expires_hint` 改到期日，`none` 清除。改完的旧正文会留底，改短超过三成默认拦下。
+**`memory_update`** — 改内容、状态、关键词、项目归属或重要度。`patch` 改一句（`{find, replace}`，find 必须唯一命中），`append` 补一段，`restore` 退回上一版；`expires_hint` 改到期日，`none` 清除。改完的旧正文会留底，改短超过三成默认拦下。可单独给 `evidence_level` / `evidence_ref` 升级、标被反驳或补依据，不改正文与 `updated_at`；只改关键词、状态等元数据时证据记录不动；改正文却没声明新等级时，旧核验自动失效并回到默认等级，回执会明确说明。新证据与日志写入 SQLite 旁表并绑定正文指纹，覆盖导入同 id 会清掉旧证据。
 
 ### 检索与阅读
 
 **`memory_search`** — 检索：本地打分 + 星图扩散。`mode=graph` 只看关联，`bridge` 找强相关未读，`similar` 找相似条目。`mode=list` 不按关键词排序，而是按条件浏览：`project` / `level` / `status` / `days` 是硬过滤（`status` 默认 active、`level` 默认七层全要），`sort` 可选 `recent` / `created` / `importance`，`offset` + `k` 稳定翻页（默认 20、上限 50）；不收 `query`，也不碰检索、星图和预计算缓存。`docScope`（文档 id 或标题，大小写不敏感）只取这一篇：不带 `query` 按写入时间列整篇，带 `query` 在篇内按相关度排；整篇不受 `k` / `min_rel` / `band_keep` / `dedupe` 裁剪（上限 50 条）。`pack` 把同一段对话里相邻的几条并成一块；`as_of` 回溯某一刻，只返回当时生效的版本；长条目（>400 字）默认给 60–84 字摘要并标 `abstracted`，全文用 `memory_read`。`project`、`level`、`status`、`days` 是硬过滤，星图扩散也只保留同项目、同层级、同状态、同时间窗的节点。配置 `precomputed=on` 后，同一个本地问句 30 天内问满 3 次，下一次直接返回缓存并标 `cached`；任一命中条目更新/归档、或 `dream` 封存一轮就立即失效；默认关。
 
-**`memory_read`** — 读全文并带出邻居（`neighbors=0` 可关）；给预算时只砍邻居，正文不截断；写着到期日会附一句提醒。读到退位条目会给出该去读哪一条；读到历史材料会说清「结论已经收进哪一条」；写入时留了原文锚点就印一行 `📌 原文锚点：位置 … · 原文「…」`，并印 `🔒 正文指纹 …（与宏层写入时一致）`——有人绕过工具直接改了库里的正文，会变成 `⚠ 正文指纹对不上` 并给出两个哈希（该条没记过指纹的旧条不印）。
+**`memory_read`** — 读全文并带出邻居（`neighbors=0` 可关）；给预算时只砍邻居，正文不截断；写着到期日会附一句提醒。读到退位条目会给出该去读哪一条；读到历史材料会说清「结论已经收进哪一条」；写入时留了原文锚点就印一行 `📌 原文锚点：位置 … · 原文「…」`，并印 `🔒 正文指纹 …（与宏层写入时一致）`——有人绕过工具直接改了库里的正文，会变成 `⚠ 正文指纹对不上` 并给出两个哈希（该条没记过指纹的旧条不印）。有证据记录时另印证据等级与依据：自报和待证候选会说明尚未核验或先当线索，被反驳的会提醒别再当现行结论；证据只对写入时的正文指纹有效，绕过工具改正文后会明确显示“证据记录已过期”。旧条没有记录就不印等级，回溯历史版本时当前证据不替旧版作证，读侧不建库也不补写旁表。
 
 **`memory_graph`** — 在会话里聚焦一条记忆：输入 `id`（完整 id 或至少 8 位的唯一前缀），返回正文、归属附注、父子树和星图邻居（`neighbors` 默认 6、范围 0–40；`0` 只给卡片与深链），并附可点击的星图深链 `/api/memory-nebula/app?focus=<id>`，点开后在现有「宏记忆 · 星图」面板定位并高亮这条记忆。与 `memory_read` 共用可见性边界，只读，不改库、不改图；星图未就绪时仍给卡片和深链，并如实说明邻居这次没取到。
 
@@ -339,7 +339,7 @@ npx -y dsh-macro-memory trust "/你的/项目目录"
 | 检索延迟 | **2.9 ms**（p50） | 1,200 条库，Windows 11 本机 |
 | 冷启动首问 | **3.2 s** | 真库 2,660 条，含建表 0.4 s |
 | 批量写入 | **29 ms / 2,000 条** | 事务包裹（逐条写入为 64 s） |
-| 自检规模 | **215 支 / 9,505 条断言** | `node tools/check-all.mjs` |
+| 自检规模 | **216 支 / 9,526 条断言** | `node tools/check-all.mjs` |
 
 LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分）：
 
@@ -379,7 +379,7 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 - **隐私**：其他 agent 的 `private` 条目不会进入检索候选池，`memory_read` 也读不到，回执会说明这是他人的 private 记忆；`memory_project` 的项目全景、`memory_admin({action:"why"})` 的来源解释、星图的 `nebula_recall` / `nebula_bridge` / `nebula_inspect` / `nebula_path` / `nebula_stats` / `nebula_hygiene` 走同一道滤——正文、id、种子、邻居、路径标题、枢纽和体检名单都不带出别人的私事；`nebula_link` 也不许替别人改私事连线。CLI/MCP 由 core 在每次调用前算好 `exec.visibility`；DSH 桌面端 0.47.0 起由 `lib/macro/visibility.js` 的 `withVisibility` 包住 10 个统一工具与兼容别名，按 `exec.agent.id` 和当前工作区现算 hidden，写入时把 owner/scope 记进 `mem_owner`；`memory_update` 只改 `last_editor`，不碰边界；合并写入未传 scope 时保留原边界，也不接管原 owner。0.48.0 起 `preStepInject` 的三条注入路径（首轮快照 / 每轮命中 / 压缩重放）与 `memory_admin({action:"dream"})` 的整理账也走同一份 hidden：private 正文、项目名、配对短 id 和分页 / 总数 / 项目分布一起按可见行算。`nebula_stats` 的节点/连接/工作区/会话总数仍是整张图的口径（含 private），回执会写明；`nebula_hygiene` 在有 private 时只按可见名单报数。
 - **出口脱敏**：记忆回执里「确认形态」的密钥（`sk-…` / `AKIA…` / `AIza…` / `ghp_…` / JWT / `Bearer …` / 连接串口令 / 私钥整块，共 14 类）在三档 `redactMode` 下打码，默认 `off`；`mark` 留前三位与 `[redacted:kind:tail4]` 指纹，`mask` 只留标签。只作用于**回执文本**——写库、导出、CLI 走原样，正文里已经落库的密钥它管不到。
 - **入库检测**：`memory_remember` / `memory_update` / `macro-memory import` 三条写路落库时拿同一张 14 类规则表扫一遍，命中就在回执里报「第几行像什么」，**正文一个字不改**（改了就毁了你的原话）；同时在 `.dsh-meow/secret-hits.jsonl` 留一行 `{ts,id,kinds,lines}` 当账，不记正文、不记密钥；没有 `memory.db` 的工作区不新建任何文件。整批导入只给一行汇总（这批几条命中、哪几类），逐条命中仍各记一笔账。`MACRO_SECRET_SCAN=off` 关掉。
-- **自证**：215 支探针、9,505 条可执行断言；每条判据都验证过「能被打红」，断言数下降即判红。
+- **自证**：216 支探针、9,526 条可执行断言；每条判据都验证过「能被打红」，断言数下降即判红。
 
 ## 边界与口径
 
@@ -414,7 +414,7 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 | 项 | 当前 |
 | --- | --- |
 | 版本 | 0.75.0 |
-| 自证规模 | **215 支自检 / 9,505 条可执行断言** | `node tools/check-all.mjs` |
+| 自证规模 | **216 支自检 / 9,526 条可执行断言** | `node tools/check-all.mjs` |
 | 手册 | 1,280 字符 |
 | 工具 schema | 10 个统一工具，宿主投影后 19,764 B；vendor 的 17 个原工具合计 29,998 B |
 | 检索 | 2.9 ms（p50，1,200 条库） |
@@ -429,7 +429,7 @@ LoCoMo 免费部分，k=20，检索这一路单独计时（不含端到端判分
 ## 参与开发
 
 ```bash
-node tools/check-all.mjs                   # 215 支自检，全绿才算改完（570–615s）
+node tools/check-all.mjs                   # 216 支自检，全绿才算改完（570–615s）
 node tools/check-all.mjs --tag=nebula       # 只跑一块：10 组任选，加地基五支（nebula 16 支 / 126s）
 node tools/check-all.mjs --tag=recall --jobs=8   # 全量并发：按上次耗时贪心分桶（46 支 109s→30s）
 node tools/doctor.mjs         # 交付物体检：版本、字节数、图、市场索引
@@ -457,7 +457,7 @@ node tools/check-market.mjs   # 市场索引能否被宿主接受
 **改代码 / 发版**
 
 - [开发](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/DEVELOPMENT.md)：三棵树、编码规则、加工具、提交前检查。
-- [测试](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/TESTING.md)：215 支探针、基线账本、怎么证明检查能红。
+- [测试](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/TESTING.md)：216 支探针、基线账本、怎么证明检查能红。
 - [发版](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/RELEASE.md)：版本、tag、四平台产物、formula、市场、npm。
 - [运维](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/OPERATIONS.md)：数据在哪、故障怎么查、快照与恢复。
 - [安全](https://github.com/hanhan9999999999999999999/dsh-macro-memory/blob/main/docs/SECURITY.md)：信任门、归属、可见性、脱敏、网络面。
