@@ -13406,10 +13406,13 @@ function readTool(dir) {
         if (parsed.history !== true) asOfNote += "要看完整版本链，再加 history:true。";
       }
       // 别人的 private 在上面按 hidden 过滤时就已经挡掉（P11）：这里拿到的 row 一定是能看的。
-      markAccessed(workspace, sessionIdOf(exec) ?? "unknown", [row.id], dir);
-      // [macro-fusion 0.4.0] 读到正文才记一次 read：这是 unused 体检（hit_count>0 却从没读过）
-      // 唯一的记账点，所以只放在这里——检索、注入、面板都不许冒充「读」。
-      db.bumpRead(row.level, row.id);
+      // P549：融合层的只读聚焦卡借用同一读取实现，但不更新访问次数或最近访问时间。
+      if (parsed.__macroReadOnly !== true) {
+        markAccessed(workspace, sessionIdOf(exec) ?? "unknown", [row.id], dir);
+        // [macro-fusion 0.4.0] 读到正文才记一次 read：这是 unused 体检（hit_count>0 却从没读过）
+        // 唯一的记账点，所以只放在这里——检索、注入、面板都不许冒充「读」。
+        db.bumpRead(row.level, row.id);
+      }
       const vs = versionSiblings(db, row, hiddenSet);
       const out = {
         found: true,

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 import { root } from './_root.mjs'
 import { writeHomePointer } from './_home-pointer.mjs'
@@ -85,6 +86,33 @@ try {
 
   const clientSrc = readFileSync(join(root, 'lib/core/client.js'), 'utf8')
   check('G13 memory_graph 在客户端只读集合中（服务断线时不会排进待补写队列）', /READONLY_TOOLS\s*=\s*new Set\(\[[^\]]*'memory_graph'/.test(clientSrc), 'READONLY_TOOLS')
+
+  let p549Flushes = 0
+  const p549Flow = {
+    call: async () => ({ text: 'P549 只读正文', value: { id: '0mp549aa-abcdefabcdefabcdefabcdefab', content: 'P549 只读正文', status: 'active' } }),
+    flushLinks: async () => { p549Flushes += 1 },
+    tryCall: async () => ({ entry: undefined, def: undefined, value: undefined, text: '星图邻居这次没完成：探针未接星图。' }),
+  }
+  const p549Card = await createGraph({ flow: p549Flow, config: {}, meowDir: () => '.dsh-meow' }).execute(
+    { id: '0mp549aa-abcdefabcdefabcdefabcdefab', neighbors: 0 }, { cwd: ws, visibility: { hidden: null } })
+  check('P549a 只读聚焦不触发待补连线或摘账', p549Flushes === 0 && String(p549Card).includes('P549 只读正文'), `flushes=${p549Flushes}`)
+
+  const w549 = await eng.call('memory_remember', { content: 'P549 只读计数正对照：海面月光不改变库里的使用次数。', project: '探针', keywords: ['只读计数', '海面月光'], importance: 2, level: 'fact' }, exec)
+  const id549 = /id=([0-9a-z][0-9a-z-]{5,})/.exec(w549.text)?.[1] ?? ''
+  const db549 = new DatabaseSync(join(ws, '.dsh-meow', 'memory.db'), { readOnly: true })
+  const readCount549 = () => db549.prepare('SELECT hit_count, read_count, last_accessed_at FROM fact WHERE id = ?').get(id549)
+  const before549 = readCount549()
+  const card549 = await eng.call('memory_graph', { id: id549, neighbors: 0 }, exec)
+  const after549 = readCount549()
+  check('P549b 聚焦卡片不改访问次数或最后访问时间，正文正常返回',
+    id549.length > 0 && String(card549.text ?? '').includes('海面月光') && JSON.stringify(before549) === JSON.stringify(after549),
+    `${JSON.stringify(before549)} -> ${JSON.stringify(after549)}`)
+  const plainRead549 = await eng.call('memory_read', { id: id549, neighbors: 0 }, exec)
+  const afterPlain549 = readCount549()
+  db549.close()
+  check('P549c 普通 memory_read 仍按原口径记一次阅读与最近访问',
+    String(plainRead549.text ?? '').includes('海面月光') && afterPlain549.read_count === after549.read_count + 1 && Number(afterPlain549.last_accessed_at) > Number(after549.last_accessed_at),
+    `${JSON.stringify(after549)} -> ${JSON.stringify(afterPlain549)}`)
 
   console.log(`\n${pass} passed, ${fail} failed`)
   if (fail) process.exitCode = 1
