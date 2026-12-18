@@ -23,7 +23,7 @@
 | `lib` | 2 | 313.3 KB |
 | `lib/core` | 18 | 211.2 KB |
 | `lib/dense` | 1 | 5.6 KB |
-| `lib/macro` | 66 | 1354.4 KB |
+| `lib/macro` | 66 | 1354.8 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.7 KB |
 | `lib/ui` | 2 | 32.3 KB |
@@ -100,7 +100,7 @@
 | `lib/macro/secret.js` | 6.4 | `secretKindLabel:54` `recordSecretHits:70` `secretNote:95` `importSecretNote:123` |
 | `lib/macro/shared.js` | 8.3 | `LEVELS:10` `PROJECT_SUBCATEGORIES:15` `TEXT_OUT:21` `hiddenHit:30` `shapeOf:52` `shapeArgError:60` `boolArg:74` `safeJson:86` `pick:95` `countParam:117` `neighborSection:150` `neighborGapNote:164` |
 | `lib/macro/shortid.js` | 5.2 | `SHORT_ID_MIN:28` `shortIdsOf:39` `shortenId:85` |
-| `lib/macro/slots.js` | 12.3 | `clausesOf:64` `timeOnlyOf:72` `timeInOf:80` `conclusionOf:86` `slotsOf:100` `SLOT_LABELS:152` `slotsLineOf:160` `saveSlots:187` `deleteSlots:216` `readSlots:232` `slotsNote:277` |
+| `lib/macro/slots.js` | 12.7 | `clausesOf:64` `timeOnlyOf:72` `timeInOf:80` `conclusionOf:86` `slotsOf:103` `SLOT_LABELS:157` `slotsLineOf:165` `saveSlots:192` `deleteSlots:221` `readSlots:237` `slotsNote:282` |
 | `lib/macro/snapshot.js` | 56.2 | `liveStoragePath:45` `sqliteAvailable:84` `sqliteReason:89` `SNAPSHOT_KEEP:102` `SNAPSHOT_GAP_MS:104` `stampOf:111` `snapshotDir:127` `listSnapshots:161` `pruneSnapshots:188` `dataMtimeOf:209` `takeSnapshot:243` `VERSION_KEEP:334` `versionDir:337` `listVersionArchives:384` `pluginVersion:430` `archiveVersion:445` `humanBytes:521` `restoreHint:537` `SNAPSHOT_LEVELS:573` `openReadOnly:576` `withReadOnly:619` `readShape:637` `shapeDiff:675` `pickSnapshot:694` `compareWithLive:737` `pickByStamp:858` `restorePlan:887` `restoreMissingNote:984` `levelTally:993` `compareLines:1012` `snapshotScope:1064` `humanStamp:1073` `readSnapshotPanel:1093` `createSnapshotGuard:1210` |
 | `lib/macro/spend.js` | 15.0 | `WASTE_MIN_HITS:35` `readSpend:86` `readSpendPanel:165` |
 | `lib/macro/store.js` | 12.8 | `macroHome:31` `normalizePathText:50` `dirKeyOf:60` `ledgerPath:79` `pendingPath:84` `neighborSeenPath:98` `neighborSuspectPath:114` `neighborFixesPath:128` `NEIGHBOR_SEEN_MAX_IDS:140` `pruneNeighborSeen:157` `readJsonlDetail:221` `readJsonl:256` `appendJsonlDetail:265` `appendJsonl:271` |
@@ -209,14 +209,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1143.0 |
+| `docs/CHANGELOG.md` | 1144.9 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 399.4 |
+| `docs/EVAL-CLAIMS.md` | 399.9 |
 | `docs/GLOSSARY.md` | 16.3 |
-| `docs/INTERNAL.md` | 2716.7 |
+| `docs/INTERNAL.md` | 2718.4 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

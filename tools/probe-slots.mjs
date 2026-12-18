@@ -346,6 +346,22 @@ check('S12b 读出来也不再带槽位', lineOfSlots(r12) === '', lineOfSlots(r
   raw512c.close()
 }
 
+// ── P562 槽位只解读首个摘要段，后附台账不改写原记忆的规则摘要 ──────────────
+{
+  const p562Base = '小周 昨天 把甲壳项目的打包脚本从 zip 改为 tar，因为旧包带不出文件时间戳'
+  const p562Add = '补记：后面复测了新的归档，所以新包在传输后仍保留了时间戳'
+  const p562Want = slots.slotsOf(p562Base)
+  const p562AddOnly = slots.slotsOf(p562Add)
+  const p562Whole = slots.slotsOf(`${p562Base}\n\n${p562Add}`)
+  check('P562a 夹具的补记自有结论，但与首段合并解读时仍只认首段', p562Want?.conclusion === '旧包带不出文件时间戳' && p562AddOnly?.conclusion === '新包在传输后仍保留了时间戳' && p562Whole?.conclusion === '旧包带不出文件时间戳', JSON.stringify({ base: p562Want, addOnly: p562AddOnly, whole: p562Whole }))
+  await run('memory_remember', { content: p562Base, project: '槽位探针-p562', keywords: ['P562', '首段摘要', '追加台账', '槽位', 'append', '规则提取', '主体', '结论'], importance: 2 })
+  const p562Id = String(q('SELECT id FROM fact WHERE content = ?', p562Base)[0]?.id ?? '')
+  const p562Receipt = text(await run('memory_update', { id: p562Id, append: p562Add }))
+  const p562Row = q('SELECT subject, event, time, conclusion FROM memory_slots WHERE memory_id = ?', p562Id)[0] ?? null
+  const p562Read = text(await run('memory_read', { id: p562Id, neighbors: 0 }))
+  check('P562b append 后槽位仍来自最初摘要段，不拿补记的所以替换原结论', p562Want !== null && p562Row?.subject === p562Want.subject && p562Row?.event === p562Want.event && p562Row?.time === p562Want.time && p562Row?.conclusion === p562Want.conclusion && p562Receipt.includes(p562Want.conclusion) && p562Read.includes(p562Want.conclusion), JSON.stringify({ want: p562Want, stored: p562Row, receipt: lineOfSlots(p562Receipt) }))
+}
+
 // ── S10 切分纯函数面 ────────────────────────────────────────
 const sA = slots.slotsOf(A)
 const sB = slots.slotsOf('天是蓝的')
