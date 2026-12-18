@@ -162,6 +162,28 @@ if (ready) {
 
   const { resolveConfig } = await import(pathToFileURL(at('lib', 'index.js')).href)
   ok('P560y 采集默认开启，根配置与旧嵌套配置都能关闭且根键优先', resolveConfig({}).macro.experienceInbox === 'on' && resolveConfig({ experienceInbox: 'off' }).macro.experienceInbox === 'off' && resolveConfig({ macro: { experienceInbox: 'off' }, experienceInbox: 'on' }).macro.experienceInbox === 'on')
+
+  const negated = ['还没有测试通过，回归还得继续查。', '回归测试没通过，这个问题还没修好。', '还没有全部通过，先别把它当已验证。', '验证没有成功，错误仍然存在。']
+  const misreadNegated = negated.filter((s) => inbox.classifyExperience(s) !== null)
+  const wsNegated = ws('negated')
+  for (const [i, s] of negated.entries()) emit(wsNegated, s, `evt-negated-${i}`)
+  ok('P563a 尚未通过、没通过、没修好等否定结果不收为已验证，也不落候选台账', misreadNegated.length === 0 && !existsSync(inboxPath(wsNegated)), JSON.stringify({ misreadNegated, inbox: existsSync(inboxPath(wsNegated)) }))
+
+  const unsureCorrections = ['回归测试通过了吗，现在能收尾吗', '请帮我看看哪里写错了，先别入库。', '我也拿不准这个说法对不对。']
+  const misreadCorrections = unsureCorrections.filter((s) => inbox.classifyExperience(s) !== null)
+  const wsUnsure = ws('unsure')
+  for (const [i, s] of unsureCorrections.entries()) emit(wsUnsure, s, `evt-unsure-${i}`)
+  ok('P563b 没有问号的疑问、只请协助排查、拿不准对不对都不冒充明确纠正或已验证', misreadCorrections.length === 0 && !existsSync(inboxPath(wsUnsure)), JSON.stringify({ misreadCorrections, inbox: existsSync(inboxPath(wsUnsure)) }))
+
+  const tentative = ['我决定不了用哪个方案。', '以后都用什么格式还没定。', '以后都先用临时方案，再观察一段时间。']
+  const misreadDecisions = tentative.filter((s) => inbox.classifyExperience(s) !== null)
+  const wsTentative = ws('tentative')
+  for (const [i, s] of tentative.entries()) emit(wsTentative, s, `evt-tentative-${i}`)
+  ok('P563c 无法决定、尚未确定或暂用试行方案不算已拍板的长期决定', misreadDecisions.length === 0 && !existsSync(inboxPath(wsTentative)), JSON.stringify({ misreadDecisions, inbox: existsSync(inboxPath(wsTentative)) }))
+
+  const positiveKept = [['不对，表名你记错了；应该是 memory_evidence。', 'correction'], ['不对，你记错了：之前说没通过是旧日志；现已复测通过，已经修好了。', 'correction'], ['已经修好了，独立复测全部通过。', 'verification'], ['回归测试全部通过，不过文档还没更新。', 'verification'], ['我决定了，以后都用本地 SQLite 保存项目记录。', 'decision']]
+  const missedPositive = positiveKept.filter(([s, kind]) => inbox.classifyExperience(s)?.kind !== kind)
+  ok('P563d 正对照：明确纠正、真实通过的结果与已拍板决定仍收；修复句中否定旧日志不掩盖纠正', missedPositive.length === 0, JSON.stringify({ missedPositive }))
 }
 for (const dir of [home, scratch]) { try { rmSync(dir, { recursive: true, force: true }) } catch {} }
 console.log(`\n${pass} passed, ${fail} failed`)

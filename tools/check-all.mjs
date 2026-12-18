@@ -79,7 +79,7 @@ const STEPS = [
   ['tools/probe-expiry.mjs', 'W6 · F9 新鲜度过期：显式 expires_hint 与只认截止语义的推断、历史日期不误判（0.48.0 的发布日期不是到期日）、宏层旁表 memory_expiry（vendor 表没加列）、读侧只提醒不删除、检索尾部点名过期条、融合榜把过期条压后但不移出、memory_update 改到期/清除到期且只改 project 不抹到期、expiry:false 时开关可关'],
   ['tools/probe-anchors.mjs', '0.73.0 原文锚点与正文指纹：source_quote/source_ref 落 memory_anchors 旁表、≤200/≤200 截断与超限回执、read 回执并进正文（预算含它）、指纹对/对不上/无锚点三种姿态、update 改写刷新指纹且保留原话、dream 取代与巩固改写同步刷新、as_of 回溯不比指纹、导出/导入/复原/蓝图恢复带旁表、删行后读不到、空 workspace 不建库'],
   ['tools/probe-assurance.mjs', '证据等级（P559）：新事实记自报、新教训记待证候选，升级或反驳必须附依据；正文不变可单独改证据，改正文则旧核验自动失效并明确警告；读回只用与当前正文指纹一致的记录，旧版回溯不拿来作证；旧库不建库不迁移'],
-  ['tools/probe-experience-inbox.mjs', '经验收件箱（P560）：只从真人主会话收明确纠正、长期决定、验证结果，默认待审且不自动写库；强制脱敏、摘录和待审总量有界、去重、拒绝理由也脱敏；CLI 人工接受才写正式记忆，重放不重复，拒绝只结案'],
+  ['tools/probe-experience-inbox.mjs', '经验收件箱（P560）：只从真人主会话收明确纠正、长期决定、验证结果，默认待审且不自动写库；强制脱敏、摘录和待审总量有界、去重、拒绝理由也脱敏；CLI 人工接受才写正式记忆，重放不重复，拒绝只结案；P563 排除否定结果、疑问/求助与试探性决定，明确正例仍收'],
   ['tools/probe-project-pages.mjs', '项目专题页（P561）：人工保存有引证的策展摘要，不改写原记忆；立场冲突并存、乐观版本防覆盖、回滚只追加摘要版本；读回重验来源正文指纹、状态和证据等级并标陈旧；隐藏/缺失引证不泄露；CLI 与画像短入口可用且预算受控'],
   ['tools/probe-host.mjs', '真 cordis + 真 ToolsService + 真 SystemPrompt'],
   ['tools/probe-ambient.mjs', 'L0.5 现状快照：分层计数/规矩/新鲜待办/上限截断/空库坏库都不抛、库不存在时绝不建库、缓存与活开关、且 section 那份文字仍是静态的（动态内容只走 context，不然每轮打前缀缓存）'],
