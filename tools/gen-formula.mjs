@@ -167,18 +167,15 @@ try {
 
   if (!apply) {
     console.log(changed ? '\n体检模式：会改（加 --apply 才写）' : '\n体检模式：什么都不用改')
-    process.exit(0)
-  }
-  if (!changed) {
+  } else if (!changed) {
     console.log('\n没有可写的变化')
-    process.exit(0)
+  } else {
+    fs.writeFileSync(FORMULA, r.next, 'utf8')
+    console.log('\n已写：' + path.relative(ROOT, FORMULA))
+    console.log('复核：brew audit --strict --new packaging/homebrew/macro-memory.rb（要在 mac 上跑）')
+    console.log('回滚：git checkout -- packaging/homebrew/macro-memory.rb')
   }
-  fs.writeFileSync(FORMULA, r.next, 'utf8')
-  console.log('\n已写：' + path.relative(ROOT, FORMULA))
-  console.log('复核：brew audit --strict --new packaging/homebrew/macro-memory.rb（要在 mac 上跑）')
-  console.log('回滚：git checkout -- packaging/homebrew/macro-memory.rb')
-  process.exit(0)
 } catch (err) {
   console.error('✗ ' + String(err?.message ?? err))
-  process.exit(2)
+  process.exitCode = 2
 }
