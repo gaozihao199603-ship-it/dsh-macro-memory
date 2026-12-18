@@ -11466,7 +11466,10 @@ function snapshotRevisionExpiry(db, revisionId, memoryId) {
       String(exp?.source ?? ""),
       Number(exp?.saved_at ?? 0),
     );
-  } catch {}
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+  return "";
 }
 function pruneRevisionExpiry(db, memoryId) {
   try {
@@ -11497,12 +11500,12 @@ function ensureRevisionTable(db) {
 function saveRevisionRow(db, row) {
   const want = String(row?.id ?? "").trim();
   const body = String(row?.content ?? "");
-  if (want === "" || body === "") return 0;
+  if (want === "" || body === "") return { kept: 0, snapshotFailed: "" };
   ensureRevisionTable(db);
   const newest = db.p(`SELECT content FROM ${REVISION_TABLE} WHERE memory_id = ? ORDER BY id DESC LIMIT 1`).get(want);
   if (newest && String(newest.content ?? "") === body) {
     const same = db.p(`SELECT COUNT(*) AS n FROM ${REVISION_TABLE} WHERE memory_id = ?`).get(want);
-    return Number(same?.n ?? 0);
+    return { kept: Number(same?.n ?? 0), snapshotFailed: "" };
   }
   const inserted = db.p(`INSERT INTO ${REVISION_TABLE} (memory_id, level, title, content, reason, saved_at) VALUES (?,?,?,?,?,?)`).run(
     want,
@@ -11513,13 +11516,13 @@ function saveRevisionRow(db, row) {
     Date.now(),
   );
   const revisionId = Number(inserted?.lastInsertRowid ?? 0);
-  if (revisionId > 0) snapshotRevisionExpiry(db, revisionId, want);
+  const snapshotFailed = revisionId > 0 ? snapshotRevisionExpiry(db, revisionId, want) : "";
   db.p(
     `DELETE FROM ${REVISION_TABLE} WHERE memory_id = ? AND id NOT IN (SELECT id FROM ${REVISION_TABLE} WHERE memory_id = ? ORDER BY id DESC LIMIT ${REVISION_KEEP})`,
   ).run(want, want);
   pruneRevisionExpiry(db, want);
   const kept = db.p(`SELECT COUNT(*) AS n FROM ${REVISION_TABLE} WHERE memory_id = ?`).get(want);
-  return Number(kept?.n ?? 0);
+  return { kept: Number(kept?.n ?? 0), snapshotFailed };
 }
 // [0.44.0 · 时间有效版本] 旁表：只记「这条记忆在某段时间里是什么样」。
 // 不挂在七层主表上、不复制所有条目：只有**语义字段真的改过**才落一行 baseline + 一行新版；
@@ -11771,9 +11774,12 @@ function applyMerge(db, level, merged, asked) {
   if (asked.goal && level === "topic") patch.goal = asked.goal;
   if (level === "lesson" && asked.corrected) patch.corrected = 1;
   let revKept = 0;
+  let revSnapshotFailed = "";
   if (!holdContent && patch.content !== oldContent) {
     try {
-      revKept = saveRevisionRow(db, { id: merged.id, level, title: merged.title, content: oldContent, reason: "merge-overwrite" });
+      const rev = saveRevisionRow(db, { id: merged.id, level, title: merged.title, content: oldContent, reason: "merge-overwrite" });
+      revKept = Number(rev?.kept ?? 0);
+      revSnapshotFailed = String(rev?.snapshotFailed ?? "");
     } catch {
       revKept = 0;
     }
@@ -11792,6 +11798,9 @@ function applyMerge(db, level, merged, asked) {
     parts.push(`内容已替换（${oldContent.length} 字 → ${asked.content.length} 字，重复度 ${Math.round(sim * 100)}%）`);
     if (revKept > 0) {
       parts.push(`旧正文留底了（能退 ${revKept} 版：memory_update(restore:1) 就是它）`);
+      if (revSnapshotFailed !== "") {
+        parts.push(`⚠️ 但那一版的到期快照没留成（${revSnapshotFailed.slice(0, 180)}）。restore 只退正文，到期提醒会保持恢复前的值；要退回旧到期，需另给 expires_hint`);
+      }
     } else {
       parts.push("旧正文这次没留成底（留底表写不进去），要保留旧说法就先把旧正文抄一份");
     }

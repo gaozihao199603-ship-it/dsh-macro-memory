@@ -449,6 +449,45 @@ check('E12 清除到期', String(u3).includes('清除') && !String(r6).includes(
   )
 }
 
+// [local-patch 2026-12-19 P558] 合并覆盖是另一条留底写者：正文快照成功、到期旁表失败时，
+// 不能只说「旧正文留底了」而漏掉旧到期无法随 restore 退回。
+{
+  const p558Kw = ['P558', 'merge', 'expiry', 'snapshot', '到期快照', '留底', '回执']
+  const p558Project = '过期探针-p558'
+  const p558Long = '远航之前必须检查配置备份：把工作区里的航海日志与潮汐预算账复制到备份盘，逐项核对文件大小并写下恢复命令，确认无误后再运行安装脚本，最后复查观测站状态并保留回滚目录。'
+  const p558Short = p558Long.replace('并保留回滚目录', '')
+  await run('memory_remember', { content: p558Long, project: p558Project, keywords: p558Kw, importance: 2, expires_hint: '2026-12-28' })
+  const p558Row = db.p('SELECT id FROM fact WHERE content = ?').get(p558Long)
+  const p558Id = p558Row?.id ?? ''
+  db.db.exec(`CREATE TRIGGER p558_block_snapshot BEFORE INSERT ON memory_revision_expiry WHEN NEW.memory_id = '${p558Id}' BEGIN SELECT RAISE(ABORT, 'P558 merge snapshot blocked'); END`)
+  let p558Merge = ''
+  let p558Failure = ''
+  try {
+    p558Merge = String(await run('memory_remember', { content: p558Short, project: p558Project, keywords: p558Kw, importance: 2, overwrite: true, expires_hint: '2027-01-15' }))
+  } catch (err) {
+    p558Failure = String(err?.message ?? err)
+  } finally {
+    try { db.db.exec('DROP TRIGGER IF EXISTS p558_block_snapshot') } catch {}
+  }
+  const p558Rev = db.p('SELECT id, reason, content FROM memory_revisions WHERE memory_id = ? ORDER BY id DESC LIMIT 1').get(p558Id)
+  const p558Snap = p558Rev?.id ? db.p('SELECT expires_at, hint, source FROM memory_revision_expiry WHERE revision_id = ?').get(p558Rev.id) : null
+  const p558Now = db.p('SELECT content FROM fact WHERE id = ?').get(p558Id)
+  const p558Expiry = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p558Id })
+  check(
+    'P558a 合并覆盖正文与到期更新成功、但旧到期快照失败：回执必须如实警告，不能只说旧正文留底了',
+    p558Failure === '' && p558Now?.content === p558Short && p558Expiry.expiry?.at === dayEnd(2027, 1, 15) && p558Rev?.reason === 'merge-overwrite' && p558Rev?.content === p558Long && p558Snap == null && p558Merge.includes('旧正文留底了') && p558Merge.includes('那一版的到期快照没留成') && p558Merge.includes('要退回旧到期，需另给 expires_hint'),
+    `error=${p558Failure} rev=${JSON.stringify(p558Rev)} snap=${JSON.stringify(p558Snap)} expiry=${JSON.stringify(p558Expiry.expiry)} receipt=${String(p558Merge).slice(-420)}`,
+  )
+  const p558Back = await run('memory_update', { id: p558Id, restore: 1 })
+  const p558After = expiry.readExpiry({ workspace: ws, dir: '.dsh-meow', id: p558Id })
+  const p558Restored = db.p('SELECT content FROM fact WHERE id = ?').get(p558Id)
+  check(
+    'P558b 缺旧到期快照的合并旧版仍能恢复正文，但到期保持恢复前的 2027-01-15，不冒充已退回旧提醒',
+    p558Restored?.content === p558Long && p558After.expiry?.at === dayEnd(2027, 1, 15) && String(p558Back).includes('没有到期快照') && !String(p558Back).includes('已恢复这一版当时的到期提醒'),
+    `${String(p558Back).slice(-320)} | content=${String(p558Restored?.content ?? '').slice(0, 70)} expiry=${JSON.stringify(p558After.expiry)}`,
+  )
+}
+
 // [local-patch 2026-12-16 P408] memory_remember 合并拒换时，正文仍是旧版：
 // 到期旁表必须保持旧值，不许拿没入库的新文推断日期；显式 expires_hint 仍照常生效。
 {

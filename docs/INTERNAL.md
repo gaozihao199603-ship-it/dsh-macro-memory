@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-19，未发版） · P558 合并覆盖的到期快照失败也要进回执
+
+- 病与改法：`vendor/meow-memory/lib/index.js::applyMerge` 的合并覆盖调用 `saveRevisionRow`，后者调用 `snapshotRevisionExpiry`，异常被 `catch {}` 吞掉且只返回留存数。到期快照失败时，旧正文已留底、新正文及 `memory_expiry` 已更新，合并回执却说「旧正文留底了」而无缺口说明。现在 `snapshotRevisionExpiry` 返回错误文本，`saveRevisionRow` 返回 `{kept,snapshotFailed}`；`applyMerge` 在成功留底后追加与 P557 一致语义的警示。`saveRevisionRow` 仅此一处调用，非通用导出 API。
+- 判据：`tools/probe-expiry.mjs` 的 P558a/b 用真实合并与隔离触发器。旧码 **115 PASS / 1 FAIL**，修后 **116/116 PASS**；正常 P406 到期快照/restore 正对照仍通过。相邻 10 支 **1,134 条**全过；全仓 **215 支、基线合计 9,504、对外含根 verify 顶层 9,505**。整字面量仍 179,000 B，schema 30,060 B，体积检查 ALL PASS。
+- 不变量：正文合并与到期写入继续成功；留底失败仍不阻断，旧版缺快照的恢复仍只退正文并保持当前到期；正常合并的关键词、归属、重要性及快照保持一致。未改到期表、schema、工具 schema、相似度或写入入口。
+- 备份与还原：`D:\备份\20261219-011100-p558-merge-expiry-warning\`（vendor 索引、到期探针、宏定义、基线与清单）。只还原旧 vendor 会使 P558a 判红；保留探针可复测，数据不会因回退说明而改变。
+
 ## 发版后维护（2026-12-19，未发版） · P557 到期快照失败不冒充完整回滚保障
 
 - 病与改法：`lib/macro/defs/update.js` 只消费 `saveRevision` 的 `failed` 与 `rotateFailed`，忽略 `expirySnapshotFailed`。`lib/macro/revisions.js::saveRevision` 的正文留底和 `memory_revision_expiry` 写入是两个独立操作，后者失败时仍返回 `saved:true`。现记录该失败并在成功留底回执后追加提示：旧正文能退，旧到期快照没留成，`restore` 只退正文；要退回旧到期需另给 `expires_hint`。`revBase` 保留原留底/轮转逻辑，警示可与之并列；vendor 更新失败仍不追加成功说明。
