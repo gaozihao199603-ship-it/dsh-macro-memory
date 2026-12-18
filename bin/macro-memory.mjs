@@ -85,6 +85,9 @@ const HELP = `macro-memory —— 一套记忆，所有 agent
   import <文件>       导入 JSONL：默认只预览；--apply=<印> 才真写，同 id 默认跳过
   doctor              自检：引擎就绪、库位置、信任状态、路径、四种假现场
   stats               库与星图概况：各层条数、项目分布、库文件大小、星图节点
+  inbox list          列经验收件箱的待审候选；--status pending|accepted|rejected|all
+  inbox accept <id>   人工审核后把候选写入正式记忆（--content --project --keywords），成功才结案
+  inbox reject <id>   只把候选标为已拒绝，不写记忆库；--reason 记审核理由
 
 通用参数：
   --cwd <目录>        按哪个工作区算（默认当前目录）
@@ -189,7 +192,7 @@ const COMMAND_NAMES = [
   'mcp', 'init', 'trust', 'remember', 'search', 'read', 'update', 'forget',
   'project', 'injection', 'ambient', 'refresh', 'uninstall', 'migrate',
   'serve', 'attach', 'detach', 'share', 'ui', 'doctor', 'snapshot',
-  'export', 'import', 'stats',
+  'export', 'import', 'stats', 'inbox',
 ]
 
 // 子命令帮助只写一行用法；其余选项从 HELP 里按标题整段取，避免两份文字漂移。
@@ -218,6 +221,7 @@ const COMMAND_USAGE = {
   export: 'macro-memory export [--format jsonl|md] [--to 文件] [--agent 名字] [--include-private]',
   import: 'macro-memory import <文件> [--apply=印] [--overwrite]',
   stats: 'macro-memory stats',
+  inbox: 'macro-memory inbox <list|accept|reject> [参数]',
 }
 
 // 每个命令该带哪几段选项。没列的只给通用参数，不硬凑。
@@ -324,7 +328,7 @@ const KNOWN = new Set([
   'min-rel', 'private-boost', 'offset', 'neighbors',
   'patch', 'content', 'append', 'restore', 'status', 'goal', 'expires',
   'group', 'profile', 'chars', 'force', 'apply', 'format', 'from',
-  'port', 'uninstall-agent', 'install-agent', 'open', 'sort', 'id', 'as-of',
+  'port', 'uninstall-agent', 'install-agent', 'open', 'sort', 'id', 'as-of', 'reason',
 ])
 // [local-patch 2026-12-15 P319] 非布尔/非数字参数缺值时，各命令常把 true 当「没给」退回默认
 // （--cwd 退回进程目录、--project-dir 退回 .dsh-meow、--agent 退回配置/默认身份）。集中拦下。
@@ -1556,6 +1560,115 @@ async function cmdDoctor(args) {
   process.exit(problems.length === 0 ? 0 : 1)
 }
 
+async function cmdInbox(args) {
+  const action = typeof args._[0] === 'string' ? args._[0] : ''
+  const cwd = cwdOf(args)
+  const { readExperienceInbox, decideExperience } = await import('../lib/macro/experience-inbox.js')
+  if (action === 'list') {
+    const state = readExperienceInbox(cwd)
+    if (!state.ok) {
+      process.stderr.write(`inbox：${state.error}\n`)
+      process.exit(1)
+    }
+    const filter = typeof args.status === 'string' ? args.status.trim().toLowerCase() : 'pending'
+    if (!['pending', 'accepted', 'rejected', 'all'].includes(filter)) {
+      out('inbox list 的 --status 只认 pending / accepted / rejected / all。')
+      process.exit(1)
+    }
+    const entries = filter === 'all' ? state.entries : state.entries.filter((entry) => entry.status === filter)
+    if (args.json === true) {
+      out(JSON.stringify({ ok: true, workspace: cwd, path: state.path, total: state.entries.length, pending: state.pending, accepted: state.accepted, rejected: state.rejected, entries }))
+      return
+    }
+    if (entries.length === 0) {
+      out(filter === 'pending' ? '收件箱是空的：没有待审的候选经验。' : `收件箱里没有 ${filter} 状态的候选经验。`)
+      return
+    }
+    const lines = [`经验收件箱（${filter}）：${entries.length} 条 · 待审 ${state.pending} · 已接受 ${state.accepted} · 已拒绝 ${state.rejected}`]
+    for (const entry of entries) {
+      lines.push(`- ${entry.id} [${entry.kind}] ${entry.text}`)
+      if (entry.memoryId) lines.push(`  已写入记忆 ${entry.memoryId}`)
+    }
+    if (state.pending > 0) lines.push('审核：macro-memory inbox accept <ID> --cwd <工作区> --content "<确认后的正文>" --project <项目> --keywords a,b,c')
+    out(lines.join('\n'))
+    return
+  }
+  if (action === 'accept' || action === 'reject') {
+    const id = typeof args._[1] === 'string' ? args._[1].trim() : ''
+    if (id === '') {
+      out(`用法：macro-memory inbox ${action} <候选ID> ...`)
+      process.exit(1)
+    }
+    const state = readExperienceInbox(cwd)
+    if (!state.ok) {
+      process.stderr.write(`inbox：${state.error}\n`)
+      process.exit(1)
+    }
+    const existing = state.entries.find((entry) => entry.id === id)
+    if (!existing) {
+      process.stderr.write(`inbox：这个工作区里没有候选 ${id}。\n`)
+      process.exit(1)
+    }
+    if (existing.status !== 'pending') {
+      process.stderr.write(`这个候选已经结案（${existing.status}${existing.memoryId ? `；记忆 ${existing.memoryId}` : ''}），没有重复写入。\n`)
+      process.exit(1)
+    }
+    if (action === 'reject') {
+      const result = decideExperience({ workspace: cwd, id, status: 'rejected', reason: typeof args.reason === 'string' ? args.reason : '' })
+      if (!result.ok) {
+        process.stderr.write(`inbox：${result.error}\n`)
+        process.exit(1)
+      }
+      out(args.json === true ? JSON.stringify({ ok: true, ...result }) : `已拒绝候选 ${id}；只结案，没写入记忆库。`)
+      return
+    }
+    const content = typeof args.content === 'string' ? args.content.trim() : ''
+    if (content === '') {
+      out('inbox accept 还缺 --content：人工确认后的正文是什么？候选原文留在收件箱，这次未写库、未结案。')
+      process.exit(1)
+    }
+    const project = typeof args.project === 'string' ? args.project.trim() : ''
+    if (project === '') {
+      out('inbox accept 还缺 --project：正式记忆归哪个项目？例如 --project 项目名 或 --project 全局。')
+      process.exit(1)
+    }
+    const keywords = typeof args.keywords === 'string' ? args.keywords.split(/[,，]/).map((s) => s.trim()).filter(Boolean) : []
+    if (keywords.length === 0) {
+      out('inbox accept 还缺 --keywords：给几个检索关键词，用逗号分隔。')
+      process.exit(1)
+    }
+    const level = typeof args.level === 'string' ? args.level.trim() : 'lesson'
+    if (!['lesson', 'fact', 'topic', 'rules'].includes(level)) {
+      out('inbox accept 的 --level 只认 lesson / fact / topic / rules。')
+      process.exit(1)
+    }
+    const importance = cliNumber(args, 'importance', 'importance', { integer: true, min: 1, max: 4 })
+    const evidenceRef = Array.from(`收件箱 ${existing.id} 人工接受（${existing.kind}）：${existing.text}`).slice(0, 240).join('')
+    const payload = {
+      content, level, importance: importance === undefined ? 3 : importance, project, keywords, scope: 'workspace',
+      corrected: existing.kind === 'correction', evidence_level: 'candidate', evidence_ref: evidenceRef,
+    }
+    const eng = await loadEngine(args)
+    let result
+    try { result = await eng.call('memory_remember', payload, { cwd }) } finally { await eng.close() }
+    const receipt = [typeof result?.value === 'string' ? result.value : '', result?.text ?? ''].join('\n')
+    const memoryId = (typeof result?.value?.id === 'string' ? result.value.id : '') || receipt.match(/\bid=([A-Za-z0-9][A-Za-z0-9_-]{7,})/)?.[1] || ''
+    if (result?.refused === true || memoryId === '') {
+      process.stderr.write(`正式记忆没写成，候选仍是待审：${result?.text ?? '引擎没有返回记忆 ID'}\n`)
+      process.exit(2)
+    }
+    const decided = decideExperience({ workspace: cwd, id, status: 'accepted', memoryId })
+    if (!decided.ok) {
+      process.stderr.write(`正式记忆已写入（${memoryId}），但候选结案没写成：${decided.error}。请保留此 ID，修好收件箱文件权限后人工结案，别盲目重放以免重复写入。\n`)
+      process.exit(1)
+    }
+    out(args.json === true ? JSON.stringify({ ok: true, memoryId, entry: decided.entry, memory: result.value }) : `${result.text}\n候选 ${id} 已接受并结案（记忆 ${memoryId}）。`)
+    return
+  }
+  out('用法：macro-memory inbox <list|accept|reject> [参数]；帮助见 macro-memory --help。')
+  process.exit(1)
+}
+
 async function cmdStats(args) {
   const cwd = cwdOf(args)
   const dir = typeof args['project-dir'] === 'string' && args['project-dir'].trim() !== '' ? args['project-dir'] : '.dsh-meow'
@@ -2043,6 +2156,8 @@ async function main() {
       return cmdImport(args)
     case 'stats':
       return cmdStats(args)
+    case 'inbox':
+      return cmdInbox(args)
     default:
       out(`没有这个命令：${cmd}\n\n${HELP}`)
       process.exit(1)

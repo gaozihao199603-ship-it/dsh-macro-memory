@@ -207,8 +207,8 @@ for (const def of defs) {
   }
 }
 check('D1 10 个工具全部通过 projectToolSchema + assertSupportedJsonSchema', schemaOk)
-// [local-patch 2026-12-17] 新增 memory_graph 让宿主投影合计到 19,764 B；粗胖线抬到 19,950。
-check('D2 schema 合计 < 19950 B', schemaBytes < 19950, `${schemaBytes} B`)
+// [local-patch 2026-12-18 P560] 复测：P559 的可选证据参数让宿主投影到 20,896 B；粗胖线按实测留余量抬到 21,100。
+check('D2 schema 合计 < 21100 B', schemaBytes < 21100, `${schemaBytes} B`)
 
 // D3：对外文案写的体积必须等于实测（0.2.121 曾漂了 2,889 B，一路没人发现）
 const fmtB = (n) => n.toLocaleString('en-US')

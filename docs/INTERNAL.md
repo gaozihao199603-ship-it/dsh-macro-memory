@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-19，未发版） · P560 人工审阅的候选经验收件箱
+
+- 边界：Hindsight 的自动抽取对照后只取“让真实会话的经验可被保留与后续核验”，本轮不引入模型或后台写入主库。新增 `lib/macro/experience-inbox.js`，基于 `session/event` 的真人消息做规则筛选、强制 `redactText(mode:'mask')`、240 字摘录、指纹去重、pending 16 / entries 48 的有界原子 JSON 台账；不建工作区库、不存整段会话。`lib/index.js` 默认采集开、可配置关，生命周期由 `buildSurface` 的 cleanup 释放；异常旁路不挡宿主。
+- 审核：只给已有 CLI 增加 `inbox list|accept|reject`，`inbox accept` 是人的显式写入门；先走统一记忆写入，默认 `candidate` 并附候选来源/摘录，确认真实 memoryId 后再将候选结案。重复接受不重写，拒绝不改正式记忆，拒绝理由也强制脱敏。保留十工具，不改 admin/prompt/vendor；`memory_remember` 的文本回执用于识别真实 ID，不把 CLI 返回的文本误当对象。
+- 判据：`tools/probe-experience-inbox.mjs` 25 条，含真实临时宿主的引擎/CLI/SQLite 回读。首次无模块为预期红；中途夹具错误与实现缺陷分别修正，不能把夹具造成的假绿/假红当成生产结果；审阅补充的拒绝理由脱敏有独立 24/25 红证。相邻融合、工具字面量、词表、CLI 共 7 支 991 条（登记前）全过；加入 P560 的预算相邻 6 支与 host 都过。
+- 回归补修：P559 新增参数后实际宿主 schema 20,896 B、vendor 30,060 B，旧市场文档与 probe-host 仍称 19,764 / 29,998、D2 上限 19,950 导致真实相邻 probe-host 26P/4F。现在同步公开指标与两语市场索引并把宿主断言预算设 21,100 B，探针 30/30。vendor 工具字面量仍 179,000 B，未放宽工具预算；全仓 217 支、基线合计 9,550、对外含根 verify 9,551。
+- 备份与还原：九份改前 tracked 原件由干净提交提取到 `D:\备份\20261219-024000-p560-precommit-originals\` 并校哈希；同步前两树旧文件在 `D:\备份\20261219-024800-p560-sync\`。可见源码与台账均为本次新增；功能退回时仅撤本轮文件和登记，已有正式记忆与收件箱历史不随回退自动删除。版本仍 0.75.0，实装待主人自行重启。
+
 ## 发版后维护（2026-12-19，未发版） · P559 证据等级与正文绑定，旧核验不沿用
 
 - 设计：`lib/macro/assurance.js` 定义四档 `reported/candidate/verified/disputed`；`memory_evidence` 每 id 一条记录含等级、依据摘要、正文指纹、更新时间，`memory_evidence_log` 留最近 20 次变化。`saveEvidence` 在正文写入成功后调用，旁表失败如实告警而不回滚正文；`readEvidence` 只走 `Meow.readDb` 已存在库。`remember.js` 新增可选等级/依据，新事实默认自报、新教训默认候选，`corrected:true` 自动已核验并记依据；`update.js` 允许仅证据更新，同时校验形状与必填依据，正文成功变更后自动维护；`read.js` 只对当前正文匹配的证据作证；`portability.js` 覆盖导入清证据及日志；依据与错误摘要通过 `clipText` 按码点截断。

@@ -218,7 +218,8 @@
     "tools/probe-storage-boundary.mjs": 14,
     "tools/probe-project-readonly.mjs": 10,
     "tools/probe-readonly-no-create.mjs": 19,
-    "tools/probe-assurance.mjs": 21
+    "tools/probe-assurance.mjs": 21,
+    "tools/probe-experience-inbox.mjs": 25
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -436,7 +437,8 @@
     "tools/probe-storage-boundary.mjs": 5469,
     "tools/probe-project-readonly.mjs": 5436,
     "tools/probe-readonly-no-create.mjs": 5385,
-    "tools/probe-assurance.mjs": 2945
+    "tools/probe-assurance.mjs": 2945,
+    "tools/probe-experience-inbox.mjs": 6296
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -654,6 +656,7 @@
     "tools/probe-storage-boundary.mjs": 30000,
     "tools/probe-project-readonly.mjs": 30000,
     "tools/probe-readonly-no-create.mjs": 30000,
-    "tools/probe-assurance.mjs": 30000
+    "tools/probe-assurance.mjs": 30000,
+    "tools/probe-experience-inbox.mjs": 30000
   }
 }
