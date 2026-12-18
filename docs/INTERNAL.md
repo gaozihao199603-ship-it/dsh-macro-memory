@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-19，未发版） · P557 到期快照失败不冒充完整回滚保障
+
+- 病与改法：`lib/macro/defs/update.js` 只消费 `saveRevision` 的 `failed` 与 `rotateFailed`，忽略 `expirySnapshotFailed`。`lib/macro/revisions.js::saveRevision` 的正文留底和 `memory_revision_expiry` 写入是两个独立操作，后者失败时仍返回 `saved:true`。现记录该失败并在成功留底回执后追加提示：旧正文能退，旧到期快照没留成，`restore` 只退正文；要退回旧到期需另给 `expires_hint`。`revBase` 保留原留底/轮转逻辑，警示可与之并列；vendor 更新失败仍不追加成功说明。
+- 判据：`tools/probe-expiry.mjs` 新增 P557a/b，在隔离库用按记忆 ID 匹配的 BEFORE INSERT 触发器阻断快照，保留其他到期更新。旧码 **113 PASS / 1 FAIL**，修后 **114/114 PASS**；P557b 证实旧版缺快照时正文恢复、到期保持新值。相邻 7 支 **213 条**全过。本支基线 112→114，全仓 **215 支、基线合计 9,502、含根 verify 顶层 9,503**。
+- 不变量：不改正文更新、留底、到期恢复或清理的语义；正常留底、清空到期、正文没留成底与仅轮转失败的原回执保持。没有为了说明失败而回滚已经成功的新正文，不改 schema、vendor 或工具面。
+- 备份与还原：`D:\备份\20261219-004732-p557-expiry-snapshot-warning\`（更新定义与到期探针）。只还原生产会使 P557a 判红；保留探针可复测。
+
 ## 发版后维护（2026-12-19，未发版） · P556 预计算缓存的读取探测不建库
 
 - 问题与改法：`precomputedWatermark`、`precomputedValid`、`precomputedStore` 三处直调 `Meow.getDb`，开启缓存时即使空工作区零命中，也会为只读检查生成 `memory.db`、WAL、SHM。现统一用 `Meow.readDb(...).db`：已有库正常读与缓存，缺失库只在内存同结构空库中判无效或不缓存。

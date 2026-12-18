@@ -388,6 +388,40 @@ check('E12 清除到期', String(u3).includes('清除') && !String(r6).includes(
   )
 }
 
+// [local-patch 2026-12-19 P557] 到期快照写失败时，正文留底成功不等于到期也留底成功。
+{
+  const p557Kw = ['P557', 'expiry', 'snapshot', '留底', '回执']
+  const p557First = 'P557 快照故障：第一版潮汐观测记录。'
+  const p557Second = 'P557 快照故障：第二版潮汐观测记录。'
+  const p557Third = 'P557 快照故障：第三版潮汐观测记录。'
+  await run('memory_remember', { content: p557First, project: '过期探针-p557', keywords: p557Kw, importance: 2, expires_hint: '2026-12-28' })
+  const p557Row = db.p('SELECT id FROM fact WHERE content = ?').get(p557First)
+  const p557Id = p557Row?.id ?? ''
+  await run('memory_update', { id: p557Id, content: p557Second, expires_hint: '2026-12-28' })
+  db.db.exec(`CREATE TRIGGER p557_block_snapshot BEFORE INSERT ON memory_revision_expiry WHEN NEW.memory_id = '${p557Id}' BEGIN SELECT RAISE(ABORT, 'P557 snapshot blocked'); END`)
+  const p557Broken = await run('memory_update', { id: p557Id, content: p557Third, expires_hint: '2027-01-15' })
+  const p557MidRow = db.p('SELECT content FROM fact WHERE id = ?').get(p557Id)
+  const p557MidExpiry = expiry.readExpiry({ workspace: ws, dir, id: p557Id })
+  const p557Snaps = db.p('SELECT revision_id, expires_at FROM memory_revision_expiry WHERE memory_id = ? ORDER BY revision_id').all(p557Id)
+  check(
+    'P557a 正文留底成功但到期快照失败：更新照常落入库，回执必须明确警告旧到期无法随 restore 退回',
+    p557MidRow?.content === p557Third && p557MidExpiry.expiry?.at === dayEnd(2027, 1, 15) &&
+      String(p557Broken).includes('改之前那一版留底了') && String(p557Broken).includes('到期快照没留成') &&
+      String(p557Broken).includes('restore 只退正文'),
+    `${String(p557Broken).slice(0, 520)} | expiry=${JSON.stringify(p557MidExpiry.expiry)} | snaps=${JSON.stringify(p557Snaps)}`,
+  )
+  const p557Back = await run('memory_update', { id: p557Id, restore: 1 })
+  const p557AfterRow = db.p('SELECT content FROM fact WHERE id = ?').get(p557Id)
+  const p557AfterExpiry = expiry.readExpiry({ workspace: ws, dir, id: p557Id })
+  db.db.exec('DROP TRIGGER IF EXISTS p557_block_snapshot')
+  check(
+    'P557b 缺到期快照的旧版仍能恢复正文，但如实说明到期提醒保持恢复前的值',
+    p557AfterRow?.content === p557Second && p557AfterExpiry.expiry?.at === dayEnd(2027, 1, 15) &&
+      String(p557Back).includes('没有到期快照') && String(p557Back).includes('保持不动'),
+    `${String(p557Back).slice(-220)} | expiry=${JSON.stringify(p557AfterExpiry.expiry)}`,
+  )
+}
+
 // [local-patch 2026-12-16 P406] memory_remember 的合并覆盖（overwrite:true）走 vendor 的
 // saveRevisionRow，是 memory_revisions 的第三个写者，同样要留到期快照并供 restore 恢复。
 {
