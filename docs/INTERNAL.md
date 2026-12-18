@@ -1,3 +1,11 @@
+## 发版后维护（2026-12-19，未发版） · P564 专题页列表的无用全库扫描
+
+- 问题与定位：`lib/macro/project-briefs.js` 的 `listProjectPages` 在确认目录旁表存在后、读取目录行前调用 `memoryIndex(opened, hidden)`。结果只取 `pageMeta/title/claims/classifyPageClaims`，没有用到索引；但函数已执行七层 `db.list` 与证据表 `SELECT`。`projectPagesNote` 的契约只是列版本和争点数，不做来源核验；核验由 `readProjectPage` 负责，保存校验由 `saveProjectPage` 负责。
+- 修复范围：仅删掉列表分支的未使用索引构造。保留旁表存在检查、项目过滤、隐藏引证过滤、当前修订联接及错误返回；读取详情和保存时的索引不动，不修改 vendor、SQLite schema、工具面或缓存。
+- 判据与红绿：`tools/probe-project-pages.mjs` 的 P564a 在真实测试库上临时记录 `opened.db.list` 与 `opened.db.p` 调用，退出即删除覆盖方法。旧实现记录到七次列表调用 `project/rules/fact/lesson/topic/user/soul`、一次证据表查询，`E:\Temp\p564-red2.log` 为 **27 通过 / 1 失败**；修复后 `E:\Temp\p564-green2.log` **28/28**，只剩两条旁表存在性检查和一条 `memory_project_pages JOIN memory_project_page_revisions` 查询。首次绿测因断言误把带绑定参数的表名检查当缺表名而红，改为核对实际查询形状后通过；不是生产缺陷。
+- 相邻与基线：`check-all --only=probe-project,probe-project-alias,probe-project-readonly,probe-project-scope,probe-fusion,probe-readonly-no-create,probe-toolsize` 实际匹配 8 支 **1,227 条**全过（含本支 28；融合 863、项目 269、范围 13、只读 10、别名 20、不建库 19、toolsize 5），`E:\Temp\p564-neighbors.log`。本支基线 27→28，全仓 218 支、基线合计 9,584，根 verify 顶层另计 1 得对外 9,585；toolsize 5/5，schema 与字面量预算保持。
+- 备份与还原：改前模块 18,212 B 存于 `D:\备份\20261219-040000-p564-page-list-queries\project-briefs.js`。回退该模块与探针/基线/文档即可恢复原查询策略；无数据迁移或库变更，版本仍 0.75.0。
+
 ## 发版后维护（2026-12-19，未发版） · P563 收件箱误收的否定、疑问与试探
 
 - 问题与边界：`lib/macro/experience-inbox.js` 的宽验证正则能跨过「没/没有/尚未」并命中后面的「测试…通过」，宽纠正正则也接受疑问和求助核对，宽决定正则只看「以后都」而不看是否真的拍了板。这些句子进入候选后仍要人工接受，却会先污染待审队列并挤掉真正经验。修复只在本地分类入口加严：`NEGATIVE_OUTCOME` 要求否定与结果在同一小句，`QUESTION_LIKE` 识别问号、疑问语气和疑问词，`ASSESS_REQUEST` 排除请人核对，`HEDGED_CORRECTION` / `HEDGED_DECISION` 排除拿不准、暂用、未定等。明确纠正优先于其他类型，纠正句中提及过去「没通过」的旧日志不妨碍收为纠正。

@@ -103,6 +103,19 @@ try {
     const formatted = pages.formatProjectPage(afterArchive.page)
     const summary = pages.projectPagesNote(pages.listProjectPages({ workspace, project: 'P561' }).pages)
     ok('P561p 展示明确区分人工摘要、来源陈旧与版本，并指向 CLI 查全文', formatted.includes('⚠') && formatted.includes('旧文字') && formatted.includes('不会让失效引证重新有效') && formatted.includes('v4') && summary.includes(saved.id) && summary.includes('摘要非原始记忆') && summary.includes('pages show'), JSON.stringify({ formatted: formatted.slice(0, 300), summary }))
+    const meow = await import(pathToFileURL(at('vendor', 'meow-memory', 'lib', 'index.js')).href)
+    const opened = meow.getDb(workspace, '.dsh-meow')
+    const queries = []
+    const nativeP = opened.p
+    const nativeList = opened.list
+    const listCalls = []
+    opened.p = function recordSql(sql) { queries.push(String(sql)); return nativeP.call(this, sql) }
+    opened.list = function recordList(...args) { listCalls.push(String(args[0])); return nativeList.apply(this, args) }
+    let picked
+    try { picked = pages.listProjectPages({ workspace, project: 'P561' }) } finally { delete opened.p; delete opened.list }
+    const schemaQueries = queries.filter((sql) => /sqlite_master/i.test(sql))
+    const dataQueries = queries.filter((sql) => !/sqlite_master/i.test(sql))
+    ok('P564a 专题列表只读目录和当前修订，不扫描七层记忆或证据旁表', picked.ok && picked.pages.length > 0 && listCalls.length === 0 && schemaQueries.length === 2 && schemaQueries.every((sql) => /FROM sqlite_master WHERE type='table' AND name = \?/.test(sql)) && dataQueries.length === 1 && /FROM memory_project_pages m JOIN memory_project_page_revisions/.test(dataQueries[0]) && !queries.some((sql) => /FROM (memory_evidence|soul|user|project|fact|lesson|topic|rules)\b/.test(sql)), JSON.stringify({ listCalls, count: queries.length, queries }))
     const missingRollback = pages.readProjectPage({ workspace, id: saved.id })
     ok('P561q 展示与摘要索引不修改已存历史或更新时间', missingRollback.page.currentRev === 4 && missingRollback.page.history === undefined, JSON.stringify({ rev: missingRollback.page?.currentRev }))
 
