@@ -99,6 +99,43 @@ const viaAlias = await eng.call('memory_remember', {
 const aliasGot = await eng.call('memory_search', { query: '工作区根本身是联接时仍可在它的正常库里工作', project: 'alias547', k: 5 }, D)
 ok('P547j 正对照：工作区根本身经联接指向普通目录时，正常子目录仍可读写', viaAlias.refused !== true && text(aliasGot).includes('工作区根本身是联接'), `${text(viaAlias).slice(0, 180)} :: ${text(aliasGot).slice(0, 180)}`)
 
+const fakeKey550 = 'sk-proj-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+await eng.call('memory_remember', {
+  content: `P550 合成样例（仅探针）：${fakeKey550}`, project: 'auditvault550', importance: 3, keywords: ['p550secret'], scope: 'workspace',
+}, A)
+for (const [i, body550] of [
+  'P550 模式甲：雨后检查门锁之前先把双手和钥匙擦干。',
+  'P550 模式乙：海风太大时，把阳台的晾衣架先收回屋里。',
+  'P550 模式丙：冬夜给窗台花盆换土时，要留出透气的缝隙。',
+].entries()) {
+  await eng.call('memory_remember', {
+    content: body550, level: 'lesson', project: 'auditvault550', importance: 2,
+    keywords: ['p550pattern'], pattern_key: 'p550-coral-ridge', scope: 'workspace',
+  }, { ...A, sessionId: i === 2 ? 'p550-second' : 'p550-first' })
+}
+await eng.call('memory_remember', {
+  content: 'P550 预算诱饵：外部额度榜首标题。', project: 'spend550', importance: 2, keywords: ['p550spend'], scope: 'workspace',
+}, A)
+const spend550 = live.db.prepare("SELECT id, hit_count FROM fact WHERE content LIKE 'P550 预算诱饵%'").get()
+await eng.call('memory_search', { query: 'P550 预算诱饵：外部额度榜首标题。', project: 'spend550', k: 5 }, A)
+const secret550 = live.db.prepare("SELECT id FROM fact WHERE content LIKE 'P550 合成样例%'").get()
+const lessons550 = live.db.prepare("SELECT id FROM lesson WHERE keywords LIKE '%p550-coral-ridge%'").all()
+const p550Exec = (cwd, id) => ({ agent: { id, session: { id: `p550-${id}`, header: { cwd } } } })
+const direct550 = async (name, args, cwd = linked, id = 'B550') => String(await eng.def(name).execute(args, p550Exec(cwd, id)))
+const audit550 = await direct550('memory_audit', { scope: 'secret', limit: 50 })
+ok('P550a 宿主直接执行注册的 memory_audit，联接库的密钥扫描不吐外部条目 id、类别或项目', /符号链接|目录联接|这次没读/.test(audit550) && !audit550.includes(String(secret550.id)) && !audit550.includes('secret_in_memory') && !audit550.includes('auditvault550'), audit550.slice(0, 480))
+
+const patterns550 = await direct550('memory_audit', { scope: 'patterns', limit: 50 })
+ok('P550b 宿主直接执行注册的 memory_audit，联接库的模式扫描不吐外部 lesson id 或模式名', /符号链接|目录联接|这次没读/.test(patterns550) && !patterns550.includes(String(lessons550[0]?.id ?? '\u0000')) && !patterns550.includes('p550-coral-ridge'), patterns550.slice(0, 480))
+
+const budget550 = await direct550('memory_admin', { action: 'budget', limit: 10 })
+ok('P550c 宿主直接执行注册的 memory_admin，联接库的额度榜不吐外部标题、id 或估算字数', /符号链接|目录联接|这次没读/.test(budget550) && !budget550.includes('外部额度榜首标题') && !budget550.includes(String(spend550.id)) && !budget550.includes('额度都还没花过'), budget550.slice(0, 480))
+
+const normalAudit550 = await direct550('memory_audit', { scope: 'secret', limit: 50 }, outside, 'A550')
+const normalPatterns550 = await direct550('memory_audit', { scope: 'patterns', limit: 50 }, outside, 'A550')
+const normalBudget550 = await direct550('memory_admin', { action: 'budget', limit: 10 }, outside, 'A550')
+ok('P550d 正对照：普通工作区直接执行同一工具，密钥、模式候选和额度榜照常可审计', normalAudit550.includes('secret_in_memory') && normalAudit550.includes(String(secret550.id)) && normalPatterns550.includes('p550-coral-ridge') && lessons550.some((r) => normalPatterns550.includes(String(r.id))) && normalBudget550.includes('外部额度榜首标题') && normalBudget550.includes(String(spend550.id)), `${normalAudit550.slice(0, 180)} || ${normalPatterns550.slice(0, 180)} || ${normalBudget550.slice(0, 180)}`)
+
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 process.exitCode = fail === 0 ? 0 : 1
 try { rmSync(bases, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } catch {}

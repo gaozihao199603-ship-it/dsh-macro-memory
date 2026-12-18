@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P550 宿主直调统一工具绕过存储边界
+
+- 病：`lib/index.js` 把 `createUnifiedTools` 的包装器直接注册给宿主，DSH 调用不经过引擎 `call`。`lib/macro/tools.js` 的 `withArgNotes` 只在异常后处理，`memory_audit(secret/patterns)` 的只读 SQLite 扫描和 `memory_admin(budget)` 的额度榜直接拼库路径，联接 `.dsh-meow` 时可读出外部条目 ID、密钥类别、模式或标题。
+- 改法：`withArgNotes(def, meowDir)` 在真正执行前从调用者取工作区，用 vendor 的 `assertSafeMemoryDbPath(workspace, dir)` 做同一路径核验，链接则返回统一的未读写拒绝文案；这次也覆盖此前仅依赖引擎预检或底层句柄的缺口。`memory_admin inject_budget` 不接通用预检，继续由 P546 专用护栏在预算文件读写前核验并保留具体回执；兜底异常仍处理 `MEOW_STORAGE_LINKED`。
+- 判据：`tools/probe-storage-boundary.mjs` 新增 P550a–d，用真实统一工具及宿主直调形状，对真实 Windows junction 的外部库做密钥扫描、模式扫描、额度榜并保留普通库正对照。修前 **11 PASS / 3 FAIL**，三项均泄露外部结果；修后 **14/14 PASS**，正常库照旧返回三类诊断。基线 10→14，全仓 **213 支、基线合计 9,467、对外 9,468**。同轮 storage-boundary、audit、audit-hidden、spend、leverage、budget、inject-budget、project-alias、fusion、core 共 10 支 1,308 条全过，见 CHANGELOG 与 EVAL-CLAIMS 复计。
+- 备份与还原：`D:\备份\20261218-212500-p550-direct-storage-guard\`（`tools.js`、旧探针）；还原生产文件会恢复直调旁路并令 P550 判红，保留新探针复测。
+
 ## 发版后维护（2026-12-18，未发版） · P549 只读聚焦卡不冲刷待办、不增加阅读次数
 
 - 病：`lib/macro/defs/graph.js` 声明聚焦卡只读，却调用 `flow.flushLinks(exec)`；vendor 的 `memory_read` 在返回正文时经 `markAccessed`、`db.bumpRead` 写访问记录。真实聚焦调用因而会处理待补关系，并把 `read_count` 与 `last_accessed_at` 改写，污染体检依据。
