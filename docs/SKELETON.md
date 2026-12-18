@@ -59,7 +59,7 @@
 | `lib/macro/ambient.js` | 21.5 | `AMBIENT_NAME:30` `AMBIENT_ORDER:32` `AMBIENT_MAX_CHARS:34` `AMBIENT_MAX_CHARS_HARD:41` `AMBIENT_TTL_MS:43` `AMBIENT_RULE_MAX:45` `AMBIENT_RULE_CHARS:47` `AMBIENT_PROJECT_MAX:49` `AMBIENT_TODO_MAX:51` `AMBIENT_TODO_CHARS:52` `AMBIENT_TODO_FRESH_DAYS:54` `AMBIENT_TAIL_MARK:56` `AMBIENT_WIDE_CHARS:64` `ambientAllowed:76` `ambientEnabledOf:117` `ambientCharsOf:122` `cutByCodePoint:142` `buildAmbient:224` `createAmbient:374` |
 | `lib/macro/anchors.js` | 6.1 | `QUOTE_MAX:31` `REF_MAX:33` `contentHashOf:35` `saveAnchor:65` `readAnchor:98` `anchorSavedNote:145` `anchorNote:154` |
 | `lib/macro/argnotes.js` | 2.2 | `asOfNote:10` `privacyNote:21` `ownerNote:29` `argNotes:40` |
-| `lib/macro/assurance.js` | 9.4 | `EVIDENCE_LEVELS:13` `EVIDENCE_REF_MAX:14` `normalizeEvidenceLevel:44` `seedEvidenceLevel:51` `evidenceLabel:55` `readEvidence:85` `saveEvidence:115` `evidenceSavedNote:177` `evidenceNote:189` |
+| `lib/macro/assurance.js` | 9.3 | `EVIDENCE_LEVELS:14` `EVIDENCE_REF_MAX:15` `normalizeEvidenceLevel:45` `seedEvidenceLevel:52` `evidenceLabel:56` `readEvidence:85` `saveEvidence:115` `evidenceSavedNote:177` `evidenceNote:189` |
 | `lib/macro/brand.js` | 4.0 | `BRAND_MAP:13` `brandText:33` `nameHints:44` `ORIGINAL_MARK:50` `withNameHints:61` `brandDeep:73` |
 | `lib/macro/bridge.js` | 7.1 | `DEFAULT_TOOL_WAIT_MS:28` `CONTENT_TOOLS:31` `createBridge:43` |
 | `lib/macro/chain.js` | 13.2 | `SUPERSEDE_MARK:37` `shortId:65` `prefixState:73` `headMatch:93` `supersededBy:105` `successionOf:124` `successionNote:219` |
@@ -207,14 +207,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1136.8 |
+| `docs/CHANGELOG.md` | 1137.3 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
 | `docs/EVAL-CLAIMS.md` | 398.5 |
 | `docs/GLOSSARY.md` | 16.3 |
-| `docs/INTERNAL.md` | 2711.3 |
+| `docs/INTERNAL.md` | 2711.6 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

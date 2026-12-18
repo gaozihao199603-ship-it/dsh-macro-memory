@@ -150,11 +150,13 @@ const EXTRA = {
   // update 由作者改可见范围（P175）。vendor 的两个入口本来都没有这个参数，登记出处在这里。
   // [local-patch 2026-12-16 P431] pattern_key：lesson 的模式键，用来把同模式的教训归成候选，是融合层自己加的能力。
   // [0.73.0] source_quote / source_ref：原文锚点与出处位置，存宏层旁表 memory_anchors，vendor 的写口没有这两个参数。
-  'memory_remember': ['links', 'supersedes', 'expires_hint', 'scope', 'pattern_key', 'source_quote', 'source_ref'],
+  // [local-patch 2026-12-19 P559] evidence_level / evidence_ref：证据等级与依据，存宏层旁表 memory_evidence，vendor 的写口没有这两个参数。
+  'memory_remember': ['links', 'supersedes', 'expires_hint', 'scope', 'pattern_key', 'source_quote', 'source_ref', 'evidence_level', 'evidence_ref'],
   // [macro-fusion 0.2.157] patch / append / restore / allowShrink：可更新性的两半（按句改 + 改前留一版），
   // vendor 的 update 口只收整段 content，这四个参数由融合层自己算成最终正文，登记在这里才算「有出处」。
   // [0.49.0 · W6 F9] expires_hint：同 remember，只在插件侧旁表记账。
-  'memory_update': ['links', 'patch', 'append', 'restore', 'allowShrink', 'expires_hint', 'rewrite', 'scope'],
+  // [local-patch 2026-12-19 P559] evidence_level / evidence_ref 同伴随旁表，走宏层更新核验或纠正依据。
+  'memory_update': ['links', 'patch', 'append', 'restore', 'allowShrink', 'expires_hint', 'rewrite', 'scope', 'evidence_level', 'evidence_ref'],
   // [macro-fusion 0.6.63] group / limit / budget：项目全景的目录视图是统一工具自己加的能力
   // （vendor 的 project 口只有 project 一个参数，一次吐全文，实测中位数 7,554 字、最大 27,319 字）。
   // [0.51.0] profile：默认在顶部加确定性项目画像；false 退回纯全景。
