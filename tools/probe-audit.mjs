@@ -10,7 +10,7 @@
  *
  * 全部在临时目录里做，不碰真实库。用法：node tools/probe-audit.mjs
  */
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -201,6 +201,36 @@ function cleanState({ hygiene = '记忆体检：共 0 项（只诊断，不动�
   const execClean = { agent: { session: { header: { cwd: wsClean } } } }
   await cleanState().audit.execute({ scope: 'links' }, execClean)
   check('E6 队列空时审计不建库', !existsSync(join(wsClean, '.dsh-meow', 'memory.db')), join(wsClean, '.dsh-meow', 'memory.db'))
+  writeFileSync(p, rawSaved, 'utf8')
+}
+
+// P551：待补队列非空也不能把只读审计变成建库/迁移入口。
+{
+  const p = Store.pendingPath()
+  const rawSaved = readFileSync(p, 'utf8')
+  const ghostId = '551a0001-1111-4111-8111-000000000001'
+  const ghostPeer = '551a0002-2222-4222-8222-000000000002'
+  const ghostExec = (cwd) => ({ agent: { session: { header: { cwd } } } })
+
+  const absent = join(tmp, 'ws-links-absent')
+  mkdirSync(absent, { recursive: true })
+  writeFileSync(p, `${JSON.stringify({ a: ghostId, b: ghostPeer, note: '', ts: Date.now(), reason: 'P551 清空的库', ws: absent })}\n`, 'utf8')
+  const outAbsent = String(await cleanState().audit.execute({ scope: 'links' }, ghostExec(absent)))
+  const fAbsent = jsonOf(outAbsent)?.findings ?? []
+  check('P551a 队列非空、库目录不存在：只读审计不建 .dsh-meow', !existsSync(join(absent, '.dsh-meow')), JSON.stringify({ codes: fAbsent.map((f) => f.code), db: existsSync(join(absent, '.dsh-meow')) }))
+  check('P551b 看不见的待补 id 不出现在审计回执', !outAbsent.includes(ghostId) && !outAbsent.includes(ghostPeer), fAbsent.map((f) => f.code).join(' / '))
+
+  const empty = join(tmp, 'ws-links-empty-store')
+  mkdirSync(join(empty, '.dsh-meow'), { recursive: true })
+  const keep = join(empty, '.dsh-meow', 'owner-note.txt')
+  writeFileSync(keep, '不得改写或增删的哨兵', 'utf8')
+  const beforeFiles = readdirSync(join(empty, '.dsh-meow')).sort().join('|')
+  writeFileSync(p, `${JSON.stringify({ a: ghostId, b: ghostPeer, note: '', ts: Date.now(), reason: 'P551 空库目录', ws: empty })}\n`, 'utf8')
+  const outEmpty = String(await cleanState().audit.execute({ scope: 'links' }, ghostExec(empty)))
+  const fEmpty = jsonOf(outEmpty)?.findings ?? []
+  const afterFiles = readdirSync(join(empty, '.dsh-meow')).sort().join('|')
+  check('P551c 队列非空、已有空库目录：审计不新建 memory.db 或其他文件', afterFiles === beforeFiles && !existsSync(join(empty, '.dsh-meow', 'memory.db')), afterFiles)
+  check('P551d 空库目录下待补 id 不当成本区欠账列出', !outEmpty.includes(ghostId) && !outEmpty.includes(ghostPeer), fEmpty.map((f) => f.code).join(' / '))
   writeFileSync(p, rawSaved, 'utf8')
 }
 

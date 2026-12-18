@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P551 只读审计不在待补队列非空时建库
+
+- 病：`lib/macro/defs/audit.js::linkFindings` 只挡空队列，待补欠账非空便调用 `Meow.getDb` 做 `findById`。该入口在库不存在时建目录、SQLite 库、WAL 与表，旧库还可迁移；只读诊断因队列有旧账而写盘。修复前在隔离空目录见 `.dsh-meow/memory.db`，已有空库目录多出 `memory.db`、`-wal`、`-shm`。
+- 改法：连线审计对非空队列也只在已有库上 `withReadOnly`；对当前工作区待补端点去重，按原七层优先顺序和 `id.length < 36` 的短前缀／完整 ID 口径查询；未找到或打开失败均不可见。未改 vendor `getDb`、队列或清理逻辑。
+- 判据：`tools/probe-audit.mjs` 新增 P551a–d。旧码 **116 PASS / 2 FAIL**（建库两处），修后 **120/120 PASS**；无库不建目录，空库目录仅留哨兵，回执不列不可见 ID，原 E1/E5 的可见欠账、外部欠账计数及队列字节不变。该支基线 116→120；全仓 **213 支、基线合计 9,471、对外 9,472**。相邻 audit-hidden、project-alias、fusion、dream-panel 共 4 支 910 条全过，见 CHANGELOG 与 EVAL-CLAIMS 复计。
+- 备份与还原：`D:\备份\20261218-214200-p551-audit-readonly\`（生产 `audit.js`、旧探针）；只恢复生产文件会回旧写盘行为并使 P551 判红。
+
 ## 发版后维护（2026-12-18，未发版） · P550 宿主直调统一工具绕过存储边界
 
 - 病：`lib/index.js` 把 `createUnifiedTools` 的包装器直接注册给宿主，DSH 调用不经过引擎 `call`。`lib/macro/tools.js` 的 `withArgNotes` 只在异常后处理，`memory_audit(secret/patterns)` 的只读 SQLite 扫描和 `memory_admin(budget)` 的额度榜直接拼库路径，联接 `.dsh-meow` 时可读出外部条目 ID、密钥类别、模式或标题。
