@@ -53,7 +53,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          # Node 24.24.0 注入后的 macOS x64 SEA 启动报 dyld unsupported thread-local；24.23.0 已实测可自报版本。
+          node-version: '24.23.0'
 
       - name: 打本平台的单文件二进制
         shell: bash
