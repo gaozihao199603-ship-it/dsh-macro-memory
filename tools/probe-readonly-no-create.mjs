@@ -8,7 +8,7 @@ import { at } from './_root.mjs'
 const home = mkdtempSync(join(tmpdir(), 'p553-home-'))
 process.env.DSH_HOME = home
 const { createMacroEngine } = await import(pathToFileURL(at('lib', 'core', 'engine.js')).href)
-const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false } })
+const eng = await createMacroEngine({ homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false }, macro: { precomputed: 'on' } })
 const text = (r) => String(r?.text ?? r ?? '')
 const visited = []
 const workspace = (tag) => { const dir = mkdtempSync(join(tmpdir(), `p553-${tag}-`)); visited.push(dir); return dir }
@@ -120,6 +120,20 @@ const recall555 = ['星图邻域（1 跳，1 条）：', '', '1. [fact] real553 
 const liveNeighbor555 = await neighbor555(wsReal, 'p555-real', recall555)
 const added555 = liveNeighbor555.out.messages.length === 2 ? liveNeighbor555.out.messages[1] : null
 ok('P555b 已有库的邻域注入仍读出真实节点、沿用强度过滤并附上注入消息', liveNeighbor555.calls.length === 1 && added555 !== null && JSON.stringify(added555).includes('北岸观测站'), JSON.stringify({ calls: liveNeighbor555.calls, out: liveNeighbor555.out.messages }))
+
+const PC556 = await import(pathToFileURL(at('lib', 'macro', 'precomputed.js')).href)
+const wsPreSearch556 = workspace('pre-search')
+await eng.trust(wsPreSearch556)
+const preSearch556 = text(await eng.call('memory_search', { query: 'P556 潮间带旧灯塔的预计算问答', expand: false, k: 5 }, exec(wsPreSearch556, 'pre-search')))
+ok('P556a 开启预计算时，空工作区的显式本地检索仍给零条回执，不为水位探测建库', /0 条/.test(preSearch556) && files(wsPreSearch556).length === 0, `${preSearch556.slice(0, 160)} :: ${files(wsPreSearch556)}`)
+const wsPreValid556 = workspace('pre-valid')
+const ghost556 = '556b0001-1111-4111-8111-000000000001'
+const rec556 = { at: Date.now(), workspace: wsPreValid556, hits: [{ id: ghost556, updated_at: 0 }], dream_at: 0, lib_count: 1, lib_at: 0 }
+const valid556 = PC556.precomputedValid(rec556, { agent: { session: { header: { cwd: wsPreValid556 } } } }, () => '.dsh-meow')
+ok('P556b 缺库时校验旧预计算记录只判失效，不建库', valid556 === false && files(wsPreValid556).length === 0, `valid=${valid556} :: ${files(wsPreValid556)}`)
+const wsPreStore556 = workspace('pre-store')
+const store556 = PC556.precomputedStore({ key: 'p556-store', query: 'P556 预计算写入对照' }, { agent: { session: { header: { cwd: wsPreStore556 } } } }, () => '.dsh-meow', '缺库时不应落盘的回执正文', [ghost556], 0)
+ok('P556c 缺库时预计算落盘前核对不到真实命中，不生成记忆库', store556 === false && files(wsPreStore556).length === 0, `stored=${store556} :: ${files(wsPreStore556)}`)
 
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 process.exitCode = fail === 0 ? 0 : 1

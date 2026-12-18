@@ -217,7 +217,7 @@
     "tools/probe-graph-focus.mjs": 16,
     "tools/probe-storage-boundary.mjs": 14,
     "tools/probe-project-readonly.mjs": 10,
-    "tools/probe-readonly-no-create.mjs": 16
+    "tools/probe-readonly-no-create.mjs": 19
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -434,7 +434,7 @@
     "tools/probe-graph-focus.mjs": 5288,
     "tools/probe-storage-boundary.mjs": 5469,
     "tools/probe-project-readonly.mjs": 5436,
-    "tools/probe-readonly-no-create.mjs": 5485
+    "tools/probe-readonly-no-create.mjs": 5385
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,

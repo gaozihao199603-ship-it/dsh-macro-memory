@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-19，未发版） · P556 预计算缓存的读取探测不建库
+
+- 问题与改法：`precomputedWatermark`、`precomputedValid`、`precomputedStore` 三处直调 `Meow.getDb`，开启缓存时即使空工作区零命中，也会为只读检查生成 `memory.db`、WAL、SHM。现统一用 `Meow.readDb(...).db`：已有库正常读与缓存，缺失库只在内存同结构空库中判无效或不缓存。
+- 判据：`tools/probe-readonly-no-create.mjs` 改为预计算开启的真实引擎，并直接核对校验与落盘入口；旧码 **16 PASS / 3 FAIL**（P556a/b/c 各有真实建库证据），修后 **19/19 PASS**。相邻 7 支 1,150 条全过；本支基线 16→19，全仓 215 支、基线合计 9,500、含根 verify 顶层 9,501。全局缓存计数是显式启用后的原设计，不要求空工作区全局目录零写入。
+- 不变量：缓存阈值 3、30 天窗口、失效条件、JSON 格式、已有库查询及工具回执不变；不改 vendor、schema、普通写入。
+- 备份与还原：`D:\备份\20261219-002000-p556-precomputed-readonly\`（旧预计算模块和专项探针）。只还原生产会恢复建库并使 P556a–c 判红；保留新探针可复测。
+
 ## 发版后维护（2026-12-18，未发版） · P555 邻域注入的短 ID 索引不建库
 
 - 病：`lib/macro/neighbor.js::createNeighborInjector.decide` 取得星图回执后无条件 `shortIdsOf(Meow.getDb(wsOf,dirOf))`。即使回执零邻居、消息不改，也先建库及 WAL/SHM。既有诊断日志 `dream-debug.log` 是原设计的追踪，不属于数据库副作用。
