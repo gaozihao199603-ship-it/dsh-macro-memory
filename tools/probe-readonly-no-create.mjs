@@ -98,6 +98,29 @@ for (const action of ['stats', 'hygiene', 'sources']) adminGood554.push(text(awa
 const stateAfter554 = files(wsReal).map((rel) => { const st = statSync(join(wsReal, rel)); return [rel, st.size, st.mtimeMs] })
 ok('P554c 已有库的只读面板照常出结果，既有库与旁文件的大小和修改时间保持不变', adminGood554.every((s) => s.length > 0 && !/未完成|答不上来|打不开/.test(s)) && JSON.stringify(stateBefore554) === JSON.stringify(stateAfter554), JSON.stringify({ before: stateBefore554, after: stateAfter554, heads: adminGood554.map((s) => s.slice(0, 80)) }))
 
+const NB555 = await import(pathToFileURL(at('lib', 'macro', 'neighbor.js')).href)
+const user555 = { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '写入节流那个窗口后来怎么定的' }] }
+async function neighbor555(ws, sid, reply) {
+  const calls = []
+  const inj = NB555.createNeighborInjector({
+    ctx: { on: () => () => {} }, config: {}, logger: () => {}, execOf: (agent) => ({ agent }),
+    bridge: { tryCall: async (name, args) => { calls.push(name); return { text: reply } } },
+    loadLlm: async () => ({ createUserMessage: ({ content, source }) => ({ content, source }) }),
+  })
+  const out = await inj.decide({ agent: { session: { id: sid, header: { cwd: ws } } } }, { kind: 'enter', messages: [user555] })
+  return { calls, out }
+}
+const wsNeighbor555 = workspace('neighbor-empty')
+await eng.trust(wsNeighbor555)
+const emptyNeighbor555 = await neighbor555(wsNeighbor555, 'p555-empty', '星图邻域（1 跳，0 条）：\n\n没有连着的东西。')
+const dbFiles555 = files(wsNeighbor555).filter((rel) => /memory\.db/i.test(rel))
+const log555 = join(wsNeighbor555, '.dsh-meow', 'dream-debug.log')
+ok('P555a 空工作区经过邻域注入决策，星图无邻居时只做一次查询、不改消息；只保留原设计的诊断日志，不为短 ID 索引建库或写数据库旁文件', emptyNeighbor555.calls.length === 1 && emptyNeighbor555.calls[0] === 'nebula_recall' && emptyNeighbor555.out.messages.length === 1 && dbFiles555.length === 0 && existsSync(log555) && /neighbor-skip pid=\d+ reason=empty/.test(readFileSync(log555, 'utf8')), JSON.stringify({ calls: emptyNeighbor555.calls, messages: emptyNeighbor555.out.messages.length, files: files(wsNeighbor555), log: existsSync(log555) ? readFileSync(log555, 'utf8') : '' }))
+const recall555 = ['星图邻域（1 跳，1 条）：', '', '1. [fact] real553     强度 0.90 北岸观测站的蓝皮航海册', `  id: ${before.id}`, '  为什么：经由「潮汐表」的same-topic关联扩散而来'].join('\n')
+const liveNeighbor555 = await neighbor555(wsReal, 'p555-real', recall555)
+const added555 = liveNeighbor555.out.messages.length === 2 ? liveNeighbor555.out.messages[1] : null
+ok('P555b 已有库的邻域注入仍读出真实节点、沿用强度过滤并附上注入消息', liveNeighbor555.calls.length === 1 && added555 !== null && JSON.stringify(added555).includes('北岸观测站'), JSON.stringify({ calls: liveNeighbor555.calls, out: liveNeighbor555.out.messages }))
+
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 process.exitCode = fail === 0 ? 0 : 1
 for (const dir of [home, ...visited]) try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } catch {}

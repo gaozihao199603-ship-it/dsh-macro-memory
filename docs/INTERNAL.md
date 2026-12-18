@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P555 邻域注入的短 ID 索引不建库
+
+- 病：`lib/macro/neighbor.js::createNeighborInjector.decide` 取得星图回执后无条件 `shortIdsOf(Meow.getDb(wsOf,dirOf))`。即使回执零邻居、消息不改，也先建库及 WAL/SHM。既有诊断日志 `dream-debug.log` 是原设计的追踪，不属于数据库副作用。
+- 改法：该行改用 P553 既有 `Meow.readDb(wsOf,dirOf).db`；缺失库得到纯内存同结构空库，已有库返回持久句柄，沿用 `shortIdsOf` 和原强度过滤、注入信息。未改日志、工具 schema、数据库或权限。
+- 判据：真实 `createNeighborInjector.decide` 零邻居场景旧码实测建库；扩展 `tools/probe-readonly-no-create.mjs`，旧码 **15 PASS / 1 FAIL**，修后 **16/16 PASS**。P555a 空区只留含 `neighbor-skip ... reason=empty` 的诊断日志且无数据库三件套；P555b 既有库正常注入真实节点。相邻 8 支 456 条全过；toolsize ALL PASS（179,000 B 预算）。该支基线 14→16，全仓 **215 支、基线合计 9,497、对外 9,498**。
+- 备份与还原：`D:\备份\20261219-011000-p555-neighbor-readonly\`（旧邻域模块和探针）。只还原生产会恢复建库并使 P555a 红；诊断日志保留是预期。
+
 ## 发版后维护（2026-12-18，未发版） · P554 只读星图面板不建库，坏库仍报警
 
 - 病：`lib/macro/defs/admin.js::dbBrokenNote` 对 graph 动作无条件 `Meow.getDb` 来辨认损坏。`stats`、`hygiene`、`sources` 因此虽自述只读，却会把缺失的库建成带 WAL/SHM 的正常空库，再回答健康空态。它是 P553「只读查询不建库」在管理面上的变体，其他已扫描的管理/审计/检索动作未发现同类残留。
