@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-18，未发版） · P552 项目全景和文档视图不在空工作区建库
+
+- 病：`lib/macro/defs/project.js::rowsOf` 与 `docsOf`、vendor `memory_project` 工厂为读取统计和正文无条件调用 `Meow.getDb`。空工作区的项目、全局组与文档查询会建立 `.dsh-meow/memory.db` 及 `-wal`、`-shm`，带会话执行还会留下会话跟踪文件；已有库的正常项目查询跟踪则不属于缺陷。
+- 改法：vendor 新增复现原生无库回复的 `projectWithoutDb` 与只读选择入口，先做 `assertSafeMemoryDbPath`，库不存在则返回回复对象而不调用 `getDb`；已有库继续原执行逻辑。融合层 `rowsOf`、`docsOf` 先用 `existsSync(Meow.memoryDbPath(...))` 判库是否存在，缺失则返回原生空态及文档说明；文档低预算注记保留。未更改已有库查询跟踪、会话当前项目、权限或预算。
+- 判据：修前隔离工作区真实引擎确认普通项目、文档查询建库及旁文件。新增 `tools/probe-project-readonly.mjs`，正式修后探针 **10/10 PASS**：空工作区均无目录或文件（全局组、文档提示、直接底层工具亦同），已有库的项目正文与文档内容可读且正常记录查询；相邻 7 支 358 条全过。该支基线 10，全仓 **214 支、基线合计 9,481、对外 9,482**。工具字面量实测 178,997 ≤ 179,000；为守预算保留紧凑内部辅助行，不改变工具 schema。
+- 备份与还原：`D:\备份\20261218-220500-p552-project-readonly\`（旧 vendor 入口、项目工具、探针与清单）；还原生产文件会回旧建库行为并使 P552 判红。
+
 ## 发版后维护（2026-12-18，未发版） · P551 只读审计不在待补队列非空时建库
 
 - 病：`lib/macro/defs/audit.js::linkFindings` 只挡空队列，待补欠账非空便调用 `Meow.getDb` 做 `findById`。该入口在库不存在时建目录、SQLite 库、WAL 与表，旧库还可迁移；只读诊断因队列有旧账而写盘。修复前在隔离空目录见 `.dsh-meow/memory.db`，已有空库目录多出 `memory.db`、`-wal`、`-shm`。

@@ -5,7 +5,7 @@
 
 - 包名 / 版本：`dsh-macro-memory` @ `0.75.0`
 - 入口：`lib/index.js`
-- 规模：lib 92 个 JS 文件 · vendor 53 个 · docs 25 份 · 探针 210 支
+- 规模：lib 92 个 JS 文件 · vendor 53 个 · docs 25 份 · 探针 211 支
 
 ## 1. 发布面
 
@@ -23,13 +23,13 @@
 | `lib` | 2 | 312.9 KB |
 | `lib/core` | 18 | 211.2 KB |
 | `lib/dense` | 1 | 5.6 KB |
-| `lib/macro` | 63 | 1307.5 KB |
+| `lib/macro` | 63 | 1307.9 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.7 KB |
 | `lib/ui` | 2 | 32.3 KB |
 | `vendor/cosmokit` | 1 | 16.8 KB |
 | `vendor/dsh-memory-nebula` | 48 | 1329.6 KB |
-| `vendor/meow-memory` | 2 | 1222.7 KB |
+| `vendor/meow-memory` | 2 | 1224.6 KB |
 | `vendor/schemastery` | 2 | 45.9 KB |
 
 ## 3. 模块清单（lib/**，导出名:行号）
@@ -127,7 +127,7 @@
 | `memory_dream` | `lib/macro/defs/dream.js:48` |
 | `memory_graph` | `lib/macro/defs/graph.js:22` |
 | `memory_link` | `lib/macro/defs/link.js:298` |
-| `memory_project` | `lib/macro/defs/project.js:407` |
+| `memory_project` | `lib/macro/defs/project.js:412` |
 | `memory_read` | `lib/macro/defs/read.js:45` |
 | `memory_remember` | `lib/macro/defs/remember.js:579` |
 | `memory_search` | `lib/macro/defs/search.js:1639` |
@@ -195,7 +195,7 @@
 
 ## 8. 验证面
 
-- 探针：`tools/probe-*.mjs` 共 210 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
+- 探针：`tools/probe-*.mjs` 共 211 支；全量入口 `node tools/check-all.mjs`，判据源 `tools/criteria.mjs`。
 - 构建：`node build.mjs` 生成 `lib/client.js`；`node tools/build-dual.mjs`、`node tools/build-sea.mjs` 负责发行包。
 - 同步：`node tools/sync-trees.mjs`（工作树 ↔ 实装目录，`--apply` 才写）。
 
@@ -206,14 +206,14 @@
 | `docs/ARCHITECTURE.md` | 26.2 |
 | `docs/BENCH-ZH.md` | 19.8 |
 | `docs/BLUEPRINT.md` | 14.3 |
-| `docs/CHANGELOG.md` | 1118.9 |
+| `docs/CHANGELOG.md` | 1121.1 |
 | `docs/CLAIMS-MATRIX.md` | 8.1 |
 | `docs/CONTRIBUTING.md` | 7.1 |
 | `docs/DECISIONS.md` | 19.6 |
 | `docs/DEVELOPMENT.md` | 14.0 |
-| `docs/EVAL-CLAIMS.md` | 393.4 |
+| `docs/EVAL-CLAIMS.md` | 394.1 |
 | `docs/GLOSSARY.md` | 16.2 |
-| `docs/INTERNAL.md` | 2698.7 |
+| `docs/INTERNAL.md` | 2700.3 |
 | `docs/INTRO.md` | 9.5 |
 | `docs/LIFECYCLE.md` | 2.3 |
 | `docs/MAC.md` | 12.2 |

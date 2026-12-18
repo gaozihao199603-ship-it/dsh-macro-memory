@@ -13594,6 +13594,39 @@ function updateTool(dir) {
     }
   };
 }
+function projectWithoutDb(project, hidden) {
+  const hiddenCount = hidden === null ? 0 : (typeof hidden.size === "number" ? hidden.size : (Array.isArray(hidden) ? hidden.length : 1));
+  const scoped = hiddenCount > 0;
+  if (!isGlobalProject(project)) {
+    return {
+      project,
+      text: [
+        `【项目：${project}】这个名字在库里一条都对不上` +
+          (scoped
+            ? `——这句只按你看得见的部分算：你看得见的七层记忆里没有一条的 project 字段写着它；别人的 private 记忆不在这个范围里，所以不是「库里确实没有这个名字」。`
+            : `——七层表里没有任何一条记忆的 project 字段写着它。`),
+        scoped
+          ? '在你可见的范围里还没有任何项目名（你看得见的记忆都没有项目标签）。'
+          : '库里现在一个项目名都还没有（所有记忆都没有项目标签）。',
+        `这不是「这个项目没有记忆」，是名字没对上——大小写、空格、中英文混写都可能让同一个项目变成两个名字。` +
+          `也可以直接 memory_search(query=…) 全库检索。`
+      ].join('\n')
+    };
+  }
+  return {
+    project,
+    text: [
+      L("project.empty", { name: project }),
+      scoped
+        ? '查过你看得见的七层表：project 字段正好写着这个名字的 active 条目是 0 条——别人的 private 记忆不在这个范围里，所以这是「你看不见它的条目」，不是「库里一条都没有」。'
+        : '查过七层表：project 字段正好写着这个名字的 active 条目是 0 条，这次是真没有（已归档/已完结的不算）。'
+    ].join('\n')
+  };
+}
+function p(workspace, dir, project, exec) {
+  if (!existsSync4(assertSafeMemoryDbPath(workspace, dir))) return projectWithoutDb(project, hiddenOf(exec));
+  return getDb(workspace, dir);
+}
 function projectTool(dir) {
   return {
     name: "memory_project",
@@ -13631,7 +13664,7 @@ function projectTool(dir) {
       }
       const workspace = workspaceOf(exec);
       if (!workspace) throw new Error("memory_project: \u65E0\u6CD5\u786E\u5B9A\u5DE5\u4F5C\u533A\uFF08\u4F1A\u8BDD\u65E0 cwd\uFF09\u2014\u2014\u8BB0\u5FC6\u5DE5\u5177\u9700\u5728\u6709\u5DE5\u4F5C\u533A cwd \u7684\u4F1A\u8BDD\u5185\u8C03\u7528\uFF0C\u5916\u90E8/\u65E0\u4F1A\u8BDD\u8C03\u7528\u94FE\u4E0D\u53D7\u652F\u6301\uFF08#94\uFF09");
-      const db = getDb(workspace, dir);
+      const db=p(workspace,dir,project,exec);if(!db.path)return db;
       const sessionId = sessionIdOf(exec);
       if (!isGlobalProject(project) && !project.includes(",")) setCurrentProject(workspace, sessionId ?? "unknown", project, dir);
       markProjectQueried(workspace, sessionId ?? "unknown", project, dir);

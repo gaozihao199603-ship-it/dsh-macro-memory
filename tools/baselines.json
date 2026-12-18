@@ -215,7 +215,8 @@
     "tools/probe-anchors.mjs": 24,
     "tools/probe-ppr.mjs": 19,
     "tools/probe-graph-focus.mjs": 16,
-    "tools/probe-storage-boundary.mjs": 14
+    "tools/probe-storage-boundary.mjs": 14,
+    "tools/probe-project-readonly.mjs": 10
   },
   "ms": {
     "tools/check-client-bundle.mjs": 57,
@@ -430,7 +431,8 @@
     "tools/probe-anchors.mjs": 2667,
     "tools/probe-ppr.mjs": 90,
     "tools/probe-graph-focus.mjs": 5288,
-    "tools/probe-storage-boundary.mjs": 5469
+    "tools/probe-storage-boundary.mjs": 5469,
+    "tools/probe-project-readonly.mjs": 5436
   },
   "budgetMs": {
     "tools/check-client-bundle.mjs": 30000,
@@ -645,6 +647,7 @@
     "tools/probe-anchors.mjs": 30000,
     "tools/probe-ppr.mjs": 30000,
     "tools/probe-graph-focus.mjs": 30000,
-    "tools/probe-storage-boundary.mjs": 30000
+    "tools/probe-storage-boundary.mjs": 30000,
+    "tools/probe-project-readonly.mjs": 30000
   }
 }
