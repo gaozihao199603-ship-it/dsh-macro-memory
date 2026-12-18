@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -75,6 +75,28 @@ const readsBeforeGraph = afterRead.read_count
 const graphReal = text(await eng.call('memory_graph', { id: before.id, neighbors: 0 }, realExec))
 const afterGraph = stored()
 ok('P553j 有现存记忆时星图聚焦仍读得到卡片，且沿用只读约束不增加阅读计数', graphReal.includes('蓝皮航海册') && afterGraph.read_count === readsBeforeGraph, `${graphReal.slice(0, 220)} :: reads=${readsBeforeGraph}->${afterGraph.read_count}`)
+
+for (const action of ['stats', 'hygiene', 'sources']) {
+  const wsAdmin = workspace(`admin-${action}`)
+  await eng.trust(wsAdmin)
+  const adminOut = text(await eng.call('memory_admin', { action }, exec(wsAdmin, `admin-${action}`)))
+  ok(`P554a 空工作区只读面板 ${action} 仍给正常空态，不建记忆库或旁文件`, adminOut.length > 0 && !/未完成|答不上来|打不开/.test(adminOut) && files(wsAdmin).length === 0, `${adminOut.slice(0, 180)} :: ${files(wsAdmin)}`)
+}
+
+const wsBroken554 = workspace('broken554')
+await eng.trust(wsBroken554)
+mkdirSync(join(wsBroken554, '.dsh-meow'))
+const badDb554 = join(wsBroken554, '.dsh-meow', 'memory.db')
+const badBytes554 = Buffer.from('not a sqlite database at all')
+writeFileSync(badDb554, badBytes554)
+const brokenOut554 = text(await eng.call('memory_admin', { action: 'stats' }, exec(wsBroken554, 'broken554')))
+ok('P554b 真正坏掉的库仍先提示记忆库打不开，不把坏文件念成空库，也不改写它', brokenOut554.includes('记忆库打不开') && readFileSync(badDb554).equals(badBytes554), brokenOut554.slice(0, 220))
+
+const stateBefore554 = files(wsReal).map((rel) => { const st = statSync(join(wsReal, rel)); return [rel, st.size, st.mtimeMs] })
+const adminGood554 = []
+for (const action of ['stats', 'hygiene', 'sources']) adminGood554.push(text(await eng.call('memory_admin', { action }, exec(wsReal, `good-${action}`))))
+const stateAfter554 = files(wsReal).map((rel) => { const st = statSync(join(wsReal, rel)); return [rel, st.size, st.mtimeMs] })
+ok('P554c 已有库的只读面板照常出结果，既有库与旁文件的大小和修改时间保持不变', adminGood554.every((s) => s.length > 0 && !/未完成|答不上来|打不开/.test(s)) && JSON.stringify(stateBefore554) === JSON.stringify(stateAfter554), JSON.stringify({ before: stateBefore554, after: stateAfter554, heads: adminGood554.map((s) => s.slice(0, 80)) }))
 
 console.log(`\n${pass} PASS / ${fail} FAIL`)
 process.exitCode = fail === 0 ? 0 : 1
