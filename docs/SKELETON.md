@@ -23,7 +23,7 @@
 | `lib` | 2 | 313.4 KB |
 | `lib/core` | 18 | 211.2 KB |
 | `lib/dense` | 1 | 5.6 KB |
-| `lib/macro` | 67 | 1371.3 KB |
+| `lib/macro` | 67 | 1372.3 KB |
 | `lib/mcp` | 2 | 13.7 KB |
 | `lib/rerank` | 4 | 49.7 KB |
 | `lib/ui` | 2 | 32.3 KB |
@@ -88,7 +88,7 @@
 | `lib/macro/portability.js` | 50.6 | `LEVELS:37` `portableDbPath:95` `nebulaDbPath:106` `splitLevelsArg:118` `collectEntries:235` `normalizeEntry:279` `readLinkRows:311` `parseNodeId:346` `workspaceKeyOf:356` `attachLinks:390` `entryToLine:419` `toJsonl:429` `humanTime:436` `toMarkdown:447` `cardIinOk:504` `luhnOk:519` `cnIdOk:537` `scanSensitive:562` `sensitiveReport:592` `importStamp:606` `parseJsonl:614` `importJsonl:828` `restoreLinks:1024` `exportMemories:1110` `writeExportFile:1155` `readImportFile:1175` |
 | `lib/macro/precomputed.js` | 16.5 | `hiddenSignature:67` `precomputedMode:76` `precomputedFile:81` `precomputedRuntime:129` `precomputedKey:171` `precomputedWatermark:222` `precomputedValid:236` `precomputedLookup:283` `precomputedBump:301` `precomputedStore:327` `PRECOMPUTED_HIT_THRESHOLD:383` `PRECOMPUTED_WINDOW_MS:384` |
 | `lib/macro/project-briefs.js` | 17.7 | `PAGE_MAX_CLAIMS:14` `PAGE_MAX_CITES:15` `PAGE_KEY_MAX:16` `PAGE_TEXT_MAX:17` `PAGE_TITLE_MAX:18` `PAGE_TOPIC_MAX:19` `PAGE_PROJECT_MAX:20` `PAGE_REASON_MAX:21` `classifyPageClaims:101` `listProjectPages:147` `readProjectPage:168` `saveProjectPage:195` `rollbackProjectPage:266` `projectPagesNote:293` `formatProjectPage:306` |
-| `lib/macro/project-registry.js` | 38.6 | `PROJECT_REGISTRY_FILE:25` `PROJECT_REGISTRY_VERSION:26` `PROJECT_ALIAS_MAX:27` `projectVariantKey:38` `isGlobalProjectName:51` `projectPathBareName:61` `projectRegistryPath:72` `readProjectRegistry:94` `writeProjectRegistry:164` `resolveProjectName:199` `projectGroups:238` `projectRepairPlan:407` `applyProjectRepair:675` `projectRepairText:753` `projectRepairSummary:851` `canonicalizeProjectField:859` `projectCanonicalNote:886` |
+| `lib/macro/project-registry.js` | 38.7 | `PROJECT_REGISTRY_FILE:25` `PROJECT_REGISTRY_VERSION:26` `PROJECT_ALIAS_MAX:27` `projectVariantKey:38` `isGlobalProjectName:51` `projectPathBareName:61` `projectRegistryPath:72` `readProjectRegistry:94` `writeProjectRegistry:165` `resolveProjectName:201` `projectGroups:240` `projectRepairPlan:410` `applyProjectRepair:678` `projectRepairText:756` `projectRepairSummary:854` `canonicalizeProjectField:862` `projectCanonicalNote:889` |
 | `lib/macro/projectprofile.js` | 10.9 | `PROFILE_MAX_CHARS:18` `PROFILE_GROUP_ORDER:21` `profileHead:44` `versionsIn:88` `releaseVersions:105` `buildProjectProfile:136` |
 | `lib/macro/projects.js` | 21.1 | `PROJECT_INDEX_LEVELS:25` `PROJECT_INDEX_LIMIT:28` `splitProjectNames:31` `projectAnchor:78` `projectAnchorLine:89` `canonicalProjectName:121` `projectIndex:136` `suggestProjects:227` `projectIndexText:256` `projectScopeText:303` `projectAliasNote:343` `projectSuggestionText:380` `projectSearchMissText:407` |
 | `lib/macro/prompt.js` | 8.7 | `GUIDE_NAME:11` `GUIDE_ORDER:12` `GUIDE_MAX_CHARS:22` `GUIDE_MIN_HEADROOM:24` `GUIDE_TAIL_MARK:26` `GUIDE_TEXT:28` `NAV_TEXT:50` `guideBudget:76` `clampGuide:107` `buildFullGuide:124` |
@@ -134,7 +134,7 @@
 | `memory_project` | `lib/macro/defs/project.js:413` |
 | `memory_read` | `lib/macro/defs/read.js:46` |
 | `memory_remember` | `lib/macro/defs/remember.js:580` |
-| `memory_search` | `lib/macro/defs/search.js:1770` |
+| `memory_search` | `lib/macro/defs/search.js:1783` |
 | `memory_update` | `lib/macro/defs/update.js:103` |
 
 ## 5. HTTP 路由面

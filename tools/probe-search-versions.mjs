@@ -222,7 +222,32 @@ try {
   const crossHistory = await search({ query: '版本历史', k: 8 })
   const crossIds = crossHistory.rows.map((x) => x.id)
   const at = (id) => crossIds.indexOf(id)
-  check('P572b 无项目限定的版本历史跨项目按发布时间排，较新的 0.12.0 / 0.0.1 不被旧 2.0.0 压住', at(tinyRelease) === 0 && at(quietRelease) > at(tinyRelease) && at(quietRelease) < at(otherRelease) && at(otherRelease) < at(latest), summary(crossHistory))
+  check('P572b 无项目限定的版本历史跨项目按记录更新时间排，较新的 0.12.0 / 0.0.1 不被旧 2.0.0 压住', at(tinyRelease) === 0 && at(quietRelease) > at(tinyRelease) && at(quietRelease) < at(otherRelease) && at(otherRelease) < at(latest), summary(crossHistory))
+
+  const registryModule = await import(pathToFileURL(join(root, 'lib', 'macro', 'project-registry.js')).href)
+  const aliasRegistry = { aliases: {
+    [registryModule.projectVariantKey('pantry')]: { canonical: 'other-app', source: 'manual', updatedAt: Date.now() },
+    [registryModule.projectVariantKey('legacy-tool')]: { canonical: 'other-app', source: 'manual', updatedAt: Date.now(), from: 'legacy-tool' },
+  } }
+  const savedRegistry = registryModule.writeProjectRegistry({ workspace: ws, dir: '.dsh-meow' }, aliasRegistry)
+  if (!savedRegistry.ok) throw new Error(`alias registry seed failed: ${savedRegistry.error}`)
+  const explicitAlias = await search({ query: '版本历史', project: 'pantry', k: 5 })
+  const explicitAliasIds = explicitAlias.rows.map((x) => x.id)
+  check('P573a 显式 project 使用已登记的旧别名时只返回该别名指向项目的版本', top(explicitAlias) === otherRelease && !explicitAliasIds.includes(latest) && !explicitAliasIds.includes(tinyRelease), summary(explicitAlias))
+  const namedAlias = await search({ query: 'pantry 的版本历史', k: 5 })
+  const namedAliasIds = namedAlias.rows.map((x) => x.id)
+  check('P573b 问句点名已登记别名时只返回它指向项目的版本', namedAliasIds.join(',') === otherRelease, summary(namedAlias))
+  const persistedAlias = registryModule.readProjectRegistry({ workspace: ws, dir: '.dsh-meow' })?.aliases?.[registryModule.projectVariantKey('legacy-tool')]
+  check('P573c 别名表保留用户登记的原始写法，不只留下归一键', persistedAlias?.from === 'legacy-tool', JSON.stringify(persistedAlias))
+  const hyphenAlias = await search({ query: 'legacy-tool 的版本历史', k: 5 })
+  check('P573d 带分隔符的旧别名在自然问句里仍能定位到同一项目', hyphenAlias.rows.map((x) => x.id).join(',') === otherRelease, summary(hyphenAlias))
+
+  const compared = await search({ query: 'other-app 和 tiny-app 的版本历史', k: 5 })
+  const comparedIds = compared.rows.map((x) => x.id)
+  check('P574a 同时点名两个项目时都列出，并按各自记录时间排新近而非拿 2.0.0 压 0.0.1', comparedIds.join(',') === [tinyRelease, otherRelease].join(','), summary(compared))
+  const explicitMulti = await search({ query: '版本历史', project: 'other-app, tiny-app', k: 5 })
+  const explicitMultiIds = explicitMulti.rows.map((x) => x.id)
+  check('P574b 显式多项目过滤列出两个项目的版本，并按时间排新近', explicitMultiIds.join(',') === [tinyRelease, otherRelease].join(','), summary(explicitMulti))
 } finally {
   await eng.close()
   rmSync(tmp, { recursive: true, force: true })

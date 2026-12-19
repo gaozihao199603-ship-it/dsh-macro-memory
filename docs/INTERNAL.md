@@ -1,3 +1,12 @@
+## 发版后维护（2026-12-19，未发版） · P573–P574 版本检索识别项目旧别名，多项目按记录更新时间排
+
+- 来源与边界：沿版本召回继续排查“项目身份”和“跨项目顺序”。P571–P572 按字面项目名过滤，多项目只在完全无范围时走新近排序，别名原名未落盘。本轮只改宏层检索与项目注册表别名元数据，无新工具、schema 版本、模型、依赖、vendor、网络调用或正式记忆写入；未发版或重启。
+- P573a–d：`tools/probe-search-versions.mjs` 用 `writeProjectRegistry` 登记 `pantry`、`legacy-tool`→`other-app`。旧实现 **63/4**（`.analysis/p573-red.log`）；只修 `search.js` 时 **67/2**，说明根因之一是注册表丢原名。`lib/macro/project-registry.js` 的读取/写入别名条目保留 `from: String(entry.from ?? key).trim() || key`，新条目合并写 `from: one.from`，旧表兼容回退为归一 key。`lib/macro/defs/search.js` 的 `versionScopeNames(args, query, projectRows, registry)` 显式 `project` 优先并按注册表归一；否则从注册表 `from`/fallback key 与活跃项目行名称（长度≥2、排除全局）做 ASCII 标识符边界匹配，再归一到同一项目身份。`versionRowCoversProject` 对记录项目字段拆项归一后比较；global/空仍通配。`versionOwnersKey` 得到记录所属项目身份集合键。
+- P574a–b：`includeVersionRecords` 计算 `releaseProjects = new Set(releases.map(versionOwnersKey))`，`byRecency = releaseProjects.size > 1`，不再只看 scope 是否为空；单身份按语义号降序，多身份（无范围、口语多点、显式多项目）按 `updated_at` 降序。`version-recall.js` 本轮未改，默认/recency 两模式沿用。
+- 判据与相邻：新增后最终 **69/69、5,435 ms**（`.analysis/p573-p574-green.log`、`.analysis/p573-p574-timed.log`）；`node tools/probe-project-alias.mjs` 20/20，`probe-project.mjs` 全过，三处改动源码 `node --check` 通过。基线 counts versions 63→69、ms 5788→5435，合计 9,659→9,665、含根验证 9,660→9,666；220 支数不变。README、docs README/GLOSSARY/ONBOARDING/EVAL-CLAIMS 当前计数与本台账/CHANGELOG 同步；`tools/check-all.mjs` 探针说明更新；`tools/skeleton.mjs` 重生后 `--check` 通过。
+- 诚实口径与局限：排序依据只有记录行的 `updated_at`，是记录最近更新时间，不是可靠软件发布时间；不解析正文日期。多项目给出全局新近混合，不按项目分组各展示一条。别名识别是已登记名字的边界匹配，不是语义理解；未登记口语别名不保证。未跑全量回归。
+- 还原：`D:\备份\20261219-132805-p573-p574-version-alias-multiscope` 保存本轮起点原件。还原相应源码、探针、文档与基线，重生成骨架；正式库无迁移，实装目录更新留给主人自行重启。
+
 ## 发版后维护（2026-12-19，未发版） · P571–P572 版本检索的项目范围与跨项目时间序
 
 - 来源与边界：继续沿版本召回链排查。P570 解决“真实发布记录找不回”，但 P571 发现排序仍跨项目比较语义版本，P571 修复后又发现无任何范围时 `other-app 2.0.0` 会压住最新的 `tiny-app 0.0.1`。两处都在既有宏层内修，无新工具、schema、模型、网络、vendor 或正式库写入，未发版或重启。
