@@ -1,3 +1,11 @@
+> **发版记录（2026-12-19，0.76.0 已发布）** · 发布面、双 npm 包、Homebrew 与中英文市场索引收口
+>
+> **发布物。** 代码提交 `3699ea572ab3978e9c0f0bff628bfd725952914c`，附注标签 `v0.76.0`。[GitHub Release](https://github.com/hanhan9999999999999999999/dsh-macro-memory/releases/tag/v0.76.0) 于 2026-12-19T06:14:10Z 发布，含四个平台的 SEA 二进制和 `SHA256SUMS.txt`。发布流水线 [50451694707](https://github.com/hanhan9999999999999999999/dsh-macro-memory/actions/runs/50451694707) 全部作业成功；`macro-memory` 与 `dsh-macro-memory` 的 0.76.0 已由该流水线提交到 npm，06:19Z 起两个包的精确版本与 `latest` 均可从 npm 源站读到。本地补发检查遇到 `E409 previously staged version` 后没有重复发布；本地打包仅作核对。
+>
+> **发版后收口。** `packaging/homebrew/macro-memory.rb` 四个平台 SHA-256 从已发布资产的 digest 更新并已由发布体检核对 4/4；`plugin-market/index.json` 与 `index.cn.json` 均加入 0.76.0、发布时间戳 `1797660850`、归属提交 `3699ea572ab3…`，版本序列 238 条，中英文索引同一版本与提交，`check-market` **ALL PASS**。根目录 `check-release` **ALL PASS（0.76.0）**，日志 `.analysis/release-076-check-release-prefinal.log`；文档与索引同步后 `doctor` 报「一切正常」，日志 `.analysis/release-076-doctor-final.log`；发版流程与发布面交付已完成。
+>
+> **还原与后续。** 市场索引和文档改前副本在 `D:\备份\20261219-142100-release-076-market-docs\`；代码、二进制、npm 版本与标签不回退，问题走后续版本修复。发行版不涉及正式记忆或数据库迁移；继续按里程碑粒度排查与发版，不为日常修补频繁发版。
+
 > **0.76.0 里程碑** · 项目检索按同一身份过滤；版本历史识别旧别名并按归属排序（P573–P575）
 >
 > **用户可见变化。**
