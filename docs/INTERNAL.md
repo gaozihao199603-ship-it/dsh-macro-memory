@@ -1,3 +1,10 @@
+## 发版后维护（2026-12-19，未发版） · P565 日常记忆交回 AI 自主判断
+
+- 设计纠正：主人指出普通聊天也值得记，有界经验收件箱过于绝对，且不需要主人审核，本应由 AI 判断是否入记忆库。现有 `memory_remember` / `memory_update` 已支持 AI 语义判断并写正式库，所以不新造自动写入或分类模型；停用 P560 自动采集的默认入口，不将“每句话都落库”误当解决方案。
+- 改动：`lib/index.js` 的 `MACRO_DEFAULTS.experienceInbox` 改为 `'off'`；`lib/macro/experience-inbox.js` 的监听器仅在显式 `'on'` 或 `true` 时运行，未配置不再回落到启用。保留实验模块、CLI 与显式 opt-in，未删除历史台账，不改 vendor/schema/工具面，不重启 DSH。
+- 红绿：`tools/probe-experience-inbox.mjs` 旧断言改认默认关并加真实事件检查；旧代码 `E:\Temp\p565-red.log` 为 **28 通过 / 2 失败**，未配置时高价值句仍落盘；改后 `E:\Temp\p565-green.log` **30/30**，默认与空配置零文件，显式 on 的采集、脱敏、去重、容量及 CLI 正对照仍通过。相邻 9 支实测 **1,051 条**全过（含融合 863、宿主 30、工具面 30 等，`E:\Temp\p565-neighbors.log`）；本支基线 29→30，全仓 **218 支 / 基线合计 9,585 / 对外含根验证 9,586**，根 `verify` 与 `probe-words`、`probe-toolsize` 均通过，toolsize 保持 30,060 B schema 与 179,000 B 整字面量预算。
+- 还原：改前源码与文档备份在 `D:\备份\20261219-105333-p565-inclusive-inbox\`；两实装树差异旧件在同步前备份。回退仅涉及默认值和文档/探针，不影响正式记忆、证据与专题。版本仍 0.75.0。
+
 ## 发版后维护（2026-12-19，未发版） · P564 专题页列表的无用全库扫描
 
 - 问题与定位：`lib/macro/project-briefs.js` 的 `listProjectPages` 在确认目录旁表存在后、读取目录行前调用 `memoryIndex(opened, hidden)`。结果只取 `pageMeta/title/claims/classifyPageClaims`，没有用到索引；但函数已执行七层 `db.list` 与证据表 `SELECT`。`projectPagesNote` 的契约只是列版本和争点数，不做来源核验；核验由 `readProjectPage` 负责，保存校验由 `saveProjectPage` 负责。

@@ -161,7 +161,12 @@ if (ready) {
   ok('P560x 拒绝理由同样脱敏，不把审核备注里的密钥原样写进台账', rejectedWithReason.status === 0 && reasonState?.status === 'rejected' && !JSON.stringify(reasonState).includes(secret) && String(reasonState?.reason ?? '').includes('[redacted:'), JSON.stringify({ status: rejectedWithReason.status, outcome: reasonState?.status, reason: reasonState?.reason }))
 
   const { resolveConfig } = await import(pathToFileURL(at('lib', 'index.js')).href)
-  ok('P560y 采集默认开启，根配置与旧嵌套配置都能关闭且根键优先', resolveConfig({}).macro.experienceInbox === 'on' && resolveConfig({ experienceInbox: 'off' }).macro.experienceInbox === 'off' && resolveConfig({ macro: { experienceInbox: 'off' }, experienceInbox: 'on' }).macro.experienceInbox === 'on')
+  ok('P565a 自动采集默认关闭；显式开启仍可且根键优先', resolveConfig({}).macro.experienceInbox === 'off' && resolveConfig({ experienceInbox: 'on' }).macro.experienceInbox === 'on' && resolveConfig({ macro: { experienceInbox: 'on' }, experienceInbox: 'off' }).macro.experienceInbox === 'off')
+  const wsImplicit = ws('implicit-off')
+  inbox.createExperienceInbox({ ctx, getCfg: () => ({}), logger })
+  emit(wsImplicit, '不对，你刚才把表名记错了；应该是 memory_evidence。')
+  emit(wsImplicit, '今天聊得很开心，晚饭想吃鱼。')
+  ok('P565b 默认配置或未配置时，普通聊天与高价值句子都不进旁路台账，交给 AI 用记忆工具判断', !existsSync(inboxPath(wsImplicit)) && !existsSync(join(wsImplicit, '.dsh-meow')) && files(wsImplicit).length === 0, files(wsImplicit).join(','))
 
   const negated = ['还没有测试通过，回归还得继续查。', '回归测试没通过，这个问题还没修好。', '还没有全部通过，先别把它当已验证。', '验证没有成功，错误仍然存在。']
   const misreadNegated = negated.filter((s) => inbox.classifyExperience(s) !== null)
