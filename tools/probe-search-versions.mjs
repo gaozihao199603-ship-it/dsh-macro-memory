@@ -113,6 +113,76 @@ try {
   check('P569d 当前状态检索默认不扩散，显式 expand 仍有效', currentExpandPlan?.kind === 'current' && !versionPolicy.versionAllowsExpand(currentExpandPlan, {}) && versionPolicy.versionAllowsExpand(currentExpandPlan, { expand: true }))
   const noBand = versionPolicy.versionSearchArgs({ query: '记忆插件现在最新正式版是哪个' })
   check('P569e 当前状态检索不丢发布记录，交由版本排序处理', noBand.band_keep === false && noBand.min_rel === 0 && String(noBand.level).includes('project'))
+
+  for (const [name, query] of [
+    ['P570a1', '历代版本更迭'],
+    ['P570a2', '记忆插件一路升级都加了啥'],
+    ['P570a3', '这插件从早期到现在的版本变化'],
+  ]) {
+    const plan = versionPolicy.planVersionRecall(query)
+    const r = await search({ query })
+    const firstThree = r.rows.slice(0, 3).map((x) => x.id)
+    check(`${name} 真实口语问法走版本演进意图并列出里程碑`, plan?.kind === 'history' && firstThree.join(',') === [latest, previous1, previous0].join(','), `${JSON.stringify(plan)} / ${summary(r)}`)
+  }
+
+  for (const query of [
+    '请梳理这个项目历代的更新脉络',
+    '这个项目一路迭代至今，新增了哪些能力？',
+    '从最初版本到现在，它主要改过什么？',
+    '这个小工具每次发版都带来了哪些改进？',
+    '软件这些年的升级主线是什么？',
+    '帮我回顾一下它各个版本的演进。',
+    '这个项目的各个版本都有哪些重要变化？',
+    'How have these releases changed over the years?',
+  ]) {
+    const plan = versionPolicy.planVersionRecall(query)
+    check(`P570b 未出现在盲测里的演进改写也按意图识别：${query}`, plan?.kind === 'history', JSON.stringify(plan))
+  }
+
+  for (const query of [
+    '升级后一直报错，应该怎么回退？',
+    '每次更新后配置都会丢失，是什么原因？',
+    '这个模块每次升级都重载缓存，为什么？',
+    '这个版本依赖哪个 Node.js？',
+    '历代版本依赖哪个运行时？',
+    '更新的文件有哪些？',
+    '版本号有哪些数字？',
+    '从早期到现在这个项目有哪些安全设计？',
+    '这个函数从早期到现在的代码演进是怎样的？',
+    '请解释语义化版本比较规则',
+  ]) {
+    const plan = versionPolicy.planVersionRecall(query)
+    check(`P570c 升级故障、技术属性、泛变化不外推成发版史：${query}`, plan === null, JSON.stringify(plan))
+  }
+
+  for (let i = 1; i <= 8; i += 1) {
+    await eng.call('memory_remember', {
+      level: 'lesson',
+      content: `第${i}条通用排查笔记：版本历史、发布记录、发版、里程碑、版本线、变更、更新和 release changelog 都要核对，但不能当作某个正式版本已经发布的证据。`,
+      keywords: ['版本历史', '发布记录', '发版', '里程碑', '版本线', '变更', '更新'],
+      importance: 4,
+      project: 'fixture-noise',
+    }, as)
+  }
+  for (const query of ['历代版本更迭', '软件这些年的升级主线是什么？']) {
+    const r = await search({ query })
+    const firstThree = r.rows.slice(0, 3).map((x) => x.id)
+    check(`P570d 大库词面噪声不能顶掉真正的项目里程碑：${query}`, firstThree.join(',') === [latest, previous1, previous0].join(','), summary(r))
+  }
+  const { includeVersionRecords } = await import(pathToFileURL(join(root, 'lib', 'macro', 'defs', 'search.js')).href)
+  const { planVersionRecall } = await import(pathToFileURL(join(root, 'lib', 'macro', 'version-recall.js')).href)
+  const sparse = {
+    text: '普通词面命中',
+    value: { note: '', hits: [{ id: 'noise-only', level: 'lesson', content: '通用排查笔记', keywords: ['版本历史'], project: 'fixture-noise', score: 50, updated_at: Date.now() }] },
+  }
+  const readingAs = { agent: { session: { header: { cwd: ws } } } }
+  const merged = includeVersionRecords({ main: sparse, args: { query: '历代版本更迭', k: 3 }, plan: planVersionRecall('历代版本更迭'), exec: readingAs, meowDir: '.dsh-meow' })
+  const mergedIds = (merged.value?.hits ?? []).slice(0, 3).map((hit) => hit.id)
+  check('P570e 首轮只有高词面噪声时，仍从真实项目层补入最新发布记录', merged !== sparse && mergedIds.join(',') === [latest, previous1, previous0].join(','), mergedIds.join(',') || merged.text.slice(0, 120))
+  const excluded = includeVersionRecords({ main: sparse, args: { query: '历代版本更迭', k: 3, level: 'fact' }, plan: planVersionRecall('历代版本更迭'), exec: readingAs, meowDir: '.dsh-meow' })
+  check('P570e 显式只查 fact 层时不可擅自把项目发布记录塞回结果', excluded === sparse)
+  const hiddenMain = includeVersionRecords({ main: sparse, args: { query: '历代版本更迭', k: 3 }, plan: planVersionRecall('历代版本更迭'), exec: { ...readingAs, visibility: { hidden: [latest] } }, meowDir: '.dsh-meow' })
+  check('P570e 补充读取同样遵守调用者 hidden 隐藏规则', !(hiddenMain.value?.hits ?? []).some((hit) => hit.id === latest), JSON.stringify((hiddenMain.value?.hits ?? []).map((hit) => hit.id)))
 } finally {
   await eng.close()
   rmSync(tmp, { recursive: true, force: true })
