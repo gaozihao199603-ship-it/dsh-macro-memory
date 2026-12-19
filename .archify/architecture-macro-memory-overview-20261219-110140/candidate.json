@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "dsh-macro-memory 整体记忆架构",
+    "output": ".archify/architecture-macro-memory-overview-20261219-110140/memory-architecture.html",
+    "quality_profile": "showcase",
+    "locale": "zh-CN",
+    "repository": {
+      "url": "https://github.com/hanhan9999999999999999999/dsh-macro-memory.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "7966b4273346d14934c62fd0941f6419c4e4e149"
+    }
+  },
+  "components": [
+    {
+      "id": "dsh", "type": "external", "label": "DSH 会话与模型", "sublabel": "用户消息 · 工具调用 · 生命周期",
+      "pos": [380, 24], "size": [240, 68],
+      "sources": [{ "path": "lib/index.js", "line": 788, "end_line": 850, "label": "宿主挂接与工具注册" }]
+    },
+    {
+      "id": "entry", "type": "backend", "label": "插件入口与装配", "sublabel": "配置 · 注册 · 释放钩子",
+      "pos": [370, 152], "size": [260, 70],
+      "sources": [{ "path": "lib/index.js", "line": 788, "end_line": 850, "label": "buildSurface 装配与清理" }, { "path": "lib/index.js", "line": 61, "end_line": 92, "label": "默认配置" }]
+    },
+    {
+      "id": "guide", "type": "backend", "label": "手册与现状提示", "sublabel": "静态 L0 / 动态 L0.5",
+      "pos": [50, 286], "size": [220, 72],
+      "sources": [{ "path": "lib/index.js", "line": 942, "end_line": 1000, "label": "两种注入挂点" }, { "path": "lib/macro/ambient.js", "line": 374, "label": "实时现状快照" }]
+    },
+    {
+      "id": "tools", "type": "backend", "label": "统一工具面 · 10 个", "sublabel": "参数 · 可见性 · 脱敏 · 预算", "tag": "memory_*",
+      "pos": [365, 280], "size": [270, 82],
+      "sources": [{ "path": "lib/macro/tools.js", "line": 123, "end_line": 145, "label": "十工具与统一包装" }, { "path": "lib/macro/defs/read.js", "line": 44, "label": "按需读取" }, { "path": "lib/macro/defs/dream.js", "line": 46, "label": "整理入口" }]
+    },
+    {
+      "id": "neighbor", "type": "backend", "label": "逐轮星图邻域", "sublabel": "门槛 · 预算 · 去噪反馈",
+      "pos": [730, 286], "size": [220, 72],
+      "sources": [{ "path": "lib/macro/neighbor.js", "line": 861, "label": "邻域注入器" }]
+    },
+    {
+      "id": "meow", "type": "backend", "label": "meow 记忆引擎", "sublabel": "七层操作 · 统一读写入口",
+      "pos": [360, 455], "size": [280, 78],
+      "sources": [{ "path": "vendor/meow-memory/lib/index.js", "line": 11859, "label": "写入 rememberTool" }, { "path": "vendor/meow-memory/lib/index.js", "line": 13471, "label": "更新 updateTool" }, { "path": "vendor/meow-memory/lib/index.js", "line": 15035, "label": "整理 dreamTool" }]
+    },
+    {
+      "id": "nebula-query", "type": "backend", "label": "星图桥接与查询", "sublabel": "图检索 · 召回 · 路径",
+      "pos": [715, 455], "size": [250, 78],
+      "sources": [{ "path": "lib/macro/defs/search.js", "line": 913, "label": "graph/bridge 查询入口" }, { "path": "vendor/dsh-memory-nebula/lib/host/recall.js", "line": 271, "label": "图召回" }, { "path": "vendor/dsh-memory-nebula/lib/host/bridge.js", "line": 181, "label": "桥接评估" }]
+    },
+    {
+      "id": "memory-db", "type": "database", "label": "工作区 memory.db", "sublabel": "七层主表 · 证据/修订/锚点旁表", "tag": "记忆真相",
+      "pos": [340, 625], "size": [320, 82],
+      "sources": [{ "path": "vendor/meow-memory/lib/index.js", "line": 583, "end_line": 603, "label": "七层表结构" }, { "path": "lib/macro/assurance.js", "line": 115, "label": "证据旁表写入" }, { "path": "lib/macro/revisions.js", "line": 309, "label": "旧正文修订留底" }]
+    },
+    {
+      "id": "nebula-db", "type": "database", "label": "星图旁路存储", "sublabel": "独立库 · 链接/静音/缓存/蓝图", "tag": "可重建投影",
+      "pos": [715, 625], "size": [250, 82],
+      "sources": [{ "path": "vendor/dsh-memory-nebula/lib/host/store.js", "line": 157, "label": "独立旁路库" }, { "path": "vendor/dsh-memory-nebula/lib/host/graph.js", "line": 273, "label": "构图与索引" }]
+    }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "宏记忆融合层", "wraps": ["guide", "tools", "neighbor"] },
+    { "kind": "region", "label": "星图旁路", "wraps": ["nebula-query", "nebula-db"] }
+  ],
+  "connections": [
+    { "id": "session-events", "from": "dsh", "to": "entry", "label": "事件 / 调用", "variant": "emphasis", "fromSide": "bottom", "toSide": "top" },
+    { "id": "register-guide", "from": "entry", "to": "guide", "label": "挂接", "fromSide": "left", "toSide": "top" },
+    { "id": "register-tools", "from": "entry", "to": "tools", "label": "注册", "variant": "emphasis", "fromSide": "bottom", "toSide": "top" },
+    { "id": "register-neighbor", "from": "entry", "to": "neighbor", "label": "挂接", "fromSide": "right", "toSide": "top" },
+    { "id": "tool-memory-ops", "from": "tools", "to": "meow", "label": "读写 / 整理", "variant": "emphasis", "fromSide": "bottom", "toSide": "top" },
+    { "id": "tool-graph-query", "from": "tools", "to": "nebula-query", "label": "图 / 桥接查询", "variant": "dashed" },
+    { "id": "neighbor-recall", "from": "neighbor", "to": "nebula-query", "label": "召回", "fromSide": "bottom", "toSide": "top" },
+    { "id": "meow-sqlite", "from": "meow", "to": "memory-db", "label": "SQLite", "variant": "emphasis", "fromSide": "bottom", "toSide": "top" },
+    { "id": "nebula-index-io", "from": "nebula-query", "to": "nebula-db", "label": "索引读写", "fromSide": "bottom", "toSide": "top" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "主路径与降级", "items": ["模型经宿主调用 memory_*；入口负责装配工具与注入挂点。", "正文、版本与证据归工作区 SQLite；星图是独立旁路投影。", "图或桥接查询缺数据时可回退本地检索，不会冒充无记忆。"] },
+    { "dot": "emerald", "title": "可信与可回滚", "items": ["事实默认是 agent 自报，教训默认是待证候选；升级为已核验或标为被反驳都要留依据，并绑定正文指纹。", "改正文保留旧版；正文变化、到期快照缺失或旁表写入失败会在回执或读回时说明限制。", "项目专题页保存可引证主张，允许争点与历史并存，也能按修订回滚；资料仍存于既有记忆体系旁表。"] },
+    { "dot": "rose", "title": "默认边界与人工闸门", "items": ["经验收件箱默认关闭；显式开启也只留脱敏、截断且限量的事件摘录，不自动写入正式记忆。", "静态手册与动态快照分开挂接，减少对稳定提示前缀的扰动；逐轮邻域只走已有星图数据。", "星图正常读路径不写主记忆库；蓝图发布经人工确认后才可写入工作区记忆。"] }
+  ]
+}
