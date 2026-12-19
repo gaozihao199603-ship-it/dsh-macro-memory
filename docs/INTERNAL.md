@@ -1,3 +1,12 @@
+## 发版后维护（2026-12-19，未发版） · P571–P572 版本检索的项目范围与跨项目时间序
+
+- 来源与边界：继续沿版本召回链排查。P570 解决“真实发布记录找不回”，但 P571 发现排序仍跨项目比较语义版本，P571 修复后又发现无任何范围时 `other-app 2.0.0` 会压住最新的 `tiny-app 0.0.1`。两处都在既有宏层内修，无新工具、schema、模型、网络、vendor 或正式库写入，未发版或重启。
+- P571a–g：`lib/macro/defs/search.js` 以显式 `project` 优先，否则在原始问句里匹配活跃项目层已知的非全局项目名（长度≥2，ASCII 标识符边界，忽略大小写）；发布记录与主检索命中都按 `project` 字段归属过滤，global/空归属保留。此前 `args.project` 会被“显式过滤就整段关闭补充”挡掉，现在读取项目行后按范围筛记录。旧实现红测 56 通过 / 5 失败（`.analysis/p571-red.log`），修后 **61/61**（`.analysis/p571-green.log`）。
+- 真实库只读核对：`.analysis/p571-live-inspect.mjs` 确认正式库活跃项目运维记录只有 dsh-macro-memory（0.75.0）和 dsh-live2d 一条非版本内容；带语义版本的仅前者 `0mxtmqcvf-caabab7c3f2e4713aac9b605e1`。`.analysis/p571-live-check.mjs` 用 node:sqlite backup 到隔离临时目录和 DSH_HOME，五问结果：点名当前版、点名版本史、通用“历代版本更迭”、显式 project 版本史四问 Top1 均为该记录；问“最新正式版依赖哪个 Node.js”走普通候选（fact/lesson），耗時约 75–83 秒/问，最后技术问 1 秒内。日志 `.analysis/p571-live.log`（PS 重定向为 UTF-16）；副本与进程隔离，脚本清理临时目录。
+- P572a–b：`lib/macro/version-recall.js` 的 `orderVersionHits(hits, plan, { recency=false })` 保持默认语义序；`includeVersionRecords` 在无范围且发布记录覆盖多个项目时以 `recency:true` 按 `updated_at` 降序、同刻稳定。测试在 other-app 后等待 15ms 再种 quiet-app 0.12.0，再等 15ms 种 tiny-app 0.0.1；旧实现红测 61 通过 / 2 失败（`.analysis/p572-red.log`）。修后 **63/63**、5,788 ms（`.analysis/p572-timed.log`，早先 `.analysis/p572-green.log` 同结果）。
+- 文档与基线：`tools/baselines.json` versions 54→63、耗时 5239→5788 ms，基线合计 9,650→9,659、对外含根 verify 顶层 9,651→9,660；`tools/check-all.mjs` 的版本探针说明随口径更新。同步 README、docs README/GLOSSARY/ONBOARDING/EVAL-CLAIMS 及本台账/CHANGELOG 并重生 SKELETON。
+- 限制：正式库仅一项目有版本发布，跨项目新近序由真实引擎夹具验证；无范围多项目返回全局最近记录，不保证每项目各一条；口语别名未登记不识别。还原：起点归档 `D:\备份\20261219-132352-p571-p572-version-scope\originals-head\p571-p572-before.zip` 与同目录 `pre-docs\`；还原对应源码/文档后重跑版本专项，记忆与证据不动，实装更新由主人自行重启。
+
 ## 发版后维护（2026-12-19，未发版） · P570 口语版本演进与发布候选补充
 
 - 目标与边界：按同一份只读盲测继续优化版本史，不针对三句样例硬编码。保留用户反过拟合要求，以组合语义、报告外改写和反例约束；不改 vendor、工具面、schema、依赖或正式数据库，不发版不重启。
