@@ -92,6 +92,27 @@ try {
   check('P567h 版本检索默认不混入星图独有项，显式 expand 与非版本查询仍可扩散', typeof allowsExpand === 'function' && allowsExpand({ kind: 'history' }, {}) === false && allowsExpand({ kind: 'version' }, undefined) === false && allowsExpand({ kind: 'version' }, { expand: true }) === true && allowsExpand({ kind: 'history' }, { expand: true }) === true && allowsExpand(null, {}) === true)
   const searchSource = readFileSync(join(root, 'lib', 'macro', 'defs', 'search.js'), 'utf8')
   check('P567i 默认扩散开关实际使用版本检索的决策', /versionAllowsExpand\(versionPlan,\s*args\)/.test(searchSource))
+
+  for (const [name, query] of [
+    ['P569a1', '记忆插件现在最新正式版是哪个'],
+    ['P569a2', '目前最新的正式发布是什么'],
+    ['P569a3', '这套插件现在对外稳定版是哪个'],
+    ['P569b1', 'What is the latest official release?'],
+    ['P569b2', 'Which version is the current stable release?'],
+  ]) {
+    const plan = versionPolicy.planVersionRecall(query)
+    const r = await search({ query })
+    check(`${name} 自然问最新正式发布能识别意图并优先返回最新里程碑`, plan?.kind === 'current' && top(r) === latest, `${JSON.stringify(plan)} / ${summary(r)}`)
+  }
+
+  for (const query of ['当前版本依赖哪个 Node.js？', '当前版本的安装包放在哪里？', 'What Node.js version does the current release require?', '当前版本的兼容性如何？']) {
+    const plan = versionPolicy.planVersionRecall(query)
+    check(`P569c 技术属性问法保持普通检索：${query}`, plan === null, JSON.stringify(plan))
+  }
+  const currentExpandPlan = versionPolicy.planVersionRecall('现在最新正式版是哪个')
+  check('P569d 当前状态检索默认不扩散，显式 expand 仍有效', currentExpandPlan?.kind === 'current' && !versionPolicy.versionAllowsExpand(currentExpandPlan, {}) && versionPolicy.versionAllowsExpand(currentExpandPlan, { expand: true }))
+  const noBand = versionPolicy.versionSearchArgs({ query: '记忆插件现在最新正式版是哪个' })
+  check('P569e 当前状态检索不丢发布记录，交由版本排序处理', noBand.band_keep === false && noBand.min_rel === 0 && String(noBand.level).includes('project'))
 } finally {
   await eng.close()
   rmSync(tmp, { recursive: true, force: true })
