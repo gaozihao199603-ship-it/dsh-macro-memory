@@ -1,3 +1,11 @@
+## 2026-12-19 · 0.76.0 里程碑验收与发布
+
+- 范围：P569–P575 的版本演进/正式版召回、项目身份别名、多项目记录时间序、显式项目过滤展开；详见下方各轮账。无工具数量、schema、依赖、vendor 或正式记忆写入，不重启 DSH。
+- 专项：`probe-project-filter.mjs` 旧实现 4/8→**13/13**（最终日志 `.analysis/p575-green-light.log` 记录轻量实现）；相邻 alias **20/20**、versions **69/69**、list **63/63**、graphfilter **12/12**。四个改动模块与探针 `node --check` 通过。
+- 全量：先 `node tools/check-all.mjs --update-baselines` 串行跑完（自己启动的 PID2692；日志 `.analysis/release-076-check-all.log`、明细 `E:\Temp\macro-check-all-ackUYI`，1080.6s）。219/221 过；verify 与 doctor 当时仅差新探针尚未写账/文档旧总数及装机树旧源，不记为全绿。任务写入基线 221 支 counts 合计 9678（verify 2039、doctor171 恢复后），新探针 ms2370/budget30000，全部 ms 随实测更新。
+- 收口：核对 verify 实测通过数依赖基线完备（缺账时2036，完整后2039），保留基线 verify2039/doctor171，把当前文档对外总数更新为 **9,679**（根验证另计自身 1，基线合计 9,678）。`node tools/bump-version.mjs 0.76.0 --apply` 写六文件七处并 `--check` 通过；重生 `docs/SKELETON.md`（包版本 0.76.0、探针 218、规模与行号按源码）后 `--check` 通过。备份 38 个将被覆盖的实装旧件与清单后同步真机树、装机树；`node verify.mjs` **ALL PASS**（`.analysis/p575-verify.log`），`node tools/doctor.mjs` **ALL PASS**（`.analysis/p575-doctor-after.log`），运行时库大小/时间戳同步前后未变。
+- 还原：起点归档 `D:\备份\20261219-133558-p575-project-filter\originals-head\p575-before.zip`；实装差异旧件 `D:\备份\20261219-135800-p575-0760-sync\old\`、清单 `manifest.json`（逐项覆盖回原路径，新增探针按 added 清单移走，未改运行时文件不在清单）。回滚源码/文档/基线并重同步实装，不涉及正式记忆或数据迁移。
+
 ## 发版后维护（2026-12-19，未发版） · P573–P574 版本检索识别项目旧别名，多项目按记录更新时间排
 
 - 来源与边界：沿版本召回继续排查“项目身份”和“跨项目顺序”。P571–P572 按字面项目名过滤，多项目只在完全无范围时走新近排序，别名原名未落盘。本轮只改宏层检索与项目注册表别名元数据，无新工具、schema 版本、模型、依赖、vendor、网络调用或正式记忆写入；未发版或重启。
@@ -15,6 +23,14 @@
 - P572a–b：`lib/macro/version-recall.js` 的 `orderVersionHits(hits, plan, { recency=false })` 保持默认语义序；`includeVersionRecords` 在无范围且发布记录覆盖多个项目时以 `recency:true` 按 `updated_at` 降序、同刻稳定。测试在 other-app 后等待 15ms 再种 quiet-app 0.12.0，再等 15ms 种 tiny-app 0.0.1；旧实现红测 61 通过 / 2 失败（`.analysis/p572-red.log`）。修后 **63/63**、5,788 ms（`.analysis/p572-timed.log`，早先 `.analysis/p572-green.log` 同结果）。
 - 文档与基线：`tools/baselines.json` versions 54→63、耗时 5239→5788 ms，基线合计 9,650→9,659、对外含根 verify 顶层 9,651→9,660；`tools/check-all.mjs` 的版本探针说明随口径更新。同步 README、docs README/GLOSSARY/ONBOARDING/EVAL-CLAIMS 及本台账/CHANGELOG 并重生 SKELETON。
 - 限制：正式库仅一项目有版本发布，跨项目新近序由真实引擎夹具验证；无范围多项目返回全局最近记录，不保证每项目各一条；口语别名未登记不识别。还原：起点归档 `D:\备份\20261219-132352-p571-p572-version-scope\originals-head\p571-p572-before.zip` 与同目录 `pre-docs\`；还原对应源码/文档后重跑版本专项，记忆与证据不动，实装更新由主人自行重启。
+
+## 2026-12-19 · P575 显式项目过滤展开同一身份的库存拼写
+
+- 问题链：P573–P574 把“同一项目”的身份做进版本专用路径；普通 `memory_search project=`、`mode=list` 与图桥过滤仍按字面匹配。实测项目登记 `pantry → other-app` 后，存量 `pantry`、`Other_App` 与新写入 `other-app` 在显式筛选时彼此漏召回，尤其归一新写入后旧写法的历史记录消失。
+- 改法：`lib/macro/project-registry.js` 新增导出 `expandProjectFilter(raw,{workspace,dir,index,registry})`：保留调用者名，补注册表可解析出的旧名/规范名与库存同身份变体，用 `projectVariantKey` 判定；不再加入归一 key 这类虚构名字。`lib/macro/defs/search.js:1663 projectScopeOf` 在 `runSearchCore` 与 list 分支生成内部 scoped project；本地检索、预算/收紧重查的 pick 统一从 scopedArgs 取 project；图桥 `graphFiltersOf(scopedArgs)` 而 label 用原始 args，列表 meta.project 保留原始 projectLabel。原始空、`*` 或未知且无等价写法保持原样。
+- 轻量读取：`lib/macro/projects.js` 新导出 `storedProjectNames({workspace,dir})`：库文件不存在则不建库；对 PROJECT_INDEX_LEVELS 固定五张表执行 `SELECT DISTINCT project ...`，无 db.p 时退回 db.list 只取 project；拆分逗号、过滤全局标记、去重返回。替换了初版在每次显式项目搜索调用 projectIndex 读全量行/正文的低效实现。
+- 测试：新 `tools/probe-project-filter.mjs` 13 条，隔离真实 SQLite/融合引擎/临时 DSH_HOME，覆盖 P575a–m；旧实现 `.analysis/p575-red.log` 4过8败，初版后 `.analysis/p575-green.log` 12/12，轻量读取后 `.analysis/p575-green.log` 含 P575m 13/13（见日志）。已有相邻回归：project-alias 20/20、search-versions 69/69、list 63/63、graphfilter 12/12。`tools/check-all.mjs` 已登记新探针与说明。注意版本回归用 probe-search-versions，列表是 probe-list，图过滤是 probe-graphfilter。
+- 还原与范围：起点 tracked 包 `D:\备份\20261219-133558-p575-project-filter\originals-head\p575-before.zip`（来自 HEAD eef62f6d）。无正式记忆写入、无 DSH 重启、无 schema/工具数量变化。里程碑全量、实装同步与发版收支见顶部 0.76.0 验收记录。
 
 ## 发版后维护（2026-12-19，未发版） · P570 口语版本演进与发布候选补充
 
