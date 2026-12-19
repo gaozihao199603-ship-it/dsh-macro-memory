@@ -1305,6 +1305,36 @@ ok(partialAudit.includes('project_scan_failed') && !partialAudit.includes('这�
   )
 }
 
+// ── P566：发布动词后面的版本号也必须是数字；不能把整段捕获结果再拆成三个 NaN ──
+{
+  const afterRelease = PP.releaseVersions({ title: '', content: '截至 2026-12-19，正式发布 0.75.0。' })
+  ok(
+    afterRelease.length === 1 && afterRelease[0] === '0.75.0',
+    'P566a 发布动词后只出现一次的版本号正确提取为 0.75.0，不产生坏版本',
+    JSON.stringify(afterRelease),
+  )
+  const normalized = PP.releaseVersions({ title: '', content: '本里程碑升级 v01.02.003；后续版本：0.74.1。' })
+  ok(
+    JSON.stringify(normalized) === JSON.stringify(['1.2.3', '0.74.1']),
+    'P566b 发布/版本关键词后的前导零与 v 前缀正确归一到同一版本格式',
+    JSON.stringify(normalized),
+  )
+  const releaseAt = Date.UTC(2026, 11, 19)
+  const overviews = [{
+    level: 'project',
+    row: { id: 'p566-overview', content: '截至 2026-12-19，正式发布 0.75.0。其余说明不进版本线。', subcategory: 'overview', status: 'active', updated_at: releaseAt },
+  }]
+  const groups = new Map([['overview', overviews]])
+  const profile = PP.buildProjectProfile({ project: 'P566 项目', groups, maxChars: 1200 })
+  const versionLines = profile.split('\n').filter((line) => line.includes('0.75.0') && line.startsWith('-'))
+  ok(
+    versionLines.length === 1 && versionLines[0].startsWith('- 0.75.0 · 概览 · ') && versionLines[0].includes('[p566-overview]'),
+    'P566c 项目画像的版本线显示真实版本号、层级与条目 id',
+    versionLines.join(' | ').slice(0, 240),
+  )
+  ok(!profile.includes('NaN') && !profile.includes('undefined'), 'P566d 项目画像不出现 NaN 或 undefined', profile.split('\n').filter((line) => line.includes('版本线') || line.startsWith('- 0')).join(' | ').slice(0, 240))
+}
+
 // ── [local-patch 2026-12-15 P306] 项目名提示最多列 2 个，剩余近名不能静默丢掉 ──
 {
   const aliasIdx = [

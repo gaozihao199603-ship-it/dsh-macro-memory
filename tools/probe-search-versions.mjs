@@ -1,0 +1,100 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { root } from './_root.mjs'
+const tmp = mkdtempSync(join(tmpdir(), 'p567-versions-'))
+const ws = join(tmp, 'ws')
+const home = join(tmp, 'home')
+const dataDir = join(tmp, 'data')
+for (const dir of [ws, home, dataDir, join(tmp, 'dsh-home', 'storages')]) mkdirSync(dir, { recursive: true })
+process.env.DSH_HOME = join(tmp, 'dsh-home')
+process.env.MEOW_DENSE = '0'
+
+let passed = 0
+let failed = 0
+function check(name, ok, detail = '') {
+  if (ok) passed += 1
+  else failed += 1
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || detail === '' ? '' : ` :: ${detail}`}`)
+}
+
+const { createMacroEngine } = await import(pathToFileURL(join(root, 'lib', 'core', 'engine.js')).href)
+const eng = await createMacroEngine({ dataDir, homeDir: home, projectDir: '.dsh-meow', meow: { autoMigrate: false }, withNebula: false })
+const as = { cwd: ws, agentId: 'probe-p567' }
+try {
+  const seeds = [
+    ['project', { subcategory: 'ops', content: 'dsh-macro-memory 正式发布 0.75.0。截至 2026-12-19，正式发布 0.75.0：人工审核经验收件箱。发布证据与版本说明见里程碑。', keywords: ['dsh-macro-memory', '发布', '发版', '版本', '里程碑', '0.75.0'], importance: 4, project: 'dsh-macro-memory' }],
+    ['project', { subcategory: 'ops', content: '版本 0.74.1 发布，修复公告和 API 兼容，版本说明与发布记录。', keywords: ['发布', '版本', '发版', '里程碑', '0.74.1'], importance: 4, project: 'dsh-macro-memory' }],
+    ['project', { subcategory: 'ops', content: '版本 0.74.0 发布，升级证据等级与检索版本。', keywords: ['发布', '版本', '发版', '版本线', '0.74.0'], importance: 4, project: 'dsh-macro-memory' }],
+    ['fact', { content: '版本号 0.75.0 依赖 Node.js 24，测试环境使用 npm 包版本 0.75.0。', keywords: ['版本', '环境', '0.75.0'], importance: 3, project: 'fixture-other' }],
+    ['lesson', { content: '升级到 0.75.0 前先备份，并在临时目录里运行 0.75.0 的回归验证。', keywords: ['升级', '备份', '0.75.0'], importance: 3, project: 'fixture-other' }],
+    ['fact', { content: 'npm 包的版本字段是 0.75.0，安装器要求锁定版本。', keywords: ['版本', '0.75.0'], importance: 3, project: 'fixture-app' }],
+    ['fact', { content: '报告环境里服务进程为 0.75.0，数据库结构保持兼容。', keywords: ['环境', '0.75.0'], importance: 2, project: 'fixture-app' }],
+    ['lesson', { content: '备份前先确认目标目录和可恢复副本，再开始批量操作。', keywords: ['备份', '恢复', '目录'], importance: 3, project: 'fixture-other' }],
+  ]
+  const ids = []
+  for (const [level, args] of seeds) {
+    const result = await eng.call('memory_remember', { level, ...args }, as)
+    const id = result.text.match(/id=([a-zA-Z0-9_-]+)/)?.[1]
+    if (!id) throw new Error(`seed failed: ${result.text.slice(0, 200)}`)
+    ids.push(id)
+  }
+  const [latest, previous1, previous0, nodeFact, backupFact] = ids
+
+  async function search(args) {
+    const result = await eng.call('memory_search', { expand: false, k: 8, ...args }, as)
+    const rows = result.text.split(/\r?\n/).filter((line) => /^\[\d+\] \[/.test(line)).map((line) => {
+      const m = line.match(/^\[\d+\] \[([^\]]+)\] \[([^\]]+)\]/)
+      return { raw: line, scope: m?.[1] ?? '', id: m?.[2] ?? '' }
+    })
+    return { text: result.text, rows }
+  }
+  const top = (r) => r.rows[0]?.id ?? ''
+  const summary = (r) => r.rows.map((x) => x.id).join(',') || r.text.slice(0, 180)
+
+  const a = await search({ query: '0.75.0', explain: true })
+  check('P567a 裸版本号默认召回项目层发布记录', top(a) === latest && a.rows[0]?.scope.includes('project'), summary(a))
+  const av = await search({ query: 'v0.75.0' })
+  check('P567a v 前缀同样归一查找发布记录', top(av) === latest, summary(av))
+
+  const b = await search({ query: '0.75.0 有什么变化' })
+  check('P567b 版本号加变化问法把对应发布记录排第一', top(b) === latest, summary(b))
+  const bn = await search({ query: '0.75.0 正式发布' })
+  check('P567b 版本号加正式发布定位里程碑', top(bn) === latest, summary(bn))
+  const bOld = await search({ query: '0.74.1 更新了什么？' })
+  check('P567b 指定旧版本优先匹配该版本而非一律选最新', top(bOld) === previous1, summary(bOld))
+
+  for (const [name, query] of [
+    ['P567c1', '这一版和上一版比，修了什么？'],
+    ['P567c2', '我们之前都发过什么版本？'],
+    ['P567c3', 'dsh-macro-memory 最近发布了哪些版本？'],
+    ['P567c4', '版本历史'],
+    ['P567c5', '这个项目的版本线是怎样的'],
+    ['P567c6', 'What versions were released recently?'],
+  ]) {
+    const r = await search({ query })
+    if (process.env.P567_DEBUG) console.log(r.text)
+    const firstThree = r.rows.slice(0, 3).map((x) => x.id)
+    check(`${name} 口语版本史识别并优先列出发布记录（最新在前）`, firstThree.length === 3 && firstThree.every((id, i) => id === [latest, previous1, previous0][i]), summary(r))
+  }
+
+  const factOnly = await search({ query: '0.75.0', level: 'fact' })
+  check('P567d 显式 level 保持调用者选择的层', factOnly.rows.length > 0 && factOnly.rows.every((row) => row.scope.includes(': fact')), summary(factOnly))
+  const factQuestion = await search({ query: '0.75.0 依赖哪个 Node.js' })
+  check('P567e 问运行依赖时不改写成版本史', top(factQuestion) === nodeFact, summary(factQuestion))
+  const ordinary = await search({ query: '备份前先确认什么' })
+  check('P567f 普通查询不切换到项目发布记录', ordinary.rows.length > 0 && ordinary.rows.every((row) => !row.scope.includes(': project')), summary(ordinary))
+  const docsOnly = await search({ query: '版本历史', docScope: '不存在的文档' })
+  check('P567g docScope 路径不套版本检索', docsOnly.rows.length === 0, summary(docsOnly))
+  const versionPolicy = await import(pathToFileURL(join(root, 'lib', 'macro', 'version-recall.js')).href)
+  const allowsExpand = versionPolicy.versionAllowsExpand
+  check('P567h 版本检索默认不混入星图独有项，显式 expand 与非版本查询仍可扩散', typeof allowsExpand === 'function' && allowsExpand({ kind: 'history' }, {}) === false && allowsExpand({ kind: 'version' }, undefined) === false && allowsExpand({ kind: 'version' }, { expand: true }) === true && allowsExpand({ kind: 'history' }, { expand: true }) === true && allowsExpand(null, {}) === true)
+  const searchSource = readFileSync(join(root, 'lib', 'macro', 'defs', 'search.js'), 'utf8')
+  check('P567i 默认扩散开关实际使用版本检索的决策', /versionAllowsExpand\(versionPlan,\s*args\)/.test(searchSource))
+} finally {
+  await eng.close()
+  rmSync(tmp, { recursive: true, force: true })
+}
+console.log(`${passed} passed, ${failed} failed`)
+process.exitCode = failed === 0 ? 0 : 1
